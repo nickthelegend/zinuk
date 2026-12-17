@@ -1,6 +1,6 @@
 # Juno on Stellar
 
-**Post a moment. It becomes a coin.** Juno is a candid video app where money lives inside the moment: every clip can open as a coin through a sealed-bid auction, you can send money home with a video, tip anyone on Bluesky, and startups can raise through a launchpad their holders can veto. Everything runs on Stellar testnet with Soroban contracts, and every claim below links to a transaction.
+**Post a moment. It becomes a coin.** Juno is a candid video app where money lives inside the moment: every clip can open as a coin through a sealed-bid auction, you can send money home with a video, tip anyone on Bluesky, and startups can raise through a launchpad their holders can veto. Everything runs on Stellar testnet with Soroban contracts, and every claim below links to a transaction. It comes as a web app (`apps/web`) and as Juno's phone app (`apps/app`, Expo: iOS, Android and web), both on the same contracts.
 
 > Stellar Hacks: Full Orbit entry. Testnet only: no real money moves anywhere.
 
@@ -13,6 +13,14 @@
 <img src="docs/screens/app_send.jpg" width="19%" alt="Send money home: the framed money card">
 <img src="docs/screens/claim_1.jpg" width="19%" alt="The page a gift link opens">
 <img src="docs/screens/app_launch_2.jpg" width="19%" alt="A launchpad raise that missed its minimum and refunded">
+</p>
+<p>
+<img src="docs/screens/phone_feed.jpg" width="16%" alt="Phone app: the feed, a TEST FILE post on the curve">
+<img src="docs/screens/phone_coin-auction-commit.jpg" width="16%" alt="Phone app: placing a sealed bid in a coin's opening">
+<img src="docs/screens/phone_coin-curve.jpg" width="16%" alt="Phone app: a coin after its opening cleared at one price">
+<img src="docs/screens/phone_creators-tip.jpg" width="16%" alt="Phone app: tipping @bsky.app">
+<img src="docs/screens/phone_send-link.jpg" width="16%" alt="Phone app: money home sent, with its claim link">
+<img src="docs/screens/phone_raise-lottery.jpg" width="16%" alt="Phone app: a raise waiting on its drand round">
 </p>
 
 ## What it does
@@ -122,13 +130,60 @@ Honest scope: the bind above used a **test identity** (`did:plc:75mf…`, a real
 | Draw → minimum missed → Refunding | [8e139401…9a03](https://stellar.expert/explorer/testnet/tx/8e13940128f09b658700cf6f202e56d9e82b2996ef3ef539633c0b9939c29a03) |
 | Refund claimed | [6b9e0ff4…f2b9](https://stellar.expert/explorer/testnet/tx/6b9e0ff447b89918ca1fc7a09c0a16fdf3dfdcb1a2b2b2e1a6f4eae5b544f2b9) |
 
+### The phone app, driven in Chrome by Playwright (2026-12-17, 390 × 844)
+
+`apps/app`'s web export at `/mobile`, a fresh wallet per flow, each transaction approved on the app's own sheet and then checked `successful` on Horizon by the test itself. The same three flows also ran at 1440 × 900; every run's file is in [`deployments/e2e/`](deployments/e2e/) (`*-app-post.json`, `*-app-money.json`, `*-app-raise.json`).
+
+Post a photo (a locally generated image labelled TEST FILE), run its sealed-bid opening, trade and redeem:
+
+| Step | Transaction |
+|---|---|
+| Launch $E2EYSZ2E through the factory (media stored by sha256) | [966f4e8b…eec1](https://stellar.expert/explorer/testnet/tx/966f4e8b06594a17b77200b0210d69470ba2f1ccde2e88e5c609ea945fc5eec1) |
+| Commit a sealed bid (50 coins, max 0.002 USDC, escrow in 0.1 USDC lots) | [2a021163…e69f](https://stellar.expert/explorer/testnet/tx/2a0211631ab97b98109a250360366d6824dae7ea053eab44aceaedaafae1e69f) |
+| Reveal the bid (amount, max price, salt) | [f6cdf822…927b](https://stellar.expert/explorer/testnet/tx/f6cdf82208af34256f5298db99d16dddeb6c9580a57de7765c9db164b8cd927b) |
+| Settle the auction at one clearing price | [f03b216b…2813](https://stellar.expert/explorer/testnet/tx/f03b216b0eaa654e52be894f2362d089182b35de804eeaeb697e987e19e72813) |
+| Buy 10 coins on the curve (max-cost guard 1%) | [ef86918c…079d](https://stellar.expert/explorer/testnet/tx/ef86918ce4cfbdb8e3f8c835b8ef4551168e1ef8f492b2e3b55bfc0c6c00079d) |
+| Sell 3 coins back to the curve (min-out guard 99%) | [83aeb9bf…29ae](https://stellar.expert/explorer/testnet/tx/83aeb9bf528475fab5de9caa37f1e4bf409426615718dcfc4a03fdb9848d29ae) |
+| Redeem 2 coins against the floor vault | [72787b60…63b4](https://stellar.expert/explorer/testnet/tx/72787b604ae1a43c7108f3c34b58ff36e4b9ab2f69ac30dba8ba14ce453c63b4) |
+
+Swap, post a clip (a generated 3-second clip labelled TEST FILE), tip a Bluesky account, send money home and claim it on the web claim page with a passkey (a Chrome virtual authenticator):
+
+| Step | Transaction |
+|---|---|
+| Swap 50 XLM for USDC on the testnet DEX (path payment) | [710a5050…2da2](https://stellar.expert/explorer/testnet/tx/710a50509005d407a90f53af5527997bdd146c217a9820c676c38dbd50ef2da2) |
+| Launch $CLIPY6RIW with a clip stored by sha256 | [c4c784e2…744f](https://stellar.expert/explorer/testnet/tx/c4c784e223ae6007664a6e805d76cf481adc22128222a4f4e7dc011ab647744f) |
+| Tip @bsky.app 1 USDC (waits under its DID in the kol contract) | [893c7fb2…c700](https://stellar.expert/explorer/testnet/tx/893c7fb2f03846a60491544962a7e8b81598b193b169c52d9d065064d51dc700) |
+| Send 1 USDC home with the clip post (gift with a one-time claim key) | [aac2cbfb…2e3b](https://stellar.expert/explorer/testnet/tx/aac2cbfb0aed1cd1cd7a445f9ab53445974e39c4833ca5d232a3536849182e3b) |
+| Create the receiver's passkey smart account (fee sponsored) | [9f3b7d88…5ccb](https://stellar.expert/explorer/testnet/tx/9f3b7d8860465967a29a236bbc6e8fdf14d3896bbd2e77ca736e49ee33f55ccb) |
+| Claim the gift on the web claim page (passkey smart account, sponsored) | [76a77a8d…6068](https://stellar.expert/explorer/testnet/tx/76a77a8db449d690b16f2e13ab16e845f8753984023a6d1b8222bd41020b6068) |
+
+Start a raise and run it to launch (DEMO timings, labelled in the app):
+
+| Step | Transaction |
+|---|---|
+| Issue the TRZ9GGK SAFT (issuer, SAC, launchpad admin, issuer locked; lock tx) | [a5ba77a2…0c3d](https://stellar.expert/explorer/testnet/tx/a5ba77a2e196111d0a415a1dd6efc0987cee438ddd11fedb24dc9ff74f4d0c3d) |
+| Open the raise on the launchpad (demo timings) | [b808e998…bd26](https://stellar.expert/explorer/testnet/tx/b808e998556237af6c2711db882c2c21e168a6eb2de06cbfb6fb2da8b9c0bd26) |
+| Seal a private bid (10 USDC escrow, the same for everyone) | [364dc0bb…347d](https://stellar.expert/explorer/testnet/tx/364dc0bbffba05aa6a56a4d635578fd319a929b48de056be922c73cc1ac4347d) |
+| Open the private bid | [6be2c6fd…8635](https://stellar.expert/explorer/testnet/tx/6be2c6fde83c1a212965072ce76f056e5be8f06ae747bc2ee3530ed8080d8635) |
+| Enter the public sale with 5 tickets (10 USDC) | [4b77a470…5c28](https://stellar.expert/explorer/testnet/tx/4b77a470e22b7dac6a38a608930c21affdb7680226244e434f97fdb3ae325c28) |
+| Bring the drand quicknet round on chain (BLS checked by the beacon) | [f364b986…c20a](https://stellar.expert/explorer/testnet/tx/f364b9864894408b60e32cc65daeb9dc2879843e6400b643515c93480d53c20a) |
+| Draw the lottery with the drand randomness | [afeca866…3742](https://stellar.expert/explorer/testnet/tx/afeca8664831e42fe30c253340ffc263ae7ccc4f2e9ffdea2b83cf08c7353742) |
+| Claim the SAFT (trustline added first) | [fb6cbe56…e105](https://stellar.expert/explorer/testnet/tx/fb6cbe567622a52c624348528b1987dce22a63bbb86661fe005adc35e17de105) |
+| Claim milestone 1 (Testnet beta) | [e4cf556d…27b1](https://stellar.expert/explorer/testnet/tx/e4cf556d1761f9bdc4014ef96454f8ee5338708e643952fb22d87b7e8f8027b1) |
+| Release milestone 1 after the 60 s veto window | [a8f64717…59d8](https://stellar.expert/explorer/testnet/tx/a8f647173e6c693df50523f331fdc4db7c6a2d1615afa8a9093ed735328359d8) |
+| Claim milestone 2 (Mainnet launch) | [ba3e3ed6…e467](https://stellar.expert/explorer/testnet/tx/ba3e3ed6360abe21bee448b441a54d21c656539d66707b5a583bdb149943e467) |
+| Release milestone 2 after the 60 s veto window | [c93ce052…a513](https://stellar.expert/explorer/testnet/tx/c93ce05273b51b4e0ad7339eedf60d767dc9db054997c4e2bca60ebe573fa513) |
+| Launch: unfreeze every SAFT holder | [ddea52b8…c7d2](https://stellar.expert/explorer/testnet/tx/ddea52b89ba4d2494367c9e58e1f57c8dec59b2069a57d6956de26cdc4bac7d2) |
+
 ## Not done, said plainly
 
 - **Verified human: Setup required.** Human ID's SBTs are mainnet-only; World ID and Rarimo verify on EVM. No credential a Soroban contract can check on testnet, so no badge.
 - **A real creator's Bluesky claim** needs the creator to post `juno:<address>` (see above).
 - **SEP-24 cash-out** reaches the anchor's interactive page; completing it is the user's KYC to fill.
 - **Paid video calls with a creator** (spec item, through Daka) are not built.
-- **Posting a real clip end to end has not been run yet.** The scripted run launched a coin straight through the factory (so the feed shows it as "no clip stored"), and our test browser has no camera or file picker. The pieces are each checked: clip upload and hash, Haiku's caption call (live, see TESTING.md) and the factory launch. Sending money home from the app needs a posted moment, so it waits on the same thing; the scripted `gifts` run covers it on chain.
+- **A clip recorded on a real camera: BLOCKED, needs Nick to record one.** The upload path is run end to end with a generated 3-second clip labelled TEST FILE (stored by sha256, coin launched, money sent home with it; table above). No real person's video is in any run.
+- **Native iOS and Android builds** are configured (`apps/app/app.json`, `scripts/build-ios-sim.sh`) but were not built or run in this window; they need `EXPO_PUBLIC_JUNO_API` pointed at a hosted API (not deployed yet). The web export is what was tested.
+- **Claiming Bluesky tips from the phone app** needs a real account to post its `juno:<address>` line (same as above); the Claim tab is built and shows the line, the run only tips.
 - Testnet only. No audit.
 
 ## Run it
@@ -139,6 +194,8 @@ pnpm test                      # SDK unit tests + MCP tests (the MCP tests read 
 pnpm test:contracts            # 44 Soroban contract tests
 bash scripts/verify.sh         # everything judges need, see JUDGES.md
 pnpm dev                       # API on :8787 and the web app on :5190
+pnpm --filter @juno/app export:web   # the phone app's web build, served at :5190/mobile
+pnpm --filter @juno/app e2e          # Playwright in Chrome against /mobile (real testnet txs)
 ```
 
 The API reads `ANTHROPIC_API_KEY` from the environment (or `~/.config/grokbot/anthropic.env`); without it the post screen says **Setup required** and lets you write the words yourself. It creates a friendbot-funded fee sponsor in `.secrets/` (gitignored) on first start. Everything else is public testnet.
@@ -156,7 +213,8 @@ contracts/   coin · factory · gifts · kol · raise · account (Soroban, sorob
 packages/sdk     @juno/sdk: every contract call, drand, ATProto proofs, anchors (SEP-10/24/45), path payments
 packages/mcp     @juno/mcp: 4 tools for agents
 apps/api         clip storage, Haiku captions, fee-sponsored passkey accounts, Kol proof fetcher
-apps/web         the app (Vite + React)
+apps/web         the web app (Vite + React); serves the phone app's web export at /mobile
+apps/app         Juno's phone app (Expo Router: iOS, Android, web), e2e in apps/app/e2e
 deployments/     testnet addresses and every e2e run's transactions
 ```
 
@@ -167,6 +225,7 @@ More: [TESTING.md](TESTING.md) · [SECURITY.md](SECURITY.md) · [JUDGES.md](JUDG
 Only work from the hackathon window is meant to be scored. This repo's first commit is 2026-12-17. Reused or ported:
 
 - **Juno itself** (Nick's earlier editions on Robinhood Chain, NEAR and Avalanche): the idea, the brand, the illustrations in `apps/web/public/art/` (copied unaltered), the UI patterns, and the bonding-curve maths, ported from the NEAR edition to Rust/Soroban with the same fixture values (`contracts/coin/src/curve.rs`). The sealed-bid opening, floor vault, gifts, Kol, launchpad and passkey account contracts are new Soroban code.
+- **The phone app** (`apps/app`) is Juno's Expo app from the NEAR edition (juno-near `491e156`, first commit here copies it unchanged: `0261115`), plus the burns, post thread, comments and save screens from the WIF edition (juno-wif `4badda1`, commit `737cc03`) and the Ask Juno AI sheet from the Avalanche edition (juno-avax `8a3fa36`). The screens, layout, fonts and nav are kept as they were. The work in this window is everything after those copies: the data layer rewritten for Stellar (Soroban reads, the event index, signed social writes, Horizon-confirmed approvals), sealed bids and floor redemptions in place of NEAR's flows, and four new screens in the same card style (launchpad list, raise, creators, send money home). The Avalanche edition's eERC vault screen is not ported: it is an Avalanche-only encrypted-token feature with no Stellar counterpart.
 - **Lathra** (our other Full Orbit entry): its deployed drand quicknet beacon contract is used for lotteries; `packages/sdk/src/drand.ts` is copied from Lathra's SDK, and `chain.ts` / `money.ts` are adapted from it.
 - **Daka** (our other Full Orbit entry): the anchor code (SEP-1, SEP-10, SEP-24, SEP-45) in `packages/sdk/src/anchor.ts`.
 - **Pitayon** (our other Full Orbit entry): the WebAuthn assertion check in `contracts/account/src/webauthn.rs`.

@@ -18,11 +18,12 @@ pnpm --filter @juno/sdk test
 step "MCP server tests (real MCP client, live testnet reads)"
 pnpm --filter @juno/mcp test
 
-step "Typecheck SDK, MCP, API and web app"
+step "Typecheck SDK, MCP, API, web app and phone app"
 pnpm --filter @juno/sdk typecheck
 (cd packages/mcp && npx tsc --noEmit -p .)
 (cd apps/api && npx tsc --noEmit -p .)
 (cd apps/web && npx tsc --noEmit -p .)
+(cd apps/app && npx tsc --noEmit -p .)
 
 step "Every transaction linked in the docs, checked on Horizon testnet"
 node scripts/check-txs.mjs README.md TESTING.md docs/LAUNCHPAD.md

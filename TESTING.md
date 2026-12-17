@@ -9,8 +9,11 @@ Real counts from the runs on 2026-12-17. Nothing here uses a mocked chain, a stu
 | Soroban contracts | `pnpm test:contracts` | **44** | 44 passed |
 | SDK unit | `pnpm --filter @juno/sdk test` | **13** | 13 passed |
 | MCP (real MCP client, live testnet reads) | `pnpm --filter @juno/mcp test` | **6** | 6 passed |
-| **Total automated** | | **63** | **63 passed** |
+| API (signed social writes, event index, media; live testnet) | `pnpm --filter @juno/api test` | **14** | 14 passed |
+| Phone app end to end (Playwright, Chrome, live testnet) | `pnpm --filter @juno/app e2e` | **8** (4 tests × 390 and 1440) | 8 passed (see below) |
+| **Total automated** | | **85** | **85 passed** |
 | Live testnet end-to-end runs | `pnpm test:testnet` (per flow) | 5 flows | all finished, txs in `deployments/e2e/` |
+| Phone app flows on testnet | Playwright, see below | 3 flows × 2 widths | all finished, 52 txs, every one `successful` on Horizon |
 | Web app driven by hand on testnet | browser, see below | 2 flows | done, txs below |
 
 ### Contract tests by crate
@@ -45,6 +48,27 @@ Key transactions (all in the README tables too):
 - drand round verified, lottery drawn: [b8476213…8e27](https://stellar.expert/explorer/testnet/tx/b847621345f43dcd8a38bd3b8f821e87b2f1a43020f9cea116427da8f32e8e27)
 - MCP agent tip: [134759df…eb1a](https://stellar.expert/explorer/testnet/tx/134759df3b7c6eca658aa96e3804802fa9c580e80dad095b913353c35085eb1a)
 
+## Phone app end to end (Playwright, 2026-12-17)
+
+`apps/app/e2e/`, run with Chrome (`channel: "chrome"`) against the app's web export at `/mobile` (served by `apps/web`, which proxies `/api` and `/media` to `apps/api`). Projects: **phone** 390 × 844 and **desktop** 1440 × 900. No route is mocked. Each flow makes its own wallet with friendbot, approves every transaction on the app's own approval sheet, waits for the app to confirm a hash it has not seen before (an error the app shows fails the test with its text), and re-checks every hash `successful` on Horizon before writing its file.
+
+| Test | 390 × 844 | 1440 × 900 | Transactions per run |
+|---|---|---|---|
+| Post a photo (generated TEST FILE), sealed bid → reveal → settle, buy, sell, redeem, comment, watch, Ask Juno AI (live Haiku answer) | passed, `2026-12-17T19-41-02-062Z-app-post.json` | passed, `2026-12-17T19-34-38-837Z-app-post.json` | 7 |
+| Swap XLM→USDC, post a clip (generated TEST FILE), tip `@bsky.app`, send money home with the clip, claim it on the web claim page with a virtual passkey | passed, `2026-12-17T19-23-37-802Z-app-money.json` | passed, `2026-12-17T19-34-13-379Z-app-money.json` | 6 |
+| Start a raise (SAFT + launchpad), private bid, open it, 5 tickets, drand round on chain, draw, claim, two milestones claimed and released after the veto, launch | passed, `2026-12-17T19-53-49-286Z-app-raise.json` (raise #6) | passed, `2026-12-17T20-03-59-345Z-app-raise.json` | 13 |
+| Every screen and sheet (landing, feed, markets, reels, post, post thread, coin, trader, profile, redemptions, launchpad, creators, send; sign-in, approve, create, trade, comments, Ask sheets) renders live data, no sideways scroll, no page errors | passed | passed | 0 (sign-in only; the approve sheet is opened and rejected) |
+
+An earlier photo-post run at 1280 × 720 is also kept (`2026-12-17T19-18-46-687Z-app-post.json`). Every recorded hash was also checked against the function it invoked (`launch`, `commit`, `reveal`, `settle`, `buy`, `sell`, `redeem`, `tip`, `send`, `claim`, …) to make sure each label names the right transaction.
+
+Honest notes:
+
+- The two raise flows failed when run **at the same time** (one at the SAFT step with "Cannot read properties of undefined (reading 'type')", one at the drand step with "That step isn't open right now."). Run one at a time, both passed. Not yet diagnosed; run the raise test alone (`pnpm --filter @juno/app e2e -g "start a raise" --workers=1`).
+- The money flow's claim uses Chrome's virtual WebAuthn authenticator (CDP), not a person's phone.
+- The photo and clip are files generated locally for the test and labelled TEST FILE on the image itself.
+
+Screens from these runs: `shots/stellar-ui-redo/juno-stellar/app/` in the workspace (not in this repo), 68 PNGs at 390 and 1440.
+
 ## Driven by hand in the web app
 
 | Flow | Result |
@@ -68,6 +92,7 @@ Without a key the endpoint answers 503 "Setup required" and the post screen lets
 
 ## Not covered
 
-- Posting a real clip from a browser camera end to end (no camera in our test browser).
+- A clip recorded on a real camera (BLOCKED: Nick records one). The upload path runs with a generated test clip.
+- Native iOS/Android builds of the phone app (configured, not built or run here).
 - A real creator's Bluesky claim (needs them to post the claim line).
 - Completing SEP-24 KYC.
