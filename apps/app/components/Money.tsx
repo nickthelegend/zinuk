@@ -102,7 +102,7 @@ export function Tiles({ items }: { items: { label: string; value: string; on?: b
     <View style={m.tiles}>
       {items.map((t) => (
         <View key={t.label} style={[m.tile, t.on ? m.tileOn : null]}>
-          <Text style={m.tileLabel} numberOfLines={1}>
+          <Text style={m.tileLabel} numberOfLines={2}>
             {t.label}
           </Text>
           <Text style={m.tileValue} numberOfLines={1} adjustsFontSizeToFit>

@@ -67,6 +67,8 @@ export default function RaiseScreen() {
   const [privAmt, setPrivAmt] = useState("2");
   const [tickets, setTickets] = useState("1");
   const [evidence, setEvidence] = useState("");
+  /** A milestone this device just claimed, until the chain read shows it. */
+  const [claimedHere, setClaimedHere] = useState<number | null>(null);
 
   const d = detail.data;
   if (!d) {
@@ -87,10 +89,14 @@ export default function RaiseScreen() {
   const nextMilestone = r.milestones.findIndex((m) => !m.released);
   const cap = usdcOf(p.hard_cap);
   const shown = usdcOf(total || r.private_committed + r.public_demand);
-  const send = (label: string, build: () => TxStep[]) =>
+  const send = (label: string, build: () => TxStep[], after?: () => void) =>
     void sender.run(label, build, () => {
+      after?.();
       detail.refresh();
       ticket.refresh();
+      // The RPC can answer from the ledger before the one that took the
+      // transaction; read again once the next ledger has closed.
+      setTimeout(() => detail.refresh(), 6000);
     });
 
   return (
@@ -117,7 +123,11 @@ export default function RaiseScreen() {
             { label: "USDC per SAFT", value: String(usdcOf(p.price)) },
           ]}
         />
-        {!total && r.status === 0 ? <BodyText>Private bids stay hidden until close; only public tickets have a size before the draw.</BodyText> : null}
+        {!total && r.status === 0 ? (
+          <BodyText>
+            The escrow total is public. Every private bid escrows the same {usdcOf(p.private_cap)} USDC, so what each bidder asked for stays hidden until the private round closes; public tickets have their size from the start.
+          </BodyText>
+        ) : null}
         {d.saft ? (
           <Pressable onPress={() => void Linking.openURL(explorer("address", p.saft))} accessibilityRole="link">
             <Text style={s.link}>
@@ -235,17 +245,17 @@ export default function RaiseScreen() {
                   </Text>
                 </View>
                 <BodyText>
-                  {m.released ? "Released to the founder" : m.claimed_at === 0n ? "Not claimed yet" : inWindow ? `Veto window: ${clock(ends - now)} left · ${vetoPct}% of SAFT has vetoed (stops at ${p.veto_bps / 100}%)` : "Window over: anyone can release it"}
+                  {m.released ? "Released to the founder" : m.claimed_at === 0n ? (claimedHere === i ? "Claimed · reading the veto window back from testnet…" : "Not claimed yet") : inWindow ? `Veto window: ${clock(ends - now)} left · ${vetoPct}% of SAFT has vetoed (stops at ${p.veto_bps / 100}%)` : "Window over: anyone can release it"}
                 </BodyText>
                 {m.evidence ? (
                   <Pressable onPress={() => void Linking.openURL(m.evidence)} accessibilityRole="link">
                     <Text style={s.link}>Founder&apos;s evidence ↗</Text>
                   </Pressable>
                 ) : null}
-                {r.status === 1 && isFounder && i === nextMilestone && m.claimed_at === 0n ? (
+                {r.status === 1 && isFounder && i === nextMilestone && m.claimed_at === 0n && claimedHere !== i ? (
                   <>
                     <Field label="Link to evidence" value={evidence} onChange={setEvidence} placeholder="https://…" testID="milestone-evidence" />
-                    <Button label="Claim this milestone" variant="ink" loading={!!sender.busy} disabled={!!sender.busy || !/^https?:\/\/\S+$/.test(evidence.trim())} onPress={() => send("Claiming milestone", () => [buildMilestone(r, i, evidence.trim())])} />
+                    <Button label="Claim this milestone" variant="ink" loading={!!sender.busy} disabled={!!sender.busy || !/^https?:\/\/\S+$/.test(evidence.trim())} onPress={() => send("Claiming milestone", () => [buildMilestone(r, i, evidence.trim())], () => setClaimedHere(i))} />
                   </>
                 ) : null}
                 {r.status === 1 && inWindow && me && me.saft > 0n ? (
