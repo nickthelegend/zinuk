@@ -39,7 +39,7 @@ export function proofArg(p: Pick<KolProof, "key" | "ops" | "opSigners" | "commit
 }
 
 export async function tipBluesky(signer: Signer, did: string, amount: bigint, uri = "", token = TESTNET.usdcSac) {
-  return (await kol(signer)).write<bigint>("tip", { from: signer.publicKey, did, token, amount, uri });
+  return (await kol(signer)).write<bigint>("tip", { from: signer.publicKey, did, token, amount, uri }, { retries: 2 });
 }
 
 export async function bindBluesky(submitter: Signer, did: string, claimant: string, proof: KolProof) {
