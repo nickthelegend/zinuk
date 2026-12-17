@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["coin"]
+members = ["coin", "factory"]
 
 [workspace.package]
 version = "0.1.0"
