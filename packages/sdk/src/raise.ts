@@ -103,6 +103,10 @@ async function classic(net: JunoNetwork, source: Keypair, build: (b: Transaction
 
 /** One Soroban host-function op from a keypair: simulate, sign, send, wait. */
 export async function sorobanOp(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET): Promise<string> {
+  return (await sorobanCall(kp, op, net)).hash;
+}
+
+export async function sorobanCall(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET) {
   const server = new rpc.Server(net.rpcUrl);
   const acc = await server.getAccount(kp.publicKey());
   const tx = new TransactionBuilder(acc, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(60).build();
@@ -112,7 +116,7 @@ export async function sorobanOp(kp: Keypair, op: ReturnType<typeof Operation.inv
   if (sent.status === "ERROR") throw new Error(`send failed: ${sent.errorResult?.toXDR("base64")}`);
   const res = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`tx ${sent.hash} ${res.status}`);
-  return sent.hash;
+  return { hash: sent.hash, returnValue: (res as rpc.Api.GetSuccessfulTransactionResponse).returnValue };
 }
 
 export interface Saft {
