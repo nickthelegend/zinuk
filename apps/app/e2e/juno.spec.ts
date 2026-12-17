@@ -109,7 +109,8 @@ async function signIn(page: Page, rec: Run) {
 }
 
 async function waitForText(page: Page, text: string | RegExp, ms: number) {
-  await expect(page.getByText(text).first()).toBeVisible({ timeout: ms });
+  // Expo Router keeps earlier screens mounted (hidden), so match visible text only.
+  await expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible({ timeout: ms });
 }
 
 test("post a photo, run its sealed-bid opening, trade, redeem and talk", async ({ page }) => {
@@ -136,6 +137,8 @@ test("post a photo, run its sealed-bid opening, trade, redeem and talk", async (
 
   // Sealed bid during the commit window.
   await expect(button(page, "Place sealed bid")).toBeVisible();
+  const hero = await page.evaluate(() => [...document.querySelectorAll("img")].some((i) => /\/media\/[0-9a-f]{64}\.jpg$/.test(i.src) && i.naturalWidth > 0));
+  expect(hero, "the coin page shows the posted photo").toBe(true);
   await shot(page, "coin-auction-commit");
   await button(page, "Place sealed bid").click();
   await approve(page, rec, "commit a sealed bid (50 coins, max 0.002 USDC, escrow in 0.1 USDC lots)");
@@ -168,6 +171,9 @@ test("post a photo, run its sealed-bid opening, trade, redeem and talk", async (
     if (side === "Redeem") await page.getByRole("button", { name: "Redeem against the floor" }).first().click();
     else await button(page, "Buy").click();
     if (side === "Sell") await page.getByRole("button", { name: "Sell", exact: true }).first().click();
+    // Switching side clears the amount; let that render before typing.
+    await expect(page.getByText(/^(Held|You have|Balance)/).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 }).catch(() => undefined);
+    await page.waitForTimeout(1000);
     for (const d of digits) await page.getByRole("button", { name: d, exact: true }).last().click();
     await page.waitForTimeout(1500);
     if (side === "Buy") await shot(page, "sheet-trade");
@@ -194,6 +200,17 @@ test("post a photo, run its sealed-bid opening, trade, redeem and talk", async (
   await page.getByRole("button", { name: "How did the opening clear?" }).click();
   await waitForText(page, /read-only, live reads|Setup required/, 90_000);
   await shot(page, "sheet-ask");
+  await page.keyboard.press("Escape");
+
+  // The caption went up as the creator's post: the feed links its thread.
+  await page.goto("/mobile/social");
+  await page.getByRole("link", { name: /^(Reply|\d+ repl)/ }).first().click();
+  await page.waitForURL(/\/mobile\/post\/[0-9a-z-]+/, { timeout: 30_000 });
+  await expect(page.getByPlaceholder("Write a reply…").filter({ visible: true })).toBeVisible({ timeout: 30_000 });
+  await shot(page, "post-thread");
+  // This post's own caption is a signed post about its coin.
+  const own = (await (await page.request.get(`/api/social/posts?coin=${coin}`)).json()) as { posts: { body: string; author: { wallet: string } }[] };
+  expect(own.posts.some((p) => p.body.startsWith("TEST FILE: an image generated locally"))).toBe(true);
 
   await rec.verify();
   rec.write();
@@ -250,9 +267,10 @@ test("start a raise, run its private round, lottery and milestones", async ({ pa
   await approve(page, rec, "claim the SAFT (trustline added first)");
 
   for (const [i, title] of ["Testnet beta", "Mainnet launch"].entries()) {
-    await page.getByTestId("milestone-evidence").fill(`https://github.com/nickthelegend/juno-stellar#milestone-${i + 1}-e2e`);
+    await page.getByTestId("milestone-evidence").fill(`https://example.com/juno-e2e/milestone-${i + 1}`);
     await button(page, "Claim this milestone").click();
     await approve(page, rec, `claim milestone ${i + 1} (${title})`);
+    await waitForText(page, /Veto window: /, 60_000);
     if (i === 0) await shot(page, "raise-milestones");
     await expect(button(page, "Release")).toBeVisible({ timeout: 150_000 });
     await button(page, "Release").click();
@@ -287,6 +305,13 @@ test("swap, post a clip, tip a Bluesky account and send money home", async ({ pa
   await approve(page, rec, `launch $${slug.toUpperCase()} with a clip stored by sha256`);
   await page.waitForURL(/\/mobile\/coin\/C[A-Z2-7]{55}/, { timeout: 120_000 });
   rec.accounts.clipCoin = page.url().split("/").pop()!;
+  // The clip went up with a poster frame, and its moment is linked to the coin.
+  const moments = (await (await page.request.get("/api/moments")).json()) as { moments: { coin: string | null; poster?: string; mime: string }[] };
+  const clip = moments.moments.find((m) => m.coin === rec.accounts.clipCoin);
+  expect(clip?.mime, "clip moment").toBe("video/mp4");
+  expect(clip?.poster, "clip poster frame").toMatch(/^\/media\/[0-9a-f]{64}\.jpg$/);
+  await expect(page.locator("img[src*='/media/']").first()).toBeAttached({ timeout: 30_000 });
+  await shot(page, "coin-clip");
 
   // Tip a Bluesky account (the tip waits under its DID; refundable after 30 days).
   await page.goto("/mobile/creators");

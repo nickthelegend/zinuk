@@ -71,11 +71,13 @@ test("every screen and sheet renders live data without sideways scroll", async (
     await snap(page, name, 6000);
   }
 
-  // The newest coin, its post, its first holder's trader page and its trade sheet.
-  const market = (await (await page.request.get("/api/market")).json()) as { coins: { id: string; creator: string }[] };
-  const coin = market.coins.at(-1)!;
+  // The newest photo post's coin (on its curve after the e2e flows), its trade sheet and its creator's page.
+  const all = (await (await page.request.get("/api/moments")).json()) as { moments: { coin: string | null; author: string; mime: string }[] };
+  const photo = all.moments.find((m) => m.coin && m.mime === "image/jpeg");
+  expect(photo, "a photo post with a coin").toBeTruthy();
+  const coin = { id: photo!.coin!, creator: photo!.author };
   await page.goto(`/mobile/coin/${coin.id}`);
-  await expect(page.getByText("Opening auction")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "Copy the coin address" })).toBeVisible({ timeout: 60_000 });
   await snap(page, "coin", 5000);
   await button(page, "Buy").click();
   await page.getByRole("button", { name: "5", exact: true }).last().click();
@@ -88,20 +90,20 @@ test("every screen and sheet renders live data without sideways scroll", async (
   await page.goto(`/mobile/trader/${coin.creator}`);
   await snap(page, "trader", 6000);
 
-  const moments = (await (await page.request.get("/api/moments")).json()) as { moments: { id: string; coin?: string | null }[] };
-  const post = moments.moments.find((m) => m.coin);
-  if (post) {
-    await page.goto(`/mobile/post/${post.id}`);
-    await snap(page, "post-detail", 6000);
-  }
+  // A creator's caption post (made at launch) and its thread.
+  const threads = (await (await page.request.get("/api/social/posts?limit=50")).json()) as { posts: { id: string; coin?: string | null }[] };
+  const thread = threads.posts.find((t) => t.coin);
+  expect(thread, "a caption post to open").toBeTruthy();
+  await page.goto(`/mobile/post/${thread!.id}`);
+  await expect(page.getByText("No such post")).toHaveCount(0);
+  await snap(page, "post-detail", 6000);
 
   await page.goto("/mobile/raises");
   const first = page.getByRole("link", { name: /, raise \d+\. Open it\./ }).first();
-  if (await first.isVisible({ timeout: 10_000 }).catch(() => false)) {
-    await first.click();
-    await page.waitForURL(/\/mobile\/raise\/\d+/);
-    await snap(page, "raise", 6000);
-  }
+  await first.waitFor({ state: "visible", timeout: 60_000 });
+  await first.click();
+  await page.waitForURL(/\/mobile\/raise\/\d+/);
+  await snap(page, "raise", 6000);
 
   expect(errors).toEqual([]);
 });
