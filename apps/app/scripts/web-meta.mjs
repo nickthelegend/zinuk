@@ -11,10 +11,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const file = new URL("../dist/index.html", import.meta.url);
 const app = process.env.EXPO_PUBLIC_APP_URL ?? "";
-const title = "Juno on NEAR — every post is a market";
+const title = "Juno on Stellar — every post is a market";
 const description =
-  "Post a photo and it launches as its own NEAR account: a one-minute sealed-bid opening auction, a bonding curve priced in NEAR, a floor every holder can redeem, and dare bonds. NEAR testnet.";
-const image = `${app.replace(/\/$/, "")}/brand/og.webp`;
+  "Post a photo or clip and it launches its own coin contract on Stellar: a sealed-bid opening auction, a bonding curve priced in USDC and a floor every holder can redeem. Stellar testnet, test USDC.";
+const image = `${(app || "/mobile").replace(/\/$/, "")}/brand/og.webp`;
 
 const tags = [
   `<meta name="description" content="${description}" />`,

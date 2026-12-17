@@ -66,7 +66,7 @@ export const APP_URL =
 
 function appBase(): string {
   if (typeof window === "undefined") return "";
-  return window.location.pathname.startsWith("/app") ? "/app" : "";
+  return window.location.pathname.startsWith("/mobile") ? "/mobile" : "";
 }
 
 /** Kept for the share link and anything that names the app's own origin. */

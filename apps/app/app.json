@@ -1,14 +1,14 @@
 {
   "expo": {
     "name": "Juno",
-    "slug": "juno-near",
-    "version": "3.1.0",
+    "slug": "juno-stellar",
+    "version": "4.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.launch.junonear"
+      "bundleIdentifier": "app.launch.junostellar"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,11 +18,12 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.launch.junonear",
-      "versionCode": 310
+      "package": "app.launch.junostellar",
+      "versionCode": 400
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single"
     },
     "plugins": [
       "expo-router",
@@ -37,8 +38,11 @@
       ],
       "./plugins/withQuotedBundleScript"
     ],
-    "scheme": "junonear",
+    "scheme": "junostellar",
     "backgroundColor": "#D3E3CB",
-    "description": "Every post is a market: photos launch as named NEAR sub-accounts with a sealed-bid opening auction, a bonding curve, a redeemable NEAR floor and dare bonds."
+    "description": "Every post is a market on Stellar: photos and clips launch their own Soroban coin with a sealed-bid opening auction, a bonding curve in USDC and a redeemable floor; plus raises holders can veto, Bluesky tips and USDC sent home by link.",
+    "experiments": {
+      "baseUrl": "/mobile"
+    }
   }
 }

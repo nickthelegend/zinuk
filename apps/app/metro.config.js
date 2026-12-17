@@ -1,22 +1,19 @@
 const { getDefaultConfig } = require("expo/metro-config");
+const path = require("node:path");
 
 /**
  * Metro for a pnpm workspace. Expo detects the monorepo and watches the
- * workspace root, so `@juno/sdk` (TypeScript source in packages/sdk) is
- * bundled straight from the workspace.
+ * workspace root. `@juno/sdk` is bundled straight from its TypeScript source
+ * (packages/sdk/src), whose relative imports use Node ESM `.js` suffixes; the
+ * resolver maps those to the `.ts` files beside them.
  */
-const path = require("node:path");
 const config = getDefaultConfig(__dirname);
-const qa = process.env.EXPO_PUBLIC_QA_SIGNER === "1";
-config.cacheVersion = `${config.cacheVersion ?? "1"}-juno-wallet-${qa ? "qa" : "production"}`;
+const SDK = path.resolve(__dirname, "../../packages/sdk/src");
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  if (!qa && /qa-signer/.test(moduleName)) throw new Error("QA signer imports are forbidden in a production build");
-  if (qa && platform === "web" && moduleName === "./browser-wallet" && context.originModulePath.endsWith(path.join("lib", "wallet.tsx"))) {
-    return { type: "sourceFile", filePath: path.join(__dirname, "lib", "qa-signer.web.ts") };
-  }
-  // The iOS Simulator film build: the test wallet signs through the local QA signer (scripts/qa-native-signer.ts).
-  if (qa && platform !== "web" && moduleName === "./browser-wallet" && context.originModulePath.endsWith(path.join("lib", "wallet.tsx"))) {
-    return { type: "sourceFile", filePath: path.join(__dirname, "lib", "qa-signer.native.ts") };
+  if (moduleName === "@juno/sdk") return { type: "sourceFile", filePath: path.join(SDK, "index.ts") };
+  if (context.originModulePath.startsWith(SDK) && moduleName.startsWith(".") && moduleName.endsWith(".js")) {
+    return { type: "sourceFile", filePath: path.resolve(path.dirname(context.originModulePath), moduleName.replace(/\.js$/, ".ts")) };
   }
   return context.resolveRequest(context, moduleName, platform);
 };

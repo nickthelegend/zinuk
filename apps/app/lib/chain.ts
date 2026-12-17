@@ -20,11 +20,16 @@ export const FACTORY: string | null = TESTNET.factory;
  * wallet that wrote it) and sponsors fees for passkey and gift claims.
  * Null means Setup required.
  */
-export const API_BASE: string | null =
-  (process.env.EXPO_PUBLIC_JUNO_API?.replace(/\/$/, "") ?? null) ||
-  (typeof window !== "undefined" && window.location?.hostname && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
-    ? "http://127.0.0.1:8787"
-    : null);
+export const API_BASE: string | null = (() => {
+  const env = process.env.EXPO_PUBLIC_JUNO_API?.replace(/\/$/, "");
+  if (env) return env;
+  if (typeof window === "undefined" || !window.location?.hostname) return null;
+  // Served at /mobile next to the Juno site: the site's own /api (proxied to apps/api).
+  if (window.location.pathname.startsWith("/mobile")) return "";
+  // `expo start --web` on its own port: the API on this machine.
+  if (/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return "http://127.0.0.1:8787";
+  return null;
+})();
 
 export const IS_TESTNET = true;
 export const IS_FORK = false;
@@ -138,7 +143,7 @@ export function describeTxError(error: unknown): TxFailure {
 
 /**
  * A file from the app's own `public/` folder. The web build is served under
- * `/app` next to the Juno site, so its files are too; native builds load
+ * `/mobile` next to the Juno site, so its files are too; native builds load
  * them from the hosted web app (EXPO_PUBLIC_APP_URL), and show nothing when
  * that is not set.
  */
@@ -147,6 +152,6 @@ export function asset(path: string): string {
     const host = process.env.EXPO_PUBLIC_APP_URL?.replace(/\/$/, "");
     return host ? `${host}${path}` : "";
   }
-  const base = typeof window !== "undefined" && window.location.pathname.startsWith("/app") ? "/app" : "";
+  const base = typeof window !== "undefined" && window.location.pathname.startsWith("/mobile") ? "/mobile" : "";
   return `${base}${path}`;
 }
