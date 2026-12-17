@@ -10,3 +10,4 @@ export * from "./raise.js";
 export * as drand from "./drand.js";
 export * as atproto from "./atproto.js";
 export * from "./account.js";
+export * as anchor from "./anchor.js";
