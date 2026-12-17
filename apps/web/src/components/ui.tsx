@@ -75,7 +75,8 @@ export function TabBar({ dark = false }: { dark?: boolean }) {
     <nav className={`tabbar ${dark ? "dark" : ""}`} aria-label="Juno">
       {tabs.map(([to, d, label]) => (
         <NavLink key={to} to={to} end={to === "/app"} className={to === "/app/post" ? "plus" : ""} aria-label={label}>
-          <Icon d={d} size={to === "/app/post" ? 26 : 24} stroke={to === "/app/post" ? 2.8 : 2.2} />
+          <Icon d={d} size={to === "/app/post" ? 26 : 22} stroke={to === "/app/post" ? 2.8 : 2.2} />
+          {to !== "/app/post" && <span className="tab-label">{label}</span>}
         </NavLink>
       ))}
     </nav>
@@ -106,10 +107,10 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   );
 }
 
-export function State({ art, title, body, children }: { art?: ArtName; title: string; body?: ReactNode; children?: ReactNode }) {
+export function State({ art, media, title, body, children }: { art?: ArtName; media?: ReactNode; title: string; body?: ReactNode; children?: ReactNode }) {
   return (
     <div className="state">
-      {art && <Art name={art} size={132} />}
+      {media ?? (art && <Art name={art} size={132} />)}
       <h2>{title}</h2>
       {body && <p>{body}</p>}
       {children}

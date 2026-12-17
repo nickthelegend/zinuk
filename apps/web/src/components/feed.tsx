@@ -6,18 +6,11 @@ import type { FeedItem } from "../lib/data";
 import { useWallet } from "../lib/wallet";
 import { ago, countdown, price, short, usd } from "../lib/format";
 import { ErrorBox, I, Icon, Sheet, Tx } from "./ui";
+import { KitAvatar } from "./kit";
 
-/** A deterministic two-tone avatar from an address (no profile photos exist on chain). */
+/** Default animal avatar picked from the address (no profile photos exist on chain). */
 export function Avatar({ address, size = 40 }: { address: string; size?: number }) {
-  let h = 0;
-  for (const ch of address) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const a = h % 360, b = (a + 70) % 360;
-  return (
-    <span
-      aria-hidden="true"
-      style={{ width: size, height: size, borderRadius: 999, flex: "none", display: "inline-block", background: `radial-gradient(circle at 30% 30%, hsl(${a} 85% 72%), hsl(${b} 70% 45%))`, boxShadow: "inset 0 0 0 2px rgba(255,255,255,0.6)" }}
-    />
-  );
+  return <KitAvatar address={address} size={size} />;
 }
 
 export function useNow(ms = 1000) {

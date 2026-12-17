@@ -2,6 +2,8 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { WalletProvider } from "./lib/wallet";
 import { TabBar, Spinner } from "./components/ui";
+import { Rail } from "./components/kit";
+import "./components/kit.css";
 import { Landing } from "./pages/Landing";
 
 const Home = lazy(() => import("./pages/Home"));
@@ -21,7 +23,8 @@ function Shell() {
   const inApp = loc.pathname.startsWith("/app");
   const dark = loc.pathname.startsWith("/app/reels");
   return (
-    <div className={inApp ? "app" : ""}>
+    <div className={inApp ? `app has-rail${dark ? " is-reels" : ""}` : ""}>
+      {inApp && <Rail />}
       <Suspense fallback={<div className="page"><Spinner label="Loading…" /></div>}>
         <Routes>
           <Route path="/" element={<Landing />} />
