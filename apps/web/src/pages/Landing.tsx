@@ -88,6 +88,7 @@ export function Landing() {
           <div className="lp-ctas">
             <Link to="/app" className="btn btn-lime lp-cta">Open the app</Link>
             <a href="#proof" className="btn btn-line lp-cta">See every transaction</a>
+            <a href="/mobile/" className="btn btn-line lp-cta">Phone app</a>
           </div>
         </div>
       </section>
@@ -259,7 +260,7 @@ export function Landing() {
           <img src="/art/kit/sticker-rocket.png" width={140} height={140} alt="" className="float-s d1 lp-foot-art" />
         </div>
         <p className="muted">
-          Stellar testnet only: no real money. MIT licensed. Art generated with ChatGPT. Juno first shipped on NEAR and Avalanche; the drand beacon comes from
+          Stellar testnet only: no real money. MIT licensed. The <a href="/mobile/">phone app</a> (Expo, iOS, Android and web) runs the same contracts. Art generated with ChatGPT. Juno first shipped on NEAR and Avalanche; the drand beacon comes from
           Lathra and the anchor flow from Daka.
         </p>
       </footer>
