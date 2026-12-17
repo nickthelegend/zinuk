@@ -78,11 +78,11 @@ export function WalletCard({
     setTimeout(() => setCopied(false), 1400);
   };
 
-  const avax = balances.error ? null : (balances.data?.near ?? null);
+  const usdc = balances.error ? null : (balances.data?.near ?? null);
   const xlm = balances.error ? null : (balances.data?.xlm ?? null);
-  const total = avax !== null && holdings !== null && holdings !== undefined ? avax + holdings : null;
+  const total = usdc !== null && holdings !== null && holdings !== undefined ? usdc + holdings : null;
   const figure = (value: number | null, busy: boolean) => (busy ? "…" : value === null ? "—" : fixed(value));
-  const empty = avax !== null && avax < 0.5;
+  const empty = usdc !== null && usdc < 0.5;
   const up = pnlPct !== null && pnlPct !== undefined && Number.isFinite(pnlPct) ? pnlPct >= 0 : null;
 
   return (
@@ -121,7 +121,7 @@ export function WalletCard({
       <View style={styles.split}>
         <View style={styles.cell}>
           <Text style={styles.cellLabel}>USDC balance</Text>
-          <Text style={styles.cellValue}>{figure(avax, balances.loading)}</Text>
+          <Text style={styles.cellValue}>{figure(usdc, balances.loading)}</Text>
           <Text style={styles.cellLabel}>{xlm === null ? " " : `${fixed(xlm)} XLM for fees`}</Text>
         </View>
         <View style={styles.rule} />

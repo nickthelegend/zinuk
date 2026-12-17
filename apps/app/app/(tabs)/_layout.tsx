@@ -219,7 +219,7 @@ function PostSlot({ open, night = false, onPress }: { open: boolean; night?: boo
       onPressOut={onPressOut}
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={open ? "Close" : "Create — a photo or a dare"}
+      accessibilityLabel={open ? "Close" : "Create — a post, a raise, a tip or money home"}
     >
       <Animated.View style={{ transform: [{ scale }] }}>
         <PostDisc $night={night}>
