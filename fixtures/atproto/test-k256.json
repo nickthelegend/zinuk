@@ -1,5 +1,5 @@
 {
-  "source": "synthetic test identity (scripts/make-atproto-test-repo.ts)",
+  "source": "synthetic test identity (packages/sdk/src/atproto-testrepo.ts)",
   "did": "did:plc:jjkkvu4wgg46m3cmmndu2zs5",
   "key": "app.bsky.feed.post/3lzjunoclaim2",
   "rev": "3lzjunoclaim2",
