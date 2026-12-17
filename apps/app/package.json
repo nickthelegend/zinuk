@@ -5,6 +5,8 @@
   "dependencies": {
     "@expo/metro-runtime": "~57.0.16",
     "@juno/sdk": "workspace:*",
+    "@noble/hashes": "^2.0.0",
+    "@stellar/stellar-sdk": "^17.5.0",
     "buffer": "^6.0.3",
     "css-to-react-native": "^3.2.0",
     "expo": "57.0.32",
@@ -32,11 +34,10 @@
     "react-native-svg": "15.15.4",
     "react-native-web": "^0.21.2",
     "styled-components": "^6.5.3",
-    "util": "^0.12.5",
-    "@stellar/stellar-sdk": "^17.5.0",
-    "@noble/hashes": "^2.0.0"
+    "util": "^0.12.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/react": "~19.2.2",
     "typescript": "~6.0.3"
   },
@@ -46,7 +47,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web --port 8091",
     "export:web": "expo export --platform web && node scripts/web-meta.mjs",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "e2e": "playwright test"
   },
   "private": true,
   "license": "MIT"
