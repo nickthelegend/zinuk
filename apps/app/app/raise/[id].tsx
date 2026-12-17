@@ -244,7 +244,7 @@ export default function RaiseScreen() {
                 ) : null}
                 {r.status === 1 && isFounder && i === nextMilestone && m.claimed_at === 0n ? (
                   <>
-                    <Field label="Link to evidence" value={evidence} onChange={setEvidence} placeholder="https://…" />
+                    <Field label="Link to evidence" value={evidence} onChange={setEvidence} placeholder="https://…" testID="milestone-evidence" />
                     <Button label="Claim this milestone" variant="ink" loading={!!sender.busy} disabled={!!sender.busy || !/^https?:\/\/\S+$/.test(evidence.trim())} onPress={() => send("Claiming milestone", () => [buildMilestone(r, i, evidence.trim())])} />
                   </>
                 ) : null}

@@ -113,7 +113,7 @@ function NewRaise({ founder, onDone }: { founder: string | null; onDone: (id: nu
   return (
     <Card lime>
       <Kicker>Start a raise</Kicker>
-      <Notice tone="setup">Demo timings: a 2-minute sealed private round, a 2-minute public sale and a 60-second holder veto per milestone. A production raise uses a 72-hour veto window; the contract refuses anything shorter unless the raise is marked demo, and every screen says so.</Notice>
+      <Notice tone="setup">Demo timings: a 2-minute sealed private round, 90 seconds to open bids, a 2-minute public sale and a 60-second holder veto per milestone. A production raise uses a 72-hour veto window; the contract refuses anything shorter unless the raise is marked demo, and every screen says so.</Notice>
       <Field label="Project name" value={name} onChange={(v) => setName(v.slice(0, 40))} autoCapitalize="sentences" testID="raise-name" />
       <Field label="SAFT code · 1–12 letters or digits" value={code} onChange={(v) => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12))} mono autoCapitalize="characters" testID="raise-code" />
       <Field label="Private round · addresses besides you (optional)" value={allow} onChange={setAllow} mono multiline placeholder="G…" />

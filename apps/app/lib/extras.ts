@@ -134,7 +134,7 @@ export function raiseStage(r: Raise, nowSec: number): 0 | 1 | 2 | 3 | 4 {
  * locked), then `create` on the launchpad.
  *
  * Demo timings, labelled as such everywhere they show: 2-minute private
- * round, a 30-second reveal gap, a 2-minute public sale and a 60-second
+ * round, a 90-second reveal gap, a 2-minute public sale and a 60-second
  * holder veto per milestone. The contract refuses windows like these unless
  * the raise is marked `demo`.
  */
@@ -176,11 +176,11 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
             private_cap: toUnits("10"),
             private_lot: toUnits("1"),
             private_end: BigInt(now + 120),
-            public_start: BigInt(now + 150),
-            public_end: BigInt(now + 270),
+            public_start: BigInt(now + 210),
+            public_end: BigInt(now + 330),
             ticket_size: toUnits("2"),
             max_tickets: 5,
-            lottery_round: BigInt(roundAt(now + 270) + 10),
+            lottery_round: BigInt(roundAt(now + 330) + 10),
             milestones: [
               { bps: 4000, title: "Testnet beta" },
               { bps: 6000, title: "Mainnet launch" },
