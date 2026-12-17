@@ -1,0 +1,186 @@
+/**
+ * The API against Stellar testnet: no mocks, no stub RPC. A fresh testnet
+ * key signs the social writes; the indexer reads the real factory's events.
+ */
+import { createHash } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Account, BASE_FEE, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { TESTNET, friendbot } from "@juno/sdk";
+
+process.env.JUNO_DATA = mkdtempSync(join(tmpdir(), "juno-api-test-"));
+
+const COIN = "CCTKG27VFJXVILXD3UMWSFP57YJMJZ4KTKEMVKYJGV6DQPMV6AEP2L3D";
+const LAUNCH_TX = "5dbf63c10086d29a13835b738b4b01a17c3f4962c6bf5ec849342dfc3ebfe49a";
+let base = "";
+let server: Server;
+const me = Keypair.random();
+const other = Keypair.random();
+
+function sign(kp: Keypair, method: string, path: string, body: string, ts = String(Date.now())) {
+  const digest = createHash("sha256").update(body).digest("hex");
+  const msg = `juno-social|${method}|${path}|${ts}|${digest}`;
+  return { "x-juno-wallet": kp.publicKey(), "x-juno-ts": ts, "x-juno-sig": Buffer.from(kp.sign(Buffer.from(msg))).toString("base64") };
+}
+async function write(kp: Keypair, method: "POST" | "PATCH", path: string, body: object) {
+  const raw = JSON.stringify(body);
+  const r = await fetch(base + path, { method, headers: { "content-type": "application/json", ...sign(kp, method, path, raw) }, body: raw });
+  return { status: r.status, json: (await r.json()) as any };
+}
+const get = async (path: string) => {
+  const r = await fetch(base + path);
+  return { status: r.status, json: (await r.json()) as any };
+};
+
+beforeAll(async () => {
+  ({ server } = await import("../src/server.ts"));
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => new Promise<void>((ok) => server.close(() => ok())));
+
+describe("signed social writes", () => {
+  it("rejects an unsigned write", async () => {
+    const r = await fetch(`${base}/api/social/likes`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin: COIN }) });
+    expect(r.status).toBe(401);
+    expect((await r.json()).reason).toBe("BadSignature");
+  });
+
+  it("rejects a signature by a different key than the named wallet", async () => {
+    const raw = JSON.stringify({ coin: COIN, like: true });
+    const h = sign(other, "POST", "/api/social/likes", raw);
+    h["x-juno-wallet"] = me.publicKey();
+    const r = await fetch(`${base}/api/social/likes`, { method: "POST", headers: { "content-type": "application/json", ...h }, body: raw });
+    expect(r.status).toBe(401);
+  });
+
+  it("rejects a body changed after signing", async () => {
+    const h = sign(me, "POST", "/api/social/likes", JSON.stringify({ coin: COIN, like: true }));
+    const r = await fetch(`${base}/api/social/likes`, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify({ coin: COIN, like: false }) });
+    expect(r.status).toBe(401);
+  });
+
+  it("rejects a stale timestamp", async () => {
+    const raw = JSON.stringify({ coin: COIN, like: true });
+    const h = sign(me, "POST", "/api/social/likes", raw, String(Date.now() - 10 * 60_000));
+    const r = await fetch(`${base}/api/social/likes`, { method: "POST", headers: { "content-type": "application/json", ...h }, body: raw });
+    expect(r.status).toBe(401);
+  });
+
+  it("likes and unlikes, counted per signer", async () => {
+    expect((await write(me, "POST", "/api/social/likes", { coin: COIN, like: true })).json).toEqual({ coin: COIN, likes: 1, liked: true });
+    expect((await write(other, "POST", "/api/social/likes", { coin: COIN })).json.likes).toBe(2);
+    const counts = (await get(`/api/social/likes?coins=${COIN}&viewer=${me.publicKey()}`)).json.counts[COIN];
+    expect(counts).toEqual({ likes: 2, comments: 0, viewerLiked: true });
+    expect((await write(me, "POST", "/api/social/likes", { coin: COIN, like: false })).json).toEqual({ coin: COIN, likes: 1, liked: false });
+  });
+
+  it("follows and unfollows", async () => {
+    const r = await write(me, "POST", "/api/social/follow", { target: other.publicKey(), follow: true });
+    expect(r.json).toEqual({ target: other.publicKey(), isFollowing: true, followers: 1, following: 1 });
+    const s = (await get(`/api/social/follow?wallet=${other.publicKey()}&viewer=${me.publicKey()}`)).json;
+    expect(s.followers).toBe(1);
+    expect(s.viewerFollows).toBe(true);
+    expect((await write(me, "POST", "/api/social/follow", { target: me.publicKey() })).status).toBe(400);
+    expect((await write(me, "POST", "/api/social/follow", { target: other.publicKey(), follow: false })).json.isFollowing).toBe(false);
+  });
+
+  it("stores comments newest first under the signer, and validates them", async () => {
+    await write(me, "POST", "/api/social/comments", { coin: COIN, body: "first" });
+    await new Promise((r) => setTimeout(r, 5));
+    await write(other, "POST", "/api/social/comments", { coin: COIN, body: "second" });
+    const list = (await get(`/api/social/comments?coin=${COIN}`)).json.comments;
+    expect(list.map((c: any) => [c.body, c.wallet])).toEqual([["second", other.publicKey()], ["first", me.publicKey()]]);
+    expect((await write(me, "POST", "/api/social/comments", { coin: COIN, body: "" })).status).toBe(400);
+    expect((await write(me, "POST", "/api/social/comments", { coin: COIN, body: "x".repeat(281) })).status).toBe(400);
+    expect((await write(me, "POST", "/api/social/comments", { coin: "not-a-coin", body: "hi" })).status).toBe(400);
+  });
+
+  it("refuses a trade comment whose transaction another wallet sent (checked on Horizon)", async () => {
+    const r = await write(me, "POST", "/api/social/comments", { coin: COIN, body: "bought", side: "buy", txHash: LAUNCH_TX });
+    expect(r.status).toBe(400);
+    expect(r.json.error).toMatch(/not sent by this wallet/);
+  });
+
+  it("accepts a comment carrying the signer's own successful testnet transaction", async () => {
+    await friendbot(me.publicKey());
+    const horizon = new Horizon.Server(TESTNET.horizonUrl);
+    const acct = await horizon.loadAccount(me.publicKey());
+    const tx = new TransactionBuilder(new Account(acct.accountId(), acct.sequence), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+      .addOperation(Operation.bumpSequence({ bumpTo: "0" }))
+      .setTimeout(60)
+      .build();
+    tx.sign(me);
+    const sent = await horizon.submitTransaction(tx);
+    const r = await write(me, "POST", "/api/social/comments", { coin: COIN, body: "my own tx", side: "buy", txHash: sent.hash });
+    expect(r.status).toBe(200);
+    expect(r.json.comment.txHash).toBe(sent.hash);
+    // A plan contribution needs the same proof, and counts a transaction once.
+    const plan = (await write(me, "POST", "/api/social/plans", { baseMint: COIN, amount: 1, cadence: "weekly", target: 4 })).json;
+    const p1 = await write(me, "PATCH", "/api/social/plans", { id: plan.id, contributed: 1, txHash: sent.hash });
+    expect(p1.json.plan.contributed).toBe(1);
+    expect(p1.json.plan.fills).toBe(1);
+    expect((await write(me, "PATCH", "/api/social/plans", { id: plan.id, contributed: 1, txHash: sent.hash })).status).toBe(400);
+    expect((await write(other, "PATCH", "/api/social/plans", { id: plan.id, active: false })).status).toBe(403);
+    expect((await write(me, "PATCH", "/api/social/plans", { id: plan.id, active: false })).json.active).toBe(false);
+  });
+
+  it("threads posts and replies", async () => {
+    const root = (await write(me, "POST", "/api/social/posts", { body: "is this coin early?", coin: COIN })).json.post;
+    expect(root.author.wallet).toBe(me.publicKey());
+    await write(other, "POST", "/api/social/posts", { body: "auction cleared at 0.002", parentId: root.id });
+    const d = (await get(`/api/social/posts/${root.id}`)).json;
+    expect(d.coin).toBe(COIN);
+    expect(d.replyCount).toBe(1);
+    expect(d.replies[0].author.wallet).toBe(other.publicKey());
+    expect((await get(`/api/social/posts?coin=${COIN}`)).json.posts.map((x: any) => x.id)).toEqual([root.id]);
+    expect((await write(me, "POST", "/api/social/posts", { body: "orphan", parentId: "0000000000000000" })).status).toBe(400);
+  });
+
+  it("keeps a watch with an alert", async () => {
+    await write(me, "POST", "/api/social/watchlist", { baseMint: COIN, watch: true, alertPrice: 0.01, priceNow: 0.002 });
+    const s = (await get(`/api/social/saved?wallet=${me.publicKey()}&coin=${COIN}`)).json;
+    expect(s).toMatchObject({ watching: true, alertPrice: 0.01, alertSetAtPrice: 0.002 });
+    expect((await get(`/api/social/watchlist?wallet=${me.publicKey()}`)).json.items).toHaveLength(1);
+  });
+});
+
+describe("event index (live testnet)", () => {
+  it("finds the factory's first coin with its auction, trades and redemption", async () => {
+    const r = await get(`/api/market?coin=${COIN}`);
+    expect(r.status).toBe(200);
+    const coin = r.json.coins.find((c: any) => c.id === COIN);
+    expect(coin).toMatchObject({ slug: "E2ERNQ5KA", launchTx: LAUNCH_TX });
+    const kinds = r.json.events.map((e: any) => e.kind);
+    for (const k of ["launch", "commit", "reveal", "auction", "settle", "buy", "sell", "redeem"]) expect(kinds).toContain(k);
+    const buy = r.json.events.find((e: any) => e.kind === "buy");
+    expect(buy).toMatchObject({ quantity: "20", txHash: "2bcf5788bb26bf87c673d882da8d08793e2221d637e2f4f166f34d23b91b4a39" });
+    expect(r.json.syncedLedger).toBeGreaterThan(6_298_603);
+  });
+
+  it("rejects a malformed coin filter", async () => {
+    expect((await get("/api/market?coin=nope")).status).toBe(400);
+  });
+});
+
+describe("media types", () => {
+  it("stores and serves a PNG by its sha256", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAPUlEQVR4nGP8z8DwnwEJMDIwMDAyMDAwYGBgYGAgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAAAH8ACQnJbqJ0AAAAAElFTkSuQmCC",
+      "base64",
+    );
+    const body = Buffer.concat([png, Buffer.alloc(300)]);
+    const r = await fetch(`${base}/api/media`, { method: "POST", headers: { "content-type": "image/png" }, body });
+    const j = (await r.json()) as any;
+    expect(r.status).toBe(200);
+    expect(j.url).toMatch(/\.png$/);
+    const back = await fetch(base + j.url);
+    expect(back.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await back.arrayBuffer()).equals(body)).toBe(true);
+    expect((await fetch(`${base}/api/media`, { method: "POST", headers: { "content-type": "text/plain" }, body })).status).toBe(415);
+  });
+});
