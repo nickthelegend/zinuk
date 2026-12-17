@@ -86,7 +86,7 @@ export const coin = (id: string, signer?: Signer) => ContractHandle.connect(id, 
 
 export async function launchMoment(signer: Signer, meta: CoinMeta, commitSecs: number, revealSecs: number) {
   const f = await factory(signer);
-  return f.write<string>("launch", { creator: signer.publicKey, meta, commit_secs: BigInt(commitSecs), reveal_secs: BigInt(revealSecs) });
+  return f.write<string>("launch", { creator: signer.publicKey, meta, commit_secs: BigInt(commitSecs), reveal_secs: BigInt(revealSecs) }, { retries: 2 });
 }
 
 export async function recentCoins(limit = 30): Promise<Launched[]> {

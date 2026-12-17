@@ -106,30 +106,51 @@ export class ContractHandle {
     return { cpu: Number(cpu), mem: Number((s as any).cost?.memBytes ?? 0), ok: true };
   }
 
-  /** Simulates, signs and sends a call; resolves once it is in a ledger. */
-  async write<T>(name: string, args?: object, opts?: { force?: boolean }): Promise<Sent<T>> {
-    let tx: contract.AssembledTransaction<unknown>;
-    try {
-      tx = await this.method(name)(args);
-      const err = this.simError(tx);
-      if (err) throw err;
-      this.unwrap<T>(tx.result);
-      addFeeMargin(tx);
-    } catch (e) {
-      if (e instanceof JunoError) throw e;
-      throw explain(e, this.errors);
-    }
-    try {
-      const sent = await tx.signAndSend({ force: opts?.force ?? false });
-      const resp = sent.getTransactionResponse as rpc.Api.GetSuccessfulTransactionResponse | undefined;
-      const txHash = resp?.txHash ?? sent.sendTransactionResponse?.hash ?? "";
-      if (resp?.status === rpc.Api.GetTransactionStatus.SUCCESS && resp.returnValue === undefined) {
-        return { result: undefined as T, txHash };
+  /**
+   * Simulates, signs and sends a call; resolves once it is in a ledger.
+   *
+   * `retries`: how many times to simulate and send again when the
+   * transaction is included but fails on chain. That happens to calls that
+   * take the next number from a contract counter (a coin launch, a gift, a
+   * raise): two simulated in the same ledger plan to write the same new
+   * entry, and the second to land writes the next one, outside its
+   * footprint. A fresh simulation sees the new count.
+   */
+  async write<T>(name: string, args?: object, opts?: { force?: boolean; retries?: number }): Promise<Sent<T>> {
+    for (let attempt = 0; ; attempt++) {
+      let tx: contract.AssembledTransaction<unknown>;
+      try {
+        tx = await this.method(name)(args);
+        const err = this.simError(tx);
+        if (err) throw err;
+        this.unwrap<T>(tx.result);
+        addFeeMargin(tx);
+      } catch (e) {
+        if (e instanceof JunoError) throw e;
+        throw explain(e, this.errors);
       }
-      return { result: this.unwrap<T>(sent.result), txHash };
-    } catch (e) {
-      if (e instanceof JunoError) throw e;
-      throw explain(e, this.errors);
+      try {
+        const sent = await tx.signAndSend({ force: opts?.force ?? false });
+        const resp = sent.getTransactionResponse as rpc.Api.GetTransactionResponse | undefined;
+        const txHash = (resp as { txHash?: string } | undefined)?.txHash ?? sent.sendTransactionResponse?.hash ?? "";
+        if (resp?.status === rpc.Api.GetTransactionStatus.FAILED) {
+          if (attempt < (opts?.retries ?? 0)) {
+            await new Promise((r) => setTimeout(r, 5000));
+            continue;
+          }
+          throw new JunoError(
+            "FailedOnChain",
+            `Transaction ${txHash.slice(0, 8)}… was included but failed on chain, most likely because another transaction changed this contract after it was simulated. Try again.`,
+          );
+        }
+        if (resp?.status === rpc.Api.GetTransactionStatus.SUCCESS && (resp as rpc.Api.GetSuccessfulTransactionResponse).returnValue === undefined) {
+          return { result: undefined as T, txHash };
+        }
+        return { result: this.unwrap<T>(sent.result), txHash };
+      } catch (e) {
+        if (e instanceof JunoError) throw e;
+        throw explain(e, this.errors);
+      }
     }
   }
 }

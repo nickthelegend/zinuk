@@ -172,7 +172,7 @@ export function sealTicket(investor: string, amount: bigint) {
 }
 
 export async function createRaise(signer: Signer, p: RaiseParams, allowlist: string[]) {
-  return (await launchpad(signer)).write<number>("create", { founder: signer.publicKey, p, allowlist });
+  return (await launchpad(signer)).write<number>("create", { founder: signer.publicKey, p, allowlist }, { retries: 2 });
 }
 export async function commitPrivate(signer: Signer, id: number, commitment: Uint8Array, escrow: bigint) {
   return (await launchpad(signer)).write<void>("commit_private", { id, investor: signer.publicKey, commitment: Buffer.from(commitment), escrow });

@@ -65,7 +65,7 @@ export async function sendGift(
     moment: p.moment,
     media_hash: Buffer.from(p.mediaHash),
     expires_in: BigInt(p.expiresIn ?? 7 * 86_400),
-  });
+  }, { retries: 2 });
 }
 
 /** Anyone can submit a claim (a fee sponsor does); the money only goes to `to`. */
