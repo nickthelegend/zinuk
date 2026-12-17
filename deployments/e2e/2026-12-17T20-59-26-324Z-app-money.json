@@ -1,0 +1,43 @@
+{
+  "started": "2026-12-17T20:59:26.324Z",
+  "finished": "2026-12-17T21:01:07.589Z",
+  "which": "app-money",
+  "via": "apps/app web export in Chrome (Playwright)",
+  "viewport": "390x844",
+  "accounts": {
+    "wallet": "GD4LZ4U3GFTTVSPSTTFTTNPVMOSTHPH7L5367Z4SYU5ETV5OJDM62J2G",
+    "clipCoin": "CCX3JDHWHYNS5CFKPVDRNN5GI4J3P7CMWMBCPXQ7VTPC2V4AD5B7N6EH"
+  },
+  "txs": [
+    {
+      "label": "swap 50 XLM for USDC on the testnet DEX (path payment)",
+      "tx": "2e7b262aab801547dbf78b98394794e799019195662c86cde8a6d9cc06f6ead2",
+      "successful": true
+    },
+    {
+      "label": "launch $CLIP1LWDJ with a clip stored by sha256",
+      "tx": "f0ace4cc4099aaf54ff763249f9da610317624de6e8567ae0ce80faec89d50af",
+      "successful": true
+    },
+    {
+      "label": "tip @bsky.app 1 USDC (waits under its DID in the kol contract)",
+      "tx": "4b7be31fbd603da22a99487f12ee43810163cc677411833ea53e2859495f7769",
+      "successful": true
+    },
+    {
+      "label": "send 1 USDC home with the clip post (gift with a one-time claim key)",
+      "tx": "a3d52bc86a59e3d175dfb1088cd81aff0de8511e17b5178f327fe611b8e097b6",
+      "successful": true
+    },
+    {
+      "label": "create the receiver's passkey smart account (fee sponsored)",
+      "tx": "2dff7a7449d4e2851c26cdcc007fe467af4874dcad4074ffe140b583fb902993",
+      "successful": true
+    },
+    {
+      "label": "claim the gift on the web claim page (passkey smart account, sponsored)",
+      "tx": "9fcc0a83b7e6c1bc1be3158a4828fe1eb1d805875c5e39318396a0452f9b8155",
+      "successful": true
+    }
+  ]
+}

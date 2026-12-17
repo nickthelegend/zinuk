@@ -1,0 +1,48 @@
+{
+  "started": "2026-12-17T21:06:08.420Z",
+  "finished": "2026-12-17T21:09:40.326Z",
+  "which": "app-post",
+  "via": "apps/app web export in Chrome (Playwright)",
+  "viewport": "390x844",
+  "accounts": {
+    "wallet": "GBILTOWCKDK5VH6CTVTAXUPGOMPNXAOIWWLDWKSPMEGHLB5TVE5OQFHW",
+    "coin": "CCHDVCJ3QRFXOI5E6MD4C3IPBBWV4UQIDB6MZHSNSGD2FXAP4IA2WZSW"
+  },
+  "txs": [
+    {
+      "label": "launch $E2E1UHVW through the factory (media stored by sha256)",
+      "tx": "5ffa3e527aa1050e50ddc4ea1349dd21cf9306120b040f748bc21bfdd9711079",
+      "successful": true
+    },
+    {
+      "label": "commit a sealed bid (50 coins, max 0.002 USDC, escrow in 0.1 USDC lots)",
+      "tx": "d49aee6603bd23de818d8c244de69b08e70957a6cfe98fd20e99297bcec45b03",
+      "successful": true
+    },
+    {
+      "label": "reveal the bid (amount, max price, salt)",
+      "tx": "035ae7ebf8f59fe29d1a0885798f976cf5735fb6e0b6f30d1fda7eb1ce1cbbb7",
+      "successful": true
+    },
+    {
+      "label": "settle the auction at one clearing price",
+      "tx": "1ccf678817aac77603a80974465c19acb0616e6353a29fa048192089666c3284",
+      "successful": true
+    },
+    {
+      "label": "buy 10 coins on the curve (max-cost guard 1%)",
+      "tx": "946db0a757cdbd30f2d49fb2b45480d19cd0d09fed1c376a08eabd8ce7b4cf8b",
+      "successful": true
+    },
+    {
+      "label": "sell 3 coins back to the curve (min-out guard 99%)",
+      "tx": "79e5c83816f2852332418f551800db51debd8014c438c9ea9c073b07e31d10f6",
+      "successful": true
+    },
+    {
+      "label": "redeem 2 coins against the floor vault",
+      "tx": "82295192705cccb637853c921dae659cb2a9d1339872f7481bb5761fd7fe7b83",
+      "successful": true
+    }
+  ]
+}
