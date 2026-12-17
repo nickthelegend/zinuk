@@ -13,7 +13,7 @@ import {
 } from "@juno/sdk";
 import { PORT, sponsorKey } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
-import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CLIP, type Moment } from "./store.js";
+import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CLIP, MEDIA_TYPES, type Moment } from "./store.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -88,11 +88,12 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "POST" && p === "/api/media") {
     const mime = String(req.headers["content-type"] ?? "");
     const body = await readBody(req, MAX_CLIP);
-    if (body.length < 1000) throw new HttpError(400, "empty clip");
+    if (!EXT[mime.split(";")[0]]) throw new HttpError(415, `unsupported media type ${mime || "(none)"}: send video/webm, video/mp4, video/quicktime, image/jpeg, image/png or image/webp`);
+    if (body.length < (mime.startsWith("image/") ? 200 : 1000)) throw new HttpError(400, "empty file");
     const { hash, file } = saveMedia(body, mime);
     return send(res, 200, { hash, url: `/media/${file}`, bytes: body.length });
   }
-  let r = m(/^\/media\/([0-9a-f]{64}\.(?:webm|mp4|mov|jpg))$/);
+  let r = m(/^\/media\/([0-9a-f]{64}\.(?:webm|mp4|mov|jpg|png|webp))$/);
   if (req.method === "GET" && r) {
     const path = mediaPath(r[1]);
     if (!path) throw new HttpError(404, "no such media");
@@ -102,7 +103,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     } catch {
       throw new HttpError(404, "no such media");
     }
-    const type = r[1].endsWith(".jpg") ? "image/jpeg" : r[1].endsWith(".mp4") ? "video/mp4" : r[1].endsWith(".mov") ? "video/quicktime" : "video/webm";
+    const type = MEDIA_TYPES[r[1].split(".")[1]];
     const range = /bytes=(\d*)-(\d*)/.exec(String(req.headers.range ?? ""));
     const headers = { "content-type": type, "accept-ranges": "bytes", "cache-control": "public, max-age=31536000, immutable" };
     if (range) {

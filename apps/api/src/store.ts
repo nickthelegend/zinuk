@@ -31,7 +31,15 @@ const MEDIA = join(DATA, "media");
 const INDEX = join(DATA, "moments.json");
 mkdirSync(MEDIA, { recursive: true });
 
-export const EXT: Record<string, string> = { "video/webm": "webm", "video/mp4": "mp4", "video/quicktime": "mov", "image/jpeg": "jpg" };
+export const EXT: Record<string, string> = {
+  "video/webm": "webm",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+export const MEDIA_TYPES: Record<string, string> = Object.fromEntries(Object.entries(EXT).map(([type, ext]) => [ext, type]));
 export const MAX_CLIP = 60 * 1024 * 1024;
 
 export function sha256(b: Buffer) {
@@ -51,7 +59,7 @@ export function saveMedia(body: Buffer, mime: string): { hash: string; file: str
   return { hash, file };
 }
 
-export const mediaPath = (file: string) => (/^[0-9a-f]{64}\.(webm|mp4|mov|jpg)$/.test(file) ? join(MEDIA, file) : null);
+export const mediaPath = (file: string) => (/^[0-9a-f]{64}\.(webm|mp4|mov|jpg|png|webp)$/.test(file) ? join(MEDIA, file) : null);
 
 export function listMoments(): Moment[] {
   if (!existsSync(INDEX)) return [];
