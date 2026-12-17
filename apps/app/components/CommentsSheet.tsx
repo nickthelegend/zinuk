@@ -26,8 +26,9 @@ import { theme } from "../theme";
 /**
  * What the sheet is a conversation about.
  *
- * Two stores, one surface. A coin's comments live in Mongo keyed by mint; a
- * post's replies are rows in Postgres keyed by a parent id. They are the same
+ * Two kinds of rows, one surface. A coin's comments are keyed by its contract
+ * id; a post's replies are keyed by a parent id; Juno's API keeps both
+ * (apps/api/src/social.ts), each write signed by the wallet's own key. They are the same
  * *interaction* — read what people said, say something back — so they get the
  * same drawer rather than one drawer and one whole screen.
  */

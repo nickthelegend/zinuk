@@ -19,18 +19,18 @@ import { theme } from "../theme";
  *
  * ## What is real here and what is not
  *
- * The watch and the alert are rows in Postgres, and the alert resolves against
+ * The watch and the alert are rows in Juno's API, and the alert resolves against
  * the price this screen already read from the chain. The plan is also a row —
  * and it does **not** execute itself. Signing a swap on someone's behalf needs
  * a delegate or a session key with spending authority, which this project does
  * not have and will not pretend to: the plan says when it is due, and the buy
  * is the same device-signed transaction as any other buy. `contributed` moves
- * only after a receipt lands, so the progress bar is a record of
- * transactions rather than of intentions.
+ * only after a receipt lands (the API checks the hash on Horizon), so the
+ * progress bar is a record of transactions rather than of intentions.
  *
  * ## Units
  *
- * Plan amounts are quote-token units — ETH or USDC — because that is what the
+ * Plan amounts are quote-token units (test USDC here) because that is what the
  * transaction is denominated in. They are labelled with the quote symbol
  * everywhere, and converted to dollars only where a price feed gives a rate to
  * convert them with.

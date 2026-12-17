@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { CoinArt, Identicon } from "../../components/art";
+import { CommentsSheet } from "../../components/CommentsSheet";
 import { BrandImage } from "../../components/brand";
 import { HeartBurst } from "../../components/HeartBurst";
 import { Handle } from "../../components/Handle";
@@ -107,6 +108,7 @@ export default function ReelsScreen() {
   const [toast, setToast] = useState<string | null>(null);
   /** Comments posted from this screen, so the rail's count moves without a refetch. */
   const [extraComments, setExtraComments] = useState<Record<string, number>>({});
+  const [talking, setTalking] = useState<Coin | null>(null);
 
   const flash = useCallback((message: string) => {
     setToast(message);
@@ -187,7 +189,7 @@ export default function ReelsScreen() {
               onToggleMute={() => setMuted((on) => !on)}
               extraComments={extraComments[item.address] ?? 0}
               onTrade={(side) => setTrade({ coin: item, side })}
-              onComments={() => router.push(`/coin/${item.address}`)}
+              onComments={() => setTalking(item)}
               onShare={async () => {
                 const outcome = await shareCoin(item);
                 if (outcome === "copied") flash("Link copied");
@@ -239,6 +241,16 @@ export default function ReelsScreen() {
         />
       ) : null}
 
+      <CommentsSheet
+        visible={talking !== null}
+        onClose={() => setTalking(null)}
+        target={{ kind: "coin", mint: talking?.address ?? "", symbol: talking?.symbol ?? "" }}
+        onPosted={() => {
+          if (!talking) return;
+          setExtraComments((all) => ({ ...all, [talking.address]: (all[talking.address] ?? 0) + 1 }));
+        }}
+        bottomInset={TAB_H}
+      />
     </View>
   );
 }

@@ -7,6 +7,9 @@ import Svg, { Path, Rect } from "react-native-svg";
 import styled from "styled-components/native";
 
 import { CoinGlyph, Identicon } from "../../components/art";
+import { AskRow, AskSheet } from "../../components/AskSheet";
+import { CommentsSheet } from "../../components/CommentsSheet";
+import { AlertSheet, PlanSheet, SaveCard, WatchToggle, type SavedState } from "../../components/Save";
 import { AuctionCard, FloorGlyph, GraduationMoment, PhaseChip, AuctionBar } from "../../components/Floor";
 import { DepthChart } from "../../components/DepthChart";
 import { Handle } from "../../components/Handle";
@@ -30,7 +33,7 @@ import {
   Stat,
   Title,
 } from "../../components/kit";
-import { ApiError, juno } from "../../lib/api";
+import { ApiError, juno, type Plan } from "../../lib/api";
 import {
   describeTxError,
   displayAddress,
@@ -77,6 +80,10 @@ export default function CoinScreen() {
   const mint = (rawAddress ?? "").toUpperCase();
   const router = useRouter();
   const [sheet, setSheet] = useState<"buy" | "sell" | "redeem" | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [savingsSheet, setSavingsSheet] = useState<"alert" | "plan" | null>(null);
+  const [contributing, setContributing] = useState<Omit<Plan, "coin"> | null>(null);
   const [tab, setTab] = useState<Tab>("activity");
   const [copied, setCopied] = useState(false);
   const wallet = useWallet();
@@ -98,6 +105,21 @@ export default function CoinScreen() {
     [wallet.address, mint, revision],
   );
   const holding = balances.data?.token ?? null;
+
+  /*
+   * Watching, alerts and plans for this wallet on this coin (from Juno's WIF
+   * edition). Kept by Juno's API, signed by the wallet; held locally as well
+   * so a toggle shows at once and rolls back if the write is refused.
+   */
+  const savedRead = useApi(async () => (wallet.address && wellFormed ? juno.saved(wallet.address, mint) : null), [wallet.address, mint]);
+  const [savedLocal, setSavedLocal] = useState<SavedState | null>(null);
+  const [savedError, setSavedError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!savedRead.data) return;
+    setSavedLocal({ watching: savedRead.data.watching, alertPrice: savedRead.data.alertPrice, alertSetAtPrice: savedRead.data.alertSetAtPrice, plans: savedRead.data.plans });
+  }, [savedRead.data]);
+  const comments = useApi(async () => (wellFormed ? juno.comments(mint) : null), [mint, commentsOpen]);
+  const commentCount = comments.data?.comments.length ?? null;
   const quoteBalance = balances.data?.near ?? null;
 
   // "Copied" is a state that has to expire on its own: nothing else on the
@@ -126,6 +148,7 @@ export default function CoinScreen() {
           <ChevronLeft />
         </Back>
         <NavGrow />
+        {wellFormed ? <WatchToggle saved={savedLocal} wallet={wallet.address} baseMint={mint} onChange={setSavedLocal} /> : null}
       </Nav>
 
       {detail.loading && (!coin || coin.address !== mint) ? (
@@ -353,6 +376,7 @@ export default function CoinScreen() {
                 </View>
               </FloorRow>
               {coin.chain.phase === "curve" || coin.chain.phase === "graduated" ? <AuctionCard coin={coin} onChanged={detail.refresh} lifecycle={lifecycle} /> : null}
+              <AskRow onOpen={() => setAsking(true)} />
 
               {/* The creator's own payday, on their own coin. The contract
                   checks it too; the button is simply not shown to anyone else. */}
@@ -404,7 +428,24 @@ export default function CoinScreen() {
                   onOpenTrader={(target) => router.push(`/trader/${target}` as never)}
                 />
               ) : (
-                <DetailsTab coin={coin} />
+                <DetailsTab
+                  coin={coin}
+                  saveCard={
+                    <SaveCard
+                      coin={coin}
+                      saved={savedLocal}
+                      wallet={wallet.address}
+                      error={savedError}
+                      onEditAlert={() => setSavingsSheet("alert")}
+                      onNewPlan={() => setSavingsSheet("plan")}
+                      onContribute={(plan) => {
+                        setContributing(plan);
+                        setSheet("buy");
+                      }}
+                      onTogglePlan={(plan) => void togglePlan(plan)}
+                    />
+                  }
+                />
               )}
             </Padded>
           </ScrollView>
@@ -415,6 +456,11 @@ export default function CoinScreen() {
             {/* The glyph alone. The word beside it was the one label on a bar
                 whose other half says Buy, and it read as a second primary
                 action competing with the one that matters. */}
+            <Tappable onPress={() => setCommentsOpen(true)} to={0.94}>
+              <PostTap accessibilityRole="button" accessibilityLabel={commentCount ? `Comments, ${commentCount}` : "Comments"}>
+                <CommentGlyph />
+              </PostTap>
+            </Tappable>
             <Tappable onPress={() => setSheet("redeem")} to={0.94}>
               <PostTap accessibilityRole="button" accessibilityLabel="Redeem against the floor">
                 <FloorGlyph size={22} color={theme.colors.text} />
@@ -435,17 +481,67 @@ export default function CoinScreen() {
               side={sheet}
               holding={holding}
               quoteBalance={quoteBalance}
-              onClose={() => setSheet(null)}
+              initialAmount={sheet === "buy" && contributing ? String(Math.max(1, Math.floor(contributing.amount / Math.max(coin.priceQuote ?? 0.001, 0.0001)))) : undefined}
+              onFilled={(spent, hash) => void recordFill(spent, hash)}
+              onClose={() => {
+                setSheet(null);
+                setContributing(null);
+              }}
               onDone={() => {
                 setSheet(null);
+                setContributing(null);
                 detail.refresh();
               }}
             />
           ) : null}
 
+          <CommentsSheet visible={commentsOpen} onClose={() => setCommentsOpen(false)} target={{ kind: "coin", mint, symbol: coin.symbol }} onPosted={() => comments.refresh()} />
+          <AskSheet visible={asking} onClose={() => setAsking(false)} coin={coin.address} symbol={coin.symbol} />
+          <AlertSheet visible={savingsSheet === "alert"} onClose={() => setSavingsSheet(null)} coin={coin} wallet={wallet.address} saved={savedLocal} onSaved={setSavedLocal} />
+          <PlanSheet visible={savingsSheet === "plan"} onClose={() => setSavingsSheet(null)} coin={coin} wallet={wallet.address} saved={savedLocal} onSaved={setSavedLocal} />
+
         </>
       )}
     </Page>
+  );
+
+  /** Pause or resume a plan, optimistically, rolling back if the write is refused. */
+  async function togglePlan(plan: Omit<Plan, "coin">) {
+    if (!savedLocal) return;
+    const next = !plan.active;
+    setSavedError(null);
+    setSavedLocal({ ...savedLocal, plans: savedLocal.plans.map((row) => (row.id === plan.id ? { ...row, active: next, due: next && row.due } : row)) });
+    try {
+      await juno.setPlanActive(plan.id, next);
+    } catch (caught) {
+      setSavedLocal(savedLocal);
+      setSavedError(caught instanceof Error ? caught.message : "That could not be saved");
+    }
+  }
+
+  /**
+   * A buy confirmed on Horizon; if it was a plan contribution, record it with
+   * its transaction hash (the API checks that hash on Horizon before counting
+   * it). Not optimistic: the total moves only once the server agrees.
+   */
+  async function recordFill(spent: number, hash: string) {
+    const plan = contributing;
+    if (!plan || spent <= 0) return;
+    setSavedError(null);
+    try {
+      const { plan: fresh } = await juno.recordContribution(plan.id, spent, hash);
+      setSavedLocal((current) => (current === null ? current : { ...current, plans: current.plans.map((row) => (row.id === fresh.id ? { ...row, ...fresh } : row)) }));
+    } catch (caught) {
+      setSavedError(caught instanceof Error ? `The buy went through, but it was not recorded against your plan: ${caught.message}` : "The buy went through, but it was not recorded against your plan.");
+    }
+  }
+}
+
+function CommentGlyph() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path d="M5 18.5V6.8A2.3 2.3 0 0 1 7.3 4.5h9.4A2.3 2.3 0 0 1 19 6.8v7.4a2.3 2.3 0 0 1-2.3 2.3H9z" stroke={theme.colors.text} strokeWidth={1.9} strokeLinejoin="round" />
+    </Svg>
   );
 }
 
@@ -560,7 +656,7 @@ function HoldersTab({
   );
 }
 
-function DetailsTab({ coin }: { coin: import("../../lib/api").Coin }) {
+function DetailsTab({ coin, saveCard }: { coin: import("../../lib/api").Coin; saveCard?: React.ReactNode }) {
   const [copied, setCopied] = useState<string | null>(null);
   useEffect(() => {
     if (copied === null) return;
@@ -576,6 +672,7 @@ function DetailsTab({ coin }: { coin: import("../../lib/api").Coin }) {
 
   return (
     <Col gap={0}>
+      {saveCard}
       {coin.curve.graduated || n.phase !== "curve" ? null : <DepthChart mint={coin.address} />}
 
       <Rows>

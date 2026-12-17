@@ -60,7 +60,7 @@ export function TradeSheet({
   quoteBalance?: number | null;
   initialAmount?: string;
   /** A trade confirmed, with the USDC spent or received. */
-  onFilled?: (quoteAmount: number) => void;
+  onFilled?: (quoteAmount: number, txHash: string) => void;
 }) {
   const wallet = useWallet();
   const curveOpen = coin.chain.phase === "curve";
@@ -146,10 +146,11 @@ export function TradeSheet({
       setQuote(built.quote);
       const labels = built.steps.map((step) => step.label);
       const sent = await wallet.send(built.steps, { onProgress: (at) => setProgress({ labels, at }) });
-      setTxHash(sent.hashes[sent.hashes.length - 1]!);
+      const landed = sent.hashes[sent.hashes.length - 1]!;
+      setTxHash(landed);
       setLandedAt(sent.confirmedAt);
       setStage("done");
-      onFilled?.(side === "buy" ? built.quote.amountIn : built.quote.amountOut);
+      onFilled?.(side === "buy" ? built.quote.amountIn : built.quote.amountOut, landed);
     } catch (caught) {
       const failure = describeTxError(caught);
       setError(failure.cancelled ? null : failure.message || "The trade failed");
