@@ -1,5 +1,7 @@
 /**
- * Posting, redesigned: camera first (full-bleed, both cameras), then the words
+ * Posting, redone after the Nov 14 review (layout from Zora's create flow and
+ * the m77 time strip): a step strip on top, the clip on the left with the
+ * words and opening on the right on desktop, and one docked button. Flow: camera first (full-bleed, both cameras), then the words
  * (Claude Haiku drafts them from three frames; you edit), then the opening
  * (how long bids stay sealed), then one tap that stores the clip and launches
  * its coin on Stellar.
@@ -9,7 +11,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { Buffer } from "buffer";
 import { factory, launchMoment } from "@juno/sdk";
 import { Recorder, framesOf, type Clip } from "../components/recorder";
-import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
+import { ErrorBox, Spinner, Tx } from "../components/ui";
+import { PhaseStrip, StickyDock, UiArtImg } from "../components/kit";
 import { api } from "../lib/api";
 import { useAsync } from "../lib/data";
 import { useWallet } from "../lib/wallet";
@@ -113,14 +116,16 @@ export default function Post() {
         <h1>New moment</h1>
         <span className="chip chip-ink">launches its own coin</span>
       </div>
-      <ol className="steps" aria-label="Steps">
-        {["Record", "Words", "Opening"].map((l, i) => (
-          <li key={l} aria-current={step === i + 1 ? "step" : undefined} className={step > i + 1 ? "done" : ""}>
-            <i>{step > i + 1 ? <Icon d={I.check} size={14} stroke={3} /> : i + 1}</i>
-            {l}
-          </li>
-        ))}
-      </ol>
+      <PhaseStrip
+        label="Steps"
+        now={step - 1}
+        cells={[
+          { label: "Record", sub: clip ? `${clip.dual ? "2 cams" : "1 cam"} · ${clip.seconds ? clip.seconds.toFixed(0) + "s" : "…"}` : "both cameras" },
+          { label: "Words", sub: words ? "drafted" : "Claude Haiku" },
+          { label: "Opening", sub: WINDOWS.find((x) => x[0] === win)?.[1] },
+          { label: "Live", sub: done ? "on Stellar" : "its own coin" },
+        ]}
+      />
 
       {!w.address && (
         <div className="setup-box">
@@ -148,7 +153,7 @@ export default function Post() {
         </>
       ) : done ? (
         <div className="card" style={{ display: "grid", gap: 12, justifyItems: "center", textAlign: "center" }}>
-          <Art name="safe-ticket" size={130} />
+          <UiArtImg name="coin-face" size={130} />
           <h2 style={{ margin: 0, fontSize: 26, fontWeight: 900, letterSpacing: "-0.03em" }}>Your moment is live</h2>
           <p className="muted" style={{ margin: 0 }}>
             Sealed bids are open for {WINDOWS.find((x) => x[0] === win)?.[1]}. Nobody can see a bid until the reveal.
@@ -157,7 +162,7 @@ export default function Post() {
           <button className="btn btn-lime btn-block" onClick={() => nav(`/app/coin/${done.coin}`)}>Open the coin</button>
         </div>
       ) : (
-        <>
+        <div className="post-grid">
           <div className="post-clip">
             <video src={preview ?? undefined} autoPlay muted loop playsInline aria-label="Your recorded clip" />
             <div className="post-clip-meta">
@@ -169,6 +174,7 @@ export default function Post() {
             </button>
           </div>
 
+          <div className="post-side">
           <section className="card" style={{ display: "grid", gap: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, letterSpacing: "-0.02em" }}>Words</h2>
@@ -214,12 +220,16 @@ export default function Post() {
                 <button key={v} aria-pressed={win === v} onClick={() => setWin(v)}>{l}</button>
               ))}
             </div>
-            <div className="timeline">
-              <div><b>Sealed bids</b><span>{WINDOWS.find((x) => x[0] === win)?.[1]}</span></div>
-              <div><b>Reveal</b><span>{WINDOWS.find((x) => x[0] === win)?.[1]}</span></div>
-              <div><b>One price</b><span>anyone settles</span></div>
-              <div><b>Curve</b><span>+ floor vault</span></div>
-            </div>
+            <PhaseStrip
+              label="What happens after you post"
+              now={-1}
+              cells={[
+                { label: "Sealed bids", sub: WINDOWS.find((x) => x[0] === win)?.[1] },
+                { label: "Reveal", sub: WINDOWS.find((x) => x[0] === win)?.[1] },
+                { label: "One price", sub: "anyone settles" },
+                { label: "Curve", sub: "+ floor vault" },
+              ]}
+            />
             {s ? (
               <div className="stat-row">
                 <div><b>{s.auction_units}</b><span>coins in the opening</span></div>
@@ -230,11 +240,14 @@ export default function Post() {
               <div className="skeleton" style={{ height: 70 }} />
             )}
             <ErrorBox error={err} />
-            <button className="btn btn-lime btn-block" style={{ minHeight: 56 }} disabled={!!busy || !upload || !words || !w.signer} onClick={launch}>
-              {busy ? <Spinner label={busy} /> : "Post and open bids"}
-            </button>
           </section>
-        </>
+          <StickyDock>
+            <button className="btn btn-ink btn-huge" disabled={!!busy || !upload || !words || !w.signer} onClick={launch}>
+              {busy ? <Spinner label={busy} /> : <span className="lime">Post and open bids</span>}
+            </button>
+          </StickyDock>
+          </div>
+        </div>
       )}
     </main>
   );

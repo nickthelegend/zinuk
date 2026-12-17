@@ -1,72 +1,98 @@
+/**
+ * Trade, on Zora's explore layout: Trending / Top / New tabs over one ranked
+ * list. Each row shows the clip, the coin, where it sits on its own bonding
+ * curve (or how many sealed bids its opening holds), price and volume, all
+ * read from the coin contracts on testnet.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { phaseLine, useNow, Avatar } from "../components/feed";
-import { Art, ErrorBox, Skeleton, State } from "../components/ui";
+import { phaseLine, useNow } from "../components/feed";
+import { KitAvatar, MiniCurve, UiArtImg } from "../components/kit";
+import { ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
 import { loadFeed, useAsync, type FeedItem } from "../lib/data";
 import { mediaUrl } from "../lib/api";
 import { price, short, usd } from "../lib/format";
 
-function Row({ it }: { it: FeedItem }) {
+type Tab = "trending" | "top" | "new";
+const SORT: Record<Tab, (a: FeedItem, b: FeedItem) => number> = {
+  trending: (a, b) => b.coin!.state.trades - a.coin!.state.trades || Number(b.coin!.state.opened_at - a.coin!.state.opened_at),
+  top: (a, b) => Number(b.coin!.state.volume - a.coin!.state.volume) || b.coin!.state.bids - a.coin!.state.bids,
+  new: (a, b) => Number(b.coin!.state.opened_at - a.coin!.state.opened_at),
+};
+
+function Row({ it, rank }: { it: FeedItem; rank: number }) {
   const now = useNow();
   const c = it.coin!;
   const ph = phaseLine(c, now);
   return (
-    <Link to={`/app/coin/${c.id}`} className="card coinrow">
-      <div className="coinrow-top">
+    <li>
+      <Link to={`/app/coin/${c.id}`} className="crow">
+        <span className="crow-rank mono">{rank}</span>
         {it.moment ? (
-          <video className="coinrow-thumb" src={`${mediaUrl(it.moment)}#t=0.5`} poster={it.moment.poster} muted playsInline preload="metadata" aria-hidden="true" />
+          <video className="crow-thumb" src={`${mediaUrl(it.moment)}#t=0.5`} poster={it.moment.poster} muted playsInline preload="metadata" aria-hidden="true" />
         ) : (
-          <span className="coinrow-thumb" style={{ display: "grid", placeItems: "center", background: "var(--lilac-soft)" }}><Avatar address={c.state.creator} size={34} /></span>
+          <span className="crow-thumb crow-nothumb"><KitAvatar address={c.state.creator} size={34} /></span>
         )}
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <b className="ellipsis" style={{ display: "block", fontSize: 20, letterSpacing: "-0.02em" }}>{c.meta.title}</b>
-          <span className="muted" style={{ fontWeight: 600, fontSize: 14 }}>by {short(c.state.creator, 4)}</span>
-        </div>
-        <span className={`chip chip-${ph.tone}`}>{ph.chip}</span>
-      </div>
-      <div className="stat-row">
-        <div><b>{c.state.settled ? price(c.spot) : c.state.bids}</b><span>{c.state.settled ? "price · USDC" : "sealed bids"}</span></div>
-        <div><b className="pos">{c.state.settled ? price(c.floor) : c.config.auction_units}</b><span>{c.state.settled ? "floor · USDC" : "coins on offer"}</span></div>
-        <div><b>{c.state.settled ? usd(c.state.volume) : price(c.config.base_price)}</b><span>{c.state.settled ? "volume · USDC" : "min bid · USDC"}</span></div>
-      </div>
-      <p className="muted" style={{ margin: 0, fontWeight: 700, fontSize: 14 }}><span style={{ color: "var(--ink)" }}>${c.meta.slug}</span> · {ph.line}</p>
-    </Link>
+        <span className="crow-name">
+          <b className="ellipsis">{c.meta.title}</b>
+          <span className="ellipsis"><span className="mono">${c.meta.slug}</span> · {short(c.state.creator, 4)}</span>
+        </span>
+        <span className="crow-curve">
+          {c.state.settled ? (
+            <MiniCurve base={Number(c.state.curve_base)} supply={c.config.curve_units} sold={c.state.curve_sold} />
+          ) : (
+            <span className="crow-env"><Icon d={I.lock} size={14} stroke={2.6} /> {c.state.bids} sealed</span>
+          )}
+        </span>
+        <span className="crow-num">
+          <b className="mono">{c.state.settled ? price(c.spot) : price(c.config.base_price)}</b>
+          <span>{c.state.settled ? "USDC" : "min bid"}</span>
+        </span>
+        <span className="crow-num crow-vol">
+          <b className="mono">{usd(c.state.volume)}</b>
+          <span>volume</span>
+        </span>
+        <span className={`chip chip-${ph.tone} crow-chip`}>{ph.chip}</span>
+      </Link>
+    </li>
   );
 }
 
 export default function Trade() {
   const feed = useAsync(loadFeed, [], 20_000);
-  const [tab, setTab] = useState<"open" | "trading">("open");
-  const coins = (feed.data ?? []).filter((x) => x.coin);
-  const list = coins.filter((x) => (tab === "trading" ? x.coin!.state.settled : !x.coin!.state.settled));
+  const [tab, setTab] = useState<Tab>("trending");
+  const coins = (feed.data ?? []).filter((x) => x.coin).sort(SORT[tab]);
+  const vol = coins.reduce((s, x) => s + x.coin!.state.volume, 0n);
+  const open = coins.filter((x) => !x.coin!.state.settled).length;
   return (
-    <main className="page">
-      <div className="page-head"><h1>Trade</h1></div>
-      <div className="seg" role="group" aria-label="Filter">
-        <button aria-pressed={tab === "open"} onClick={() => setTab("open")}>Openings</button>
-        <button aria-pressed={tab === "trading"} onClick={() => setTab("trading")}>Trading</button>
+    <main className="page wide">
+      <div className="page-head">
+        <h1>Trade</h1>
+        <Link to="/app/launch" className="btn btn-ink btn-sm"><Icon d={I.rocket} size={16} /> <span className="lime">Launchpad</span></Link>
       </div>
-      <section className="ink-panel" style={{ display: "flex", gap: 14, alignItems: "center" }}>
-        <div style={{ flex: 1 }}>
-          <span className="chip chip-ink" style={{ background: "rgba(255,255,255,0.08)" }}><span className="dot" /> Stellar testnet</span>
-          <h2 style={{ margin: "10px 0 6px", fontSize: 26, lineHeight: 1.05, letterSpacing: "-0.03em", fontWeight: 900 }}>Every moment is a coin.</h2>
-          <p style={{ margin: 0, opacity: 0.78 }}>Sealed bids first, one price for all, then a curve in USDC with a floor every holder can redeem.</p>
-        </div>
-        <Art name="safe-ticket" size={86} />
+      <section className="trade-sum">
+        <div><span className="label">Coins</span><b>{feed.data ? coins.length : "…"}</b></div>
+        <div><span className="label">Openings</span><b>{feed.data ? open : "…"}</b></div>
+        <div><span className="label">USDC vol.</span><b>{feed.data ? usd(vol) : "…"}</b></div>
       </section>
-      <Link to="/app/launch" className="card" style={{ display: "flex", alignItems: "center", gap: 12, textDecoration: "none" }}>
-        <Art name="launch-rocket" size={56} float={false} />
-        <div style={{ flex: 1 }}><b style={{ fontSize: 18 }}>Launchpad</b><p className="muted" style={{ margin: 0, fontSize: 14 }}>Pre-sales with a drand lottery and a holder veto</p></div>
-        <span className="chip">Open</span>
-      </Link>
+      <div className="seg" role="tablist" aria-label="Sort coins">
+        {(["trending", "top", "new"] as Tab[]).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
+        ))}
+      </div>
       <ErrorBox error={feed.error} />
       {feed.loading && !feed.data ? (
-        <><Skeleton h={190} /><Skeleton h={190} /></>
-      ) : list.length === 0 ? (
-        <div className="card"><State art="safe-ticket" title={tab === "open" ? "No openings right now" : "Nothing trading yet"} body={tab === "open" ? "A moment's coin shows here while its sealed bids are open." : "Coins show here once their opening has settled."}><Link to="/app/post" className="btn btn-lime">Post a moment</Link></State></div>
+        <><Skeleton h={76} /><Skeleton h={76} /><Skeleton h={76} /></>
+      ) : coins.length === 0 ? (
+        <div className="card"><State media={<UiArtImg name="coin-face" size={120} />} title="No coins yet" body="Every moment posted on Juno opens as a coin with sealed bids. Post the first one."><Link to="/app/post" className="btn btn-lime">Post a moment</Link></State></div>
       ) : (
-        list.map((it) => <Row key={it.coin!.id} it={it} />)
+        <ol className="crows card" aria-label={`Coins, ${tab}`}>
+          {coins.map((it, i) => <Row key={it.coin!.id} it={it} rank={i + 1} />)}
+        </ol>
       )}
+      <p className="muted" style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>
+        The small curve is each coin's own bonding curve and the dot is where it is now, not a price history. Openings show their sealed-bid count instead.
+      </p>
     </main>
   );
 }

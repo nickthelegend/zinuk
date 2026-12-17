@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Avatar, phaseLine, TipSheet, useNow } from "../components/feed";
+import { tip, toUnits } from "@juno/sdk";
+import { phaseLine, TipSheet, useNow } from "../components/feed";
+import { KitAvatar, ReactionTray } from "../components/kit";
 import { I, Icon, Spinner } from "../components/ui";
+import { useWallet } from "../lib/wallet";
 import { loadFeed, useAsync, type FeedItem } from "../lib/data";
 import { mediaUrl, type Moment } from "../lib/api";
-import { price, short } from "../lib/format";
+import { price, short, txUrl } from "../lib/format";
 
 function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; setMuted: (m: boolean) => void; onTip: (m: Moment) => void }) {
   const m = it.moment!;
@@ -12,6 +15,19 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
   const now = useNow();
   const ref = useRef<HTMLVideoElement>(null);
   const [copied, setCopied] = useState(false);
+  const w = useWallet();
+  const [react, setReact] = useState<{ busy?: string; ok?: { label: string; usdc: string; tx: string }; err?: string }>({});
+  async function onReact(usdc: string, label: string) {
+    if (!w.signer) return onTip(m);
+    setReact({ busy: label });
+    try {
+      const r = await tip(w.signer, m.author, toUnits(usdc), m.tipKey);
+      setReact({ ok: { label, usdc, tx: r.txHash } });
+      void w.refresh();
+    } catch (e) {
+      setReact({ err: (e as Error).message });
+    }
+  }
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
@@ -25,7 +41,7 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
       <video ref={ref} src={mediaUrl(m)} poster={m.poster} muted={muted} loop playsInline preload="metadata" aria-label={m.summary || m.title} />
       <div className="reel-info">
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Avatar address={m.author} size={36} />
+          <KitAvatar address={m.author} size={36} />
           <b>{short(m.author, 5)}</b>
           {m.dual && <span className="chip reel-chip">both cameras</span>}
         </div>
@@ -60,6 +76,16 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
           <Icon d={muted ? I.mute : I.sound} size={28} />
         </button>
       </div>
+      <div className="reel-react">
+        {react.ok ? (
+          <a className="chip reel-chip lime" href={txUrl(react.ok.tx)} target="_blank" rel="noreferrer">{react.ok.label}: tipped {react.ok.usdc} USDC · {react.ok.tx.slice(0, 8)}</a>
+        ) : react.err ? (
+          <span className="chip reel-chip" role="alert" style={{ background: "rgba(217,45,32,0.85)" }}>{react.err.slice(0, 80)}</span>
+        ) : react.busy ? (
+          <span className="chip reel-chip"><Spinner label={`Tipping (${react.busy})…`} /></span>
+        ) : null}
+        <ReactionTray dark busy={react.busy} onReact={onReact} />
+      </div>
       <div className="reel-bar">
         <div style={{ minWidth: 0, flex: 1 }}>
           <b style={{ fontSize: 18 }}>{c ? (c.state.settled ? `${price(c.spot)} USDC` : ph?.chip) : "No coin yet"}</b>
@@ -92,7 +118,7 @@ export default function Reels() {
         <div style={{ height: "100%", display: "grid", placeItems: "center", padding: 24, textAlign: "center" }}><p>{feed.error}</p></div>
       ) : reels.length === 0 ? (
         <div style={{ height: "100%", display: "grid", placeItems: "center", padding: 24, textAlign: "center", gap: 12, alignContent: "center" }}>
-          <img src="/art/new/dual-cam.png" width={140} height={140} alt="A camera next to a mirror showing its other side" className="float" />
+          <img src="/art/ui/empty-stage.webp" width={140} height={140} alt="An empty little stage under a lime spotlight" className="float-s" />
           <p style={{ fontWeight: 800, fontSize: 20, margin: 0 }}>No moments yet</p>
           <Link to="/app/post" className="btn btn-lime">Record the first one</Link>
         </div>

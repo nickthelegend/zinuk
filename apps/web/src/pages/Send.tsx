@@ -8,6 +8,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Buffer } from "buffer";
 import { claimLink, getGift, newClaimKey, payInXlm, quoteXlmForUsdc, refundGift, sendGift, toUnits, type Gift } from "@juno/sdk";
 import { Art, ErrorBox, I, Icon, Spinner, State, Tx } from "../components/ui";
+import { AmountWell, FeeChips, KitAvatar, MoneyFrame, QuickChips, RouteRow } from "../components/kit";
 import { loadFeed, useAsync } from "../lib/data";
 import { mediaUrl, type Moment } from "../lib/api";
 import { useWallet } from "../lib/wallet";
@@ -84,7 +85,7 @@ export default function Send() {
     <main className="page">
       <div className="page-head">
         <h1>Send home</h1>
-        <Art name="money-home" size={64} />
+        <Art name="money-home" size={64} delay={1} />
       </div>
 
       {done ? (
@@ -130,34 +131,35 @@ export default function Send() {
             <Link to="/app/post" className="btn btn-ghost btn-sm" style={{ justifySelf: "start" }}><Icon d={I.cam} size={16} /> Record a new one</Link>
           </section>
 
-          <section className="card" style={{ display: "grid", gap: 12 }}>
-            <h2 className="sec-h">2 · The money</h2>
-            <div className="send-amt">
-              <input className="mono" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} aria-label="Amount in USDC" />
-              <span>USDC</span>
-            </div>
+          <MoneyFrame title="2 · The money" right={<span className="chip chip-ink"><span className="dot" /> testnet USDC</span>}>
+            <AmountWell
+              label="Amount in USDC"
+              value={amount}
+              onChange={setAmount}
+              unit="USDC"
+              sub={payWith === "usdc" ? `You have ${usd(toUnits(String(usdcBal || 0)))} USDC` : xlmQuote ? `≈ ${Number(xlmQuote).toFixed(2)} XLM on the DEX` : "Finding an XLM → USDC path…"}
+              right={payWith === "usdc" && usdcBal > 0 ? <button type="button" className="linkbtn" onClick={() => setAmount(String(Math.floor(usdcBal * 100) / 100))}>Max</button> : undefined}
+            />
+            <QuickChips options={["5", "10", "25", "50"]} value={amount} onPick={setAmount} fmt={(v) => v} />
+            <RouteRow
+              from={{ label: "You pay", value: payWith === "usdc" ? "USDC" : "XLM", art: <KitAvatar address={w.address} size={36} /> }}
+              to={{ label: "They get", value: "USDC", art: <img src="/art/kit/sticker-home.png" width={40} height={40} alt="" /> }}
+            />
             <div className="seg" role="group" aria-label="Pay with">
               <button aria-pressed={payWith === "usdc"} onClick={() => setPayWith("usdc")}>Pay with USDC</button>
               <button aria-pressed={payWith === "xlm"} onClick={() => setPayWith("xlm")}>Pay with XLM</button>
             </div>
-            <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-              {payWith === "usdc"
-                ? `You have ${usd(toUnits(String(usdcBal || 0)))} USDC.`
-                : xlmQuote
-                  ? `About ${Number(xlmQuote).toFixed(2)} XLM now, converted on Stellar's DEX so they get exactly ${amount} USDC.`
-                  : "Finding the best XLM → USDC path on the DEX…"}
-            </p>
             <div className="seg" role="group" aria-label="Expires after" style={{ flexWrap: "wrap" }}>
               {[1, 7, 30].map((d) => (
-                <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>{d === 1 ? "1 day" : `${d} days`}</button>
+                <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>{d === 1 ? "Expires in 1 day" : `${d} days`}</button>
               ))}
             </div>
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>If nobody claims it by then, you can take it back.</p>
+            <FeeChips items={[payWith === "xlm" ? "XLM → exact USDC path payment" : "Straight USDC", "Their claim fee is sponsored", `Unclaimed after ${days === 1 ? "1 day" : `${days} days`}? Take it back`]} />
             <ErrorBox error={err} />
-            <button className="btn btn-lime btn-block" style={{ minHeight: 56 }} disabled={!!busy || !m || !Number(amount) || (payWith === "usdc" && Number(amount) > usdcBal)} onClick={send}>
-              {busy ? <Spinner label={busy} /> : `Send ${amount || 0} USDC with this video`}
+            <button className="btn btn-ink btn-huge btn-block" disabled={!!busy || !m || !Number(amount) || (payWith === "usdc" && Number(amount) > usdcBal)} onClick={send}>
+              {busy ? <Spinner label={busy} /> : <span className="lime">Send {amount || 0} USDC with this video</span>}
             </button>
-          </section>
+          </MoneyFrame>
         </>
       )}
 

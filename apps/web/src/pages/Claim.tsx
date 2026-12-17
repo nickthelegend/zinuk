@@ -10,6 +10,7 @@ import { Buffer } from "buffer";
 import { InlineVideo } from "../components/feed";
 import { CashOut } from "../components/cashout";
 import { Art, ErrorBox, Skeleton, Spinner, State, Tx } from "../components/ui";
+import { FeeChips, KitAvatar, RouteRow, UiArtImg } from "../components/kit";
 import { api, type Moment } from "../lib/api";
 import { useAsync } from "../lib/data";
 import { acctUrl, short, usd } from "../lib/format";
@@ -123,22 +124,27 @@ export default function Claim() {
             <Link to="/app" className="btn btn-ghost btn-block">See more moments on Juno</Link>
           </div>
         ) : g.status === 1 ? (
-          <div className="claim-body"><State title="Already claimed" body={`Account ${short(g.claimed_by, 4)} claimed this already. If that wasn't you, ask the sender.`} /></div>
+          <div className="claim-body"><State media={<UiArtImg name="split-ticket" size={110} />} title="Already claimed" body={`Account ${short(g.claimed_by, 4)} claimed this already. If that wasn't you, ask the sender.`} /></div>
         ) : g.status === 2 ? (
           <div className="claim-body"><State title="Returned to the sender" body="This gift expired and went back." /></div>
         ) : expired ? (
-          <div className="claim-body"><State title="This gift expired" body="The sender can take it back now. Ask them to send a new link." /></div>
+          <div className="claim-body"><State media={<UiArtImg name="empty-wallet" size={110} />} title="This gift expired" body="The sender can take it back now. Ask them to send a new link." /></div>
         ) : !secret || !keyOk ? (
           <div className="claim-body"><ErrorBox error={!secret ? "This link is missing its key (the part after #k=). Open the full link the sender shared." : "This link's key doesn't match the gift. Open the exact link the sender shared."} /></div>
         ) : (
           <div className="claim-body">
+            <RouteRow
+              from={{ label: "From", value: short(g.from, 4), art: <KitAvatar address={g.from} size={36} /> }}
+              to={{ label: "To", value: pk?.accountId ? short(pk.accountId, 4) : "Your account", art: <img src="/art/kit/sticker-heart.png" width={40} height={40} alt="" /> }}
+            />
+            <FeeChips items={["No app", "No seed phrase", "Fees sponsored", `Gift #${String(g.id)}`]} />
             <p className="muted" style={{ margin: 0 }}>
               Claim it with a passkey (Face ID, Touch ID or your phone's screen lock). That creates your own Stellar account. No app, no seed phrase, no fees.
             </p>
             {!passkeysSupported() && <div className="setup-box">This browser has no passkeys. Open the link in Safari, Chrome or Edge.</div>}
             <ErrorBox error={err} />
-            <button className="btn btn-lime btn-block" style={{ minHeight: 58, fontSize: 18 }} disabled={!!busy || !passkeysSupported()} onClick={claim}>
-              {busy ? <Spinner label={busy} /> : `Claim ${usd(g.amount)} USDC`}
+            <button className="btn btn-ink btn-huge btn-block" disabled={!!busy || !passkeysSupported()} onClick={claim}>
+              {busy ? <Spinner label={busy} /> : <span className="lime">Claim {usd(g.amount)} USDC</span>}
             </button>
             <p className="faint" style={{ margin: 0, fontSize: 12, textAlign: "center" }}>
               Expires {new Date(Number(g.expires_at) * 1000).toLocaleString()} · gift #{String(g.id)}

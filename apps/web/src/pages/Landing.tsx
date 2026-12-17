@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { factory, gifts, raiseCount, TESTNET } from "@juno/sdk";
 import { Art } from "../components/ui";
+import { ObjectRow, Ticker, TxMarquee, UiArtImg } from "../components/kit";
 import { short, txUrl, acctUrl } from "../lib/format";
 import deployments from "../../../../deployments/testnet.json";
 import coinsRun from "../../../../deployments/e2e/2026-12-17T14-30-32-023Z-coins.json";
@@ -91,22 +92,39 @@ export function Landing() {
         </div>
       </section>
 
-      <section className="lp-stats" aria-label="Live testnet counters">
-        <div>
-          <b>{c ? c.coins : "—"}</b>
+      <section className="lp-bento" aria-label="Live testnet counters">
+        <div className="bx bx-coins">
+          <UiArtImg name="coin-face" size={120} delay={1} />
+          <b>{c ? <Ticker value={c.coins} /> : "—"}</b>
           <span>moment coins launched</span>
         </div>
-        <div>
-          <b>{c ? c.gifts : "—"}</b>
+        <div className="bx bx-gifts">
+          <img src="/art/kit/sticker-gift.png" width={110} height={110} alt="" className="float-s d2" />
+          <b>{c ? <Ticker value={c.gifts} /> : "—"}</b>
           <span>videos sent home with money</span>
         </div>
-        <div>
-          <b>{c ? c.raises : "—"}</b>
+        <div className="bx bx-raises">
+          <UiArtImg name="randomness-orb" size={110} delay={3} />
+          <b>{c ? <Ticker value={c.raises} /> : "—"}</b>
           <span>launchpad raises</span>
         </div>
-        <p className="lp-stats-note mono">
-          {err ? `Could not read testnet: ${err}` : c ? "Read from Stellar testnet contracts just now." : "Reading Stellar testnet…"}
-        </p>
+        <div className="bx bx-note">
+          <span className="label">{err ? "Could not read testnet" : c ? "Read from Stellar testnet just now" : "Reading Stellar testnet…"}</span>
+          <p>{err ?? "Every number on this page comes from the contracts. The strip below is real transactions from our testnet runs; each one opens on stellar.expert."}</p>
+        </div>
+        <div className="bx bx-tx"><TxMarquee items={PROOF.slice(0, 14)} /></div>
+      </section>
+
+      <section className="lp-how" aria-labelledby="how-h">
+        <h2 id="how-h">Four things Juno does.</h2>
+        <ObjectRow
+          items={[
+            { art: <UiArtImg name="sealed-envelope" size={160} float={false} />, title: "Sealed-bid openings", line: "Bids are hashes until close. Every winner pays one price.", href: "#moments" },
+            { art: <UiArtImg name="coin-stack" size={160} float={false} />, title: "A curve with a floor", line: "20% of every buy backs a vault any holder can redeem.", href: "#moments" },
+            { art: <img src="/art/kit/sticker-home.png" width={160} height={160} alt="" />, title: "Money home", line: "USDC on a video, claimed with a passkey. No app.", href: "#money" },
+            { art: <UiArtImg name="veto-shield" size={160} float={false} />, title: "Vetoable launches", line: "Money unlocks per milestone; holders can stop it.", href: "#launch" },
+          ]}
+        />
       </section>
 
       <section id="moments" className="lp-row">
@@ -233,8 +251,12 @@ export function Landing() {
 
       <footer className="lp-foot">
         <div className="lp-foot-cta">
-          <h2>Open Juno.</h2>
+          <div>
+            <h2>Post a moment. It becomes a coin.</h2>
+            <p>Make a testnet wallet in ten seconds. No real money.</p>
+          </div>
           <Link to="/app" className="btn btn-lime lp-cta">Open the app</Link>
+          <img src="/art/kit/sticker-rocket.png" width={140} height={140} alt="" className="float-s d1 lp-foot-art" />
         </div>
         <p className="muted">
           Stellar testnet only: no real money. MIT licensed. Art generated with ChatGPT. Juno first shipped on NEAR and Avalanche; the drand beacon comes from

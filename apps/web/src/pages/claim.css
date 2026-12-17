@@ -9,3 +9,6 @@
 .claim-amt span { font-weight: 800; }
 .claim-cap { margin: 0 6px; }
 .claim-body { display: grid; gap: 12px; padding: 4px 6px 8px; }
+/* framed money card (w96): lilac frame around the white card */
+.claim-card { box-shadow: 0 0 0 6px var(--lilac), 0 24px 60px rgba(75, 47, 168, 0.18); margin-top: 6px; }
+.claim { background: radial-gradient(90% 60% at 50% 0%, rgba(239,232,255,0.9) 0%, rgba(220,231,213,0.88) 70%), url(/art/kit/pattern.webp) center top / 360px repeat, var(--bg); }

@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { atproto, tipBluesky, toUnits } from "@juno/sdk";
 const claimText = atproto.claimText;
 import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
+import { AmountWell, FeeChips, MoneyFrame, QuickChips } from "../components/kit";
 import { api } from "../lib/api";
 import { usd, short } from "../lib/format";
 import { useWallet } from "../lib/wallet";
@@ -83,7 +84,7 @@ export default function Kol() {
       {!w.address && <div className="setup-box">You need a Juno wallet for both. <Link to="/app/me">Make one</Link>.</div>}
 
       {tab === "tip" ? (
-        <section className="card" style={{ display: "grid", gap: 12 }}>
+        <MoneyFrame title="Tip a Bluesky account" right={<span className="chip chip-lilac"><Icon d={I.bsky} size={14} /> ATProto</span>}>
           <p className="muted" style={{ margin: 0 }}>Any Bluesky account, even one that has never heard of Juno. The tip waits for them on chain; if they don't claim it in 30 days, you can take it back.</p>
           <form onSubmit={(e) => { e.preventDefault(); void lookup(); }} style={{ display: "flex", gap: 8 }}>
             <input className="input" placeholder="@handle.bsky.social" value={handle} onChange={(e) => setHandle(e.target.value)} aria-label="Bluesky handle" autoCapitalize="none" autoCorrect="off" />
@@ -103,20 +104,18 @@ export default function Kol() {
           )}
           {prof && (
             <>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {["1", "2", "5", "10"].map((a) => (
-                  <button key={a} className={`btn btn-sm ${amount === a ? "btn-lime" : "btn-ghost"}`} aria-pressed={amount === a} onClick={() => setAmount(a)}>{a} USDC</button>
-                ))}
-              </div>
-              <button className="btn btn-lime btn-block" disabled={!!busy || !w.signer} onClick={sendTip}>
-                {busy ? <Spinner label={busy} /> : `Tip @${prof.handle} ${amount} USDC`}
+              <AmountWell label="Tip amount in USDC" value={amount} onChange={setAmount} unit="USDC" sub={w.balances ? `You have ${usd(toUnits(w.balances.usdc || "0"))} USDC` : undefined} />
+              <QuickChips options={["1", "2", "5", "10"]} value={amount} onPick={setAmount} fmt={(v) => v} />
+              <FeeChips items={["Waits on chain under their DID", "Claimed with a signed post", "Unclaimed in 30 days? Take it back"]} />
+              <button className="btn btn-ink btn-huge btn-block" disabled={!!busy || !w.signer || !Number(amount)} onClick={sendTip}>
+                {busy ? <Spinner label={busy} /> : <span className="lime ellipsis">Tip @{prof.handle} {amount} USDC</span>}
               </button>
             </>
           )}
           <ErrorBox error={err} />
           {tx && <div className="ok-box">Tip sent. It waits in the contract until @{prof?.handle} claims it.</div>}
           <Tx hash={tx} />
-        </section>
+        </MoneyFrame>
       ) : (
         <section className="card" style={{ display: "grid", gap: 12 }}>
           <ol className="kol-steps">

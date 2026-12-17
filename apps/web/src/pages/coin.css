@@ -40,3 +40,15 @@ input[type="range"] { width: 100%; accent-color: var(--lime); height: 32px; }
 @media (max-width: 380px) { .coin-hero { grid-template-columns: 104px 1fr; } .coin-video { width: 104px; } .phase li { font-size: 12px; } }
 .phase-5 { grid-template-columns: repeat(5, 1fr); }
 @media (max-width: 420px) { .phase-5 li { font-size: 11px; letter-spacing: -0.01em; } }
+.coin-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.coin-main, .coin-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.coin-main > *, .coin-side > * { min-width: 0; }
+@media (min-width: 900px) {
+  .coin-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  .coin-side { position: sticky; top: 20px; }
+  .coin-hero { grid-template-columns: 220px 1fr; }
+  .coin-video { width: 220px; }
+  .coin-hero h1 { font-size: 38px; }
+}
+.composer .qchips button { background: rgba(255,255,255,0.1); color: var(--on-ink); }
+.composer .qchips button[aria-pressed="true"] { background: var(--lime); color: var(--ink); }

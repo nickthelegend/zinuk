@@ -11,7 +11,8 @@ import { Art, ErrorBox, I, Icon, Skeleton, Spinner, State, Tx } from "../compone
 import { useAsync } from "../lib/data";
 import { acctUrl, countdown, short, usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";
-import { raised } from "./Launchpad";
+import { raised, RaiseBar } from "./Launchpad";
+import { PhaseStrip, UiArtImg } from "../components/kit";
 import "./coin.css";
 
 const TICKETS = "juno.tickets.v1";
@@ -90,10 +91,11 @@ export default function Raise() {
         </div>
         {p.demo && <div className="setup-box">DEMO config: windows are minutes and the holder veto window is {Number(p.veto_secs) < 120 ? `${Number(p.veto_secs)} seconds` : `${Number(p.veto_secs) / 60} minutes`}. A production raise uses 72 hours.</div>}
         <div className="stat-row">
-          <div><b>{usd(r.status === 2 || r.status === 3 ? r.escrow : total || r.private_committed + r.public_demand)}</b><span>{r.status === 2 || r.status === 3 ? "returned to buyers" : total ? "raised" : "escrowed"} · USDC</span></div>
+          <div><b>{usd(total || r.private_committed + r.public_demand)}</b><span>{r.status === 2 || r.status === 3 ? "refunded to buyers" : total ? "raised" : "escrowed"} · USDC</span></div>
           <div><b>{usd(p.soft_cap, 0)}–{usd(p.hard_cap, 0)}</b><span>min–max</span></div>
           <div><b>{usd(p.price, 4)}</b><span>USDC per SAFT</span></div>
         </div>
+        <RaiseBar r={r} />
         {saft.data && (
           <a className="chip" style={{ justifySelf: "start", textDecoration: "none" }} href={acctUrl(p.saft)} target="_blank" rel="noreferrer">
             <Icon d={I.lock} size={14} /> SAFT {saft.data.code} · {r.status === 4 ? "unfrozen, trades on the DEX" : "frozen until launch"}
@@ -101,11 +103,17 @@ export default function Raise() {
         )}
       </section>
 
-      <ol className="phase phase-5" aria-label="Raise schedule">
-        {["Private", "Reveal", "Public", "Lottery", "Milestones"].map((l, i) => (
-          <li key={l} className={i < stage ? "past" : i === stage ? "now" : ""}><span>{l}</span></li>
-        ))}
-      </ol>
+      <PhaseStrip
+        label="Raise schedule"
+        now={stage}
+        cells={[
+          { label: "Private", sub: stage === 0 ? countdown(t.privEnd - now) : "sealed" },
+          { label: "Reveal", sub: stage === 1 ? countdown(t.pubStart - now) : "opened" },
+          { label: "Public", sub: stage === 2 ? countdown(t.pubEnd - now) : "tickets" },
+          { label: "Lottery", sub: "drand" },
+          { label: r.status === 2 ? "Refund" : r.status === 3 ? "Vetoed" : "Milestones", sub: p.demo ? "demo veto" : "72h veto" },
+        ]}
+      />
 
       <section className="ink-panel" style={{ display: "grid", gap: 12 }}>
         {stage === 0 && (
@@ -159,7 +167,10 @@ export default function Raise() {
         )}
         {stage === 3 && (
           <>
-            <span className="label" style={{ color: "rgba(243,247,238,0.6)" }}>Lottery · drand quicknet round {String(p.lottery_round)}</span>
+            <div className="opening-top">
+              <span className="label" style={{ color: "rgba(243,247,238,0.6)" }}>Lottery · drand quicknet round {String(p.lottery_round)}</span>
+              <UiArtImg name="randomness-orb" size={76} />
+            </div>
             <div className="countdown mono">{now < t.lottery ? countdown(t.lottery - now) : beaconHas.data ? "Ready" : "Published"}</div>
             <p className="opening-copy">The round's BLS signature is checked on chain by the Lathra beacon, then its randomness orders the tickets. Anyone can do both.</p>
             {now >= t.lottery && w.address && (
@@ -197,7 +208,10 @@ export default function Raise() {
 
       {r.status >= 1 && r.milestones.length > 0 && (
         <section className="card" style={{ display: "grid", gap: 10 }}>
-          <h2 className="sec-h">Milestones</h2>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <UiArtImg name="veto-shield" size={52} float={false} />
+            <div><h2 className="sec-h">Milestones</h2><span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Holders with {p.veto_bps / 100}% of the SAFT can stop any release</span></div>
+          </div>
           {r.milestones.map((m, i) => {
             const spec = p.milestones[i];
             const ends = Number(m.claimed_at) + Number(p.veto_secs);

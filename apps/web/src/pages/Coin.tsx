@@ -1,5 +1,6 @@
 /**
- * A moment's coin. Redesigned opening: one stage that always says which of the
+ * A moment's coin, on Zora's coin-page layout (media and curve left, one
+ * action card right). Redone opening (Nov 14 review): one stage that always says which of the
  * four steps the coin is in (sealed bids, reveal, one price, curve), a stack of
  * sealed envelopes for the bids (their contents are hashes, so the page can't
  * show them), and one composer for the action that step allows.
@@ -11,7 +12,8 @@ import {
   bidOf, buy, claimRefund, coinBalance, coinView, commitBid, escrowFor, quoteBuy, quoteSell, redeem, revealBid, sealBid, sell, settle, toUnits, windows,
   withdrawEarnings, type Bid, type CoinView,
 } from "@juno/sdk";
-import { Avatar, InlineVideo, useNow } from "../components/feed";
+import { InlineVideo, useNow } from "../components/feed";
+import { CurveChart, KitAvatar, PhaseStrip, QuickChips, SegmentBar, UiArtImg } from "../components/kit";
 import { Art, ErrorBox, I, Icon, Skeleton, Spinner, State, Tx } from "../components/ui";
 import { api, type Moment } from "../lib/api";
 import { bidFor, saveBid, useAsync } from "../lib/data";
@@ -60,19 +62,21 @@ export default function Coin() {
   const refresh = () => { void view.reload(); void mine.reload(); void w.refresh(); };
 
   return (
-    <main className="page coin">
+    <main className="page coin wide">
       <div className="page-head">
         <button className="icon-btn" onClick={() => nav(-1)} aria-label="Back"><Icon d={I.back} /></button>
         <a className="chip" href={acctUrl(c.id)} target="_blank" rel="noreferrer"><span className="mono">{short(c.id, 5)}</span> <Icon d={I.ext} size={14} /></a>
       </div>
 
+      <div className="coin-grid">
+      <div className="coin-main">
       <section className="coin-hero">
-        {moment.data ? <InlineVideo m={moment.data} className="coin-video" /> : <div className="coin-video coin-novideo"><Art name="safe-ticket" size={110} /></div>}
+        {moment.data ? <InlineVideo m={moment.data} className="coin-video" /> : <div className="coin-video coin-novideo"><UiArtImg name="coin-face" size={110} /></div>}
         <div style={{ minWidth: 0 }}>
           <span className="chip chip-lime mono">${c.meta.slug}</span>
           <h1>{c.meta.title}</h1>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Avatar address={c.state.creator} size={26} />
+            <KitAvatar address={c.state.creator} size={26} />
             <span className="muted" style={{ fontWeight: 700, fontSize: 14 }}>by {short(c.state.creator, 5)}</span>
           </div>
           {c.state.verified_did && <span className="chip chip-lilac" style={{ marginTop: 8 }}><Icon d={I.bsky} size={14} /> Bluesky-verified creator</span>}
@@ -80,15 +84,29 @@ export default function Coin() {
         </div>
       </section>
 
-      <ol className="phase" aria-label="Where this coin is">
-        {STEPS.map((s, i) => (
-          <li key={s} className={i < step ? "past" : i === step ? "now" : ""} aria-current={i === step ? "step" : undefined}>
-            <span>{s}</span>
-          </li>
-        ))}
-      </ol>
+      <PhaseStrip
+        label="Where this coin is"
+        now={step}
+        cells={STEPS.map((s, i) => ({
+          label: s,
+          sub: i === 0 ? (step === 0 ? countdown(win.commitLeft) : `${c.state.bids} bids`) : i === 1 ? (step === 1 ? countdown(win.revealLeft) : `${c.state.revealed} opened`) : i === 2 ? (c.state.settled ? price(c.state.clearing_price) : "anyone settles") : `${c.state.trades} trades`,
+        }))}
+      />
+      {step === 3 && (
+        <section className="card" style={{ display: "grid", gap: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+            <h2 className="sec-h">Its curve</h2>
+            <span className="muted" style={{ fontSize: 13, fontWeight: 700 }}>16 steps · up to 100x the opening price</span>
+          </div>
+          <CurveChart base={Number(c.state.curve_base) / 1e7} supply={c.config.curve_units} sold={c.state.curve_sold} fmt={(n) => n.toLocaleString("en-US", { maximumSignificantDigits: 3 })} />
+        </section>
+      )}
+      </div>
 
-      {step < 3 ? <Opening c={c} step={step} win={win} bid={mine.data?.bid ?? null} onDone={refresh} /> : <Trading c={c} bal={mine.data?.bal ?? 0n} bid={mine.data?.bid ?? null} onDone={refresh} />}
+      <div className="coin-side">
+        {step < 3 ? <Opening c={c} step={step} win={win} bid={mine.data?.bid ?? null} onDone={refresh} /> : <Trading c={c} bal={mine.data?.bal ?? 0n} bid={mine.data?.bid ?? null} onDone={refresh} />}
+      </div>
+      </div>
     </main>
   );
 }
@@ -128,9 +146,18 @@ function Opening({ c, step, win, bid, onDone }: { c: CoinView; step: number; win
           <span className="label" style={{ color: "rgba(243,247,238,0.6)" }}>{step === 0 ? "Bids seal in" : step === 1 ? "Reveal closes in" : "Bidding is over"}</span>
           <div className="countdown mono">{step < 2 ? countdown(left) : "Settle"}</div>
         </div>
-        <Art name="safe-ticket" size={92} />
+        <UiArtImg name="sealed-envelope" size={96} />
       </div>
       <Envelopes n={c.state.bids} opened={c.state.revealed} />
+      <SegmentBar
+        count={Math.min(48, Math.max(12, c.config.max_bids))}
+        total={c.config.max_bids}
+        parts={[
+          { value: c.state.revealed, tone: "lime", label: `${c.state.revealed} opened` },
+          { value: c.state.bids - c.state.revealed, tone: "lilac", label: `${c.state.bids - c.state.revealed} sealed` },
+        ]}
+        marks={[]}
+      />
       <p className="opening-copy">
         {step === 0 && <>Each bid is a hash of how many coins, the most you'd pay and a secret. Nobody can read one until the reveal, so nobody can bid one cent over you.</>}
         {step === 1 && <>Bidders now open their envelopes. A bid that isn't opened in time loses 1% of its escrow to the creator.</>}
@@ -148,11 +175,13 @@ function Opening({ c, step, win, bid, onDone }: { c: CoinView; step: number; win
         <div className="composer">
           <label className="field">
             <span>Coins <b className="mono">{qty}</b></span>
+            <QuickChips options={[...new Set([1, 5, 10, 20, c.config.auction_units].filter((n) => n <= c.config.auction_units))]} value={qty} onPick={setQty} fmt={(n) => (n === c.config.auction_units ? `All ${n}` : String(n))} />
             <input type="range" min={1} max={c.config.auction_units} value={qty} onChange={(e) => setQty(Number(e.target.value))} aria-label="How many coins" />
           </label>
           <label className="field">
             <span>Most you'd pay per coin <em className="mono" style={{ fontStyle: "normal", opacity: 0.6 }}>USDC</em></span>
-            <input className="input mono" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value.replace(/[^0-9.]/g, ""))} />
+            <QuickChips options={[1, 2, 5]} value={Number(max) / (Number(c.config.base_price) / 1e7)} onPick={(m) => setMax(String((Number(c.config.base_price) / 1e7) * m))} fmt={(m) => (m === 1 ? "Lowest" : `${m}x lowest`)} />
+            <input className="input mono" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value.replace(/[^0-9.]/g, ""))} aria-label="Most you'd pay per coin, USDC" />
           </label>
           <p className="opening-small">
             Escrow {usd(escrow, 4)} USDC, in lots of {usd(c.config.escrow_lot)} so the amount doesn't give your bid away. You get back whatever the clearing price doesn't use.
@@ -257,6 +286,7 @@ function Trading({ c, bal, bid, onDone }: { c: CoinView; bal: bigint; bid: Bid |
         </div>
         <label className="field">
           <span>Coins <b className="mono">{qty}</b></span>
+          <QuickChips options={side === "sell" ? [...new Set([1, 5, Math.max(1, Number(bal))])] : [1, 5, 10, 25]} value={qty} onPick={setQty} fmt={(n) => (side === "sell" && n === Number(bal) && n > 1 ? `All ${n}` : String(n))} />
           <input type="range" min={1} max={side === "sell" ? Math.max(1, Number(bal)) : 50} value={qty} onChange={(e) => setQty(Number(e.target.value))} aria-label="Coins" />
         </label>
         <div className="well" style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>

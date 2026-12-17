@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { createRaise, getRaise, issueSaft, raiseCount, roundAt, toUnits, TESTNET, RAISE_STATUS, type Raise } from "@juno/sdk";
 import { Art, ErrorBox, Sheet, Skeleton, Spinner, State } from "../components/ui";
+import { SegmentBar, UiArtImg, type Seg } from "../components/kit";
 import { useAsync } from "../lib/data";
 import { usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";
@@ -18,10 +19,27 @@ export async function loadRaises(): Promise<Raise[]> {
 }
 
 export const raised = (r: Raise) => r.private_accepted + r.public_accepted;
+const n = (u: bigint) => Number(u) / 1e7;
+
+/** What the raise holds against its cap. Before the draw only the public tickets have a size; private bids are hidden until close. */
+export function RaiseBar({ r, count = 40 }: { r: Raise; count?: number }) {
+  const accepted = raised(r) > 0n;
+  const parts: Seg[] = accepted
+    ? [
+        { value: n(r.private_accepted), tone: "lilac", label: `Private ${n(r.private_accepted).toLocaleString("en-US")}` },
+        { value: n(r.public_accepted), tone: "ink", label: `Public ${n(r.public_accepted).toLocaleString("en-US")}` },
+      ]
+    : [{ value: n(r.public_demand), tone: "ink", label: `Public tickets ${n(r.public_demand).toLocaleString("en-US")}` }];
+  return (
+    <>
+      <SegmentBar count={count} total={n(r.params.hard_cap)} parts={parts} marks={[{ at: n(r.params.soft_cap), label: "min" }]} />
+      {!accepted && r.status === 0 && <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Private bids: hidden until close</span>}
+    </>
+  );
+}
 
 export function RaiseCard({ r }: { r: Raise }) {
   const total = raised(r) || r.private_committed + r.public_demand;
-  const pct = Math.min(100, Number((total * 100n) / (r.params.hard_cap || 1n)));
   return (
     <Link to={`/app/launch/${r.id}`} className="card coinrow">
       <div className="coinrow-top">
@@ -30,11 +48,11 @@ export function RaiseCard({ r }: { r: Raise }) {
           <b className="ellipsis" style={{ display: "block", fontSize: 20 }}>{r.params.name}</b>
           <span className="muted" style={{ fontSize: 14, fontWeight: 600 }}>#{r.id} · {r.params.demo ? "demo timings" : "72-hour veto"}</span>
         </div>
-        <span className={`chip ${r.status === 4 ? "chip-pos" : r.status === 3 || r.status === 2 ? "chip-neg" : r.status === 1 ? "chip-lime" : "chip-ink"}`}>{RAISE_STATUS[r.status]}</span>
+        <span className={`chip ${r.status === 4 ? "chip-pos" : r.status === 3 || r.status === 2 ? "chip-neg" : r.status === 1 ? "chip-lime" : "chip-ink"}`}>{["Open", "Funded", "Refunding", "Vetoed", "Launched"][r.status]}</span>
       </div>
-      <div className="capbar"><div style={{ width: `${pct}%` }} /></div>
+      <RaiseBar r={r} count={32} />
       <div className="stat-row">
-        <div><b>{usd(total)}</b><span>{raised(r) ? "raised · USDC" : "escrowed · USDC"}</span></div>
+        <div><b>{usd(total)}</b><span>{r.status === 2 || r.status === 3 ? "refunded · USDC" : raised(r) ? "raised · USDC" : "escrowed · USDC"}</span></div>
         <div><b>{usd(r.params.soft_cap)}</b><span>minimum</span></div>
         <div><b>{r.investors}</b><span>investors</span></div>
       </div>
@@ -109,7 +127,7 @@ export default function Launchpad() {
       </div>
       <section className="ink-panel" style={{ display: "grid", gap: 10 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <Art name="lottery" size={80} />
+          <UiArtImg name="randomness-orb" size={84} />
           <h2 style={{ margin: 0, fontSize: 24, lineHeight: 1.05, fontWeight: 900, letterSpacing: "-0.03em" }}>Launches holders can veto.</h2>
         </div>
         <ul className="bullets">
@@ -122,7 +140,7 @@ export default function Launchpad() {
       {raises.loading && !raises.data ? (
         <Skeleton h={180} />
       ) : (raises.data ?? []).length === 0 ? (
-        <div className="card"><State art="launch-rocket" title="No raises yet" body="Start one: it takes a SAFT code and a name." /></div>
+        <div className="card"><State media={<UiArtImg name="coin-stack" size={120} />} title="No raises yet" body="Start one: it takes a SAFT code and a name." /></div>
       ) : (
         raises.data!.map((r) => <RaiseCard key={r.id} r={r} />)
       )}
