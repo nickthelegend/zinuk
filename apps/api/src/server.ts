@@ -1,0 +1,272 @@
+/**
+ * Juno API: stores moments, asks Claude Haiku for their text, and sponsors
+ * the fees for passkey accounts, gift claims and Bluesky claims. Every chain
+ * call goes to Stellar testnet; nothing here is simulated.
+ */
+import { createReadStream, statSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { randomBytes } from "node:crypto";
+import { xdr } from "@stellar/stellar-sdk";
+import {
+  TESTNET, keypairSigner, deployAccount, prepareAccountCall, finishAccountCall, claimGift, getGift, coinView, factory,
+  bindBluesky, claimBluesky, boundTo, pendingTips, atproto, type PreparedAccountCall, type WebAuthnAssertion,
+} from "@juno/sdk";
+import { PORT, sponsorKey } from "./env.js";
+import { haikuReady, writeMoment } from "./haiku.js";
+import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, MAX_CLIP, type Moment } from "./store.js";
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+function send(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
+}
+
+async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let n = 0;
+  for await (const c of req) {
+    n += (c as Buffer).length;
+    if (n > limit) throw new HttpError(413, `body over ${Math.round(limit / 1048576)} MB`);
+    chunks.push(c as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+const json = async <T>(req: IncomingMessage, limit = 2 * 1048576): Promise<T> => {
+  try {
+    return JSON.parse((await readBody(req, limit)).toString("utf8")) as T;
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(400, "body must be JSON");
+  }
+};
+
+// A small per-IP budget for sponsored transactions (testnet XLM is free, but not infinite).
+const budget = new Map<string, { n: number; reset: number }>();
+function spend(req: IncomingMessage, max = 40) {
+  const ip = req.socket.remoteAddress ?? "?";
+  const now = Date.now();
+  const b = budget.get(ip);
+  if (!b || b.reset < now) budget.set(ip, { n: 1, reset: now + 3_600_000 });
+  else if (++b.n > max) throw new HttpError(429, "sponsored transaction limit reached for this hour");
+}
+
+const isHex = (s: unknown, bytes: number) => typeof s === "string" && new RegExp(`^[0-9a-f]{${bytes * 2}}$`).test(s);
+const isAddr = (s: unknown) => typeof s === "string" && /^[GC][A-Z2-7]{55}$/.test(s);
+const b64 = (s: string) => new Uint8Array(Buffer.from(s, "base64"));
+
+/** Contracts a sponsored passkey call may touch: Juno's own, USDC, and coins the factory launched. */
+async function allowed(contract: string): Promise<boolean> {
+  if ([TESTNET.gifts, TESTNET.kol, TESTNET.factory, TESTNET.usdcSac, TESTNET.launchpad].includes(contract)) return true;
+  try {
+    const v = await coinView(contract);
+    const f = await factory();
+    const bySlug = await f.read<string | undefined>("by_slug", { slug: v.meta.slug });
+    return bySlug === contract;
+  } catch {
+    return false;
+  }
+}
+
+const pending = new Map<string, { accountId: string; publicKey: string; call: PreparedAccountCall; at: number }>();
+
+async function route(req: IncomingMessage, res: ServerResponse) {
+  const url = new URL(req.url ?? "/", "http://x");
+  const p = url.pathname;
+  const m = (re: RegExp) => re.exec(p);
+
+  if (req.method === "GET" && p === "/api/health") {
+    const sp = await sponsorKey();
+    return send(res, 200, { network: "testnet", sponsor: sp.publicKey(), haiku: haikuReady() ?? "ready", contracts: TESTNET });
+  }
+
+  // ---- media + moments -------------------------------------------------
+  if (req.method === "POST" && p === "/api/media") {
+    const mime = String(req.headers["content-type"] ?? "");
+    const body = await readBody(req, MAX_CLIP);
+    if (body.length < 1000) throw new HttpError(400, "empty clip");
+    const { hash, file } = saveMedia(body, mime);
+    return send(res, 200, { hash, url: `/media/${file}`, bytes: body.length });
+  }
+  let r = m(/^\/media\/([0-9a-f]{64}\.(?:webm|mp4|mov|jpg))$/);
+  if (req.method === "GET" && r) {
+    const path = mediaPath(r[1]);
+    if (!path) throw new HttpError(404, "no such media");
+    let size: number;
+    try {
+      size = statSync(path).size;
+    } catch {
+      throw new HttpError(404, "no such media");
+    }
+    const type = r[1].endsWith(".jpg") ? "image/jpeg" : r[1].endsWith(".mp4") ? "video/mp4" : r[1].endsWith(".mov") ? "video/quicktime" : "video/webm";
+    const range = /bytes=(\d*)-(\d*)/.exec(String(req.headers.range ?? ""));
+    const headers = { "content-type": type, "accept-ranges": "bytes", "cache-control": "public, max-age=31536000, immutable" };
+    if (range) {
+      const start = range[1] ? Number(range[1]) : 0;
+      const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      res.writeHead(206, { ...headers, "content-range": `bytes ${start}-${end}/${size}`, "content-length": end - start + 1 });
+      createReadStream(path, { start, end }).pipe(res);
+    } else {
+      res.writeHead(200, { ...headers, "content-length": size });
+      createReadStream(path).pipe(res);
+    }
+    return;
+  }
+  if (req.method === "GET" && p === "/api/moments") return send(res, 200, { moments: listMoments() });
+  if (req.method === "POST" && p === "/api/moments/write") {
+    const b = await json<{ frames: string[]; note?: string; seconds: number }>(req, 4 * 1048576);
+    if (!Array.isArray(b.frames) || b.frames.length === 0) throw new HttpError(400, "send 1 to 3 frames");
+    const ready = haikuReady();
+    if (ready) throw new HttpError(503, ready);
+    return send(res, 200, await writeMoment(b.frames, b.note ?? "", b.seconds ?? 0));
+  }
+  if (req.method === "POST" && p === "/api/moments") {
+    const b = await json<Partial<Moment> & { poster?: string }>(req, 4 * 1048576);
+    if (!isHex(b.mediaHash, 32) || !mediaPath(`${b.mediaHash}.${(b.mime ?? "").includes("mp4") ? "mp4" : "webm"}`)) throw new HttpError(400, "upload the clip first");
+    if (!isAddr(b.author)) throw new HttpError(400, "author must be a Stellar address");
+    if (!b.title || !b.caption) throw new HttpError(400, "a moment needs a title and caption");
+    if (b.poster) {
+      const pm = /^data:image\/jpeg;base64,(.+)$/.exec(b.poster);
+      if (pm) saveMedia(Buffer.from(pm[1], "base64"), "image/jpeg");
+    }
+    const mom: Moment = {
+      id: b.mediaHash!.slice(0, 16),
+      mediaHash: b.mediaHash!,
+      mime: b.mime ?? "video/webm",
+      bytes: Number(b.bytes ?? 0),
+      seconds: Number(b.seconds ?? 0),
+      dual: !!b.dual,
+      author: b.author!,
+      note: String(b.note ?? "").slice(0, 300),
+      title: String(b.title).slice(0, 80),
+      caption: String(b.caption).slice(0, 200),
+      summary: String(b.summary ?? "").slice(0, 300),
+      tags: (b.tags ?? []).slice(0, 4).map(String),
+      ticker: String(b.ticker ?? "").slice(0, 12),
+      createdAt: new Date().toISOString(),
+      coin: null,
+      tipKey: b.mediaHash!.slice(0, 16),
+    };
+    if (b.poster) (mom as Moment & { poster?: string }).poster = `/media/${atob64hash(b.poster)}.jpg`;
+    try {
+      addMoment(mom);
+    } catch (e) {
+      throw new HttpError(409, (e as Error).message);
+    }
+    return send(res, 200, mom);
+  }
+  r = m(/^\/api\/moments\/([0-9a-f]{16})\/coin$/);
+  if (req.method === "POST" && r) {
+    const b = await json<{ coin: string }>(req);
+    const mom = listMoments().find((x) => x.id === r![1]);
+    if (!mom) throw new HttpError(404, "no such moment");
+    if (!isAddr(b.coin) || !(await allowed(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
+    const v = await coinView(b.coin);
+    if (Buffer.from(v.meta.media_hash).toString("hex") !== mom.mediaHash) throw new HttpError(400, "that coin's media_hash is a different clip");
+    return send(res, 200, updateMoment(mom.id, { coin: b.coin }));
+  }
+
+  // ---- passkey accounts (fee sponsored) ---------------------------------
+  if (req.method === "POST" && p === "/api/accounts") {
+    spend(req);
+    const b = await json<{ publicKey: string }>(req);
+    if (!isHex(b.publicKey, 65)) throw new HttpError(400, "publicKey must be a 65-byte uncompressed P-256 key (hex)");
+    const out = await deployAccount(await sponsorKey(), new Uint8Array(Buffer.from(b.publicKey, "hex")));
+    return send(res, 200, out);
+  }
+  if (req.method === "POST" && p === "/api/accounts/prepare") {
+    spend(req);
+    const b = await json<{ accountId: string; publicKey: string; contract: string; fn: string; args: string[] }>(req);
+    if (!isAddr(b.accountId) || !isHex(b.publicKey, 65)) throw new HttpError(400, "accountId and publicKey required");
+    if (!(await allowed(b.contract))) throw new HttpError(403, "Juno only sponsors calls to its own contracts and USDC");
+    const args = (b.args ?? []).map((a) => xdr.ScVal.fromXDR(a, "base64"));
+    const call = await prepareAccountCall((await sponsorKey()).publicKey(), b.accountId, b.contract, b.fn, args);
+    const id = randomBytes(12).toString("hex");
+    pending.set(id, { accountId: b.accountId, publicKey: b.publicKey, call, at: Date.now() });
+    for (const [k, v] of pending) if (Date.now() - v.at > 600_000) pending.delete(k);
+    return send(res, 200, { id, toSign: call.toSign });
+  }
+  if (req.method === "POST" && p === "/api/accounts/submit") {
+    const b = await json<{ id: string; assertions: { authenticatorData: string; clientDataJSON: string; signature: string }[] }>(req);
+    const pc = pending.get(b.id);
+    if (!pc) throw new HttpError(404, "that call expired; start again");
+    pending.delete(b.id);
+    const assertions: WebAuthnAssertion[] = (b.assertions ?? []).map((a) => ({
+      authenticatorData: b64(a.authenticatorData),
+      clientDataJSON: b64(a.clientDataJSON),
+      signature: b64(a.signature),
+    }));
+    const out = await finishAccountCall(await sponsorKey(), pc.accountId, new Uint8Array(Buffer.from(pc.publicKey, "hex")), pc.call, assertions);
+    return send(res, 200, { txHash: out.txHash });
+  }
+
+  // ---- gifts ------------------------------------------------------------
+  r = m(/^\/api\/gifts\/(\d+)\/claim$/);
+  if (req.method === "POST" && r) {
+    spend(req);
+    const b = await json<{ to: string; signature: string }>(req);
+    if (!isAddr(b.to) || !isHex(b.signature, 64)) throw new HttpError(400, "to and a 64-byte signature (hex) required");
+    const g = await getGift(BigInt(r[1]));
+    if (!g) throw new HttpError(404, "no such gift");
+    if (g.status !== 0) throw new HttpError(409, g.status === 1 ? "this gift was already claimed" : "this gift was refunded to its sender");
+    const out = await claimGift(keypairSigner(await sponsorKey()), BigInt(r[1]), b.to, new Uint8Array(Buffer.from(b.signature, "hex")));
+    return send(res, 200, { txHash: out.txHash });
+  }
+
+  // ---- Kol (Bluesky) ----------------------------------------------------
+  if (req.method === "GET" && p === "/api/kol/profile") {
+    const handle = url.searchParams.get("handle") ?? "";
+    if (!handle) throw new HttpError(400, "handle required");
+    const did = await atproto.resolveHandle(handle);
+    const prof = await atproto.profile(did).catch(() => ({ did, handle }));
+    const [tips, bound] = await Promise.all([pendingTips(did), boundTo(did)]);
+    return send(res, 200, { ...prof, did, pending: tips, bound: bound ?? null });
+  }
+  if (req.method === "POST" && p === "/api/kol/claim") {
+    spend(req, 10);
+    const b = await json<{ post: string; claimant: string }>(req);
+    if (!isAddr(b.claimant)) throw new HttpError(400, "claimant must be a Stellar address");
+    const pm = /bsky\.app\/profile\/([^/]+)\/post\/([a-z0-9]+)/i.exec(b.post ?? "") ?? /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([a-z0-9]+)$/i.exec(b.post ?? "");
+    if (!pm) throw new HttpError(400, "paste the link to your Bluesky post");
+    const did = await atproto.resolveHandle(pm[1]);
+    const proof = await atproto.recordProof(did, "app.bsky.feed.post", pm[2]);
+    if (!atproto.verifyCommitOffchain(proof)) throw new HttpError(400, "the post's repo signature did not verify");
+    if (!proof.text?.includes(`juno:${b.claimant}`)) throw new HttpError(400, `the post must contain juno:${b.claimant}`);
+    const sp = keypairSigner(await sponsorKey());
+    const bind = await bindBluesky(sp, did, b.claimant, proof);
+    const tips = await pendingTips(did);
+    const claim = tips.length ? await claimBluesky(sp, did) : null;
+    return send(res, 200, { did, bindTx: bind.txHash, claimTx: claim?.txHash ?? null, claimed: claim?.result ?? 0n });
+  }
+
+  throw new HttpError(404, "not found");
+}
+
+function atob64hash(dataUrl: string) {
+  const pm = /^data:image\/jpeg;base64,(.+)$/.exec(dataUrl);
+  return pm ? saveMedia(Buffer.from(pm[1], "base64"), "image/jpeg").hash : "";
+}
+
+export const server = createServer((req, res) => {
+  res.setHeader("access-control-allow-origin", process.env.JUNO_ORIGIN ?? "*");
+  res.setHeader("access-control-allow-headers", "content-type");
+  res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
+  if (req.method === "OPTIONS") return void res.writeHead(204).end();
+  route(req, res).catch((e) => {
+    const status = e instanceof HttpError ? e.status : 502;
+    const msg = (e as Error).message ?? String(e);
+    if (!(e instanceof HttpError)) console.error(`${req.method} ${req.url}: ${msg.slice(0, 300)}`);
+    if (!res.headersSent) send(res, status, { error: msg.slice(0, 500) });
+  });
+});
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()!)) {
+  server.listen(PORT, async () => {
+    const sp = await sponsorKey();
+    console.log(`juno api on :${PORT} (testnet, sponsor ${sp.publicKey()}, haiku ${haikuReady() ? "SETUP REQUIRED" : "ready"})`);
+  });
+}

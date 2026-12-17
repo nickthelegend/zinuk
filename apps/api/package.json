@@ -1,0 +1,16 @@
+{
+  "name": "@juno/api",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "tsx watch --conditions=source src/server.ts",
+    "start": "tsx --conditions=source src/server.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@juno/sdk": "workspace:*",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

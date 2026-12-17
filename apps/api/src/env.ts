@@ -1,0 +1,43 @@
+/**
+ * Server configuration. The Anthropic key is read from the environment or
+ * ~/.config/grokbot/anthropic.env (ANTHROPIC_API_KEY) and never logged. The
+ * fee sponsor is a testnet account kept in .secrets/sponsor.json (gitignored),
+ * created and friendbot-funded on first start.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Keypair } from "@stellar/stellar-sdk";
+import { friendbot } from "@juno/sdk";
+
+export const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+export const DATA = process.env.JUNO_DATA ?? join(ROOT, "apps/api/data");
+export const PORT = Number(process.env.PORT ?? 8787);
+export const MODEL = process.env.JUNO_MODEL ?? "claude-haiku-5-5";
+const ENV_FILE = process.env.JUNO_ANTHROPIC_ENV ?? join(homedir(), ".config/grokbot/anthropic.env");
+
+export function anthropicKey(): string | null {
+  if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
+  if (!existsSync(ENV_FILE)) return null;
+  const m = /^\s*(?:export\s+)?ANTHROPIC_API_KEY=(.+)$/m.exec(readFileSync(ENV_FILE, "utf8"));
+  return m ? m[1].trim().replace(/^['"]|['"]$/g, "") : null;
+}
+
+let sponsor: Keypair | null = null;
+export async function sponsorKey(): Promise<Keypair> {
+  if (sponsor) return sponsor;
+  const file = join(ROOT, ".secrets/sponsor.json");
+  if (process.env.JUNO_SPONSOR_SECRET) {
+    sponsor = Keypair.fromSecret(process.env.JUNO_SPONSOR_SECRET);
+  } else if (existsSync(file)) {
+    sponsor = Keypair.fromSecret(JSON.parse(readFileSync(file, "utf8")).secret);
+  } else {
+    const kp = Keypair.random();
+    await friendbot(kp.publicKey());
+    mkdirSync(join(ROOT, ".secrets"), { recursive: true });
+    writeFileSync(file, JSON.stringify({ public: kp.publicKey(), secret: kp.secret() }), { mode: 0o600 });
+    sponsor = kp;
+  }
+  return sponsor;
+}
