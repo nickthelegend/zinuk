@@ -11,3 +11,4 @@ apps/api/data/
 .DS_Store
 *.log
 .secrets/
+test_snapshots/

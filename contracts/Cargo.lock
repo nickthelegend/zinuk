@@ -1127,6 +1127,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "juno-kol"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "k256"
 version = "0.13.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
