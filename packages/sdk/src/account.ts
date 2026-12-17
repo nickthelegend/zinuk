@@ -4,7 +4,7 @@
  * funded G account, e.g. Juno's API) is the transaction source, so the
  * passkey account needs no XLM; the account still has to sign every call.
  */
-import { Address, Keypair, Operation, TransactionBuilder, authorizeEntry, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, Keypair, Operation, TransactionBuilder, authorizeEntry, buildAuthorizationEntryPreimage, hash, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -52,48 +52,84 @@ export function passkeySignatureScVal(publicKey: Uint8Array, a: WebAuthnAssertio
   return xdr.ScVal.scvMap([entry("key", bytes(publicKey)), entry("proof", proof)]);
 }
 
+/** A sponsored call waiting for the account's passkey signature(s). */
+export interface PreparedAccountCall {
+  contract: string;
+  fn: string;
+  /** base64 ScVal args */
+  args: string[];
+  /** base64 SorobanAuthorizationEntry, as simulated */
+  entries: string[];
+  /** indexes of `entries` the account must sign, with the 32-byte payload (hex) each signature covers */
+  toSign: { index: number; payload: string }[];
+  validUntil: number;
+}
+
 /**
- * Calls `contract.fn(args)` as the passkey account: the sponsor pays the fee,
- * the passkey signs the account's auth entry.
+ * Step 1 (server or script): simulate `contract.fn(args)` with the sponsor as
+ * source and work out what the passkey must sign.
  */
-export async function invokeAsAccount(
-  sponsor: Keypair,
-  account: { contractId: string; publicKey: Uint8Array; sign: PasskeySign },
-  contract: string,
-  fn: string,
-  args: xdr.ScVal[],
-  net: JunoNetwork = TESTNET,
-): Promise<{ txHash: string; returnValue?: xdr.ScVal }> {
+export async function prepareAccountCall(sponsorPublicKey: string, accountId: string, contract: string, fn: string, args: xdr.ScVal[], net: JunoNetwork = TESTNET): Promise<PreparedAccountCall> {
   const server = new rpc.Server(net.rpcUrl);
   const op = Operation.invokeContractFunction({ contract, function: fn, args });
-  const src = await server.getAccount(sponsor.publicKey());
+  const src = await server.getAccount(sponsorPublicKey);
   const draft = new TransactionBuilder(src, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(120).build();
   const sim = await server.simulateTransaction(draft);
   if (rpc.Api.isSimulationError(sim)) throw new Error(`simulation failed: ${sim.error}`);
-  const latest = await server.getLatestLedger();
+  const validUntil = (await server.getLatestLedger()).sequence + 60;
   const entries = (sim as rpc.Api.SimulateTransactionSuccessResponse).result?.auth ?? [];
-  const signed = [];
-  for (const e of entries) {
+  const toSign: PreparedAccountCall["toSign"] = [];
+  entries.forEach((e, index) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const cr: any = (e as any).credentials;
-    const sc = cr?.value?.address; // address / addressV2 credentials; undefined for source-account credentials
-    if (sc && Address.fromScAddress(sc).toString() === account.contractId) {
-      signed.push(
-        await authorizeEntry(
-          e,
-          async (_pre, payload) => ({ signatureScVal: passkeySignatureScVal(account.publicKey, await account.sign(payload)), address: account.contractId }),
-          latest.sequence + 60,
-          net.passphrase,
-          account.contractId,
-        ),
-      );
-    } else {
-      signed.push(e);
+    const sc = (e as any).credentials?.value?.address; // address / addressV2 credentials
+    if (sc && Address.fromScAddress(sc).toString() === accountId) {
+      const payload = hash(buildAuthorizationEntryPreimage(e, validUntil, net.passphrase).toXDR());
+      toSign.push({ index, payload: Buffer.from(payload).toString("hex") });
     }
+  });
+  if (toSign.length === 0) throw new Error(`${fn} does not need ${accountId}'s signature`);
+  return {
+    contract,
+    fn,
+    args: args.map((a) => a.toXDR("base64")),
+    entries: entries.map((e) => e.toXDR("base64")),
+    toSign,
+    validUntil,
+  };
+}
+
+/**
+ * Step 2 (sponsor): put the passkey signatures on the entries, then sign the
+ * transaction as fee payer and submit it.
+ */
+export async function finishAccountCall(
+  sponsor: Keypair,
+  accountId: string,
+  publicKey: Uint8Array,
+  p: PreparedAccountCall,
+  assertions: WebAuthnAssertion[],
+  net: JunoNetwork = TESTNET,
+): Promise<{ txHash: string; returnValue?: xdr.ScVal }> {
+  if (assertions.length !== p.toSign.length) throw new Error(`expected ${p.toSign.length} passkey signature(s), got ${assertions.length}`);
+  const entries = p.entries.map((b) => xdr.SorobanAuthorizationEntry.fromXDR(b, "base64"));
+  for (const [k, t] of p.toSign.entries()) {
+    const sigVal = passkeySignatureScVal(publicKey, assertions[k]);
+    entries[t.index] = await authorizeEntry(
+      entries[t.index],
+      async (_pre, payload) => {
+        if (Buffer.from(payload).toString("hex") !== t.payload) throw new Error("auth payload changed since it was signed");
+        return { signatureScVal: sigVal, address: accountId };
+      },
+      p.validUntil,
+      net.passphrase,
+      accountId,
+    );
   }
-  const op2 = Operation.invokeContractFunction({ contract, function: fn, args, auth: signed });
-  const src2 = await server.getAccount(sponsor.publicKey());
-  const tx = new TransactionBuilder(src2, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op2).setTimeout(120).build();
+  const server = new rpc.Server(net.rpcUrl);
+  const args = p.args.map((a) => xdr.ScVal.fromXDR(a, "base64"));
+  const op = Operation.invokeContractFunction({ contract: p.contract, function: p.fn, args, auth: entries });
+  const src = await server.getAccount(sponsor.publicKey());
+  const tx = new TransactionBuilder(src, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(120).build();
   const prepared = await server.prepareTransaction(tx);
   prepared.sign(sponsor);
   const sent = await server.sendTransaction(prepared);
@@ -101,6 +137,21 @@ export async function invokeAsAccount(
   const res = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`tx ${sent.hash} ${res.status}`);
   return { txHash: sent.hash, returnValue: (res as rpc.Api.GetSuccessfulTransactionResponse).returnValue };
+}
+
+/** Both steps in one go, for scripts that hold the passkey themselves. */
+export async function invokeAsAccount(
+  sponsor: Keypair,
+  account: { contractId: string; publicKey: Uint8Array; sign: PasskeySign },
+  contract: string,
+  fn: string,
+  args: xdr.ScVal[],
+  net: JunoNetwork = TESTNET,
+) {
+  const p = await prepareAccountCall(sponsor.publicKey(), account.contractId, contract, fn, args, net);
+  const assertions = [];
+  for (const t of p.toSign) assertions.push(await account.sign(new Uint8Array(Buffer.from(t.payload, "hex"))));
+  return finishAccountCall(sponsor, account.contractId, account.publicKey, p, assertions, net);
 }
 
 /**
