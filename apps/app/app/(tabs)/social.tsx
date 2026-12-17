@@ -64,6 +64,8 @@ export default function SocialScreen() {
    * them, and it is the slower of the two reads.
    */
   const record = useApi(() => juno.feed(60).catch(() => null), [revision]);
+  /** The creators' own posts about their coins: the caption, and a thread to reply in. */
+  const threads = useApi(() => juno.posts({ limit: 100 }).catch(() => null), [revision]);
   const follows = useApi(
     () =>
       scope === "following" && wallet.address
@@ -111,10 +113,24 @@ export default function SocialScreen() {
     return map;
   }, [record.data?.items]);
 
+  /** The newest thing each coin's creator wrote about it. */
+  const captions = useMemo(() => {
+    const creators = new Map((markets.data?.posts ?? []).map((coin) => [coin.address, coin.creator.wallet]));
+    const map = new Map<string, { body: string; id: string; replies: number }>();
+    for (const post of threads.data?.posts ?? []) {
+      if (!post.coin || map.has(post.coin)) continue;
+      // Only the creator's own words caption their coin.
+      if (creators.get(post.coin) !== post.author.wallet) continue;
+      map.set(post.coin, { body: post.body, id: post.id, replies: post.replyCount ?? 0 });
+    }
+    return map;
+  }, [threads.data?.posts, markets.data?.posts]);
+
   const refresh = () => {
     invalidateMarkets();
     markets.refresh();
     record.refresh();
+    threads.refresh();
   };
 
   return (
@@ -252,7 +268,12 @@ export default function SocialScreen() {
               <FeedCard
                 key={coin.address}
                 coin={coin}
-                caption={coin.description ?? null}
+                caption={captions.get(coin.address)?.body ?? coin.description ?? null}
+                thread={captions.get(coin.address) ?? null}
+                onOpenThread={() => {
+                  const thread = captions.get(coin.address);
+                  if (thread) router.push(`/post/${thread.id}`);
+                }}
                 // Unknown while the record loads — "No buyers yet" would be a
                 // claim made before reading.
                 buyers={record.loading ? null : (buyers.get(coin.address) ?? { wallets: [], handles: [] })}

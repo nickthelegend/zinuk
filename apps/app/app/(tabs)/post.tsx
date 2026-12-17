@@ -186,6 +186,14 @@ export default function PostScreen() {
       note({ label: `launch successful on ${NETWORK_NAME}`, receipt: launchHash, kind: "tx" });
       note({ label: "Coin contract deployed", receipt: account, kind: "address" });
       if (words) await juno.linkMoment(words.id, account).catch(() => undefined);
+      // The caption is also the creator's first post about the coin, signed
+      // by this wallet: the feed shows it and its replies are a thread.
+      if (caption.trim()) {
+        await juno
+          .createPost({ authorWallet: author, body: caption.trim(), coin: account })
+          .then(({ post }) => note({ label: "Caption posted", receipt: post.id }))
+          .catch((caught: unknown) => setError(`Your coin is live, but the caption was not posted: ${caught instanceof Error ? caught.message : "try again"}`));
+      }
       await finish(account);
     } catch (caught) {
       const failure = describeTxError(caught);
