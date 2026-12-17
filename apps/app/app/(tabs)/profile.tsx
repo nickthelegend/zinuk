@@ -12,7 +12,7 @@ import { Object3D } from "../../components/art3d";
 import { Tappable } from "../../components/Press";
 import { WalletCard } from "../../components/WalletCard";
 import { Handle } from "../../components/Handle";
-import { Button, Delta, ExternalGlyph, Placeholder, Pill, Segmented, Skeleton } from "../../components/kit";
+import { Button, Chevron, Delta, ExternalGlyph, Placeholder, Pill, Segmented, Skeleton } from "../../components/kit";
 import { juno, type Coin } from "../../lib/api";
 import { useLinkedState } from "../../lib/linked";
 import { money, since, tokens, useApi } from "../../lib/useApi";
@@ -185,6 +185,23 @@ export default function ProfileScreen() {
         </View>
 
         <WalletCard address={address} holdings={holdingsValue} pnl={pnl} pnlPct={data?.totalPnlPct ?? null} loading={portfolio.loading} />
+
+        {/* Everything else this wallet can do on Stellar, one row each. */}
+        <View style={styles.list}>
+          {MORE.map((row, i) => (
+            <Tappable key={row.href} onPress={() => router.push(row.href as never)} to={0.98} accessibilityRole="link" accessibilityLabel={row.title}>
+              <View style={[styles.holding, { paddingBottom: 12 }, i > 0 ? styles.ruled : null]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.rowTitle}>{row.title}</Text>
+                  <Text style={styles.rowSub} numberOfLines={2}>
+                    {row.sub}
+                  </Text>
+                </View>
+                <Chevron />
+              </View>
+            </Tappable>
+          ))}
+        </View>
 
         {data?.partial ? (
           <Pill
@@ -389,6 +406,13 @@ const Page = styled(SafeAreaView)`
 `;
 
 const tabular = { fontVariant: ["tabular-nums" as const] };
+
+const MORE = [
+  { href: "/raises", title: "Launchpad", sub: "Raises with a sealed private round, a drand lottery and holder vetoes" },
+  { href: "/creators", title: "Creators", sub: "Tip any Bluesky account, or claim the tips sent to yours" },
+  { href: "/send", title: "Send money home", sub: "USDC with a post, claimed by link with a passkey" },
+  { href: "/burns", title: "Redemptions", sub: "Every coin burned against a floor, with its transaction" },
+] as const;
 
 const styles = StyleSheet.create({
   identity: { flexDirection: "row", alignItems: "center", gap: 14, paddingTop: 10 },

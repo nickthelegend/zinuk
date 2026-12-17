@@ -46,6 +46,12 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="coin/[address]" />
             <Stack.Screen name="trader/[wallet]" />
+            <Stack.Screen name="post/[id]" />
+            <Stack.Screen name="burns" />
+            <Stack.Screen name="raises" />
+            <Stack.Screen name="raise/[id]" />
+            <Stack.Screen name="creators" />
+            <Stack.Screen name="send" />
           </Stack>
         </WalletProvider>
       </SafeAreaProvider>

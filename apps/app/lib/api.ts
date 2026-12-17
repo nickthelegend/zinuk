@@ -103,7 +103,7 @@ function requireApi(): string {
   return API_BASE;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const base = requireApi();
   let response: Response;
   try {

@@ -1,4 +1,4 @@
-import Svg, { Circle, Path, Rect } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import styled from "styled-components/native";
 
 import { BottomSheet } from "./BottomSheet";
@@ -7,10 +7,12 @@ import { Caption, Chevron, Col, Label } from "./kit";
 import { theme } from "../theme";
 
 /**
- * What the + button opens: post a photo, or post a dare.
+ * What the + button opens: post a photo or clip (which launches its coin),
+ * start a raise on the launchpad, tip a Bluesky account, or send USDC home
+ * with a link.
  *
- * Both launch a market — on Juno a post *is* its bonding curve — so both hand
- * off to the launch screen with the format chosen. A sheet rather than a
+ * A post hands off to the launch screen; the other three open their own
+ * screens. A sheet rather than a
  * screen because this is a decision, not a task: the feed stays visible behind
  * the scrim, and a wrong tap costs a flick down rather than a navigation back.
  *
@@ -30,15 +32,15 @@ export function CreateSheet({
   visible: boolean;
   onClose: () => void;
   /** Hand off to the launch screen with the chosen format. */
-  onLaunch: (format: "post" | "dare") => void;
+  onLaunch: (format: "post" | "raise" | "creators" | "send") => void;
 }) {
   return (
     <BottomSheet visible={visible} onClose={onClose}>
       <Body_>
         <Option
           icon={<CoinIcon />}
-          title="Post a photo"
-          blurb="It becomes its own NEAR account, opening with a sealed-bid auction."
+          title="Post a photo or clip"
+          blurb="It becomes its own coin contract, opening with a sealed-bid auction."
           accent
           onPress={() => {
             onClose();
@@ -46,12 +48,30 @@ export function CreateSheet({
           }}
         />
         <Option
-          icon={<ReelIcon />}
-          title="Post a dare"
-          blurb="Put a NEAR bond behind a promise. Holders judge the proof."
+          icon={<RaiseIcon />}
+          title="Start a raise"
+          blurb="Sell a SAFT with a sealed private round and a drand lottery. Holders can veto each milestone."
           onPress={() => {
             onClose();
-            onLaunch("dare");
+            onLaunch("raise");
+          }}
+        />
+        <Option
+          icon={<TipIcon />}
+          title="Tip a creator"
+          blurb="USDC to any Bluesky account. It waits on chain until they prove the account is theirs."
+          onPress={() => {
+            onClose();
+            onLaunch("creators");
+          }}
+        />
+        <Option
+          icon={<SendIcon />}
+          title="Send money home"
+          blurb="Put USDC on a post and share a link. They claim it with a passkey, no app needed."
+          onPress={() => {
+            onClose();
+            onLaunch("send");
           }}
         />
       </Body_>
@@ -104,16 +124,32 @@ function CoinIcon() {
   );
 }
 
-function ReelIcon() {
+function RaiseIcon() {
   return (
     <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
-      <Rect x={6} y={3} width={12} height={18} rx={3} stroke={theme.colors.text} strokeWidth={1.9} />
+      <Path d="M4 19.5h16M7 16V11M12 16V7M17 16v-6" stroke={theme.colors.text} strokeWidth={1.9} strokeLinecap="round" />
+      <Path d="m9.5 6.5 2.5-2.5 2.5 2.5" stroke={theme.colors.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+function TipIcon() {
+  return (
+    <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
       <Path
-        d="M10.8 9.6 14.6 12l-3.8 2.4z"
+        d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.1c0 5.1-7 9.4-7 9.4z"
         stroke={theme.colors.text}
-        strokeWidth={1.8}
+        strokeWidth={1.9}
         strokeLinejoin="round"
       />
+    </Svg>
+  );
+}
+
+function SendIcon() {
+  return (
+    <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
+      <Path d="M20 4 10.5 13.5M20 4l-6 16-3.5-6.5L4 10z" stroke={theme.colors.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }

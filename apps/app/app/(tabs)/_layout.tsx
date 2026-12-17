@@ -125,7 +125,9 @@ export default function TabsLayout() {
     <CreateSheet
       visible={creating}
       onClose={() => setCreating(false)}
-      onLaunch={(format) => router.push(`/(tabs)/post?format=${format}` as never)}
+      onLaunch={(format) =>
+        router.push((format === "post" ? "/(tabs)/post?format=post" : format === "raise" ? "/raises" : format === "creators" ? "/creators" : "/send") as never)
+      }
     />
     </Shell>
   );
