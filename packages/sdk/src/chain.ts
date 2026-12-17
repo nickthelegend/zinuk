@@ -1,0 +1,163 @@
+/**
+ * Thin wrapper over @stellar/stellar-sdk's contract client: reads simulate,
+ * writes sign + send. Adapted from Lathra (projects/lathra/packages/sdk/src/chain.ts).
+ */
+import { Keypair, SorobanDataBuilder, contract, rpc } from "@stellar/stellar-sdk";
+import { explain, JunoError } from "./errors.js";
+import { TESTNET, type JunoNetwork } from "./network.js";
+
+export interface Signer {
+  publicKey: string;
+  signTransaction: contract.SignTransaction;
+  signAuthEntry?: contract.SignAuthEntry;
+}
+
+export function keypairSigner(kp: Keypair, passphrase = TESTNET.passphrase): Signer {
+  return { publicKey: kp.publicKey(), ...contract.basicNodeSigner(kp, passphrase) };
+}
+
+/** A funded testnet account used only to simulate reads. */
+export const READ_ACCOUNT = "GDSMIAEIT4MRVIJ2JS7GYBM5UMXR77C7V6HH2PFCXJ22H67A75BI6PNI";
+
+export interface Sent<T> {
+  result: T;
+  txHash: string;
+}
+
+const specCache = new Map<string, contract.Client>();
+
+export class ContractHandle {
+  private constructor(
+    readonly net: JunoNetwork,
+    readonly contractId: string,
+    readonly client: contract.Client,
+    private readonly errors: Record<number, string>,
+  ) {}
+
+  static async connect(contractId: string, errors: Record<number, string>, signer?: Signer, net: JunoNetwork = TESTNET) {
+    const opts = {
+      contractId,
+      networkPassphrase: net.passphrase,
+      rpcUrl: net.rpcUrl,
+      publicKey: signer?.publicKey ?? READ_ACCOUNT,
+      signTransaction: signer?.signTransaction,
+      signAuthEntry: signer?.signAuthEntry,
+    };
+    let client: contract.Client;
+    const cached = specCache.get(contractId);
+    if (cached) client = new contract.Client(cached.spec, opts);
+    else {
+      client = await contract.Client.from(opts);
+      specCache.set(contractId, client);
+    }
+    return new ContractHandle(net, contractId, client, errors);
+  }
+
+  private method(name: string) {
+    const fn = (this.client as unknown as Record<string, unknown>)[name];
+    if (typeof fn !== "function") throw new Error(`contract ${this.contractId} has no method ${name}`);
+    return fn as (args?: object, opts?: object) => Promise<contract.AssembledTransaction<unknown>>;
+  }
+
+  private simError(tx: contract.AssembledTransaction<unknown>): JunoError | null {
+    const sim = tx.simulation;
+    if (sim && rpc.Api.isSimulationError(sim)) return explain(sim.error, this.errors);
+    return null;
+  }
+
+  private unwrap<T>(v: unknown): T {
+    if (v && typeof v === "object" && "isErr" in v && typeof (v as { isErr: unknown }).isErr === "function") {
+      const r = v as { isErr(): boolean; unwrap(): T; unwrapErr(): { message?: string } };
+      if (r.isErr()) {
+        const err = r.unwrapErr();
+        throw explain(err?.message ?? JSON.stringify(err), this.errors);
+      }
+      return r.unwrap();
+    }
+    return v as T;
+  }
+
+  /** Simulates a call and returns its value (no transaction). */
+  async read<T>(name: string, args?: object): Promise<T> {
+    try {
+      const tx = await this.method(name)(args, { simulate: true });
+      const err = this.simError(tx);
+      if (err) throw err;
+      return this.unwrap<T>(tx.result);
+    } catch (e) {
+      if (e instanceof JunoError) throw e;
+      throw explain(e, this.errors);
+    }
+  }
+
+  /** CPU instructions a call would use (from simulation). */
+  async cost(name: string, args?: object): Promise<{ cpu: number; mem: number; ok: boolean; error?: string }> {
+    const tx = await this.method(name)(args, { simulate: true });
+    const sim = tx.simulation as rpc.Api.SimulateTransactionResponse;
+    if (rpc.Api.isSimulationError(sim)) {
+      return { cpu: 0, mem: 0, ok: false, error: explain(sim.error, this.errors).code };
+    }
+    const s = sim as rpc.Api.SimulateTransactionSuccessResponse;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data: any = s.transactionData.build();
+    const res = typeof data.resources === "function" ? data.resources() : data.resources;
+    const cpu = typeof res.instructions === "function" ? res.instructions() : res.instructions;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return { cpu: Number(cpu), mem: Number((s as any).cost?.memBytes ?? 0), ok: true };
+  }
+
+  /** Simulates, signs and sends a call; resolves once it is in a ledger. */
+  async write<T>(name: string, args?: object, opts?: { force?: boolean }): Promise<Sent<T>> {
+    let tx: contract.AssembledTransaction<unknown>;
+    try {
+      tx = await this.method(name)(args);
+      const err = this.simError(tx);
+      if (err) throw err;
+      this.unwrap<T>(tx.result);
+      addFeeMargin(tx);
+    } catch (e) {
+      if (e instanceof JunoError) throw e;
+      throw explain(e, this.errors);
+    }
+    try {
+      const sent = await tx.signAndSend({ force: opts?.force ?? false });
+      const resp = sent.getTransactionResponse as rpc.Api.GetSuccessfulTransactionResponse | undefined;
+      const txHash = resp?.txHash ?? sent.sendTransactionResponse?.hash ?? "";
+      if (resp?.status === rpc.Api.GetTransactionStatus.SUCCESS && resp.returnValue === undefined) {
+        return { result: undefined as T, txHash };
+      }
+      return { result: this.unwrap<T>(sent.result), txHash };
+    } catch (e) {
+      if (e instanceof JunoError) throw e;
+      throw explain(e, this.errors);
+    }
+  }
+}
+
+/** Adds 25% to the resource fee so TTL rent drift can't fail the tx (unused fee is refunded). */
+function addFeeMargin(tx: contract.AssembledTransaction<unknown>) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const t = tx as any;
+  const data = t.simulationData?.transactionData;
+  if (!data) return;
+  const fee = BigInt(data.resourceFee ?? data.resourceFee?.());
+  t.simulationTransactionData = new SorobanDataBuilder(data).setResourceFee(fee + fee / 4n).build();
+}
+
+export async function friendbot(address: string, net: JunoNetwork = TESTNET): Promise<void> {
+  let last = "";
+  for (let i = 0; i < 4; i++) {
+    try {
+      const res = await fetch(`${net.friendbotUrl}?addr=${encodeURIComponent(address)}`);
+      if (res.ok) return;
+      const body = await res.text();
+      if (res.status === 400 && /createAccountAlreadyExist|already funded/i.test(body)) return;
+      last = `HTTP ${res.status}: ${body.slice(0, 200)}`;
+      if (res.status < 500) break;
+    } catch (e) {
+      last = (e as Error).message;
+    }
+    await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+  }
+  throw new Error(`friendbot could not fund ${address}: ${last}`);
+}

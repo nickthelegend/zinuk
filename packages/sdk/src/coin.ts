@@ -1,0 +1,171 @@
+/** Moment coins: launch, sealed bids, settlement, curve trades and the floor vault. */
+import { Address } from "@stellar/stellar-sdk";
+import { Buffer } from "buffer";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { ContractHandle, type Signer } from "./chain.js";
+import { COIN_ERRORS, FACTORY_ERRORS } from "./errors.js";
+import { TESTNET } from "./network.js";
+import { concat, i128be, randomBytes, u32be } from "./bytes.js";
+
+export interface CoinMeta {
+  slug: string;
+  title: string;
+  media: string;
+  media_hash: Buffer;
+  kind: number;
+}
+export interface CoinConfig {
+  quote: string;
+  commit_secs: bigint;
+  reveal_secs: bigint;
+  auction_units: number;
+  curve_units: number;
+  base_price: bigint;
+  escrow_lot: bigint;
+  max_bids: number;
+}
+export interface CoinState {
+  creator: string;
+  opened_at: bigint;
+  settled: boolean;
+  clearing_price: bigint;
+  curve_base: bigint;
+  auction_sold: number;
+  curve_sold: number;
+  supply: bigint;
+  floor_vault: bigint;
+  curve_reserve: bigint;
+  creator_earnings: bigint;
+  bids: number;
+  revealed: number;
+  volume: bigint;
+  trades: number;
+  verified_did?: string;
+}
+export interface Bid {
+  bidder: string;
+  commitment: Buffer;
+  escrow: bigint;
+  amount: number;
+  max_price: bigint;
+  revealed: boolean;
+  allocated: number;
+  refund: bigint;
+  claimed: boolean;
+}
+export interface Launched {
+  coin: string;
+  creator: string;
+  slug: string;
+  kind: number;
+  at: bigint;
+}
+export type Phase = "bidding" | "revealing" | "settling" | "trading";
+const PHASES: Phase[] = ["bidding", "revealing", "settling", "trading"];
+
+export const addressXdr = (a: string) => new Uint8Array(Address.fromString(a).toScVal().toXDR());
+
+/** The sealed-bid hash the coin contract checks: sha256(bidder XDR || amount u32 || max price i128 || salt). */
+export function bidCommitment(bidder: string, amount: number, maxPrice: bigint, salt: Uint8Array): Uint8Array {
+  return sha256(concat(addressXdr(bidder), u32be(amount), i128be(maxPrice), salt));
+}
+
+export function sealBid(bidder: string, amount: number, maxPrice: bigint) {
+  const salt = randomBytes(32);
+  return { salt, commitment: bidCommitment(bidder, amount, maxPrice, salt), amount, maxPrice };
+}
+
+/** Escrow (a multiple of the lot) that covers amount x max price. */
+export function escrowFor(amount: number, maxPrice: bigint, lot: bigint): bigint {
+  const need = BigInt(amount) * maxPrice;
+  return ((need + lot - 1n) / lot) * lot;
+}
+
+export const factory = (signer?: Signer) => ContractHandle.connect(TESTNET.factory, FACTORY_ERRORS, signer);
+export const coin = (id: string, signer?: Signer) => ContractHandle.connect(id, COIN_ERRORS, signer);
+
+export async function launchMoment(signer: Signer, meta: CoinMeta, commitSecs: number, revealSecs: number) {
+  const f = await factory(signer);
+  return f.write<string>("launch", { creator: signer.publicKey, meta, commit_secs: BigInt(commitSecs), reveal_secs: BigInt(revealSecs) });
+}
+
+export async function recentCoins(limit = 30): Promise<Launched[]> {
+  return (await factory()).read<Launched[]>("recent", { limit });
+}
+
+export interface CoinView {
+  id: string;
+  meta: CoinMeta;
+  config: CoinConfig;
+  state: CoinState;
+  phase: Phase;
+  spot: bigint;
+  floor: bigint;
+}
+
+export async function coinView(id: string): Promise<CoinView> {
+  const c = await coin(id);
+  const [meta, config, state, phase, spot, floor] = await Promise.all([
+    c.read<CoinMeta>("meta"),
+    c.read<CoinConfig>("config"),
+    c.read<CoinState>("state"),
+    c.read<number>("phase"),
+    c.read<bigint>("spot_price"),
+    c.read<bigint>("floor_price"),
+  ]);
+  return { id, meta, config, state, phase: PHASES[phase], spot, floor };
+}
+
+/** Seconds until the commit / reveal windows close (negative once passed). */
+export function windows(v: Pick<CoinView, "config" | "state">, nowSecs = Math.floor(Date.now() / 1000)) {
+  const open = Number(v.state.opened_at);
+  const commitEnds = open + Number(v.config.commit_secs);
+  const revealEnds = commitEnds + Number(v.config.reveal_secs);
+  return { commitEnds, revealEnds, commitLeft: commitEnds - nowSecs, revealLeft: revealEnds - nowSecs };
+}
+
+export async function commitBid(signer: Signer, id: string, commitment: Uint8Array, escrow: bigint) {
+  return (await coin(id, signer)).write<number>("commit", { bidder: signer.publicKey, commitment: Buffer.from(commitment), escrow });
+}
+export async function revealBid(signer: Signer, id: string, bidder: string, amount: number, maxPrice: bigint, salt: Uint8Array) {
+  return (await coin(id, signer)).write<void>("reveal", { bidder, amount, max_price: maxPrice, salt: Buffer.from(salt) });
+}
+export async function settle(signer: Signer, id: string) {
+  return (await coin(id, signer)).write<bigint>("settle");
+}
+export async function claimRefund(signer: Signer, id: string, bidder: string) {
+  return (await coin(id, signer)).write<bigint>("claim", { bidder });
+}
+export async function quoteBuy(id: string, quantity: number) {
+  return (await coin(id)).read<bigint>("quote_buy", { quantity });
+}
+export async function quoteSell(id: string, quantity: number) {
+  return (await coin(id)).read<bigint>("quote_sell", { quantity });
+}
+export async function buy(signer: Signer, id: string, quantity: number, maxCost: bigint) {
+  return (await coin(id, signer)).write<bigint>("buy", { buyer: signer.publicKey, quantity, max_cost: maxCost });
+}
+export async function sell(signer: Signer, id: string, quantity: number, minOut: bigint) {
+  return (await coin(id, signer)).write<bigint>("sell", { seller: signer.publicKey, quantity, min_out: minOut });
+}
+export async function redeem(signer: Signer, id: string, quantity: bigint) {
+  return (await coin(id, signer)).write<bigint>("redeem", { holder: signer.publicKey, quantity });
+}
+export async function withdrawEarnings(signer: Signer, id: string) {
+  return (await coin(id, signer)).write<bigint>("withdraw_earnings");
+}
+export async function coinBalance(id: string, who: string) {
+  return (await coin(id)).read<bigint>("balance", { id: who });
+}
+export async function bidOf(id: string, who: string) {
+  return (await coin(id)).read<Bid | undefined>("bid_of", { bidder: who });
+}
+export async function bids(id: string, count: number): Promise<Bid[]> {
+  const c = await coin(id);
+  const out: Bid[] = [];
+  for (let i = 0; i < count; i++) {
+    const b = await c.read<Bid | undefined>("bid", { index: i });
+    if (b) out.push(b);
+  }
+  return out;
+}

@@ -1,0 +1,67 @@
+/** Contract error codes, mirrored from the Rust enums, so failures read as words. */
+export const COIN_ERRORS: Record<number, string> = {
+  1: "CommitClosed", 2: "DuplicateBid", 3: "TooManyBids", 4: "BadEscrow", 5: "RevealWindow", 6: "NoBid",
+  7: "AlreadyRevealed", 8: "HashMismatch", 9: "BadBid", 10: "EscrowTooSmall", 11: "SettleWindow",
+  12: "AlreadySettled", 13: "NotSettled", 14: "NothingToClaim", 15: "BadQuantity", 16: "Slippage",
+  17: "Balance", 18: "Allowance", 19: "NotCreator", 20: "Reserve", 21: "BadConfig", 22: "NotVerified",
+};
+export const FACTORY_ERRORS: Record<number, string> = { 1: "SlugTaken", 2: "BadSlug", 3: "BadWindow" };
+export const GIFT_ERRORS: Record<number, string> = {
+  1: "BadAmount", 2: "BadExpiry", 3: "NoGift", 4: "NotOpen", 5: "Expired", 6: "NotExpired", 7: "SelfTip", 8: "KeyReused",
+};
+export const KOL_ERRORS: Record<number, string> = {
+  1: "BadCbor", 2: "BadKey", 3: "BadSignature", 4: "BadDid", 5: "BadPlc", 6: "BadCommit", 7: "BadPath", 8: "BadRecord",
+  9: "NotInRepo", 10: "NoClaimText", 11: "StaleProof", 12: "NotBound", 13: "BadAmount", 14: "NoTip", 15: "NotPending",
+  16: "TooEarly", 17: "TooManyTips",
+};
+export const RAISE_ERRORS: Record<number, string> = {
+  1: "BadParams", 2: "NotSaftAdmin", 3: "NoRaise", 4: "NotAllowlisted", 5: "Window", 6: "Duplicate", 7: "BadEscrow",
+  8: "HashMismatch", 9: "TooManyInvestors", 10: "TicketLimit", 11: "RoundNotPublished", 12: "AlreadyDrawn",
+  13: "NotDrawn", 14: "AlreadyClaimed", 15: "NothingToClaim", 16: "BadMilestone", 17: "MilestoneState", 18: "Vetoed",
+  19: "AlreadyVoted", 20: "NoWeight", 21: "NotLaunchable", 22: "Failed", 23: "NotVetoed",
+};
+export const ACCOUNT_ERRORS: Record<number, string> = { 1: "BadWebAuthn", 2: "UnknownKey", 3: "LastKey", 4: "TooManyKeys" };
+export const BEACON_ERRORS: Record<number, string> = {
+  1: "InvalidSignature", 2: "SignatureNotInSubgroup", 3: "InvalidRound", 4: "RoundNotInFuture",
+  5: "RoundTooFarAhead", 6: "UnknownCommitment", 7: "AlreadyRevealed", 8: "RoundNotPublished",
+};
+
+/** Plain-language hints for the errors a person can actually hit. */
+const HINTS: Record<string, string> = {
+  CommitClosed: "Bidding has closed for this coin.",
+  RevealWindow: "Bids can only be opened during the reveal window.",
+  SettleWindow: "The auction can be settled once the reveal window ends.",
+  NotSettled: "This coin is still in its opening auction.",
+  Slippage: "The price moved. Check the new quote and try again.",
+  EscrowTooSmall: "Your escrow doesn't cover amount x max price.",
+  HashMismatch: "That doesn't match the sealed bid (wrong amount, price or salt).",
+  NotOpen: "This gift was already claimed or returned.",
+  Expired: "This gift expired and went back to the sender.",
+  NoClaimText: "The post doesn't contain juno:<your address>.",
+  NotBound: "This Bluesky account hasn't claimed yet.",
+  RoundNotPublished: "The drand round for this lottery hasn't been submitted to the beacon yet.",
+  Window: "That step isn't open right now.",
+  NotAllowlisted: "This wallet isn't on the private round's allowlist.",
+  SlugTaken: "That coin name is taken.",
+};
+
+export class JunoError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+    this.name = "JunoError";
+  }
+}
+
+/** Turns "Error(Contract, #8)" (and friends) into a named, readable error. */
+export function explain(e: unknown, errors: Record<number, string>): JunoError {
+  const msg = e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e);
+  const m = msg.match(/Error\(Contract, #(\d+)\)/) ?? msg.match(/"?code"?\s*:\s*(\d+)/);
+  if (m) {
+    const code = errors[Number(m[1])] ?? `Contract#${m[1]}`;
+    return new JunoError(code, HINTS[code] ?? code);
+  }
+  if (/insufficient|underfunded|balance/i.test(msg) && /trustline|balance/i.test(msg)) {
+    return new JunoError("Balance", "Not enough balance for this.");
+  }
+  return new JunoError("Network", msg.slice(0, 400));
+}

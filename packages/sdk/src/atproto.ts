@@ -139,7 +139,8 @@ export async function recordProof(did: string, collection: string, rkey: string,
 export async function proofFromCar(did: string, key: string, car: CarReader, log: PlcOp[]): Promise<KolProof> {
   const [root] = await car.getRoots();
   const get = async (c: CID) => {
-    const b = await car.get(c);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const b = await car.get(c as any);
     if (!b) throw new Error(`CAR is missing block ${c}`);
     return b.bytes;
   };
