@@ -62,6 +62,18 @@ const isHex = (s: unknown, bytes: number) => typeof s === "string" && new RegExp
 const isAddr = (s: unknown) => typeof s === "string" && /^[GC][A-Z2-7]{55}$/.test(s);
 const b64 = (s: string) => new Uint8Array(Buffer.from(s, "base64"));
 
+/**
+ * One sponsored transaction at a time. Every sponsored call is sourced from
+ * the same sponsor account, so two at once read the same sequence number and
+ * the second is refused with tx_bad_seq.
+ */
+let sponsorTail: Promise<unknown> = Promise.resolve();
+function sponsored<T>(run: () => Promise<T>): Promise<T> {
+  const next = sponsorTail.then(run, run);
+  sponsorTail = next.catch(() => undefined);
+  return next;
+}
+
 /** Contracts a sponsored passkey call may touch: Juno's own, USDC, and coins the factory launched. */
 async function allowed(contract: string): Promise<boolean> {
   if ([TESTNET.gifts, TESTNET.kol, TESTNET.factory, TESTNET.usdcSac, TESTNET.launchpad].includes(contract)) return true;
@@ -186,7 +198,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     spend(req);
     const b = await json<{ publicKey: string }>(req);
     if (!isHex(b.publicKey, 65)) throw new HttpError(400, "publicKey must be a 65-byte uncompressed P-256 key (hex)");
-    const out = await deployAccount(await sponsorKey(), new Uint8Array(Buffer.from(b.publicKey, "hex")));
+    const out = await sponsored(async () => deployAccount(await sponsorKey(), new Uint8Array(Buffer.from(b.publicKey, "hex"))));
     return send(res, 200, out);
   }
   if (req.method === "POST" && p === "/api/accounts/prepare") {
@@ -211,7 +223,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       clientDataJSON: b64(a.clientDataJSON),
       signature: b64(a.signature),
     }));
-    const out = await finishAccountCall(await sponsorKey(), pc.accountId, new Uint8Array(Buffer.from(pc.publicKey, "hex")), pc.call, assertions);
+    const out = await sponsored(async () => finishAccountCall(await sponsorKey(), pc.accountId, new Uint8Array(Buffer.from(pc.publicKey, "hex")), pc.call, assertions));
     return send(res, 200, { txHash: out.txHash });
   }
 
@@ -250,7 +262,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const g = await getGift(BigInt(r[1]));
     if (!g) throw new HttpError(404, "no such gift");
     if (g.status !== 0) throw new HttpError(409, g.status === 1 ? "this gift was already claimed" : "this gift was refunded to its sender");
-    const out = await claimGift(keypairSigner(await sponsorKey()), BigInt(r[1]), b.to, new Uint8Array(Buffer.from(b.signature, "hex")));
+    const out = await sponsored(async () => claimGift(keypairSigner(await sponsorKey()), BigInt(r[1]), b.to, new Uint8Array(Buffer.from(b.signature, "hex"))));
     return send(res, 200, { txHash: out.txHash });
   }
 
@@ -274,9 +286,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (!atproto.verifyCommitOffchain(proof)) throw new HttpError(400, "the post's repo signature did not verify");
     if (!proof.text?.includes(`juno:${b.claimant}`)) throw new HttpError(400, `the post must contain juno:${b.claimant}`);
     const sp = keypairSigner(await sponsorKey());
-    const bind = await bindBluesky(sp, did, b.claimant, proof);
-    const tips = await pendingTips(did);
-    const claim = tips.length ? await claimBluesky(sp, did) : null;
+    const { bind, claim } = await sponsored(async () => {
+      const bind = await bindBluesky(sp, did, b.claimant, proof);
+      const tips = await pendingTips(did);
+      return { bind, claim: tips.length ? await claimBluesky(sp, did) : null };
+    });
     return send(res, 200, { did, bindTx: bind.txHash, claimTx: claim?.txHash ?? null, claimed: claim?.result ?? 0n });
   }
 
