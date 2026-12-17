@@ -25,7 +25,9 @@ export const API_BASE: string | null = (() => {
   if (env) return env;
   if (typeof window === "undefined" || !window.location?.hostname) return null;
   // Served at /mobile next to the Juno site: the site's own /api (proxied to apps/api).
-  if (window.location.pathname.startsWith("/mobile")) return "";
+  // Absolute, because the web build prefixes a root-relative image source
+  // with its /mobile base, which would send /media/<sha> to the app shell.
+  if (window.location.pathname.startsWith("/mobile")) return window.location.origin;
   // `expo start --web` on its own port: the API on this machine.
   if (/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return "http://127.0.0.1:8787";
   return null;
