@@ -3,7 +3,7 @@
  * the fees for passkey accounts, gift claims and Bluesky claims. Every chain
  * call goes to Stellar testnet; nothing here is simulated.
  */
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
 import { xdr } from "@stellar/stellar-sdk";
@@ -13,7 +13,7 @@ import {
 } from "@juno/sdk";
 import { PORT, sponsorKey } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
-import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, MAX_CLIP, type Moment } from "./store.js";
+import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CLIP, type Moment } from "./store.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -126,7 +126,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   if (req.method === "POST" && p === "/api/moments") {
     const b = await json<Partial<Moment> & { poster?: string }>(req, 4 * 1048576);
-    if (!isHex(b.mediaHash, 32) || !mediaPath(`${b.mediaHash}.${(b.mime ?? "").includes("mp4") ? "mp4" : "webm"}`)) throw new HttpError(400, "upload the clip first");
+    const ext = EXT[(b.mime ?? "").split(";")[0]];
+    const clipPath = isHex(b.mediaHash, 32) && ext ? mediaPath(`${b.mediaHash}.${ext}`) : null;
+    if (!clipPath || !existsSync(clipPath)) throw new HttpError(400, "upload the clip first");
     if (!isAddr(b.author)) throw new HttpError(400, "author must be a Stellar address");
     if (!b.title || !b.caption) throw new HttpError(400, "a moment needs a title and caption");
     if (b.poster) {
@@ -151,7 +153,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       coin: null,
       tipKey: b.mediaHash!.slice(0, 16),
     };
-    if (b.poster) (mom as Moment & { poster?: string }).poster = `/media/${atob64hash(b.poster)}.jpg`;
+    if (b.poster) mom.poster = `/media/${atob64hash(b.poster)}.jpg`;
     try {
       addMoment(mom);
     } catch (e) {

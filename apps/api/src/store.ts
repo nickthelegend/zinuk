@@ -24,6 +24,7 @@ export interface Moment {
   createdAt: string;
   coin: string | null;
   tipKey: string;
+  poster?: string;
 }
 
 const MEDIA = join(DATA, "media");
