@@ -82,7 +82,7 @@ export function AskSheet({ visible, onClose, coin, symbol }: { visible: boolean;
               <Chips>
                 {answer.reads.map((t, i) => (
                   <ToolChip key={`${t.label}-${i}`}>
-                    <ToolText>
+                    <ToolText numberOfLines={1}>
                       {t.label}: {t.value}
                     </ToolText>
                   </ToolChip>
@@ -176,6 +176,7 @@ const ChipText = styled.Text<{ $on?: boolean }>`
 `;
 
 const ToolChip = styled.View`
+  max-width: 100%;
   padding: 4px 10px;
   border-radius: 999px;
   background-color: ${(p) => p.theme.colors.surfaceAlt};
