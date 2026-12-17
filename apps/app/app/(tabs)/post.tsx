@@ -163,7 +163,7 @@ export default function PostScreen() {
       const source = photo ? { bytes: photo.bytes, mime: photo.mime } : await bytesOf(media ? `${media.startsWith("/") ? APP_URL : ""}${media}` : chosen);
       const stored = await juno.upload(source.bytes, source.mime);
       note({ label: `Stored by sha256 (${Math.round(stored.bytes / 1000)} kB)`, receipt: stored.hash });
-      const words = await juno.addMoment({ mediaHash: stored.hash, mime: source.mime, bytes: stored.bytes, author, title: titleOf(slug), caption: caption.trim(), ticker: ticker_ }).catch((error: unknown) => {
+      const words = await juno.addMoment({ mediaHash: stored.hash, mime: source.mime, bytes: stored.bytes, author, title: titleOf(slug), caption: caption.trim(), ticker: ticker_, poster: photo?.poster, seconds: photo?.seconds }).catch((error: unknown) => {
         // The same picture posted twice keeps its first words; the coin still records the hash.
         if (/already posted/i.test(error instanceof Error ? error.message : "")) return null;
         throw error;

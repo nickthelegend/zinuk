@@ -12,7 +12,7 @@ import { manipulateAsync, SaveFormat, type Action } from "expo-image-manipulator
  */
 export const MAX_BYTES = 400_000;
 
-export type Photo = { uri: string; bytes: Uint8Array; size: number; width: number; height: number; mime: string };
+export type Photo = { uri: string; bytes: Uint8Array; size: number; width: number; height: number; mime: string; poster?: string; seconds?: number };
 
 const LADDER: readonly (readonly [number, number])[] = [
   [1080, 0.82],
@@ -79,5 +79,38 @@ export async function pickClip(): Promise<Photo | null> {
   const mime = (asset.mimeType ?? response.headers.get("content-type") ?? "video/mp4").split(";")[0]!;
   if (!/^video\/(mp4|webm|quicktime)$/.test(mime)) throw new PhotoError(`That file is ${mime}; Juno takes MP4, WebM or MOV clips.`);
   if (bytes.length > MAX_CLIP) throw new PhotoError("That clip is over 60 MB. Trim it and try again.");
-  return { uri: asset.uri, bytes, size: bytes.length, width: asset.width, height: asset.height, mime };
+  const frame = await posterFrame(asset.uri).catch(() => null);
+  return { uri: asset.uri, bytes, size: bytes.length, width: frame?.width ?? asset.width, height: frame?.height ?? asset.height, mime, poster: frame?.poster, seconds: frame?.seconds };
+}
+
+/**
+ * A JPEG still of a clip (its frame at half a second, at most 720 px wide),
+ * so the feed and the coin page show the clip before it plays. Web only: the
+ * browser decodes the clip into a canvas. Native posts go up without one and
+ * the screens fall back to the coin's own art.
+ */
+async function posterFrame(uri: string): Promise<{ poster: string; seconds: number; width: number; height: number } | null> {
+  if (typeof document === "undefined") return null;
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  video.src = uri;
+  await new Promise<void>((resolve, reject) => {
+    video.onloadeddata = () => resolve();
+    video.onerror = () => reject(new Error("clip could not be decoded"));
+  });
+  const seconds = Number.isFinite(video.duration) ? video.duration : 0;
+  video.currentTime = Math.min(0.5, seconds / 2);
+  await new Promise<void>((resolve) => {
+    video.onseeked = () => resolve();
+  });
+  const scale = Math.min(1, 720 / (video.videoWidth || 720));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx || !canvas.width || !canvas.height) return null;
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return { poster: canvas.toDataURL("image/jpeg", 0.8), seconds: Math.round(seconds), width: canvas.width, height: canvas.height };
 }

@@ -1122,8 +1122,8 @@ export const juno = {
   },
 
   /** Record the post's words next to its media, so the feed can show the caption. */
-  addMoment: (m: { mediaHash: string; mime: string; bytes: number; author: string; title: string; caption: string; ticker: string }) =>
-    request<Moment>("/api/moments", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...m, seconds: 0 }) }),
+  addMoment: (m: { mediaHash: string; mime: string; bytes: number; author: string; title: string; caption: string; ticker: string; poster?: string; seconds?: number }) =>
+    request<Moment>("/api/moments", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...m, seconds: m.seconds ?? 0 }) }),
   linkMoment: (id: string, coin: string) => request<Moment>(`/api/moments/${id}/coin`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin }) }),
 
   /** Launch a post: the factory deploys its coin contract, which opens with a sealed-bid auction. */
