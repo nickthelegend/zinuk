@@ -15,6 +15,7 @@ import { PORT, sponsorKey } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
 import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CLIP, MEDIA_TYPES, type Moment } from "./store.js";
 import { market, startIndexer } from "./indexer.js";
+import * as social from "./social.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -219,6 +220,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     }
   }
 
+  // ---- social (writes signed by the actor's Stellar key) -------------------
+  if (p.startsWith("/api/social/")) return socialRoute(req, res, url);
+
   // ---- gifts ------------------------------------------------------------
   r = m(/^\/api\/gifts\/(\d+)\/claim$/);
   if (req.method === "POST" && r) {
@@ -261,6 +265,44 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   throw new HttpError(404, "not found");
 }
 
+async function socialRoute(req: IncomingMessage, res: ServerResponse, url: URL) {
+  const p = url.pathname;
+  const q = (k: string) => url.searchParams.get(k);
+  const write = async () => {
+    const raw = await readBody(req, 64 * 1024);
+    const wallet = social.verifyWrite(req.headers, req.method ?? "", p, raw);
+    let body: Record<string, unknown>;
+    try {
+      body = raw.length ? (JSON.parse(raw.toString("utf8")) as Record<string, unknown>) : {};
+    } catch {
+      throw new HttpError(400, "body must be JSON");
+    }
+    return { wallet, body };
+  };
+  const get = req.method === "GET";
+  if (get && p === "/api/social/likes") return send(res, 200, social.likes((q("coins") ?? "").split(",").filter(Boolean), q("viewer")));
+  if (get && p === "/api/social/follow") return send(res, 200, social.follow(q("wallet") ?? "", q("viewer")));
+  if (get && p === "/api/social/comments") return send(res, 200, social.comments(q("coin") ?? ""));
+  if (get && p === "/api/social/posts") return send(res, 200, social.posts({ coin: q("coin"), author: q("author"), limit: Number(q("limit") ?? 30) }));
+  const pm = /^\/api\/social\/posts\/([0-9a-f]{16})$/.exec(p);
+  if (get && pm) return send(res, 200, social.post(pm[1]));
+  if (get && p === "/api/social/saved") return send(res, 200, social.saved(q("wallet") ?? "", q("coin") ?? ""));
+  if (get && p === "/api/social/watchlist") return send(res, 200, social.watchlist(q("wallet") ?? ""));
+  if (get && p === "/api/social/plans") return send(res, 200, social.plans(q("wallet") ?? ""));
+  if (req.method === "POST" || req.method === "PATCH") {
+    const { wallet, body } = await write();
+    const post = req.method === "POST";
+    if (post && p === "/api/social/likes") return send(res, 200, social.setLike(wallet, body));
+    if (post && p === "/api/social/follow") return send(res, 200, social.setFollow(wallet, body));
+    if (post && p === "/api/social/comments") return send(res, 200, await social.addComment(wallet, body));
+    if (post && p === "/api/social/posts") return send(res, 200, social.addPost(wallet, body));
+    if (post && p === "/api/social/watchlist") return send(res, 200, social.setWatch(wallet, body));
+    if (post && p === "/api/social/plans") return send(res, 200, social.createPlan(wallet, body));
+    if (!post && p === "/api/social/plans") return send(res, 200, await social.patchPlan(wallet, body));
+  }
+  throw new HttpError(404, "not found");
+}
+
 function atob64hash(dataUrl: string) {
   const pm = /^data:image\/jpeg;base64,(.+)$/.exec(dataUrl);
   return pm ? saveMedia(Buffer.from(pm[1], "base64"), "image/jpeg").hash : "";
@@ -268,14 +310,16 @@ function atob64hash(dataUrl: string) {
 
 export const server = createServer((req, res) => {
   res.setHeader("access-control-allow-origin", process.env.JUNO_ORIGIN ?? "*");
-  res.setHeader("access-control-allow-headers", "content-type");
-  res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
+  res.setHeader("access-control-allow-headers", "content-type, x-juno-wallet, x-juno-ts, x-juno-sig");
+  res.setHeader("access-control-allow-methods", "GET, POST, PATCH, OPTIONS");
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
   route(req, res).catch((e) => {
-    const status = e instanceof HttpError ? e.status : 502;
+    const known = e instanceof HttpError || e instanceof social.SocialError;
+    const status = known ? (e as HttpError).status : 502;
     const msg = (e as Error).message ?? String(e);
-    if (!(e instanceof HttpError)) console.error(`${req.method} ${req.url}: ${msg.slice(0, 300)}`);
-    if (!res.headersSent) send(res, status, { error: msg.slice(0, 500) });
+    if (!known) console.error(`${req.method} ${req.url}: ${msg.slice(0, 300)}`);
+    const reason = e instanceof social.SocialError ? e.reason : undefined;
+    if (!res.headersSent) send(res, status, reason ? { error: msg.slice(0, 500), reason } : { error: msg.slice(0, 500) });
   });
 });
 
