@@ -41,10 +41,20 @@ import { theme } from "../../theme";
  */
 const STAGES = ["Private", "Reveal", "Public", "Lottery", "Settled"] as const;
 
+/**
+ * The launchpad checks its windows against the ledger's close time, which
+ * trails the wall clock by up to a ledger (about 5 s) plus the time to get
+ * into one. The page runs this far behind, so a button only shows once the
+ * chain will accept it; an earlier tap was refused with "That step isn't
+ * open right now".
+ */
+const LEDGER_LAG_SECS = 8;
+const chainNow = () => Math.floor(Date.now() / 1000) - LEDGER_LAG_SECS;
+
 function useNow(): number {
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const [now, setNow] = useState(chainNow);
   useEffect(() => {
-    const id = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    const id = setInterval(() => setNow(chainNow()), 1000);
     return () => clearInterval(id);
   }, []);
   return now;
