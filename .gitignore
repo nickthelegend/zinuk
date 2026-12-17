@@ -4,6 +4,7 @@ target/
 contracts/target/
 *.wasm
 !contracts/wasm/*.wasm
+!contracts/wasm/out/*.wasm
 .env
 .env.*
 !.env.example
