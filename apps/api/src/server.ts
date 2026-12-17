@@ -139,8 +139,13 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       const pm = /^data:image\/jpeg;base64,(.+)$/.exec(b.poster);
       if (pm) saveMedia(Buffer.from(pm[1], "base64"), "image/jpeg");
     }
+    // One picture can be posted more than once, and each post is its own
+    // moment: the first keeps the short id, later ones get a fresh one.
+    const taken = new Set(listMoments().map((m) => m.id));
+    const short = b.mediaHash!.slice(0, 16);
+    const id = taken.has(short) ? randomBytes(8).toString("hex") : short;
     const mom: Moment = {
-      id: b.mediaHash!.slice(0, 16),
+      id,
       mediaHash: b.mediaHash!,
       mime: b.mime ?? "video/webm",
       bytes: Number(b.bytes ?? 0),
@@ -155,7 +160,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       ticker: String(b.ticker ?? "").slice(0, 12),
       createdAt: new Date().toISOString(),
       coin: null,
-      tipKey: b.mediaHash!.slice(0, 16),
+      tipKey: id,
     };
     if (b.poster) mom.poster = `/media/${atob64hash(b.poster)}.jpg`;
     try {
