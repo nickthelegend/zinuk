@@ -15,13 +15,17 @@ fi
 step "SDK unit tests (vitest)"
 pnpm --filter @juno/sdk test
 
-step "Typecheck SDK, API and web app"
+step "MCP server tests (real MCP client, live testnet reads)"
+pnpm --filter @juno/mcp test
+
+step "Typecheck SDK, MCP, API and web app"
 pnpm --filter @juno/sdk typecheck
+(cd packages/mcp && npx tsc --noEmit -p .)
 (cd apps/api && npx tsc --noEmit -p .)
 (cd apps/web && npx tsc --noEmit -p .)
 
 step "Every transaction linked in the docs, checked on Horizon testnet"
-node scripts/check-txs.mjs README.md TESTING.md
+node scripts/check-txs.mjs README.md TESTING.md docs/LAUNCHPAD.md
 
 step "Deployed contracts answer on testnet"
 (cd packages/sdk && npx tsx --conditions=source scripts/check-contracts.ts)
