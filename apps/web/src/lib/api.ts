@@ -1,0 +1,59 @@
+/** Juno API client (apps/api). Errors carry the server's readable message. */
+export const API = (import.meta.env.VITE_JUNO_API as string | undefined) ?? "";
+
+export interface Moment {
+  id: string;
+  mediaHash: string;
+  mime: string;
+  bytes: number;
+  seconds: number;
+  dual: boolean;
+  author: string;
+  note: string;
+  title: string;
+  caption: string;
+  summary: string;
+  tags: string[];
+  ticker: string;
+  createdAt: string;
+  coin: string | null;
+  tipKey: string;
+  poster?: string;
+}
+
+export interface Health {
+  network: string;
+  sponsor: string;
+  haiku: string;
+}
+
+const EXT: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" };
+export const mediaUrl = (m: Pick<Moment, "mediaHash" | "mime">) => `${API}/media/${m.mediaHash}.${EXT[m.mime.split(";")[0]] ?? "webm"}`;
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(`${API}${path}`, init);
+  } catch {
+    throw new Error("Juno's API is not reachable. Start it with `pnpm --filter @juno/api start`.");
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? `API ${r.status}`);
+  return j as T;
+}
+const post = <T>(path: string, body: unknown) => call<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+export const api = {
+  health: () => call<Health>("/api/health"),
+  moments: () => call<{ moments: Moment[] }>("/api/moments").then((r) => r.moments),
+  upload: (blob: Blob) => call<{ hash: string; url: string; bytes: number }>("/api/media", { method: "POST", headers: { "content-type": blob.type.split(";")[0] }, body: blob }),
+  write: (frames: string[], note: string, seconds: number) => post<{ title: string; caption: string; summary: string; tags: string[]; ticker: string }>("/api/moments/write", { frames, note, seconds }),
+  addMoment: (m: Partial<Moment> & { poster?: string }) => post<Moment>("/api/moments", m),
+  linkCoin: (id: string, coin: string) => post<Moment>(`/api/moments/${id}/coin`, { coin }),
+  deployAccount: (publicKey: string) => post<{ contractId: string; txHash: string }>("/api/accounts", { publicKey }),
+  prepare: (b: { accountId: string; publicKey: string; contract: string; fn: string; args: string[] }) => post<{ id: string; toSign: { index: number; payload: string }[] }>("/api/accounts/prepare", b),
+  submit: (id: string, assertions: { authenticatorData: string; clientDataJSON: string; signature: string }[]) => post<{ txHash: string }>("/api/accounts/submit", { id, assertions }),
+  claimGift: (id: string, to: string, signature: string) => post<{ txHash: string }>(`/api/gifts/${id}/claim`, { to, signature }),
+  kolProfile: (handle: string) => call<{ did: string; handle: string; displayName?: string; avatar?: string; pending: { id: bigint; amount: string; from: string }[]; bound: string | null }>(`/api/kol/profile?handle=${encodeURIComponent(handle)}`),
+  kolClaim: (post_: string, claimant: string) => post<{ did: string; bindTx: string; claimTx: string | null; claimed: string }>("/api/kol/claim", { post: post_, claimant }),
+};

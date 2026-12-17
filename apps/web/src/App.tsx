@@ -1,0 +1,55 @@
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { WalletProvider } from "./lib/wallet";
+import { TabBar, Spinner } from "./components/ui";
+import { Landing } from "./pages/Landing";
+
+const Home = lazy(() => import("./pages/Home"));
+const Reels = lazy(() => import("./pages/Reels"));
+const Post = lazy(() => import("./pages/Post"));
+const Trade = lazy(() => import("./pages/Trade"));
+const Coin = lazy(() => import("./pages/Coin"));
+const Me = lazy(() => import("./pages/Me"));
+const Send = lazy(() => import("./pages/Send"));
+const Claim = lazy(() => import("./pages/Claim"));
+const Kol = lazy(() => import("./pages/Kol"));
+const Launchpad = lazy(() => import("./pages/Launchpad"));
+const Raise = lazy(() => import("./pages/Raise"));
+
+function Shell() {
+  const loc = useLocation();
+  const inApp = loc.pathname.startsWith("/app");
+  const dark = loc.pathname.startsWith("/app/reels");
+  return (
+    <div className={inApp ? "app" : ""}>
+      <Suspense fallback={<div className="page"><Spinner label="Loading…" /></div>}>
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/app" element={<Home />} />
+          <Route path="/app/reels" element={<Reels />} />
+          <Route path="/app/post" element={<Post />} />
+          <Route path="/app/trade" element={<Trade />} />
+          <Route path="/app/coin/:id" element={<Coin />} />
+          <Route path="/app/me" element={<Me />} />
+          <Route path="/app/send" element={<Send />} />
+          <Route path="/app/kol" element={<Kol />} />
+          <Route path="/app/launch" element={<Launchpad />} />
+          <Route path="/app/launch/:id" element={<Raise />} />
+          <Route path="/claim/:id" element={<Claim />} />
+          <Route path="*" element={<Landing />} />
+        </Routes>
+      </Suspense>
+      {inApp && <TabBar dark={dark} />}
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <WalletProvider>
+      <BrowserRouter>
+        <Shell />
+      </BrowserRouter>
+    </WalletProvider>
+  );
+}

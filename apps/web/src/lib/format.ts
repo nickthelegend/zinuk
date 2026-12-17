@@ -1,0 +1,33 @@
+import { TESTNET } from "@juno/sdk";
+
+export const short = (a?: string | null, n = 4) => (a ? `${a.slice(0, n)}…${a.slice(-n)}` : "");
+export const txUrl = (h: string) => `https://stellar.expert/explorer/testnet/tx/${h}`;
+export const acctUrl = (a: string) => (a.startsWith("C") ? `https://stellar.expert/explorer/testnet/contract/${a}` : `https://stellar.expert/explorer/testnet/account/${a}`);
+
+/** 7-decimal stroop-style units -> "1.25". */
+export function usd(units: bigint | number | string, max = 2): string {
+  const n = Number(BigInt(units)) / 1e7;
+  if (n !== 0 && Math.abs(n) < 0.01) return n.toLocaleString("en-US", { maximumSignificantDigits: 2 });
+  return n.toLocaleString("en-US", { minimumFractionDigits: Math.min(2, max), maximumFractionDigits: max });
+}
+/** Per-coin price (quote units per coin). */
+export function price(units: bigint | number | string): string {
+  const n = Number(BigInt(units)) / 1e7;
+  if (n === 0) return "0";
+  if (n < 0.0001) return n.toExponential(2);
+  return n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+}
+export const ago = (iso: string | number) => {
+  const t = typeof iso === "number" ? iso * 1000 : Date.parse(iso);
+  const s = Math.max(1, Math.round((Date.now() - t) / 1000));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.round(s / 60)}m`;
+  if (s < 86400) return `${Math.round(s / 3600)}h`;
+  return `${Math.round(s / 86400)}d`;
+};
+export const countdown = (secs: number) => {
+  if (secs <= 0) return "0s";
+  const m = Math.floor(secs / 60), s = secs % 60, h = Math.floor(m / 60);
+  return h ? `${h}h ${m % 60}m` : m ? `${m}m ${String(s).padStart(2, "0")}s` : `${s}s`;
+};
+export const NET = TESTNET;

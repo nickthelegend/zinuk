@@ -1,0 +1,159 @@
+/**
+ * Tip any Bluesky account. Tips wait in the Kol contract under the account's
+ * DID; the author claims by posting `juno:<address>`, which the contract
+ * verifies (PLC log, signed repo commit, Merkle path) on chain.
+ */
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { atproto, tipBluesky, toUnits } from "@juno/sdk";
+const claimText = atproto.claimText;
+import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
+import { api } from "../lib/api";
+import { usd, short } from "../lib/format";
+import { useWallet } from "../lib/wallet";
+
+type Prof = Awaited<ReturnType<typeof api.kolProfile>>;
+
+export default function Kol() {
+  const w = useWallet();
+  const [tab, setTab] = useState<"tip" | "claim">("tip");
+  const [handle, setHandle] = useState("");
+  const [prof, setProf] = useState<Prof | null>(null);
+  const [amount, setAmount] = useState("2");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [tx, setTx] = useState<string | null>(null);
+  const [post, setPost] = useState("");
+  const [claimed, setClaimed] = useState<Awaited<ReturnType<typeof api.kolClaim>> | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function lookup() {
+    setErr(null);
+    setProf(null);
+    setTx(null);
+    setBusy("Looking up…");
+    try {
+      setProf(await api.kolProfile(handle.trim().replace(/^@/, "")));
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function sendTip() {
+    if (!w.signer || !prof) return;
+    setErr(null);
+    setBusy("Sending the tip…");
+    try {
+      const r = await tipBluesky(w.signer, prof.did, toUnits(amount), `https://bsky.app/profile/${prof.handle}`);
+      setTx(r.txHash);
+      setProf(await api.kolProfile(prof.handle));
+      void w.refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function claim() {
+    if (!w.address) return;
+    setErr(null);
+    setBusy("Reading your post from your PDS and verifying it on chain…");
+    try {
+      setClaimed(await api.kolClaim(post.trim(), w.address));
+      void w.refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+  const pendingTotal = prof ? prof.pending.reduce((s, t) => s + BigInt(t.amount), 0n) : 0n;
+
+  return (
+    <main className="page">
+      <div className="page-head">
+        <h1>Bluesky tips</h1>
+        <Art name="bluesky-tip" size={64} />
+      </div>
+      <div className="seg" role="group" aria-label="Mode">
+        <button aria-pressed={tab === "tip"} onClick={() => setTab("tip")}>Tip someone</button>
+        <button aria-pressed={tab === "claim"} onClick={() => setTab("claim")}>Claim my tips</button>
+      </div>
+      {!w.address && <div className="setup-box">You need a Juno wallet for both. <Link to="/app/me">Make one</Link>.</div>}
+
+      {tab === "tip" ? (
+        <section className="card" style={{ display: "grid", gap: 12 }}>
+          <p className="muted" style={{ margin: 0 }}>Any Bluesky account, even one that has never heard of Juno. The tip waits for them on chain; if they don't claim it in 30 days, you can take it back.</p>
+          <form onSubmit={(e) => { e.preventDefault(); void lookup(); }} style={{ display: "flex", gap: 8 }}>
+            <input className="input" placeholder="@handle.bsky.social" value={handle} onChange={(e) => setHandle(e.target.value)} aria-label="Bluesky handle" autoCapitalize="none" autoCorrect="off" />
+            <button className="btn btn-ink" disabled={!handle.trim() || !!busy}>Find</button>
+          </form>
+          {prof && (
+            <div className="well" style={{ display: "flex", gap: 12, alignItems: "center" }}>
+              {prof.avatar ? <img src={prof.avatar} width={48} height={48} alt="" style={{ borderRadius: 99 }} /> : <Icon d={I.bsky} size={32} />}
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <b className="ellipsis" style={{ display: "block" }}>{prof.displayName || prof.handle}</b>
+                <span className="muted mono ellipsis" style={{ display: "block", fontSize: 12 }}>@{prof.handle} · {prof.did}</span>
+                <span style={{ fontSize: 13, fontWeight: 700 }} className={prof.bound ? "pos" : "muted"}>
+                  {prof.bound ? `Claims to ${short(prof.bound, 4)}` : `${prof.pending.length} tip${prof.pending.length === 1 ? "" : "s"} waiting · ${usd(pendingTotal)} USDC`}
+                </span>
+              </div>
+            </div>
+          )}
+          {prof && (
+            <>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {["1", "2", "5", "10"].map((a) => (
+                  <button key={a} className={`btn btn-sm ${amount === a ? "btn-lime" : "btn-ghost"}`} aria-pressed={amount === a} onClick={() => setAmount(a)}>{a} USDC</button>
+                ))}
+              </div>
+              <button className="btn btn-lime btn-block" disabled={!!busy || !w.signer} onClick={sendTip}>
+                {busy ? <Spinner label={busy} /> : `Tip @${prof.handle} ${amount} USDC`}
+              </button>
+            </>
+          )}
+          <ErrorBox error={err} />
+          {tx && <div className="ok-box">Tip sent. It waits in the contract until @{prof?.handle} claims it.</div>}
+          <Tx hash={tx} />
+        </section>
+      ) : (
+        <section className="card" style={{ display: "grid", gap: 12 }}>
+          <ol className="kol-steps">
+            <li>
+              <b>Post this from your Bluesky account</b>
+              <div className="well mono" style={{ fontSize: 13, overflowWrap: "anywhere" }}>{w.address ? claimText(w.address) : "Make a wallet to get your line"}</div>
+              {w.address && (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button className="btn btn-ghost btn-sm" onClick={async () => { await navigator.clipboard?.writeText(claimText(w.address!)); setCopied(true); }}>
+                    <Icon d={copied ? I.check : I.copy} size={16} /> {copied ? "Copied" : "Copy"}
+                  </button>
+                  <a className="btn btn-ink btn-sm" href={`https://bsky.app/intent/compose?text=${encodeURIComponent(claimText(w.address))}`} target="_blank" rel="noreferrer">Open Bluesky</a>
+                </div>
+              )}
+            </li>
+            <li>
+              <b>Paste the post's link</b>
+              <input className="input" placeholder="https://bsky.app/profile/you.bsky.social/post/…" value={post} onChange={(e) => setPost(e.target.value)} aria-label="Bluesky post link" />
+            </li>
+          </ol>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            Juno fetches the post's proof from your PDS. The contract re-derives your DID from its PLC log, checks the repo's signature and the Merkle path to the post, and that the post names your address. Then every tip waiting for you is paid out.
+          </p>
+          <ErrorBox error={err} />
+          {claimed ? (
+            <>
+              <div className="ok-box">Bound {claimed.did} to your address{claimed.claimTx ? ` and claimed ${usd(claimed.claimed)} USDC` : ". No tips were waiting yet"}.</div>
+              <Tx hash={claimed.bindTx} label="On-chain proof check" />
+              <Tx hash={claimed.claimTx} label="Tips paid out" />
+            </>
+          ) : (
+            <button className="btn btn-lime btn-block" disabled={!!busy || !post.trim() || !w.address} onClick={claim}>
+              {busy ? <Spinner label={busy} /> : "Verify on chain and claim"}
+            </button>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

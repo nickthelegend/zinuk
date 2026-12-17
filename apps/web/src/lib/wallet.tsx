@@ -1,0 +1,92 @@
+/**
+ * The Juno wallet: a Stellar testnet account whose key stays in this browser
+ * (localStorage). Creating one asks friendbot for test XLM, then buys test
+ * USDC with XLM on the testnet DEX (a real path payment). It holds no real
+ * money and the UI says so wherever it shows the wallet.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Keypair } from "@stellar/stellar-sdk";
+import { balances as readBalances, buyUsdc, friendbot, keypairSigner, type Balances, type Signer } from "@juno/sdk";
+
+const KEY = "juno.wallet.v1";
+
+export interface WalletCtx {
+  address: string | null;
+  keypair: Keypair | null;
+  signer: Signer | null;
+  balances: Balances | null;
+  creating: string | null;
+  error: string | null;
+  create: () => Promise<void>;
+  refresh: () => Promise<void>;
+  forget: () => void;
+}
+
+const Ctx = createContext<WalletCtx | null>(null);
+
+function load(): Keypair | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    return s?.secret ? Keypair.fromSecret(s.secret) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function WalletProvider({ children }: { children: ReactNode }) {
+  const [kp, setKp] = useState<Keypair | null>(() => load());
+  const [bal, setBal] = useState<Balances | null>(null);
+  const [creating, setCreating] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!kp) return;
+    try {
+      setBal(await readBalances(kp.publicKey()));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [kp]);
+
+  useEffect(() => {
+    void refresh();
+    const t = setInterval(() => void refresh(), 15_000);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  const create = useCallback(async () => {
+    setError(null);
+    const next = Keypair.random();
+    try {
+      setCreating("Asking friendbot for test XLM…");
+      await friendbot(next.publicKey());
+      localStorage.setItem(KEY, JSON.stringify({ secret: next.secret(), created: new Date().toISOString(), network: "testnet" }));
+      setKp(next);
+      setCreating("Buying test USDC with 25 XLM on the DEX…");
+      await buyUsdc(next, "25");
+      setBal(await readBalances(next.publicKey()));
+    } catch (e) {
+      setError(`Wallet setup stopped: ${(e as Error).message}`);
+    } finally {
+      setCreating(null);
+    }
+  }, []);
+
+  const forget = useCallback(() => {
+    localStorage.removeItem(KEY);
+    setKp(null);
+    setBal(null);
+  }, []);
+
+  const value = useMemo<WalletCtx>(
+    () => ({ address: kp?.publicKey() ?? null, keypair: kp, signer: kp ? keypairSigner(kp) : null, balances: bal, creating, error, create, refresh, forget }),
+    [kp, bal, creating, error, create, refresh, forget],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useWallet() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useWallet outside WalletProvider");
+  return c;
+}

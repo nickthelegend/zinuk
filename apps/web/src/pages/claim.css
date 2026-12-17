@@ -1,0 +1,11 @@
+.claim { min-height: 100dvh; background: radial-gradient(90% 60% at 50% 0%, #efe8ff 0%, var(--bg) 60%); padding: 16px; display: grid; place-items: start center; }
+.claim-card { width: 100%; max-width: 460px; background: var(--surface); border-radius: 34px; padding: 14px; display: grid; gap: 12px; box-shadow: 0 20px 60px rgba(18, 21, 14, 0.12); }
+.claim-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.claim-media { position: relative; border-radius: 26px; overflow: hidden; background: var(--night); aspect-ratio: 4 / 5; }
+.claim-media video { width: 100%; height: 100%; object-fit: cover; }
+.claim-noclip { width: 100%; height: 100%; display: grid; place-items: center; background: radial-gradient(80% 80% at 50% 40%, #f4efff, #d9caff); }
+.claim-amt { position: absolute; left: 12px; bottom: 12px; background: var(--lime); color: var(--ink); border-radius: 20px; padding: 8px 16px; display: flex; align-items: baseline; gap: 6px; }
+.claim-amt b { font-size: 40px; font-weight: 900; letter-spacing: -0.05em; line-height: 1; }
+.claim-amt span { font-weight: 800; }
+.claim-cap { margin: 0 6px; }
+.claim-body { display: grid; gap: 12px; padding: 4px 6px 8px; }
