@@ -1,0 +1,47 @@
+## money-home.png
+
+A cute lilac phone playing a video, shown by a little illustrated landscape and a triangular play control on the display. A folded lime envelope with a heart-shaped silhouette flies out of the screen toward a small cute house. Place the friendly face on the phone's lower bezel. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks. Center the entire object grouping in a 1024x1024 square with clear padding. Isolated cutout on a truly transparent alpha background with no ground plane or checkerboard.
+
+**Edit prompt**
+
+Edit the supplied transparent 3D icon. Change only the flying lime envelope between the phone and the house. Replace its rectangular outside contour with a heart-shaped outside contour. Its main lime body has two rounded lobes above and a tapered point below, with a clearly visible V-shaped folded envelope flap across the front. Remove the little heart sticker. Keep the original phone, video screen, house, motion trail, face, glossy lilac and lime materials, lighting, scale, positioning and fully transparent background. Square icon without text or logos.
+
+## gift-piece.png
+
+A cute lilac gift box pops open with its detached lid and a lime ribbon bow lifting into the air. In the gap above the box float just two gifts: a tiny solid rectangular gold bullion bar with bevelled trapezoidal sides and a flat blank top, and a round polished chrome coin. The box front has the friendly face. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks. Center the entire object grouping in a 1024x1024 square with clear padding. Isolated cutout on a truly transparent alpha background with no ground plane or checkerboard.
+
+## bluesky-tip.png
+
+A cute plump lilac speech bubble with a friendly face. A thick, polished chrome butterfly-shaped coin touches down on its upper edge. Show the minted thickness, sculpted antennae and rounded embossed wing veins of an original generic butterfly, with a small lime glint. Make the coin itself butterfly-shaped. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks. Center the entire object grouping in a 1024x1024 square with clear padding. Isolated cutout on a truly transparent alpha background with no ground plane or checkerboard.
+
+## dual-cam.png
+
+A cute compact lilac dual-facing camera with a friendly face on the body. Exactly two lenses, one on the front and the other facing backward. Show the camera at a three-quarter side angle and use a little polished chrome swivel mirror behind the camera to show the rear lens in reflection. Both optics glow lime. The silhouette reads as one compact camera. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks. Center the entire object grouping in a 1024x1024 square with clear padding. Isolated cutout on a truly transparent alpha background with no ground plane or checkerboard.
+
+## launch-rocket.png
+
+A cute lilac rocket with lime fins, a friendly face and a polished chrome porthole, hovering beside a small milestone ladder made of two polished chrome rails and exactly three clearly separated rungs. Keep rocket and ladder distinct and readable. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks. Center the entire object grouping in a 1024x1024 square with clear padding. Isolated cutout on a truly transparent alpha background with no ground plane or checkerboard.
+
+## safe-ticket.png
+
+Square app icon. A single glossy lilac notched admission ticket, sealed with a cute lime padlock with a closed chrome shackle. A tiny friendly face on the blank ticket. A crisp physical silhouette on perfectly clear empty space around all edges; no glow, halo, atmospheric effects, shadow, backdrop or floor. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks. Center the entire object grouping in a 1024x1024 square with clear padding. Isolated cutout on a truly transparent alpha background with no ground plane or checkerboard.
+
+## lottery.png
+
+A cute polished chrome lottery drum full of many unnumbered lime and lilac balls. Rounded chrome cage bars, a compact lilac cradle, small hand crank, and an open view of the clustered balls inside. Place the friendly face on the front of the cradle. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks. Center the entire object grouping in a 1024x1024 square with clear padding. Isolated cutout on a truly transparent alpha background with no ground plane or checkerboard.
+
+## call-creator.png
+
+A cute lilac phone ringing, its friendly face on the lower bezel. A floating round lime-trimmed avatar bubble contains a simple generic sculpted head-and-shoulders silhouette. Two small curved sound waves beside the phone convey ringing. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks. Center the entire object grouping in a 1024x1024 square with clear padding. Isolated cutout on a truly transparent alpha background with no ground plane or checkerboard.
+
+## human-badge.png
+
+A cute round lilac fingerprint badge. Sculpt the fingerprint as raised looping lilac ridges on the badge face with a thin polished chrome rim. Add a distinct lime check mark at the lower right and nest the tiny friendly face in the center. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks. Center the entire object grouping in a 1024x1024 square with clear padding. Isolated cutout on a truly transparent alpha background with no ground plane or checkerboard.
+
+## og-stellar.png
+
+Four cute objects floating together in a single cohesive 3D scene: a lilac video phone launching a lime heart-shaped envelope, a lilac rocket with lime fins, an opening lilac gift box with a lime ribbon, and a polished chrome lottery drum full of lilac and lime balls. Each has the same tiny friendly face. Compose a loose orbital arrangement at varied depths, with clear silhouettes and a few small chrome and lime sparkles between them. Full-bleed soft lilac gradient background, 1536x1024 landscape, 3:2 composition. Glossy pastel lilac (#c9b6ff) and lime (#d7ff4a) 3D render with polished chrome accents. The tiny friendly face has two soft rounded eye marks, a small smile and rosy cheeks. Soft studio lighting, rounded candy-gloss surfaces, playful premium consumer-app style. Original artwork. No text, letters, numbers, logos, real brands, real people or watermarks.
+
+**Edit prompt**
+
+Edit the supplied landscape illustration. Keep the four floating mascots, sparkles, glossy lilac and lime materials, soft lilac gradient and the 1536x1024 landscape framing. Change the flying lime envelope beside the phone so that its entire contour has two rounded heart lobes and a pointed bottom, with folded envelope seams visible across the front. Remove its separate heart sticker. Preserve the rest of the scene. No text, letters, logos or real people.
