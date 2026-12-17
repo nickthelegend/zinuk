@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import * as SecureStore from "expo-secure-store";
-import { base64, commitment, YOCTO } from "@juno/sdk";
 
 import { CoinGlyph, Identicon } from "./art";
 import { Handle } from "./Handle";
@@ -15,7 +14,7 @@ import { BrandImage } from "./brand";
 import { Object3D } from "./art3d";
 import { Button, Skeleton } from "./kit";
 import { Tappable } from "./Press";
-import { juno, type Coin, type FeedItem } from "../lib/api";
+import { juno, type BidSecret, type Coin, type FeedItem } from "../lib/api";
 import { describeTxError, EXPLORER_NAME, explorer } from "../lib/chain";
 import { loadMarkets, invalidateMarkets } from "../lib/markets";
 import { useHandle } from "../lib/names";
@@ -25,16 +24,17 @@ import { useWallet } from "../lib/wallet";
 import { theme } from "../theme";
 
 /**
- * What only Juno on NEAR has, drawn in the app's existing surfaces.
+ * What Juno's coins have that a plain token does not, drawn in the app's
+ * existing surfaces.
  *
- * - The ink panel in the feed rail: NEAR held in every
- *   post's redeemable floor, live sealed bids, and the newest fill.
- * - A floor chip under each post, in the same pill as the old burned chip.
- * - On a coin page: the sealed-bid opening auction (with its countdown), the
- *   graduation escrow, and the dare bond — each a card in the page's own style.
+ * - The ink panel in the feed rail: USDC held in every post's redeemable
+ *   floor vault, live sealed bids, and the newest fill.
+ * - A floor chip under each post.
+ * - On a coin page: the sealed-bid opening auction (with its countdown) and
+ *   the refund a bidder can still claim, each a card in the page's own style.
  *
- * Every figure is read from NEAR testnet. Nothing here is computed from a
- * guess: a figure that could not be read shows a dash.
+ * Every figure is read from Stellar testnet. A figure that could not be read
+ * shows a dash.
  */
 
 const c = theme.colors;
@@ -44,7 +44,7 @@ const POLL_MS = 30_000;
 /* Glyphs                                                              */
 /* ------------------------------------------------------------------ */
 
-/** A floor: a bar under a stack. Means one thing: NEAR held for holders to redeem. */
+/** A floor: a bar under a stack. Means one thing: USDC held for holders to redeem. */
 export function FloorGlyph({ size = 16, color = c.pos, filled = false }: { size?: number; color?: string; filled?: boolean }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -98,7 +98,7 @@ export function clock(seconds: number): string {
 
 /** Where a post is in its life, in a few words, for a button or a chip. */
 export function phaseLabel(coin: Coin, secondsLeft: number | null): string {
-  const n = coin.near;
+  const n = coin.chain;
   const bids = `${n.sealedBids} sealed ${n.sealedBids === 1 ? "bid" : "bids"}`;
   if (n.phase === "commit") return secondsLeft !== null ? `Bidding · ${clock(secondsLeft)}` : bids;
   if (n.phase === "reveal") return secondsLeft !== null ? `Reveal · ${clock(secondsLeft)}` : "Revealing";
@@ -154,20 +154,20 @@ function useLive<T>(load: () => Promise<T>) {
   return state;
 }
 
-/** The ink panel: NEAR held in post floors across Juno, the auctions running now, and the newest fill. */
+/** The ink panel: USDC held in post floors across Juno, the auctions running now, and the newest fill. */
 export function FloorPanel() {
   const router = useRouter();
   const markets = useLive(() => loadMarkets());
   const fills = useLive(() => juno.feed(4));
   const posts = markets.data?.posts ?? null;
-  const total = posts ? posts.reduce((sum, coin) => sum + coin.near.floorVault, 0) : null;
+  const total = posts ? posts.reduce((sum, coin) => sum + coin.chain.floorVault, 0) : null;
   const shown = useTicking(total);
 
   if (!posts) {
     if (markets.loading) {
       return (
         <View style={s.panel} accessibilityLabel="Reading the post floors">
-          <Text style={s.panelLabel}>NEAR in post floors</Text>
+          <Text style={s.panelLabel}>USDC in post floors</Text>
           <Skeleton h={40} w="70%" style={{ backgroundColor: c.inkSoft, marginTop: 12 }} />
           <Skeleton h={14} w="45%" style={{ backgroundColor: c.inkSoft, marginTop: 12 }} />
         </View>
@@ -178,7 +178,7 @@ export function FloorPanel() {
       <View style={s.panel}>
         <Row>
           <FloorGlyph color={c.lime} />
-          <Text style={s.panelLabel}>{setup ? "Setup required" : "Could not read NEAR testnet"}</Text>
+          <Text style={s.panelLabel}>{setup ? "Setup required" : "Could not read Stellar testnet"}</Text>
         </Row>
         <Text style={s.panelDetail}>{(markets.error ?? "The RPC did not answer.").replace(/^Setup required:\s*/i, "Set ")}</Text>
         {setup ? null : (
@@ -189,9 +189,9 @@ export function FloorPanel() {
   }
 
   const figure = splitAmount((shown ?? 0).toFixed(8), 4);
-  const bidding = posts.filter((coin) => coin.near.phase === "commit" || coin.near.phase === "reveal");
-  const sealed = bidding.reduce((sum, coin) => sum + coin.near.sealedBids, 0);
-  const graduated = posts.filter((coin) => coin.curve.graduated).length;
+  const bidding = posts.filter((coin) => coin.chain.phase === "commit" || coin.chain.phase === "reveal");
+  const sealed = bidding.reduce((sum, coin) => sum + coin.chain.sealedBids, 0);
+  const trading = posts.filter((coin) => coin.chain.phase === "curve").length;
   const latest: FeedItem | null = fills.data?.items[0] ?? null;
 
   return (
@@ -199,7 +199,7 @@ export function FloorPanel() {
       <Row justify="space-between">
         <Row>
           <FloorGlyph color={c.lime} filled />
-          <Text style={s.panelLabel}>NEAR in post floors</Text>
+          <Text style={s.panelLabel}>USDC in post floors</Text>
         </Row>
         <View style={s.livePill} accessibilityLabel={markets.error ? "Stale: the last read failed" : "Live: re-read every few seconds"}>
           <View style={[s.liveDot, markets.error ? { backgroundColor: c.neg } : null]} />
@@ -208,23 +208,23 @@ export function FloorPanel() {
       </Row>
 
       <View style={s.figureRow}>
-        <Text style={[s.figure, { flexShrink: 1 }]} accessibilityLabel={`${total} NEAR in floors`} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={[s.figure, { flexShrink: 1 }]} accessibilityLabel={`${total} USDC in floors`} numberOfLines={1} adjustsFontSizeToFit>
           {figure.whole}
           <Text style={s.figureFrac}>.{figure.frac}</Text>
-          <Text style={s.figureUnit}> NEAR</Text>
+          <Text style={s.figureUnit}> USDC</Text>
         </Text>
         <View style={s.coin}>
           <BrandImage art="postCard" alt="" size={76} float="drift" eager />
         </View>
       </View>
       <Text style={s.panelDetail}>
-        Any holder can redeem against a post's floor at any time. 20% of each buy's base price and half the auction proceeds go in. NEAR testnet.
+        Any holder can redeem against a post's floor at any time. 20% of each buy's curve price and half the auction proceeds go in. Stellar testnet, test USDC.
       </Text>
 
       <View style={s.split}>
         <SplitFigure label="Sealed bids now" value={String(sealed)} hint={`${bidding.length} ${bidding.length === 1 ? "auction" : "auctions"} open`} />
         <View style={s.splitRule} />
-        <SplitFigure label="Posts" value={String(posts.length)} hint={`${graduated} graduated`} />
+        <SplitFigure label="Posts" value={String(posts.length)} hint={`${trading} on the curve`} />
       </View>
 
       {latest ? (
@@ -238,7 +238,7 @@ export function FloorPanel() {
           <CoinGlyph seed={latest.coin.address} size={36} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.latestTitle} numberOfLines={1}>
-              {latest.fill === "auction" ? "Won" : latest.fill === "redeem" ? "Redeemed" : latest.fill === "buy" ? "Bought" : "Sold"} {latest.amount} ${latest.coin.symbol} · {amountOf(latest.valueUsd, "NEAR")}
+              {latest.fill === "auction" ? "Won" : latest.fill === "redeem" ? "Redeemed" : latest.fill === "buy" ? "Bought" : "Sold"} {latest.amount} ${latest.coin.symbol} · {amountOf(latest.valueUsd, "USDC")}
             </Text>
             <LatestDetail item={latest} />
           </View>
@@ -246,7 +246,7 @@ export function FloorPanel() {
         </Tappable>
       ) : (
         <View style={[s.latest, { paddingVertical: 14 }]}>
-          <Text style={[s.latestDetail, { flex: 1 }]}>No fills yet. The first auction settles a minute after bidding closes.</Text>
+          <Text style={[s.latestDetail, { flex: 1 }]}>No fills yet. A post\'s first coins change hands when its sealed-bid auction settles.</Text>
         </View>
       )}
     </View>
@@ -278,13 +278,13 @@ function SplitFigure({ label, value, hint }: { label: string; value: string; hin
 /* Chips                                                               */
 /* ------------------------------------------------------------------ */
 
-/** "Floor 0.0012 NEAR" under a post: what one token redeems for right now. */
+/** "Floor 0.0012 USDC" under a post: what one coin redeems for right now. */
 export function FloorChip({ coin, tone = "light" }: { coin: Coin; tone?: "light" | "night" }) {
-  if (!(coin.near.floorPerToken > 0)) return null;
+  if (!(coin.chain.floorPerToken > 0)) return null;
   return (
-    <View style={[s.floor, tone === "night" ? s.floorNight : null]} accessibilityLabel={`Floor ${coin.near.floorPerToken} NEAR per token`}>
+    <View style={[s.floor, tone === "night" ? s.floorNight : null]} accessibilityLabel={`Floor ${coin.chain.floorPerToken} USDC per coin`}>
       <FloorGlyph size={12} color={tone === "night" ? c.lime : c.pos} filled />
-      <Text style={[s.floorText, tone === "night" ? { color: c.lime } : null]}>Floor {money(coin.near.floorPerToken, "NEAR")}</Text>
+      <Text style={[s.floorText, tone === "night" ? { color: c.lime } : null]}>Floor {money(coin.chain.floorPerToken, "USDC")}</Text>
     </View>
   );
 }
@@ -293,7 +293,6 @@ export function FloorChip({ coin, tone = "light" }: { coin: Coin; tone?: "light"
 /* Coin page cards                                                     */
 /* ------------------------------------------------------------------ */
 
-type BidSecret = { amount: string; maxPrice: string; salt: string };
 function secretKey(token: string, account: string) {
   return `juno-bid:${token}:${account}`;
 }
@@ -336,19 +335,19 @@ function writeSecret(token: string, account: string, secret: BidSecret) {
 /**
  * The sealed-bid opening auction, as a coin-page card.
  *
- * For its first minute a post takes sealed bids: each is a hash of (amount,
- * max price, salt) with exactly 1 NEAR escrowed, so nobody — not the creator,
- * not a bot — can see or front-run a bid. The next minute bids are revealed.
- * Then anyone settles it: everyone who cleared pays the same price, the rest
- * is refunded, and half the proceeds seed the floor.
+ * For its bid window a post takes sealed bids: each is a sha256 of (bidder,
+ * amount, max price, salt) with whole lots of USDC escrowed, so nobody — not
+ * the creator, not a bot — can see or front-run a bid. Then bids are
+ * revealed. Then anyone settles it: everyone who cleared pays the same
+ * price, the rest is claimable, and half the proceeds seed the floor.
  */
 export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChanged: () => void; lifecycle: LifecycleRead }) {
   const wallet = useWallet();
-  const n = coin.near;
+  const n = coin.chain;
   const commitLeft = useCountdown(n.phase === "commit" ? n.commitEndMs : null);
   const revealLeft = useCountdown(n.phase === "reveal" ? n.revealEndMs : null);
   const [amount, setAmount] = useState("50");
-  const [maxPrice, setMaxPrice] = useState("0.0005");
+  const [maxPrice, setMaxPrice] = useState("0.002");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hash, setHash] = useState<string | null>(null);
@@ -378,11 +377,11 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={f.tileLabel}>Cleared at one price</Text>
-            <Text style={f.bigFig} numberOfLines={1} adjustsFontSizeToFit>{n.clearingPrice > 0 ? money(n.clearingPrice, "NEAR") : "No fills"}</Text>
+            <Text style={f.bigFig} numberOfLines={1} adjustsFontSizeToFit>{n.clearingPrice > 0 ? money(n.clearingPrice, "USDC") : "No fills"}</Text>
           </View>
           <View style={{ alignItems: "flex-end" }}>
             <Text style={f.tileLabel}>{n.sealedBids} sealed · {n.revealedBids} revealed</Text>
-            <Text style={f.tileLabel}>{winners.length ? `${winners.reduce((n, b) => n + Number(b.allocated), 0)} of 200 tokens allocated` : "200 tokens for sale"}</Text>
+            <Text style={f.tileLabel}>{winners.length ? `${winners.reduce((t, b) => t + Number(b.allocated), 0)} of ${n.auctionUnits} coins allocated` : `${n.auctionUnits} coins for sale`}</Text>
           </View>
         </View>
         {winners.length ? (
@@ -391,7 +390,7 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
               <View key={b.owner} style={f.winner}>
                 <Identicon seed={b.owner} size={24} />
                 <Text style={f.winnerName} numberOfLines={1}><Handle wallet={b.owner} /></Text>
-                <Text style={f.winnerFig}>{b.allocated} tokens</Text>
+                <Text style={f.winnerFig}>{b.allocated} coins</Text>
               </View>
             ))}
           </View>
@@ -433,35 +432,34 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
   const commit = () =>
     run("Bid", async () => {
       const account = wallet.address ?? (await wallet.connect());
-      const units = BigInt(Math.max(1, Math.floor(Number(amount) || 0)));
-      const price = BigInt(Math.round(Number(maxPrice) * 1e8)) * (YOCTO / 100_000_000n);
-      if (units * price > YOCTO) throw new Error("Amount × max price must fit inside the 1 NEAR escrow.");
-      const salt = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-      writeSecret(coin.address, account, { amount: units.toString(), maxPrice: price.toString(), salt });
+      const units = Math.max(1, Math.floor(Number(amount) || 0));
+      const price = Number(maxPrice) || 0;
       pendingBidAccount.current = account;
-      // 20 Tgas covers the commit's one storage write; a wallet must hold the 1 NEAR escrow plus the most this gas can cost.
-      return [juno.call(coin.address, "commit", "Sealed bid", { commitment: base64(commitment(account, units, price, salt)) }, YOCTO, 20n * 10n ** 12n)];
+      // The secret is written the moment the wallet sends the commit, before anything can be lost.
+      return [juno.buildCommit(coin, account, units, price, (secret) => writeSecret(coin.address, account, secret))];
     });
   const reveal = () =>
     run("Reveal", async () => {
       const account = wallet.address ?? (await wallet.connect());
       const secret = readSecret(coin.address, account);
       if (!secret) throw new Error("This device does not hold your bid's secret, so it cannot reveal it.");
-      return [juno.call(coin.address, "reveal", "Reveal", { amount: secret.amount, max_price: secret.maxPrice, salt: secret.salt })];
+      return [juno.buildReveal(coin, account, secret)];
     });
-  const settle = () => run("Settle", async () => [juno.call(coin.address, "settle", "Settle", {}, 0n, 150n * 10n ** 12n)]);
+  const settle = () => run("Settle", async () => [juno.buildSettle(coin)]);
 
   const mine = wallet.address ? readSecret(coin.address, wallet.address) : null;
   const book = lifecycle.data?.post === coin.address ? lifecycle.data.snapshot.bidders : [];
   const mineOnChain = wallet.address ? book.find((b) => b.owner === wallet.address) ?? null : null;
   const left = n.phase === "commit" ? commitLeft : n.phase === "reveal" ? revealLeft : 0;
-  const span = 60;
+  const span = Math.max(1, Number(n.phase === "reveal" ? n.raw.config.reveal_secs : n.raw.config.commit_secs));
   const elapsed = left === null ? 0 : Math.min(1, Math.max(0, 1 - left / span));
   const stepNo = n.phase === "commit" ? 1 : n.phase === "reveal" ? 2 : 3;
   const units = Math.max(0, Math.floor(Number(amount) || 0));
   const each = Number(maxPrice) || 0;
   const spend = units * each;
-  const fits = units > 0 && spend <= 1;
+  const lot = n.escrowLot;
+  const escrow = spend > 0 && lot > 0 ? Math.ceil(spend / lot - 1e-9) * lot : 0;
+  const fits = units > 0 && each > 0 && units <= n.auctionUnits;
   const sealedMine = !!(mine && mineOnChain);
 
   return (
@@ -489,7 +487,7 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
           <View style={a.statRule} />
           <Stat2 value={String(n.revealedBids)} label="revealed" />
           <View style={a.statRule} />
-          <Stat2 value="200" label="tokens for sale" />
+          <Stat2 value={String(n.auctionUnits)} label="coins for sale" />
         </View>
         {book.length ? (
           <View style={a.book}>
@@ -502,7 +500,7 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
             ))}
           </View>
         ) : (
-          <Text style={a.note}>No bids yet. Each bid is a hash with 1 NEAR escrowed, so nobody sees a price until the reveal.</Text>
+          <Text style={a.note}>No bids yet. Each bid is a hash with whole lots of {money(n.escrowLot, "USDC")} escrowed, so nobody sees a price until the reveal.</Text>
         )}
       </View>
 
@@ -519,10 +517,10 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
           sealedMine ? (
             <Sealed
               title="Your bid is sealed"
-              detail={`${mine!.amount} tokens at up to ${amountOf(Number(mine!.maxPrice) / 1e24, "NEAR")} each. Only a hash is on chain; the price stays on this device until you reveal.`}
+              detail={`${mine!.amount} coins at up to ${amountOf(Number(mine!.maxPrice) / 1e7, "USDC")} each. Only a hash is on chain; the price stays on this device until you reveal.`}
             />
           ) : busy || done === "Bid" ? (
-            <Sealed title={busy ? "Sealing your bid…" : "Bid sealed"} detail={busy ? "Approve it in your wallet." : "Reading it back from NEAR testnet…"} pending={busy} />
+            <Sealed title={busy ? "Sealing your bid…" : "Bid sealed"} detail={busy ? "Approve it in your wallet." : "Reading it back from Stellar testnet…"} pending={busy} />
           ) : mineOnChain ? (
             <Sealed title="You already bid here" detail="This account placed a sealed bid from another device." />
           ) : (
@@ -532,22 +530,22 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
                 {[25, 50, 100, 200].map((q) => {
                   const on = units === q;
                   return (
-                    <Pressable key={q} onPress={() => setAmount(String(q))} style={[a.quickChip, on ? a.quickOn : null]} accessibilityRole="button" accessibilityLabel={`${q} tokens`}>
+                    <Pressable key={q} onPress={() => setAmount(String(q))} style={[a.quickChip, on ? a.quickOn : null]} accessibilityRole="button" accessibilityLabel={`${q} coins`}>
                       <Text style={[a.quickText, on ? { color: c.lime } : null]}>{q}</Text>
                     </Pressable>
                   );
                 })}
               </View>
               <View style={f.inputs}>
-                <Field label="Tokens" value={amount} onChange={setAmount} />
-                <Field label="Max NEAR each" value={maxPrice} onChange={setMaxPrice} />
+                <Field label="Coins" value={amount} onChange={setAmount} />
+                <Field label="Max USDC each" value={maxPrice} onChange={setMaxPrice} />
               </View>
               <View style={a.sum}>
-                <SumRow label="Escrow, the same for every bid" value="1 NEAR" />
-                <SumRow label="Most you can pay" value={spend > 0 ? amountOf(spend, "NEAR") : "—"} tone={spend > 1 ? "neg" : undefined} />
-                <SumRow label="Comes back to you" value={spend > 0 && spend <= 1 ? `at least ${amountOf(1 - spend, "NEAR")}` : "—"} />
+                <SumRow label={`Escrow, in lots of ${amountOf(lot, "USDC")}`} value={escrow > 0 ? amountOf(escrow, "USDC") : "—"} />
+                <SumRow label="Most you can pay" value={spend > 0 ? amountOf(spend, "USDC") : "—"} />
+                <SumRow label="Comes back to you" value={escrow > 0 ? `at least ${amountOf(Math.max(0, escrow - spend), "USDC")}` : "—"} />
               </View>
-              {spend > 1 ? <Text style={[f.body, { color: c.neg }]}>Tokens × max price must fit inside the 1 NEAR escrow.</Text> : null}
+              {units > n.auctionUnits ? <Text style={[f.body, { color: c.neg }]}>Only {n.auctionUnits} coins are in the opening auction.</Text> : null}
               <Button label="Place sealed bid" variant="lime" tall disabled={!fits} onPress={() => void commit()} loading={busy} />
             </>
           )
@@ -559,7 +557,7 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
               <Text style={f.title}>{mine ? "Reveal your bid" : "Reveals are open"}</Text>
               <Text style={f.body}>
                 {mine
-                  ? `Opens your ${mine.amount} tokens at up to ${amountOf(Number(mine.maxPrice) / 1e24, "NEAR")}. A bid never revealed is refunded minus 1%.`
+                  ? `Opens your ${mine.amount} coins at up to ${amountOf(Number(mine.maxPrice) / 1e7, "USDC")}. A bid never revealed is refunded minus a small penalty.`
                   : mineOnChain
                     ? "Your bid's secret is on another device; reveal it there."
                     : "Bidders now reveal amount, max price and salt. This account has no bid here."}
@@ -611,7 +609,7 @@ function Sealed({ title, detail, pending, open }: { title: string; detail: strin
 
 /** The coin page's bottom bar while the opening auction runs: the live phase and its clock. */
 export function AuctionBar({ coin }: { coin: Coin }) {
-  const n = coin.near;
+  const n = coin.chain;
   const left = useCountdown(n.phase === "commit" ? n.commitEndMs : n.phase === "reveal" ? n.revealEndMs : null);
   const text = n.phase === "commit" ? "Sealed bids close" : n.phase === "reveal" ? "Reveals close" : "Auction over · settle it above";
   return (
@@ -625,10 +623,10 @@ export function AuctionBar({ coin }: { coin: Coin }) {
 
 /** Over a post's photo: where its market is right now, ticking during the auction. */
 export function PhaseChip({ coin }: { coin: Coin }) {
-  const n = coin.near;
+  const n = coin.chain;
   const left = useCountdown(n.phase === "commit" ? n.commitEndMs : n.phase === "reveal" ? n.revealEndMs : null);
   const live = n.phase === "commit" || n.phase === "reveal" || n.phase === "settle";
-  const text = n.phase === "graduated" ? "Graduated" : n.phase === "curve" ? `On the curve · ${Math.floor((n.curveSold / 800) * 100)}%` : phaseLabel(coin, left);
+  const text = n.phase === "graduated" ? "Graduated" : n.phase === "curve" ? `On the curve · ${Math.floor((n.curveSold / Math.max(1, n.curveUnits)) * 100)}%` : phaseLabel(coin, left);
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: 12, top: 12, flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: n.phase === "graduated" ? c.lime : "rgba(18,21,14,0.82)" }}>
       {live ? <LiveDot /> : null}
@@ -674,100 +672,9 @@ function Stat2({ value, label, lit }: { value: string; label: string; lit?: bool
   );
 }
 
-/** A graduated post: the curve sold out and its liquidity is held in the post account's escrow. */
-export function GraduationMoment({ coin }: { coin: Coin }) {
-  if (!coin.curve.graduated) return null;
-  const when = coin.graduation ? new Date(coin.graduation.timestamp) : null;
-  return (
-    <View style={f.moment}>
-      <View style={f.momentBadge}>
-        <FloorGlyph size={22} color={c.lime} filled />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Text style={f.momentFigure}>{amountOf(coin.near.graduationEscrow, "NEAR")} in graduation escrow</Text>
-        <Text style={f.momentKicker}>
-          {when
-            ? `Graduated ${when.toLocaleDateString([], { day: "numeric", month: "short" })}, ${when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-            : "Graduated"}
-        </Text>
-        <Text style={f.momentBody}>
-          All 800 curve tokens sold. The curve is closed and its liquidity stays locked in this post's own account until a Rhea pool is seeded. The floor stays redeemable.
-        </Text>
-        <Pressable onPress={() => void Linking.openURL(explorer("address", coin.address))} accessibilityRole="link" style={f.momentLink}>
-          <Text style={f.momentLinkText}>{coin.address} on {EXPLORER_NAME}</Text>
-          <ArrowOut size={12} color={c.lime} />
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-/** The dare: the creator's bond, the proof, and how holders voted. */
-export function DareCard({ coin, lifecycle }: { coin: Coin; lifecycle: LifecycleRead }) {
-  const n = coin.near;
-  const snap = lifecycle.data?.post === coin.address ? lifecycle.data.snapshot : null;
-  const left = useCountdown(snap && !snap.finalized ? snap.deadlineMs : null);
-  if (!n.dare) return null;
-  const votes = snap?.votes ?? [];
-  const yes = votes.filter((v) => v.accepted).reduce((t, v) => t + Number(v.weight), 0);
-  const no = votes.filter((v) => !v.accepted).reduce((t, v) => t + Number(v.weight), 0);
-  const share = yes + no > 0 ? yes / (yes + no) : 0;
-  const open = left !== null && left > 0;
-  const options = snap ? lifecycleOptions(snap) : null;
-  const action = options ? (["submit_proof", "vote_proof", "finalize_dare", "claim_dare"] as const).find((m) => options[m].eligible) : undefined;
-  const status = n.dareFinalized
-    ? (n.proof && yes > no ? "Proof accepted · bond returned to the creator" : "Dare failed · bond split across holders")
-    : open
-      ? `${clock(left!)} left to post proof and vote`
-      : "Voting closed · ready to finalize";
-  return (
-    <View style={f.dareCard}>
-      <Row justify="space-between">
-        <View style={f.darePill}><Text style={f.darePillText}>Dare</Text></View>
-        <Object3D art="dice" alt="" size={52} float style={{ margin: "-10px 0" }} />
-      </Row>
-      <Text style={f.dareBig}>“{n.dare}”</Text>
-      <View style={f.tiles}>
-        <Tile label="Bond" value={n.dareBond > 0 ? `${Number(n.dareBond.toFixed(3))} NEAR` : n.dareFinalized ? "Settled" : "None"} on={n.dareBond > 0} />
-        <Tile label="Proof" value={n.proof ? "Posted" : "Not yet"} />
-        <Tile label="Votes" value={String(votes.length)} />
-      </View>
-      {n.proof ? (
-        <View style={f.proof}>
-          <Text style={f.tileLabel}>Creator's proof</Text>
-          <Text style={f.proofText}>{n.proof}</Text>
-        </View>
-      ) : null}
-      {votes.length ? (
-        <View style={{ gap: 8 }}>
-          <View style={f.tally}>
-            <View style={[f.tallyYes, { flex: Math.max(share, 0.0001) }]} />
-            <View style={[f.tallyNo, { flex: Math.max(1 - share, 0.0001) }]} />
-          </View>
-          <Row justify="space-between">
-            <Text style={[f.tileLabel, { color: c.pos }]}>Accept · {yes} tokens</Text>
-            <Text style={[f.tileLabel, { color: c.neg }]}>Reject · {no} tokens</Text>
-          </Row>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {votes.map((v) => (
-              <View key={v.owner} style={f.voter}>
-                <Identicon seed={v.owner} size={18} />
-                <Text style={f.voterText}><Handle wallet={v.owner} /> {v.accepted ? "accepted" : "rejected"}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-      <View style={[f.dareStatus, n.dareFinalized ? f.dareStatusDone : null]}>
-        <Text style={[f.dareStatusText, n.dareFinalized ? { color: c.lime } : null]}>{status}</Text>
-      </View>
-      {/* Every control stays mounted (quiet when not eligible) so an open receipt survives the re-read that follows it. */}
-      {(["submit_proof", "vote_proof", "finalize_dare", "claim_dare"] as const).map((m) => <LifecycleControl key={m} coin={coin} read={lifecycle} method={m} quiet />)}
-      {action ? null : (
-        <Text style={f.body}>{n.dareFinalized ? (n.proof && yes > no ? "Holders accepted the proof by token balance, so the contract returned the bond to the creator." : "No accepted proof by the deadline, so the contract split the bond across holders by balance.") : "The creator posts proof; holders vote with their balance. Flake, and the bond is split among holders."}</Text>
-      )}
-    </View>
-  );
+/** Stellar coins keep their curve open for good; there is no graduation to mark. */
+export function GraduationMoment(_props: { coin: Coin }) {
+  return null;
 }
 
 /** Buttons only appear for a connected account eligible in the current final-chain snapshot. */
@@ -775,23 +682,22 @@ function LifecycleControl({ coin, read, method, quiet }: { coin: Coin; read: Lif
   const wallet = useWallet();
   const account = useRef(wallet.address); account.current = wallet.address;
   const [open, setOpen] = useState(false);
-  const [proof, setProof] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hash, setHash] = useState<string | null>(null);
   const [progress, setProgress] = useState<SendProgress | null>(null);
   const snapshot = read.data?.post === coin.address && read.data.snapshot.accountId === wallet.address ? read.data.snapshot : null;
-  const allowed = snapshot && !read.loading && !read.error ? lifecycleOptions(snapshot)[method] : { eligible: false, reason: read.error ? "Could not read lifecycle eligibility. Pull to refresh or wait a moment." : "Checking lifecycle eligibility…" };
-  const share = snapshot && BigInt(snapshot.darePayoutYocto ?? "0") > 0n ? ` · ${amountOf(Number(BigInt(snapshot.darePayoutYocto)) / 1e24, "NEAR")}` : "";
-  const title = { claim_refund: "Claim auction refund", submit_proof: "Submit proof", vote_proof: "Vote on proof", finalize_dare: "Finalize dare", claim_dare: `Claim my bond share${share}` }[method];
-  async function run(accepted?: boolean) {
+  const allowed = snapshot && !read.loading && !read.error ? lifecycleOptions(snapshot)[method] : { eligible: false, reason: read.error ? "Could not read the bid book. Pull to refresh or wait a moment." : "Checking your bid…" };
+  const refund = snapshot?.mine ? Number(snapshot.mine.refund) / 1e7 : 0;
+  const title = refund > 0 ? `Claim auction refund · ${amountOf(refund, "USDC")}` : "Claim auction refund";
+  async function run() {
     setBusy(true); setError(null); setProgress(null);
     try {
       const signer = account.current;
-      if (!signer) throw Error("Connect a NEAR wallet to continue.");
+      if (!signer) throw Error("Sign in to continue.");
       const fresh = await juno.lifecycle(coin.address, signer);
-      const step = buildLifecycle(coin.address, fresh, method, { proof, accepted });
-      if (account.current !== signer) throw Error("The connected account changed. Try again.");
+      const step = buildLifecycle(coin, fresh, method);
+      if (account.current !== signer) throw Error("The signed-in account changed. Try again.");
       const sent = await wallet.send([step], { onProgress: setProgress });
       setHash(sent.hashes[sent.hashes.length - 1]!); read.refresh();
     } catch (caught) {
@@ -799,15 +705,13 @@ function LifecycleControl({ coin, read, method, quiet }: { coin: Coin; read: Lif
     } finally { setBusy(false); }
   }
   return <>
-    {allowed.eligible ? <Button label={title} variant="lime" tall onPress={() => { setProof(coin.near.proof); setError(null); setHash(null); setOpen(true); }} /> : quiet ? null : <Text testID={`${method}-reason`} style={f.body}>{allowed.reason}</Text>}
+    {allowed.eligible ? <Button label={title} variant="lime" tall onPress={() => { setError(null); setHash(null); setOpen(true); }} /> : quiet ? null : <Text testID={`${method}-reason`} style={f.body}>{allowed.reason}</Text>}
     {open ? <TransactionSheet title={title} busy={busy} onClose={() => setOpen(false)}>
       {hash ? <TransactionReceipt hash={hash} label={title} onDone={() => setOpen(false)} /> : <>
-        <Text style={f.body}>{method === "claim_refund" ? "Return unused auction escrow to this account." : method === "claim_dare" ? "The creator flaked, so the bond was split across holders by balance. This sends your share to this account." : method === "finalize_dare" ? "Settle the dare bond using holders' recorded votes." : coin.near.proof ? `Proof: ${coin.near.proof}` : "The creator has not posted proof yet."}</Text>
-        {method === "submit_proof" ? <Field label="Proof text or URL" value={proof} onChange={setProof} numeric={false} /> : null}
-        {method === "vote_proof" ? <Text style={f.body}>One vote per account. Voting weight is the token balance at finalization.</Text> : null}
+        <Text style={f.body}>Return the escrow your bid did not spend to this account. Your coins already arrived at settlement.</Text>
         {progress ? <TransactionProgress labels={[title]} at={progress} /> : null}
         {error ? <Text style={f.error}>{error}</Text> : null}
-        {method === "vote_proof" ? <><Button label="Accept proof" onPress={() => void run(true)} disabled={busy} loading={busy} /><Button label="Reject proof" variant="ink" onPress={() => void run(false)} disabled={busy} /></> : <Button label={title} onPress={() => void run()} disabled={busy || (method === "submit_proof" && (!proof.trim() || new TextEncoder().encode(proof.trim()).length > 300))} loading={busy} />}
+        <Button label={title} onPress={() => void run()} disabled={busy} loading={busy} />
       </>}
     </TransactionSheet> : null}
   </>;

@@ -29,11 +29,11 @@ function Onboarding() {
   const router = useRouter();
   const markets = useApi(() => loadMarkets(), []);
   const posts = markets.data?.posts ?? null;
-  // Three live figures read from the factory on NEAR testnet; dashes until it answers.
+  // Three live figures read from the coin contracts on Stellar testnet; dashes until they answer.
   const stats: [string, string][] = [
     [posts ? String(posts.length) : "—", "posts"],
-    [posts ? String(posts.reduce((n, c) => n + c.near.sealedBids, 0)) : "—", "sealed bids"],
-    [posts ? amountOf(posts.reduce((n, c) => n + c.near.floorVault, 0), "NEAR") : "—", "in floors"],
+    [posts ? String(posts.reduce((n, c) => n + c.chain.sealedBids, 0)) : "—", "sealed bids"],
+    [posts ? amountOf(posts.reduce((n, c) => n + c.chain.floorVault, 0), "USDC") : "—", "in floors"],
   ];
 
   return (
@@ -65,15 +65,15 @@ function Onboarding() {
         <Copy>
           <Network>
             <Dot />
-            <NetworkText>{`${NETWORK_NAME} · test NEAR, no real money`}</NetworkText>
+            <NetworkText>{`${NETWORK_NAME} · test USDC, no real money`}</NetworkText>
           </Network>
           <Display>Every post{"\n"}is a market.</Display>
           <Body muted>
-            Post a photo and it launches as its own NEAR account with a sealed-bid opening, a bonding curve and a floor you can always redeem.
+            Post a photo and it launches as its own coin contract with a sealed-bid opening, a bonding curve and a floor you can always redeem.
           </Body>
         </Copy>
 
-        <Stats accessibilityLabel="Live figures from NEAR testnet">
+        <Stats accessibilityLabel="Live figures from Stellar testnet">
           {stats.map(([value, label], i) => (
             <StatCell key={label} $first={i === 0}>
               <StatValue numberOfLines={1} adjustsFontSizeToFit>{value}</StatValue>

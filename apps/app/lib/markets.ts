@@ -1,7 +1,7 @@
 import { invalidateReads, juno, type Coin } from "./api";
 import { money } from "./format";
 
-/** Juno on NEAR has one product: posts. Every coin is a post. */
+/** Juno has one product here: posts. Every coin is a post. */
 export type MarketKind = "post";
 
 export function marketKind(_coin: Coin): MarketKind {
@@ -76,7 +76,7 @@ async function readMarkets(viewer?: string | null) {
 }
 
 /**
- * "How far to graduation", as text.
+ * "How far along the curve", as text.
  *
  * A curve a hair past zero printed "0.00%" — a figure that reads as zero and
  * as broken at once. Under a hundredth of a percent it says so; under one it
@@ -89,7 +89,7 @@ export function progressLabel(pct: number): string {
   return `${Math.floor(pct)}%`;
 }
 
-/** A coin figure in NEAR, the unit every post's curve prices in. */
+/** A coin figure in USDC, the unit every post's curve prices in. */
 export function inQuote(
   coin: Pick<Coin, "quote" | "quoteUsdRate">,
   quote: number | null | undefined,
@@ -99,7 +99,7 @@ export function inQuote(
   return money(quote ?? null, coin.quote.symbol, opts);
 }
 
-/** There is no USD feed on testnet NEAR, so there is never an estimate. */
+/** Test USDC is the quote; there is no separate USD estimate. */
 export function usdEstimate(_coin: Pick<Coin, "quoteUsdRate">, _quote: number | null | undefined): string | null {
   return null;
 }

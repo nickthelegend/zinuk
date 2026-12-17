@@ -15,15 +15,16 @@ export type ApprovalRequest = {
   title: string;
   /** Label/value rows: amount, contract, fee, message. */
   rows: { label: string; value: string }[];
-  /** The signing NEAR account. */
+  /** The signing Stellar account (G…). */
   account: string;
 };
 
 /**
- * The test wallet's approval sheet (QA signer builds only: the film's phone build, never a production bundle).
- * A NEAR browser wallet opens its own window for every transaction; the QA signer would otherwise sign silently.
- * Here each transaction shows what it does, the contract and method it calls, the NEAR it attaches and its gas,
- * and nothing is signed until Approve is tapped. Reject cancels the step with no transaction sent.
+ * The wallet's approval sheet. Juno's wallet key lives on this device, so
+ * nothing would stop it signing silently; instead every transaction shows
+ * what it does, the contract and method it calls, the USDC it can take and
+ * its fee, and nothing is signed until Approve is tapped. Reject cancels the
+ * step with no transaction sent.
  */
 export function ApproveSheet({ request: live, onAnswer }: { request: ApprovalRequest | null; onAnswer: (approved: boolean) => void }) {
   // The last request stays rendered while the sheet slides away: emptying it mid-close changed the sheet's height,
@@ -41,8 +42,8 @@ export function ApproveSheet({ request: live, onAnswer }: { request: ApprovalReq
               <JunoIcon size={20} />
             </Badge>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontWeight: "700", color: theme.colors.muted }}>Test wallet · {short(request.account)}</Text>
-              <Text style={{ fontSize: 12, color: theme.colors.faint }}>{request.kind === "tx" ? `Transaction on ${NETWORK_NAME}` : "Signature, no transaction, no gas"}</Text>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: theme.colors.muted }}>Juno wallet · {short(request.account)}</Text>
+              <Text style={{ fontSize: 12, color: theme.colors.faint }}>{request.kind === "tx" ? `Transaction on ${NETWORK_NAME}` : "Signature, no transaction, no fee"}</Text>
             </View>
           </Head>
           <Text style={{ fontSize: 26, fontWeight: "800", color: theme.colors.text, letterSpacing: -0.5 }}>{request.title}</Text>

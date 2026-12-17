@@ -20,31 +20,26 @@ import { Handle } from "../../components/Handle";
 import { CheckGlyph } from "../../components/icons";
 import { Button, Card } from "../../components/kit";
 import { APP_URL, juno } from "../../lib/api";
-import { describeTxError, explorer, FACTORY, NETWORK_NAME, RPC_URL } from "../../lib/chain";
-import { pickPhoto, type Photo } from "../../lib/photo";
+import { describeTxError, explorer, FACTORY, NETWORK_NAME } from "../../lib/chain";
+import { bytesOf, pickClip, pickPhoto, type Photo } from "../../lib/photo";
 import { feedChanged } from "../../lib/refresh";
 import { useTabBarHeight } from "../../lib/tabbar";
 import { useWallet, type SendProgress } from "../../lib/wallet";
 import { theme } from "../../theme";
 
 /**
- * Post — which here means launching a real market on NEAR.
+ * Post — which here means launching a real market on Stellar.
  *
- * Publishing calls `create_post` on the Juno factory. The factory creates a
- * named sub-account (`<name>.<factory>`), deploys the market contract to it
- * and initialises it in the same transaction: the post *is* that account.
- * The 3 NEAR attached pays for the account's storage; a dare bond is added on
- * top and held by the post until holders vote on the proof.
+ * Publishing calls `launch` on the Juno factory, which deploys the post's own
+ * coin contract and initialises it in the same transaction: the post *is*
+ * that contract. The new coin opens with a sealed-bid auction (bid window,
+ * then a reveal window), then its bonding curve priced in test USDC.
  *
- * The new post opens with a one-minute sealed-bid auction, a minute of
- * reveals, then its bonding curve.
- *
- * Media is a URL stored on-chain (300 characters at most). There is no Juno
- * upload server: a photo from the camera or the library is shrunk to a JPEG
- * and stored on NEAR itself, as the arguments of one `fs_store` call to the
- * factory's media account (lib/photo.ts); NEARFS serves those bytes by CID,
- * and that URL is what the post records. Juno's own art or any https image
- * URL work too.
+ * Media: a photo, a clip or one of Juno's own pictures is stored by Juno's
+ * API under its sha256, and the coin records that hash (`media_hash`) next
+ * to the media URL, so the picture a coin points at can be checked. The
+ * caption is kept with the media in the API; the ticker and title live on
+ * chain.
  */
 
 /** Juno's own art, served from this app's /art. Square, so it sits in the feed as a photo would. */
@@ -61,8 +56,8 @@ const ART = [
 ];
 
 const KINDS = [
-  { id: "plain", label: "Plain post", blurb: "A sealed-bid opening, then the curve. Holders can always redeem against the floor." },
-  { id: "dare", label: "Dare post", blurb: "Put NEAR behind a promise. Holders vote on your proof; flake and the bond is split among them." },
+  { id: "plain", label: "1-minute opening", blurb: "A minute of sealed bids, a minute of reveals, then the curve. Holders can always redeem against the floor.", commit: 60, reveal: 60 },
+  { id: "long", label: "10-minute opening", blurb: "Ten minutes of sealed bids and five of reveals, so more people can get a bid in before the curve opens.", commit: 600, reveal: 300 },
 ] as const;
 
 export default function PostScreen() {
@@ -74,12 +69,10 @@ export default function PostScreen() {
   const [caption, setCaption] = useState("");
   const [name, setName] = useState("");
   const { format } = useLocalSearchParams<{ format?: string }>();
-  const [kind, setKind] = useState<"plain" | "dare">(format === "dare" ? "dare" : "plain");
+  const [kind, setKind] = useState<"plain" | "long">(format === "long" ? "long" : "plain");
   useEffect(() => {
-    if (format === "dare" || format === "post") setKind(format === "dare" ? "dare" : "plain");
+    if (format === "long" || format === "post") setKind(format === "long" ? "long" : "plain");
   }, [format]);
-  const [dare, setDare] = useState("");
-  const [bond, setBond] = useState("0.2");
   const [status, setStatus] = useState<string | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const note = (entry: Omit<LogEntry, "at">) => setLog((current) => [...current, { ...entry, at: new Date() }]);
@@ -94,11 +87,9 @@ export default function PostScreen() {
   const [taken, setTaken] = useState<string | null>(null);
 
   const slug = name.trim().toLowerCase();
-  const slugOk = /^[a-z0-9-]{2,32}$/.test(slug) && !slug.startsWith("-") && !slug.endsWith("-");
+  const slugOk = /^[a-z0-9-]{2,12}$/.test(slug) && !slug.startsWith("-") && !slug.endsWith("-");
   const captionBytes = new TextEncoder().encode(caption.trim()).length;
   const captionOk = captionBytes <= MAX_CAPTION;
-  const bondNear = Number(bond);
-  const dareOk = kind === "plain" || (dare.trim().length > 0 && new TextEncoder().encode(dare.trim()).length <= 300 && bondNear > 0 && bondNear <= 2);
   const chosen = photo ? photo.uri : (media ?? (/^https:\/\/\S{6,290}$/.test(mediaUrl.trim()) ? mediaUrl.trim() : null));
   useEffect(() => {
     if (!slugOk || !FACTORY) {
@@ -107,7 +98,7 @@ export default function PostScreen() {
     }
     let live = true;
     const timer = setTimeout(() => {
-      nameTaken(slug)
+      juno.nameTaken(slug.toUpperCase())
         .then((t) => live && setTaken(t ? slug : null))
         .catch(() => undefined);
     }, 350);
@@ -116,19 +107,19 @@ export default function PostScreen() {
       clearTimeout(timer);
     };
   }, [slug, slugOk]);
-  const canLaunch = !!chosen && slugOk && taken !== slug && captionOk && dareOk && !busy && !!FACTORY;
+  const canLaunch = !!chosen && slugOk && taken !== slug && captionOk && caption.trim().length > 0 && !busy && !!FACTORY;
   const missing = !FACTORY
-    ? "Setup required: EXPO_PUBLIC_JUNO_FACTORY"
+    ? "Setup required: the Juno factory address"
     : !chosen
-      ? "Choose a photo, pick art or paste an https image URL"
+      ? "Choose a photo or clip, pick art or paste an https image URL"
       : !slugOk
-        ? "Name it: 2–32 lowercase letters, digits or dashes"
+        ? "Name it: 2–12 lowercase letters, digits or dashes"
         : taken === slug
           ? "A post with that name already exists. Pick another name."
         : !captionOk
           ? "Caption is too long"
-          : !dareOk
-            ? "A dare needs its promise and a bond up to 2 NEAR"
+          : !caption.trim()
+            ? "Write a caption"
             : null;
 
   async function finish(account: string) {
@@ -141,7 +132,6 @@ export default function PostScreen() {
     setMediaUrl("");
     setName("");
     setCaption("");
-    setDare("");
     setKind("plain");
     router.push(`/coin/${account}`);
   }
@@ -152,46 +142,51 @@ export default function PostScreen() {
     setError(null);
     setLog([]);
     try {
-      await (wallet.address ? Promise.resolve(wallet.address) : wallet.connect());
-      if (await nameTaken(slug)) {
+      const author = await (wallet.address ? Promise.resolve(wallet.address) : wallet.connect());
+      const ticker_ = slug.toUpperCase();
+      if (await juno.nameTaken(ticker_)) {
         setTaken(slug);
         throw new Error("A post with that name already exists. Pick another name.");
       }
       const onProgress = (at: SendProgress) =>
         setStatus(
           at.phase === "checking"
-            ? `${at.label}: checking with ${NETWORK_NAME}…`
+            ? `${at.label}: approve it in your wallet…`
             : at.phase === "signing"
-              ? wallet.via === "email"
-                ? `${at.label}: signing on this device…`
-                : `${at.label}: approve it in ${wallet.walletName ?? "your wallet"}…`
+              ? `${at.label}: signing on this device…`
               : at.phase === "confirming"
                 ? `${at.label}: confirming on ${NETWORK_NAME}…`
-                : `${at.label}: final`,
+                : `${at.label}: successful`,
         );
-      let mediaFor = chosen;
-      if (photo) {
-        // The photo goes on NEAR first; the post then points at its NEARFS address.
-        const stored = await wallet.send([juno.buildStorePhoto(photo.bytes)], { onProgress });
-        note({ label: `Photo stored on NEAR (${Math.round(photo.size / 1000)} kB)`, receipt: stored.hashes[0]!, kind: "tx" });
-        setStatus("NEARFS is indexing your photo…");
-        await servedBy(photo.url);
-        note({ label: "Served by NEARFS", receipt: `ipfs://${photo.cid}` });
-        mediaFor = photo.url;
-      }
+      // The media goes to Juno's API first, stored under its sha256; the coin records the same hash.
+      setStatus(photo ? `Uploading your ${photo.mime.startsWith("video/") ? "clip" : "photo"}…` : "Storing the picture…");
+      const source = photo ? { bytes: photo.bytes, mime: photo.mime } : await bytesOf(media ? `${media.startsWith("/") ? APP_URL : ""}${media}` : chosen);
+      const stored = await juno.upload(source.bytes, source.mime);
+      note({ label: `Stored by sha256 (${Math.round(stored.bytes / 1000)} kB)`, receipt: stored.hash });
+      const words = await juno.addMoment({ mediaHash: stored.hash, mime: source.mime, bytes: stored.bytes, author, title: titleOf(slug), caption: caption.trim(), ticker: ticker_ }).catch((error: unknown) => {
+        // The same picture posted twice keeps its first words; the coin still records the hash.
+        if (/already posted/i.test(error instanceof Error ? error.message : "")) return null;
+        throw error;
+      });
       setStatus("Building the launch…");
+      const option = KINDS.find((k) => k.id === kind)!;
       const built = juno.buildLaunch({
-        slug,
-        caption: caption.trim(),
-        mediaUrl: mediaFor,
-        dare: kind === "dare" ? dare.trim() : "",
-        dareBondNear: kind === "dare" ? bondNear : 0,
+        slug: ticker_,
+        title: titleOf(slug),
+        mediaUrl: stored.url,
+        mediaHash: stored.hash,
+        video: source.mime.startsWith("video/"),
+        commitSecs: option.commit,
+        revealSecs: option.reveal,
       });
       const sent = await wallet.send(built.steps, { onProgress });
       const launchHash = sent.hashes[sent.hashes.length - 1]!;
-      note({ label: "create_post final on NEAR testnet", receipt: launchHash, kind: "tx" });
-      note({ label: "Post account created", receipt: built.account, kind: "address" });
-      await finish(built.account);
+      const account = built.result.coin;
+      if (!account) throw new Error("The launch landed but did not return its coin address. Check the transaction.");
+      note({ label: `launch successful on ${NETWORK_NAME}`, receipt: launchHash, kind: "tx" });
+      note({ label: "Coin contract deployed", receipt: account, kind: "address" });
+      if (words) await juno.linkMoment(words.id, account).catch(() => undefined);
+      await finish(account);
     } catch (caught) {
       const failure = describeTxError(caught);
       setError(failure.cancelled ? null : failure.message || "Launch failed");
@@ -201,7 +196,7 @@ export default function PostScreen() {
     }
   }
 
-  // The post contract reports its symbol as the name in capitals (ft_metadata), dashes included.
+  // The coin's symbol is its name in capitals, dashes included.
   const ticker = slug.toUpperCase();
   const steps = [
     { label: "Photo", done: !!chosen },
@@ -318,43 +313,15 @@ export default function PostScreen() {
             </View>
             <Text style={styles.kindBlurb}>{KINDS.find((option) => option.id === kind)!.blurb}</Text>
 
-            {kind === "dare" ? (
-              <View style={{ gap: 10 }}>
-                <TextInput
-                  value={dare}
-                  onChangeText={setDare}
-                  placeholder="I will post the sunrise from the summit by Friday"
-                  placeholderTextColor={theme.colors.faint}
-                  style={styles.input}
-                  maxLength={300}
-                />
-                <View style={styles.nameRow}>
-                  <TextInput
-                    value={bond}
-                    onChangeText={(next) => setBond(next.replace(/[^0-9.]/g, ""))}
-                    placeholder="0.02"
-                    placeholderTextColor={theme.colors.faint}
-                    keyboardType="decimal-pad"
-                    style={styles.nameInput}
-                    maxLength={6}
-                  />
-                  <View style={styles.ticker}>
-                    <Text style={styles.tickerText}>NEAR bond</Text>
-                  </View>
-                </View>
-              </View>
-            ) : null}
-
             {/* What happens after Launch, in the order it happens. */}
             <View style={styles.plan}>
-              <PlanRow at="0:00" title="Sealed bids open" detail="1 minute · 200 tokens · 1 NEAR escrow per bid" now />
-              <PlanRow at="1:00" title="Bidders reveal" detail="1 minute · unrevealed bids refunded minus 1%" />
-              <PlanRow at="2:00" title="Settle at one price, then the curve" detail="Every winner pays the same price · then 800 tokens on a NEAR curve, 20% of every buy into the floor" last={kind !== "dare"} />
-              {kind === "dare" ? <PlanRow at="5:00" title="Holders vote on your proof" detail="Accepted: your bond comes back · rejected: holders split it" last /> : null}
+              <PlanRow at="0:00" title="Sealed bids open" detail={`${kind === "long" ? "10 minutes" : "1 minute"} · 200 coins · escrow in 0.1 USDC lots`} now />
+              <PlanRow at={kind === "long" ? "10:00" : "1:00"} title="Bidders reveal" detail={`${kind === "long" ? "5 minutes" : "1 minute"} · unrevealed bids refunded minus a small penalty`} />
+              <PlanRow at={kind === "long" ? "15:00" : "2:00"} title="Settle at one price, then the curve" detail="Every winner pays the same price · then 800 coins on a USDC curve, 20% of every buy into the floor" last />
             </View>
             <View style={styles.cost}>
               <Text style={styles.costLabel}>You pay</Text>
-              <Text style={styles.costValue}>{kind === "dare" && bondNear > 0 ? `3 NEAR + ${bondNear} NEAR bond` : "3 NEAR for the post account"}</Text>
+              <Text style={styles.costValue}>Only the network fee, in test XLM</Text>
             </View>
           </View>
 
@@ -367,7 +334,7 @@ export default function PostScreen() {
           {log.length > 0 ? <LaunchLog entries={log} /> : null}
 
           <Button
-            label={status ?? `Launch post · ${kind === "dare" && bondNear > 0 ? +(3 + bondNear).toFixed(4) : 3} NEAR`}
+            label={status ?? "Launch post"}
             tall
             onPress={launch}
             loading={busy}
@@ -376,7 +343,7 @@ export default function PostScreen() {
           {!busy && missing ? <Text style={styles.missing}>{missing}</Text> : null}
           {busy && status ? <Text style={styles.missing}>{status}</Text> : null}
           <Text style={styles.footnote}>
-            {photo ? "Two approvals: your photo goes on NEAR, then the launch." : "One approval."} The 3 NEAR funds the post account&apos;s storage; its own contract holds every bid, buy and floor from then on.
+            One approval. The factory deploys this post&apos;s own coin contract; it holds every bid, buy and floor from then on. Stellar testnet, test USDC, no real money.
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -386,27 +353,8 @@ export default function PostScreen() {
 
 const MAX_CAPTION = 400;
 
-/** Whether `<slug>.<factory>` already exists on NEAR testnet (a post is that account, so names are unique). */
-async function nameTaken(slug: string): Promise<boolean> {
-  if (!FACTORY) return false;
-  const response = await fetch(RPC_URL, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "query", params: { request_type: "view_account", finality: "optimistic", account_id: `${slug}.${FACTORY}` } }),
-  });
-  const body = (await response.json()) as { result?: unknown; error?: { cause?: { name?: string } } };
-  if (body.result) return true;
-  if (body.error?.cause?.name === "UNKNOWN_ACCOUNT") return false;
-  throw new Error("Could not check the name on NEAR testnet. Try again.");
-}
-
-/** Waits (up to ~40 s) until NEARFS serves the stored photo, so the new post shows it straight away. */
-async function servedBy(url: string): Promise<void> {
-  for (let i = 0; i < 20; i++) {
-    const ok = await fetch(url, { method: "HEAD" }).then((r) => r.ok).catch(() => false);
-    if (ok) return;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
+function titleOf(slug: string): string {
+  return slug.replace(/-/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 function PlanRow({ at, title, detail, now, last }: { at: string; title: string; detail: string; now?: boolean; last?: boolean }) {
@@ -471,7 +419,18 @@ function MediaPicker({
   onError: (message: string) => void;
   disabled: boolean;
 }) {
-  const [picking, setPicking] = useState<"library" | "camera" | null>(null);
+  const [picking, setPicking] = useState<"library" | "camera" | "clip" | null>(null);
+  const chooseClip = async () => {
+    setPicking("clip");
+    try {
+      const next = await pickClip();
+      if (next) onPhoto(next);
+    } catch (caught) {
+      onError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setPicking(null);
+    }
+  };
   const choose = async (from: "library" | "camera") => {
     setPicking(from);
     try {
@@ -489,8 +448,8 @@ function MediaPicker({
         <View style={styles.dropDisc}>
           <CameraGlyph size={30} />
         </View>
-        <Text style={styles.dropTitle}>Add your photo</Text>
-        <Text style={styles.dropBlurb}>It is stored on NEAR itself. No upload server.</Text>
+        <Text style={styles.dropTitle}>Add your photo or clip</Text>
+        <Text style={styles.dropBlurb}>Stored under its sha256; the coin records the same hash.</Text>
         <View style={styles.photoRow}>
           <Pressable onPress={() => void choose("camera")} disabled={disabled || !!picking} style={[styles.source, styles.sourceInk]} accessibilityRole="button" accessibilityLabel="Take photo">
             <CameraGlyph size={20} color={theme.colors.lime} />
@@ -501,6 +460,10 @@ function MediaPicker({
             <Text style={styles.sourceText}>{picking === "library" ? "Opening…" : "Choose photo"}</Text>
           </Pressable>
         </View>
+        <Pressable onPress={() => void chooseClip()} disabled={disabled || !!picking} style={[styles.source, styles.sourceLime, { alignSelf: "stretch" }]} accessibilityRole="button" accessibilityLabel="Choose clip">
+          <LibraryGlyph />
+          <Text style={styles.sourceText}>{picking === "clip" ? "Opening…" : "Choose a clip"}</Text>
+        </Pressable>
         <View style={styles.orRow}>
           <View style={styles.orRule} />
           <Text style={styles.orText}>or use Juno&apos;s art</Text>
@@ -518,7 +481,13 @@ function MediaPicker({
   }
   return (
     <View style={styles.preview}>
-      <ExpoImage source={{ uri: photo ? photo.uri : (juno.media(media) ?? undefined) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      {photo?.mime.startsWith("video/") ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.ink, alignItems: "center", justifyContent: "center" }]}>
+          <CameraGlyph size={44} color={theme.colors.lime} />
+        </View>
+      ) : (
+        <ExpoImage source={{ uri: photo ? photo.uri : (juno.media(media) ?? undefined) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      )}
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
         <Defs>
           <LinearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
@@ -530,7 +499,7 @@ function MediaPicker({
       </Svg>
       <View style={styles.previewTop}>
         <View style={styles.photoTag}>
-          <Text style={styles.changeText}>{photo ? `${Math.round(photo.size / 1000)} kB · goes on NEAR at launch` : "Preview · how the feed shows it"}</Text>
+          <Text style={styles.changeText}>{photo ? `${Math.round(photo.size / 1000)} kB ${photo.mime.startsWith("video/") ? "clip" : "photo"} · stored by hash at launch` : "Preview · how the feed shows it"}</Text>
         </View>
         <Pressable onPress={() => onPick(null)} disabled={disabled} style={styles.change} accessibilityRole="button">
           <Text style={styles.changeText}>Change</Text>
@@ -549,7 +518,7 @@ function MediaPicker({
           {caption || "Your caption shows here."}
         </Text>
         <View style={styles.previewChip}>
-          <Text style={styles.previewChipText}>Sealed-bid opening · 1:00</Text>
+          <Text style={styles.previewChipText}>Sealed-bid opening</Text>
         </View>
         {creator ? <Text style={styles.previewBy}>by <Handle wallet={creator} /></Text> : null}
       </View>

@@ -1,6 +1,4 @@
-import { formatNear } from "@juno/sdk";
-
-/** Moving average cost from the contract's chronological fills, excluding gas. */
+/** Moving average cost from the coin contract's chronological fills, excluding network fees. Totals are 7-decimal USDC units. */
 export type Fill = { kind: 'auction' | 'buy' | 'sell' | 'redeem'; quantity: string; total: string; ms: number };
 
 export function positionAccounting(fills: Fill[], balance: number, price: number, truncated = false) {
@@ -11,7 +9,7 @@ export function positionAccounting(fills: Fill[], balance: number, price: number
   const exits: number[] = [];
   for (const fill of [...fills].sort((a, b) => a.ms - b.ms)) {
     const quantity = Number(fill.quantity);
-    const total = Number(formatNear(BigInt(fill.total), 24));
+    const total = Number(BigInt(fill.total)) / 1e7;
     if (fill.kind === 'auction' || fill.kind === 'buy') {
       units += quantity;
       cost += total;
@@ -25,7 +23,7 @@ export function positionAccounting(fills: Fill[], balance: number, price: number
       units = Math.max(0, units - quantity);
     }
   }
-  // Transfers are not in trades(). A balance mismatch makes the acquisition cost unknown.
+  // Transfers are not fills. A balance mismatch makes the acquisition cost unknown.
   complete &&= units === balance;
   return {
     averageCost: complete && balance > 0 ? cost / balance : null,

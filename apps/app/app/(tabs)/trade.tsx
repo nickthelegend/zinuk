@@ -47,7 +47,7 @@ const SORTS = [
  * **Posts** are the feed as a list, for someone who wants to compare
  * markets instead of scrolling pictures: each one's cap, floor, and where it
  * is in its life (sealed-bid opening, curve, graduated). **Traders** ranks
- * the accounts by what they took out of every post's fill log on NEAR.
+ * the accounts by what they took out of every post's trade events on Stellar.
  *
  * Every Trade button opens the same sheet the coin screen uses.
  */
@@ -202,21 +202,21 @@ function KingCard({ coin, onOpen }: { coin: Coin; onOpen: () => void }) {
           <View style={styles.kingPill}>
             <Text style={styles.kingPillText}>#1 · King of the hill</Text>
           </View>
-          <Text style={styles.kingMeta}>{coin.curve.graduated ? "Graduated" : coin.near.phase === "curve" ? "On the curve" : "Opening auction"}</Text>
+          <Text style={styles.kingMeta}>{coin.curve.graduated ? "Graduated" : coin.chain.phase === "curve" ? "On the curve" : "Opening auction"}</Text>
         </View>
         <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
           <CoinArt uri={juno.still(coin.media)} seed={coin.address} size={88} radius={20} />
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <Text style={styles.kingName} numberOfLines={1}>{coin.name}</Text>
             <Text style={styles.kingMeta} numberOfLines={1}>${coin.symbol} · by <Handle wallet={coin.creator.wallet} /></Text>
-            <Text style={styles.kingCap}>{money(coin.marketCapQuote ?? coin.marketCap, "NEAR")}</Text>
+            <Text style={styles.kingCap}>{money(coin.marketCapQuote ?? coin.marketCap, "USDC")}</Text>
           </View>
         </View>
         <View style={{ gap: 6 }}>
           <View style={styles.kingTrack}><View style={[styles.kingFill, { width: `${Math.max(2, pct)}%` }]} /></View>
           <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", columnGap: 10 }}>
-            <Text style={styles.kingMeta}>{coin.near.curveSold} of 800 curve tokens sold</Text>
-            <Text style={styles.kingMeta}>{coin.holders ?? "—"} holders · floor {money(coin.near.floorPerToken, "NEAR")}</Text>
+            <Text style={styles.kingMeta}>{coin.chain.curveSold} of 800 curve tokens sold</Text>
+            <Text style={styles.kingMeta}>{coin.holders ?? "—"} holders · floor {money(coin.chain.floorPerToken, "USDC")}</Text>
           </View>
         </View>
       </View>
@@ -242,7 +242,7 @@ const RankTagText = styled.Text`
 
 /** What this list is, once, in the app's one dark panel. */
 function Intro({
-  pill = "NEAR testnet",
+  pill = "Stellar testnet",
   title = "Every post is a market.",
   body = "",
 }: {
@@ -323,15 +323,15 @@ function MarketCard({
           </View>
           <View style={[styles.preBadge, styles.badgeHeart]}>
             <Text style={[styles.preBadgeText, styles.badgeHeartText]}>
-              {coin.near.phase === "curve" ? "CURVE" : coin.near.phase === "graduated" ? "GRAD" : "AUCTION"}
+              {coin.chain.phase === "curve" ? "CURVE" : coin.chain.phase === "graduated" ? "GRAD" : "AUCTION"}
             </Text>
           </View>
         </View>
 
         <View style={styles.stats}>
-          <Stat label="Cap · NEAR" value={money(coin.marketCapQuote ?? coin.marketCap, "NEAR").replace(/ NEAR$/, "")} />
+          <Stat label="Cap · USDC" value={money(coin.marketCapQuote ?? coin.marketCap, "USDC").replace(/ USDC$/, "")} />
           <View style={styles.statRule} />
-          <Stat label="Floor · NEAR" value={coin.near.floorPerToken > 0 ? money(coin.near.floorPerToken, "NEAR").replace(/ NEAR$/, "") : "—"} tone={coin.near.floorPerToken > 0 ? "pos" : undefined} />
+          <Stat label="Floor · USDC" value={coin.chain.floorPerToken > 0 ? money(coin.chain.floorPerToken, "USDC").replace(/ USDC$/, "") : "—"} tone={coin.chain.floorPerToken > 0 ? "pos" : undefined} />
           <View style={styles.statRule} />
           <Stat label="Holders" value={coin.holders === null ? "—" : count(coin.holders) || "0"} />
         </View>
@@ -339,7 +339,7 @@ function MarketCard({
         <View style={styles.market}>
           <View style={{ flex: 1, gap: 6 }}>
             <Text style={styles.marketName} numberOfLines={1}>
-              ${coin.symbol} <Text style={styles.marketPreset}>{coin.near.sealedBids} sealed {coin.near.sealedBids === 1 ? "bid" : "bids"}</Text>
+              ${coin.symbol} <Text style={styles.marketPreset}>{coin.chain.sealedBids} sealed {coin.chain.sealedBids === 1 ? "bid" : "bids"}</Text>
             </Text>
             <View style={styles.rowCurve}>
               <View style={styles.rowTrack}>
@@ -357,7 +357,7 @@ function MarketCard({
           </View>
           {coin.curve.graduated ? (
             <Pill label="Graduated" />
-          ) : coin.near.phase !== "curve" ? (
+          ) : coin.chain.phase !== "curve" ? (
             <Tappable onPress={onOpen} to={0.94}>
               <View style={styles.tradeButton} accessibilityRole="button" accessibilityLabel={`Open the auction for $${coin.symbol}`}>
                 <Text style={styles.tradeText}>{phaseLabel(coin, null)}</Text>
@@ -594,7 +594,7 @@ function TraderBoard({
                 <View style={{ alignItems: "center", gap: 6 }}>
                   <Identicon seed={trader.wallet} size={place === 1 ? 64 : 50} />
                   <Text style={styles.podiumName} numberOfLines={1}><Handle wallet={trader.wallet} /></Text>
-                  <Text style={[styles.podiumPnl, { color: pnl >= 0 ? theme.colors.pos : theme.colors.neg }]} numberOfLines={1}>{pnl >= 0 ? "+" : ""}{money(pnl, "NEAR")}</Text>
+                  <Text style={[styles.podiumPnl, { color: pnl >= 0 ? theme.colors.pos : theme.colors.neg }]} numberOfLines={1}>{pnl >= 0 ? "+" : ""}{money(pnl, "USDC")}</Text>
                   <View style={[styles.podiumStep, { height: place === 1 ? 92 : place === 2 ? 66 : 48, backgroundColor: place === 1 ? theme.colors.ink : theme.colors.surface }]}>
                     <Text style={[styles.podiumPlace, { color: place === 1 ? theme.colors.lime : theme.colors.text }]}>{place}</Text>
                   </View>
@@ -631,23 +631,23 @@ function TraderBoard({
                       return (
                         <Mono style={{ color: pnl > 0 ? theme.colors.pos : pnl < 0 ? theme.colors.neg : theme.colors.text }}>
                           {pnl > 0 ? "+" : ""}
-                          {money(pnl, "NEAR")}
+                          {money(pnl, "USDC")}
                         </Mono>
                       );
                     })()}
-                    <Caption>P&amp;L · {money(trader.realised, "NEAR")} taken</Caption>
+                    <Caption>P&amp;L · {money(trader.realised, "USDC")} taken</Caption>
                   </Col>
                 </Row>
 
                 <Row gap={16} style={{ marginTop: 12 }}>
                   <Col gap={2} style={{ flex: 1 }}>
                     <Mono muted>
-                      {trader.unrealised === null ? "—" : money(trader.unrealised, "NEAR")}
+                      {trader.unrealised === null ? "—" : money(trader.unrealised, "USDC")}
                     </Mono>
                     <Caption>Open</Caption>
                   </Col>
                   <Col gap={2} style={{ flex: 1 }}>
-                    <Mono muted>{money(trader.holding, "NEAR")}</Mono>
+                    <Mono muted>{money(trader.holding, "USDC")}</Mono>
                     <Caption>Holding</Caption>
                   </Col>
                   <Col gap={2} style={{ flex: 1 }}>

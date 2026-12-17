@@ -1,39 +1,50 @@
+import { Buffer } from "buffer";
 import {
-  accountBalance,
-  lifecycle as readLifecycle,
-  balanceOf,
-  buyQuote,
-  curveCost,
-  formatNear,
-  holders as readHolders,
-  market as readMarket,
-  posts as readPosts,
-  quoteBuy,
-  redeemQuote,
-  sellQuote,
-  spotPrice,
-  trades as readTrades,
-  YOCTO,
-  type Market,
-  type Trade,
+  buy as buyCoin,
+  claimRefund,
+  coin as coinHandle,
+  coinView,
+  commitBid,
+  escrowFor,
+  factory,
+  launchMoment,
+  redeem as redeemCoin,
+  revealBid,
+  sealBid,
+  sell as sellCoin,
+  settle as settleCoin,
+  withdrawEarnings,
+  balances as readBalances,
+  type Bid,
+  type CoinView,
+  type Signer,
 } from "@juno/sdk";
+import { Keypair } from "@stellar/stellar-sdk";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { Platform } from "react-native";
 
-import { explorer, FACTORY, RPC_URLS } from "./chain";
+import { API_BASE, explorer, FACTORY, QUOTE } from "./chain";
+import { buyTotal, rangeCost, redeemPayout, sellPayout } from "./curve";
 import { portfolioHistory, positionAccounting } from "./accounting";
 
 /**
- * The Juno client, on NEAR.
+ * The Juno client, on Stellar.
  *
- * Every figure here is read from NEAR testnet through `@juno/sdk`: the
- * factory lists the posts, and each post's own contract answers `market`,
- * `trades` and `holders`. There is no Juno server. A transaction is a
- * function call on the post's account (or the factory, for a launch), and
- * `lib/wallet` signs it as a NEP-366 delegate action for the relayer.
+ * Two sources, both real:
+ * - **The chain.** Each post's coin contract is read live from Soroban RPC
+ *   through `@juno/sdk` (`coinView`: meta, config, state, phase, spot and
+ *   floor price). Every write is a contract call the wallet signs and sends.
+ * - **Juno's API** (apps/api). Its `/api/market` is an index of the factory's
+ *   launches and every coin's auction, trade, transfer and burn events, read
+ *   from RPC `getEvents` and kept on disk; each row carries its ledger, time
+ *   and transaction hash. Fills, holders, candles and depth are derived from
+ *   those rows. It also stores media by sha256 (the hash the coin records)
+ *   and keeps comments, likes, follows, threads and plans, each write signed
+ *   by the wallet that made it.
  *
- * Amounts: one post token is one whole unit (the contract has 0 decimals,
- * 1,000 per post: 200 in the opening auction, 800 on the curve). NEAR figures
- * are numbers of NEAR, converted from yocto once, here.
+ * Amounts: a coin is a whole unit (the contract has 0 decimals; 200 in the
+ * opening auction, 800 on the curve). USDC figures are numbers of USDC,
+ * converted from 7-decimal units once, here.
  */
 
 export class ApiError extends Error {
@@ -48,28 +59,26 @@ export class ApiError extends Error {
   }
 }
 
-/** Where relative media paths (the seeded posts' art) resolve. */
+/** Where the app itself is served (share links, Juno's own art). */
 export const APP_URL =
   process.env.EXPO_PUBLIC_APP_URL?.replace(/\/$/, "") ??
-  (Platform.OS === "web" && typeof window !== "undefined" ? window.location.origin : "");
+  (Platform.OS === "web" && typeof window !== "undefined" ? `${window.location.origin}${appBase()}` : "");
+
+function appBase(): string {
+  if (typeof window === "undefined") return "";
+  return window.location.pathname.startsWith("/app") ? "/app" : "";
+}
 
 /** Kept for the share link and anything that names the app's own origin. */
 export const API_URL = APP_URL;
 
-function requireFactory(): string {
-  if (!FACTORY) throw new ApiError("Setup required: EXPO_PUBLIC_JUNO_FACTORY", 503);
-  return FACTORY;
+const UNIT = 10_000_000;
+/** 7-decimal units → USDC, as a number for display. Exact bigints stay in the quotes. */
+export function usdc(units: bigint | string | number): number {
+  return Number(BigInt(units)) / UNIT;
 }
-
-/** yocto → NEAR, as a number for display. Exact strings stay in the SDK. */
-export function near(yocto: bigint | string | number): number {
-  const value = typeof yocto === "bigint" ? yocto : BigInt(yocto);
-  return Number(formatNear(value, 8));
-}
-
-export function toYocto(amount: number): bigint {
-  const [whole = "0", frac = ""] = amount.toFixed(24).split(".");
-  return BigInt(whole) * YOCTO + BigInt((frac + "0".repeat(24)).slice(0, 24));
+export function toUnits(amount: number): bigint {
+  return BigInt(Math.round(amount * UNIT));
 }
 
 async function guard<T>(promise: Promise<T>): Promise<T> {
@@ -78,12 +87,96 @@ async function guard<T>(promise: Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof ApiError) throw error;
     const text = error instanceof Error ? error.message : String(error);
-    if (/does not exist|UNKNOWN_ACCOUNT/i.test(text)) throw new ApiError("Not found on NEAR testnet", 404);
-    if (/429|rate/i.test(text)) throw new ApiError("NEAR testnet RPC is rate limiting. Try again in a moment.", 429);
-    if (/fetch|network|Failed/i.test(text)) throw new ApiError("NEAR testnet can't be reached right now. Check your connection and try again.", 0);
+    if (/MissingValue|not found|404/i.test(text)) throw new ApiError("Not found on Stellar testnet", 404);
+    if (/429|rate/i.test(text)) throw new ApiError("Stellar testnet RPC is rate limiting. Try again in a moment.", 429);
+    if (/fetch|network|Failed/i.test(text)) throw new ApiError("Stellar testnet can't be reached right now. Check your connection and try again.", 0);
     throw new ApiError(text.slice(0, 200), 500);
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Juno's API                                                          */
+/* ------------------------------------------------------------------ */
+
+function requireApi(): string {
+  if (API_BASE === null) throw new ApiError("Setup required: EXPO_PUBLIC_JUNO_API (Juno's API, apps/api)", 503);
+  return API_BASE;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const base = requireApi();
+  let response: Response;
+  try {
+    response = await fetch(`${base}${path}`, init);
+  } catch {
+    throw new ApiError("Juno's API is not reachable. Start it with `pnpm --filter @juno/api start`.", 0);
+  }
+  const body = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) throw new ApiError(body.error ?? `API ${response.status}`, response.status, body);
+  return body as T;
+}
+
+/** The keypair that signs social writes: the wallet provider binds it on sign-in. */
+let bound: Keypair | null = null;
+export function bindSigner(kp: Keypair | null) {
+  bound = kp;
+}
+
+/**
+ * A write stored against a wallet (a like, comment, follow, thread, plan):
+ * signed with that wallet's own Stellar key, so the API can check who wrote
+ * it. The API verifies `juno-social|METHOD|path|ts|sha256(body)`.
+ */
+async function authed<T>(method: "POST" | "PATCH", path: string, body: unknown, wallet?: string): Promise<T> {
+  if (!bound) throw new ApiError("Sign in to continue.", 401);
+  if (wallet && wallet !== bound.publicKey()) throw new ApiError("The signed-in wallet changed. Try again.", 401);
+  const raw = JSON.stringify(body);
+  const ts = String(Date.now());
+  const pathname = path.split("?")[0]!;
+  const digest = Buffer.from(sha256(new TextEncoder().encode(raw))).toString("hex");
+  const sig = Buffer.from(bound.sign(Buffer.from(`juno-social|${method}|${pathname}|${ts}|${digest}`, "utf8"))).toString("base64");
+  return request<T>(path, {
+    method,
+    body: raw,
+    headers: { "content-type": "application/json", "x-juno-wallet": bound.publicKey(), "x-juno-ts": ts, "x-juno-sig": sig },
+  });
+}
+
+export type IndexedEvent = {
+  id: string;
+  coin: string;
+  kind: "launch" | "commit" | "reveal" | "settle" | "auction" | "buy" | "sell" | "redeem" | "transfer" | "burn";
+  who?: string;
+  to?: string;
+  quantity?: string;
+  value?: string;
+  supply?: string;
+  floorVault?: string;
+  escrow?: string;
+  amount?: string;
+  maxPrice?: string;
+  clearingPrice?: string;
+  ledger: number;
+  at: string;
+  txHash: string;
+};
+type IndexedCoin = { id: string; slug: string; creator: string; index: number; launchTx: string; launchedAt: string };
+type MarketIndex = { syncedLedger: number; latestLedger: number; coins: IndexedCoin[]; events: IndexedEvent[] };
+
+export type Moment = {
+  id: string;
+  mediaHash: string;
+  mime: string;
+  bytes: number;
+  seconds: number;
+  author: string;
+  title: string;
+  caption: string;
+  ticker: string;
+  createdAt: string;
+  coin: string | null;
+  poster?: string;
+};
 
 /* ------------------------------------------------------------------ */
 /* Shapes                                                              */
@@ -98,34 +191,44 @@ export type CurveState = {
   graduated: boolean;
 };
 
-export type QuoteAsset = { address: null; symbol: "NEAR"; decimals: 24 };
+export type QuoteAsset = { address: string; symbol: "USDC"; decimals: 7 };
 
-/** The NEAR-only state of a post: its opening auction, floor and dare. */
-export type NearState = {
-  phase: Market["phase"];
+export type Phase = "commit" | "reveal" | "settle" | "curve" | "graduated";
+
+/** The Stellar state of a post's coin: its opening auction, curve and floor. */
+export type ChainState = {
+  phase: Phase;
   commitEndMs: number;
   revealEndMs: number;
   sealedBids: number;
   revealedBids: number;
-  /** NEAR per token the auction cleared at; 0 before settlement. */
+  /** USDC per coin the auction cleared at; 0 before settlement. */
   clearingPrice: number;
-  /** NEAR held for holders, and what each token can redeem against it. */
+  /** USDC held for holders, and what each coin can redeem against it. */
   floorVault: number;
   floorPerToken: number;
   totalSupply: number;
   curveSold: number;
+  curveUnits: number;
+  auctionUnits: number;
+  auctionSold: number;
   curveReserve: number;
+  creatorEarnings: number;
+  /** A sealed bid escrows whole lots of this many USDC. */
+  escrowLot: number;
+  basePrice: number;
+  maxBids: number;
+  /** Kept so the shared card shapes still compile; Stellar coins never graduate. */
   graduationEscrow: number;
-  dare: string;
-  dareBond: number;
   proof: string;
-  dareFinalized: boolean;
-  /** Exact yocto strings, for quotes. */
-  raw: Market;
+  mediaHash: string;
+  launchTx: string | null;
+  /** Exact on-chain view, for quotes. */
+  raw: CoinView;
 };
 
 export type Coin = {
-  /** The post's NEAR account, which is also its token contract. */
+  /** The coin's contract id (C…). */
   address: string;
   format: "post" | "reel";
   name: string;
@@ -137,9 +240,8 @@ export type Coin = {
   pool: string;
   chainId: number;
   quote: QuoteAsset;
-  /** Graduation keeps liquidity in the post account's escrow; this is its explorer page. */
   graduatedPool?: string | null;
-  /** No USD feed: prices are in NEAR. Always null. */
+  /** Test USDC is the quote; there is no USD feed, so this is always null. */
   quoteUsdRate: number | null;
   marketCap: number;
   marketCapQuote?: number;
@@ -152,7 +254,7 @@ export type Coin = {
   creatorRewards: number;
   creatorFeesQuote?: number;
   holders: number | null;
-  /** NEAR per token (named for the shape the screens were written against). */
+  /** USDC per coin (named for the shape the screens were written against). */
   priceUsd: number;
   priceQuote?: number;
   graduation?: { txHash: string | null; timestamp: string } | null;
@@ -163,14 +265,15 @@ export type Coin = {
   likes?: number;
   commentCount?: number;
   viewerLiked?: boolean | null;
-  near: NearState;
+  chain: ChainState;
 };
+
+export type FillKind = "auction" | "buy" | "sell" | "redeem";
 
 export type Activity = {
   id: string;
   side: "buy" | "sell";
-  /** What the contract recorded: an auction fill, a curve buy or sell, or a floor redemption. */
-  kind: Trade["kind"];
+  kind: FillKind;
   actor: { handle: string; avatarUrl: string };
   wallet: string;
   amount: number;
@@ -190,8 +293,7 @@ export type Holder = {
 
 export type FeedItem = {
   kind: "trade";
-  /** What the contract recorded for this fill. */
-  fill: Trade["kind"];
+  fill: FillKind;
   id: string;
   timestamp: string;
   side: "buy" | "sell";
@@ -201,6 +303,7 @@ export type FeedItem = {
   priceNow: number | null;
   currency: string;
   note: string | null;
+  txHash?: string;
   actor: { wallet: string; handle: string; avatarUrl: string };
   coin: { address: string; name: string; symbol: string; mediaUrl: string | null; mediaKind: string; posterUrl: string | null };
 };
@@ -225,7 +328,7 @@ export type Position = {
   currency: string;
   graduated: boolean;
   trades: PositionTrade[];
-  /** What this many tokens redeem against the floor right now. */
+  /** What this many coins redeem against the floor right now. */
   floorValue: number;
   partial: boolean;
 };
@@ -262,27 +365,31 @@ export type DepthPoint = {
   allowed?: boolean;
 };
 
-/** One NEAR function call, for the wallet to sign and the relayer to submit. */
+/**
+ * One contract call for the wallet to approve, sign and send. `run` does the
+ * call with the signer the wallet hands it and resolves with the tx hash;
+ * the other fields are what the approval sheet shows.
+ */
 export type TxStep = {
   label: string;
+  /** The contract (C…) or, for a classic payment, the account it goes to. */
   receiverId: string;
   methodName: string;
-  /** JSON arguments, or raw bytes (a photo stored with `fs_store`). */
-  args: Record<string, unknown> | Uint8Array;
-  /** yocto, decimal string. */
-  deposit: string;
-  /** gas units, decimal string. */
-  gas: string;
+  /** Human-readable arguments for the approval sheet. */
+  args: Record<string, string>;
+  /** The most USDC this call can take from the wallet, as text, or null. */
+  spend: string | null;
+  run: (signer: Signer) => Promise<string>;
 };
 
 export type SwapQuote = {
   side: "buy" | "sell" | "redeem";
-  /** Tokens for a buy, NEAR for a sell or redeem. */
+  /** Coins for a buy, USDC for a sell or redeem. */
   amountOut: number;
-  /** NEAR a buy costs (fees and floor share included). */
+  /** USDC a buy costs (fee and floor share included). */
   amountIn: number;
   fee: number;
-  /** NEAR a buy adds to the redeemable floor (20% of the curve price). */
+  /** USDC a buy adds to the redeemable floor (20% of the curve price). */
   toFloor: number;
   priceImpact: number;
   /** Paid from the floor rather than the curve (the floor is higher). */
@@ -292,8 +399,11 @@ export type SwapQuote = {
 export type SwapBuild = { steps: TxStep[]; quote: SwapQuote };
 
 export type Balances = {
+  /** USDC (the quote). Named `near` in the screens' original shape; read as the wallet's quote balance. */
   near: number | null;
-  /** One post token's balance, when asked for with `token`. */
+  usdc: number | null;
+  xlm: number | null;
+  /** One coin's balance, when asked for with `token`. */
   token: number | null;
 };
 
@@ -310,197 +420,339 @@ export type Trader = {
   followers: number;
 };
 
-const TGAS = 10n ** 12n;
+export type PostDetail = {
+  id: string;
+  body: string;
+  timestamp: string;
+  author: { wallet: string; handle: string; avatarUrl: string };
+  mediaUrl: string | null;
+  mediaKind: string | null;
+  parentId?: string | null;
+  coin?: string | null;
+  replyCount?: number;
+};
+
+export type CoinComment = {
+  id: string;
+  coinMint: string;
+  wallet: string;
+  body: string;
+  side?: "buy" | "sell";
+  txHash?: string;
+  signature?: string;
+  createdAt: string;
+};
+
+export type Plan = {
+  id: string;
+  baseMint: string;
+  amount: number;
+  cadence: "daily" | "weekly" | "monthly";
+  target: number | null;
+  contributed: number;
+  fills: number;
+  lastFilledAt: string | null;
+  nextDueAt: string;
+  due: boolean;
+  active: boolean;
+  coin: {
+    address: string;
+    name: string;
+    symbol: string;
+    priceUsd: number;
+    currency: string;
+    quoteSymbol: string;
+    quoteUsdRate: number | null;
+    media?: { kind: "image" | "video"; url: string; posterUrl?: string };
+  } | null;
+};
+
+export type WatchItem = {
+  baseMint: string;
+  watchedAt: string;
+  alertPrice: number | null;
+  alertSetAtPrice: number | null;
+  alertCrossed: "up" | "down" | null;
+  coin: {
+    address: string;
+    name: string;
+    symbol: string;
+    priceUsd: number;
+    marketCap: number;
+    currency: string;
+    changePct: number | null;
+    progress: number;
+    graduated: boolean;
+    media: { kind: "image" | "video"; url: string; posterUrl?: string };
+  } | null;
+};
+
+/** A floor redemption: coins burned for their share of the vault. */
+export type BurnEvent = {
+  id: string;
+  coin: { address: string; symbol: string; name: string };
+  wallet: string;
+  quantity: number;
+  paid: number;
+  timestamp: string;
+  txHash: string;
+};
+export type Burns = { total: number; coinsBurned: number; paid: number; events: BurnEvent[] };
 
 /* ------------------------------------------------------------------ */
 /* Reading a post                                                      */
 /* ------------------------------------------------------------------ */
 
-type Raw = { account: string; market: Market; trades: Trade[]; holders: Array<[string, string]> };
+type Raw = { id: string; view: CoinView; events: IndexedEvent[]; launch: IndexedCoin | null; moment: Moment | null };
 
-const ART_EXT = /\.(mp4|webm|mov)(\?|$)/i;
-const FULL_CURVE = near(curveCost(0n, 800n));
+const VIDEO = /\.(mp4|webm|mov)(\?|$)/i;
+const PHASE: Record<CoinView["phase"], Phase> = { bidding: "commit", revealing: "reveal", settling: "settle", trading: "curve" };
 
 function titleCase(slug: string): string {
   return slug
-    .split("-")
+    .split(/[-_]/)
     .filter(Boolean)
-    .map((word) => word[0]!.toUpperCase() + word.slice(1))
+    .map((word) => word[0]!.toUpperCase() + word.slice(1).toLowerCase())
     .join(" ");
 }
 
-/** Gross NEAR per token of one fill: the price the curve (or floor) charged, before fee and floor share. */
-function fillPrice(trade: Trade): number | null {
-  const quantity = Number(trade.quantity);
-  if (!quantity) return null;
-  const total = BigInt(trade.total);
-  if (trade.kind === "auction") return near(total) / quantity;
-  if (trade.kind === "buy") return near((total * 100n) / 121n) / quantity;
-  if (trade.kind === "sell") return near((total * 100n) / 99n) / quantity;
+/** A stored clip or photo resolves against Juno's API wherever the app runs: the path is its sha256. */
+function mediaFrom(url: string): string {
+  const m = /\/media\/([0-9a-f]{64}\.[a-z0-9]+)$/.exec(url);
+  if (m && API_BASE !== null) return `${API_BASE}/media/${m[1]}`;
+  return url;
+}
+
+const fills = (raw: Raw) => raw.events.filter((e): e is IndexedEvent & { kind: FillKind } => e.kind === "auction" || e.kind === "buy" || e.kind === "sell" || e.kind === "redeem");
+
+/** Gross USDC per coin of one fill: the price the curve (or floor, or auction) charged, before fee and floor share. */
+function fillPrice(e: IndexedEvent): number | null {
+  const quantity = Number(e.quantity ?? 0);
+  if (!quantity || !e.value) return null;
+  const total = BigInt(e.value);
+  if (e.kind === "auction") return usdc(total) / quantity;
+  if (e.kind === "buy") return usdc((total * 100n) / 121n) / quantity;
+  if (e.kind === "sell") return usdc((total * 100n) / 99n) / quantity;
   return null;
 }
 
-/** What one more token costs now: the curve's marginal price, or the floor if that is higher. */
-function priceNow(m: Market): number {
-  const supply = BigInt(m.total_supply);
-  const curve = spotPrice(BigInt(m.curve_sold));
-  const floor = BigInt(m.floor_per_token);
-  if (m.phase === "commit" || m.phase === "reveal" || m.phase === "settle") return supply > 0n ? near(floor) : near(spotPrice(0n));
-  return near(curve > floor ? curve : floor);
+/** Balances from the events: auction allocations, curve buys and sells, redemptions, transfers and burns. */
+function holdings(events: IndexedEvent[]): Map<string, bigint> {
+  const b = new Map<string, bigint>();
+  const add = (who: string | undefined, n: bigint) => {
+    if (!who) return;
+    b.set(who, (b.get(who) ?? 0n) + n);
+  };
+  for (const e of events) {
+    const q = BigInt(e.quantity ?? e.amount ?? "0");
+    if (e.kind === "auction" || e.kind === "buy") add(e.who, q);
+    else if (e.kind === "sell" || e.kind === "redeem") add(e.who, -q);
+    else if (e.kind === "transfer") {
+      add(e.who, -BigInt(e.amount ?? e.quantity ?? "0"));
+      add(e.to, BigInt(e.amount ?? e.quantity ?? "0"));
+    } else if (e.kind === "burn") add(e.who, -BigInt(e.amount ?? e.quantity ?? "0"));
+  }
+  for (const [k, v] of b) if (v <= 0n) b.delete(k);
+  return b;
 }
 
-function toCoin({ account, market: m, trades, holders }: Raw): Coin {
-  const createdMs = m.commit_end_ms - 60_000;
-  const price = priceNow(m);
-  const supply = Number(m.total_supply);
-  const history = trades
-    .map((trade) => ({ trade, price: fillPrice(trade) }))
-    .filter((row): row is { trade: Trade; price: number } => row.price !== null)
-    .map(({ trade, price: p }) => ({
-      t: new Date(trade.ms).toISOString(),
-      price: p,
-      volume: near(trade.total),
-      side: (trade.kind === "sell" ? "sell" : "buy") as "buy" | "sell",
-    }));
+function priceNow(v: CoinView): number {
+  if (v.phase !== "trading") return usdc(v.config.base_price);
+  const floor = v.floor;
+  return usdc(v.spot > floor ? v.spot : floor);
+}
+
+function toCoin(raw: Raw): Coin {
+  const v = raw.view;
+  const s = v.state;
+  const price = priceNow(v);
+  const supply = Number(s.supply);
+  const trades = fills(raw);
+  const history = trades.flatMap((e) => {
+    const p = fillPrice(e);
+    return p === null ? [] : [{ t: e.at, price: p, volume: usdc(e.value ?? "0"), side: (e.kind === "sell" ? "sell" : "buy") as "buy" | "sell" }];
+  });
   const dayAgo = Date.now() - 86_400_000;
   const reference = history.find((point) => Date.parse(point.t) >= dayAgo) ?? history[0];
   const change = reference && reference.price > 0 && history.length > 0 ? ((price - reference.price) / reference.price) * 100 : null;
-  const volume = trades.filter((t) => t.kind !== "redeem").reduce((sum, t) => sum + near(t.total), 0);
-  const volume24 = trades
-    .filter((t) => t.kind !== "redeem" && t.ms >= dayAgo)
-    .reduce((sum, t) => sum + near(t.total), 0);
-  const video = ART_EXT.test(m.media_url);
+  const volume = usdc(s.volume);
+  const volume24 = trades.filter((e) => e.kind !== "redeem" && Date.parse(e.at) >= dayAgo).reduce((sum, e) => sum + usdc(e.value ?? "0"), 0);
+  const url = v.meta.media ? mediaFrom(v.meta.media) : "";
+  const video = VIDEO.test(url) || (raw.moment?.mime.startsWith("video/") ?? false);
   const marketCap = price * supply;
-  const graduatedAt = m.graduated ? [...trades].reverse().find((t) => t.kind === "buy" && t.sold_after === "800") : undefined;
+  const opened = Number(s.opened_at) * 1000;
+  const commitEnd = opened + Number(v.config.commit_secs) * 1000;
+  const revealEnd = commitEnd + Number(v.config.reveal_secs) * 1000;
+  const curveUnits = Number(v.config.curve_units);
+  const fullCurve = usdc(rangeCost(v.state.curve_base || v.config.base_price, BigInt(curveUnits), 0n, BigInt(curveUnits), true) ?? 0n);
+  const holders = holdings(raw.events);
+  const poster = raw.moment?.poster ? mediaFrom(raw.moment.poster) : undefined;
 
   return {
-    address: account,
+    address: raw.id,
     format: video ? "reel" : "post",
-    name: titleCase(m.slug),
-    symbol: m.slug.toUpperCase(),
-    description: m.caption || undefined,
-    media: { kind: video ? "video" : "image", url: m.media_url, width: 1, height: 1 },
-    creator: { handle: m.creator, displayName: m.creator, avatarUrl: "", wallet: m.creator },
-    createdAt: new Date(createdMs).toISOString(),
-    pool: account,
+    name: v.meta.title || titleCase(v.meta.slug),
+    symbol: v.meta.slug.toUpperCase(),
+    description: raw.moment?.caption || undefined,
+    media: { kind: video ? "video" : "image", url, posterUrl: poster, width: 1, height: 1 },
+    creator: { handle: s.creator, displayName: s.creator, avatarUrl: "", wallet: s.creator },
+    createdAt: new Date(raw.launch ? Date.parse(raw.launch.launchedAt) : opened).toISOString(),
+    pool: raw.id,
     chainId: 0,
-    quote: { address: null, symbol: "NEAR", decimals: 24 },
-    graduatedPool: m.graduated ? account : null,
+    quote: { address: "", symbol: "USDC", decimals: 7 },
+    graduatedPool: null,
     quoteUsdRate: null,
     marketCap,
     marketCapQuote: marketCap,
-    marketCapCurrency: "NEAR",
+    marketCapCurrency: QUOTE,
     marketCapChangePct: change === null || !Number.isFinite(change) ? null : change,
     volume24h: volume24,
     volume24hQuote: volume24,
     totalVolume: volume,
     totalVolumeQuote: volume,
-    creatorRewards: near(m.creator_earnings),
-    creatorFeesQuote: near(m.creator_earnings),
-    holders: holders.length,
+    creatorRewards: usdc(s.creator_earnings),
+    creatorFeesQuote: usdc(s.creator_earnings),
+    holders: holders.size,
     priceUsd: price,
     priceQuote: price,
-    graduation: m.graduated ? { txHash: null, timestamp: new Date(graduatedAt?.ms ?? Date.now()).toISOString() } : null,
+    graduation: null,
     priceHistory: history,
-    priceHistoryPartial: trades.length >= 120,
+    priceHistoryPartial: false,
     curve: {
-      progress: Number(m.curve_sold) / 800,
-      raisedUsd: near(m.curve_reserve),
-      thresholdUsd: FULL_CURVE,
-      raisedQuote: near(m.curve_reserve),
-      thresholdQuote: FULL_CURVE,
-      graduated: m.graduated,
+      progress: curveUnits ? s.curve_sold / curveUnits : 0,
+      raisedUsd: usdc(s.curve_reserve),
+      thresholdUsd: fullCurve,
+      raisedQuote: usdc(s.curve_reserve),
+      thresholdQuote: fullCurve,
+      graduated: false,
     },
     curvePreset: "sealed-bid",
-    near: {
-      phase: m.phase,
-      commitEndMs: m.commit_end_ms,
-      revealEndMs: m.reveal_end_ms,
-      sealedBids: m.sealed_bid_count,
-      revealedBids: m.revealed_bid_count,
-      clearingPrice: near(m.clearing_price),
-      floorVault: near(m.floor_vault),
-      floorPerToken: near(m.floor_per_token),
+    chain: {
+      phase: PHASE[v.phase],
+      commitEndMs: commitEnd,
+      revealEndMs: revealEnd,
+      sealedBids: s.bids,
+      revealedBids: s.revealed,
+      clearingPrice: usdc(s.clearing_price),
+      floorVault: usdc(s.floor_vault),
+      floorPerToken: usdc(v.floor),
       totalSupply: supply,
-      curveSold: Number(m.curve_sold),
-      curveReserve: near(m.curve_reserve),
-      graduationEscrow: near(m.graduation_escrow),
-      dare: m.dare,
-      dareBond: near(m.dare_bond),
-      proof: m.proof,
-      dareFinalized: m.dare_finalized,
-      raw: m,
+      curveSold: s.curve_sold,
+      curveUnits,
+      auctionUnits: Number(v.config.auction_units),
+      auctionSold: s.auction_sold,
+      curveReserve: usdc(s.curve_reserve),
+      creatorEarnings: usdc(s.creator_earnings),
+      escrowLot: usdc(v.config.escrow_lot),
+      basePrice: usdc(v.config.base_price),
+      maxBids: Number(v.config.max_bids),
+      graduationEscrow: 0,
+      proof: "",
+      mediaHash: Buffer.from(v.meta.media_hash).toString("hex"),
+      launchTx: raw.launch?.launchTx ?? null,
+      raw: v,
     },
   };
 }
 
-/**
- * A read that a public RPC dropped (a throttled burst, a reset connection) is
- * worth two quiet retries before the screen says it failed. Only reads.
- */
-let preferred = 0;
-async function retry<T>(read: (endpoint: string) => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt += 1) {
-    const index = (preferred + attempt) % RPC_URLS.length;
-    try {
-      const value = await read(RPC_URLS[index]!);
-      preferred = index;
-      return value;
-    } catch (error) {
-      const text = error instanceof Error ? error.message : String(error);
-      if (attempt >= RPC_URLS.length + 1 || /does not exist|UNKNOWN_ACCOUNT|ERR_/i.test(text)) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
-    }
-  }
-}
+/* ------------------------------------------------------------------ */
+/* Reads, shared for a few seconds between screens                     */
+/* ------------------------------------------------------------------ */
 
-async function readOne(account: string): Promise<Raw> {
-  const [m, t, h] = await Promise.all([
-    retry((rpc) => readMarket(account, rpc)),
-    retry((rpc) => readTrades(account, rpc)),
-    retry((rpc) => readHolders(account, rpc)),
-  ]);
-  return { account, market: m, trades: t, holders: h };
-}
-
-/** Every post, read once and shared for a few seconds between screens. */
-let shared: { at: number; value: Promise<Raw[]> } | null = null;
-async function readAll(fresh = false): Promise<Raw[]> {
-  if (!fresh && shared && Date.now() - shared.at < 15_000) return shared.value;
-  const value = (async () => {
-    const factory = requireFactory();
-    const accounts = await guard(retry((rpc) => readPosts(factory, rpc)));
-    // Portfolio and rankings must not turn failed market reads into empty wallets.
-    return guard(Promise.all(accounts.map((account) => readOne(account))));
-  })();
-  shared = { at: Date.now(), value };
+let marketShared: { at: number; value: Promise<MarketIndex> } | null = null;
+function market(fresh = false): Promise<MarketIndex> {
+  if (!fresh && marketShared && Date.now() - marketShared.at < 4000) return marketShared.value;
+  const value = request<MarketIndex>("/api/market");
+  marketShared = { at: Date.now(), value };
   value.catch(() => {
-    if (shared?.value === value) shared = null;
+    if (marketShared?.value === value) marketShared = null;
+  });
+  return value;
+}
+
+let momentsShared: { at: number; value: Promise<Moment[]> } | null = null;
+function moments(): Promise<Moment[]> {
+  if (momentsShared && Date.now() - momentsShared.at < 15_000) return momentsShared.value;
+  const value = request<{ moments: Moment[] }>("/api/moments").then((r) => r.moments);
+  momentsShared = { at: Date.now(), value };
+  value.catch(() => {
+    if (momentsShared?.value === value) momentsShared = null;
+  });
+  return value;
+}
+
+/** A view read from the chain, shared briefly so a burst of screens costs one read per coin. */
+const views = new Map<string, { at: number; value: Promise<CoinView> }>();
+function view(id: string, fresh = false): Promise<CoinView> {
+  const hit = views.get(id);
+  if (!fresh && hit && Date.now() - hit.at < 5000) return hit.value;
+  const value = coinView(id);
+  views.set(id, { at: Date.now(), value });
+  value.catch(() => views.delete(id));
+  return value;
+}
+
+function momentFor(list: Moment[], id: string, v: CoinView): Moment | null {
+  const hash = Buffer.from(v.meta.media_hash).toString("hex");
+  return list.find((m) => m.coin === id) ?? list.find((m) => m.mediaHash === hash) ?? null;
+}
+
+async function readOne(id: string, fresh = false): Promise<Raw> {
+  const [idx, v, list] = await Promise.all([market(fresh), guard(view(id, fresh)), moments().catch(() => [] as Moment[])]);
+  return { id, view: v, events: idx.events.filter((e) => e.coin === id), launch: idx.coins.find((c) => c.id === id) ?? null, moment: momentFor(list, id, v) };
+}
+
+let allShared: { at: number; value: Promise<{ raws: Raw[]; missing: number }> } | null = null;
+async function readAll(fresh = false): Promise<{ raws: Raw[]; missing: number }> {
+  if (!fresh && allShared && Date.now() - allShared.at < 8000) return allShared.value;
+  const value = (async () => {
+    const [idx, list] = await Promise.all([market(fresh), moments().catch(() => [] as Moment[])]);
+    const read = await Promise.all(
+      idx.coins.map(async (c) => {
+        try {
+          const v = await view(c.id, fresh);
+          return { id: c.id, view: v, events: idx.events.filter((e) => e.coin === c.id), launch: c, moment: momentFor(list, c.id, v) } as Raw;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    const raws = read.filter((r): r is Raw => r !== null).sort((a, b) => Date.parse(b.launch!.launchedAt) - Date.parse(a.launch!.launchedAt));
+    return { raws, missing: read.length - raws.length };
+  })();
+  allShared = { at: Date.now(), value };
+  value.catch(() => {
+    if (allShared?.value === value) allShared = null;
   });
   return value;
 }
 
 export function invalidateReads() {
-  shared = null;
+  allShared = null;
+  marketShared = null;
+  momentsShared = null;
+  views.clear();
 }
 
 function activityOf(raw: Raw): Activity[] {
-  return [...raw.trades].reverse().map((trade, i) => ({
-    id: `${raw.account}:${trade.ms}:${i}`,
-    side: trade.kind === "sell" || trade.kind === "redeem" ? "sell" : "buy",
-    kind: trade.kind,
-    actor: { handle: trade.account, avatarUrl: "" },
-    wallet: trade.account,
-    amount: Number(trade.quantity),
-    valueUsd: near(trade.total),
-    valueQuote: near(trade.total),
-    timestamp: new Date(trade.ms).toISOString(),
+  return [...fills(raw)].reverse().map((e) => ({
+    id: e.id,
+    side: e.kind === "sell" || e.kind === "redeem" ? "sell" : "buy",
+    kind: e.kind,
+    actor: { handle: e.who ?? "", avatarUrl: "" },
+    wallet: e.who ?? "",
+    amount: Number(e.quantity ?? 0),
+    valueUsd: usdc(e.value ?? "0"),
+    valueQuote: usdc(e.value ?? "0"),
+    timestamp: e.at,
+    txHash: e.txHash,
   }));
 }
 
 function holdersOf(raw: Raw): Holder[] {
-  const total = raw.holders.reduce((sum, [, b]) => sum + Number(b), 0) || 1;
-  return raw.holders.map(([wallet, balance], i) => ({
+  const list = [...holdings(raw.events).entries()].sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0));
+  const total = list.reduce((sum, [, b]) => sum + Number(b), 0) || 1;
+  return list.map(([wallet, balance], i) => ({
     rank: i + 1,
     actor: { handle: wallet, avatarUrl: "" },
     wallet,
@@ -509,166 +761,157 @@ function holdersOf(raw: Raw): Holder[] {
   }));
 }
 
-function crowdOf(raw: Raw, coin: Coin): Crowd | null {
-  const buys = raw.trades.filter((t) => t.kind === "buy" || t.kind === "auction");
-  const traders = new Set(raw.trades.map((t) => t.account));
+function crowdOf(raw: Raw, coin: Coin): Crowd {
+  const list = fills(raw);
+  const buys = list.filter((e) => e.kind === "buy" || e.kind === "auction");
+  const traders = new Set(list.map((e) => e.who));
+  const held = holdings(raw.events);
   const first = buys[0];
   const firstPrice = first ? fillPrice(first) : null;
   return {
-    currency: "NEAR",
+    currency: QUOTE,
     quoteUsdRate: 0,
     traders: traders.size,
-    holdersStill: raw.holders.filter(([wallet]) => traders.has(wallet)).length,
+    holdersStill: [...held.keys()].filter((w) => traders.has(w)).length,
     firstBuyer:
       first && firstPrice
-        ? {
-            wallet: first.account,
-            price: firstPrice,
-            timestamp: new Date(first.ms).toISOString(),
-            multiple: coin.priceQuote && firstPrice > 0 ? coin.priceQuote / firstPrice : null,
-          }
+        ? { wallet: first.who ?? "", price: firstPrice, timestamp: first.at, multiple: coin.priceQuote && firstPrice > 0 ? coin.priceQuote / firstPrice : null }
         : null,
-    biggestBuy: buys.length ? Math.max(...buys.map((t) => near(t.total))) : null,
-    partial: raw.trades.length >= 120,
+    biggestBuy: buys.length ? Math.max(...buys.map((e) => usdc(e.value ?? "0"))) : null,
+    partial: false,
   };
 }
 
+/** The bid book of a post, read straight from the coin contract, and the viewer's own bid. */
+export type AuctionSnapshot = {
+  accountId: string | null;
+  settled: boolean;
+  nowMs: number;
+  bidders: Array<{ owner: string; revealed: boolean; allocated: number; refund: number; claimed: boolean; escrow: number }>;
+  mine: Bid | null;
+};
+
 /* ------------------------------------------------------------------ */
-/* Quotes                                                              */
+/* Quotes (mirrors of the contract's maths; the contract re-checks)     */
 /* ------------------------------------------------------------------ */
 
 function quoteFor(coin: Coin, side: "buy" | "sell" | "redeem", quantity: number): SwapQuote {
-  const m = coin.near.raw;
-  const q = BigInt(Math.floor(quantity));
-  const sold = BigInt(m.curve_sold);
-  const vault = BigInt(m.floor_vault);
-  const supply = BigInt(m.total_supply);
-  const spot = coin.priceQuote ?? 0;
+  const v = coin.chain.raw;
+  const q = BigInt(Math.max(0, Math.floor(quantity)));
+  const base = v.state.curve_base || v.config.base_price;
+  const units = BigInt(v.config.curve_units);
+  const sold = BigInt(v.state.curve_sold);
+  const vault = v.state.floor_vault;
+  const supply = v.state.supply;
+  const spotNow = coin.priceQuote ?? 0;
+  const empty: SwapQuote = { side, amountOut: 0, amountIn: 0, fee: 0, toFloor: 0, priceImpact: 0, fromFloor: false };
+  if (q <= 0n) return empty;
   if (side === "buy") {
-    const total = buyQuote(sold, q, vault, supply);
-    const gross = (total * 100n) / 121n;
-    const curveGross = curveCost(sold, q);
-    const average = near(gross) / quantity;
-    return {
-      side,
-      amountOut: quantity,
-      amountIn: near(total),
-      fee: near(gross / 100n),
-      toFloor: near(gross / 5n),
-      priceImpact: spot > 0 ? Math.max(0, average / spot - 1) : 0,
-      fromFloor: gross > curveGross,
-    };
+    const b = buyTotal(base, units, sold, q);
+    if (!b) return empty;
+    const average = usdc(b.gross) / quantity;
+    return { side, amountOut: quantity, amountIn: usdc(b.total), fee: usdc(b.fee), toFloor: usdc(b.floor), priceImpact: spotNow > 0 ? Math.max(0, average / spotNow - 1) : 0, fromFloor: false };
   }
   if (side === "sell") {
-    const out = sellQuote(sold, q, vault, supply);
-    const curveOut = curveCost(sold - q, q, false);
-    const gross = (out * 100n) / 99n;
-    const average = near(gross) / quantity;
-    return {
-      side,
-      amountOut: near(out),
-      amountIn: 0,
-      fee: near(gross / 100n),
-      toFloor: 0,
-      priceImpact: spot > 0 ? Math.max(0, 1 - average / spot) : 0,
-      fromFloor: gross > curveOut,
-    };
+    const s = sellPayout(base, units, sold, q, vault, supply);
+    if (!s) return empty;
+    const average = usdc(s.actual) / quantity;
+    return { side, amountOut: usdc(s.payout), amountIn: 0, fee: usdc(s.fee), toFloor: 0, priceImpact: spotNow > 0 ? Math.max(0, 1 - average / spotNow) : 0, fromFloor: s.fromFloor };
   }
-  const out = redeemQuote(vault, supply, q);
-  return { side, amountOut: near(out), amountIn: 0, fee: near(out / 99n), toFloor: 0, priceImpact: 0, fromFloor: true };
+  const out = redeemPayout(vault, supply, q);
+  return { side, amountOut: usdc(out), amountIn: 0, fee: usdc(out / 99n), toFloor: 0, priceImpact: 0, fromFloor: true };
 }
 
 /* ------------------------------------------------------------------ */
-/* Device-local social state                                           */
+/* Steps                                                               */
 /* ------------------------------------------------------------------ */
 
-/**
- * Likes and follows have no contract behind them on NEAR, so they are kept on
- * this device only and never shown as anyone else's. A count is the viewer's
- * own like and nothing more.
- */
-const memory = new Map<string, string>();
-function local(key: string): string | null {
-  try {
-    if (Platform.OS === "web" && typeof localStorage !== "undefined") return localStorage.getItem(`juno:${key}`);
-  } catch {
-    /* storage refused */
-  }
-  return memory.get(key) ?? null;
+const fmt = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 7 })} ${QUOTE}`;
+
+function step(label: string, receiverId: string, methodName: string, args: Record<string, string>, spend: string | null, run: TxStep["run"]): TxStep {
+  return { label, receiverId, methodName, args, spend, run };
 }
-function setLocal(key: string, value: string) {
-  memory.set(key, value);
-  try {
-    if (Platform.OS === "web" && typeof localStorage !== "undefined") localStorage.setItem(`juno:${key}`, value);
-  } catch {
-    /* storage refused */
-  }
-}
-function localSet(key: string): Set<string> {
-  try {
-    return new Set(JSON.parse(local(key) ?? "[]") as string[]);
-  } catch {
-    return new Set();
-  }
-}
+
+/** Bid secrets: a sealed bid can only be opened with its salt, so it stays on this device until the reveal. */
+export type BidSecret = { amount: number; maxPrice: string; salt: string; escrow: string };
 
 /* ------------------------------------------------------------------ */
 /* The client                                                          */
 /* ------------------------------------------------------------------ */
 
 export const juno = {
-  lifecycle: (post: string, account: string | null) => guard(retry((rpc) => readLifecycle(post, account, rpc))),
+  /** The opening auction's book and the viewer's own bid, read from the coin contract. */
+  lifecycle: async (post: string, account: string | null): Promise<AuctionSnapshot> => {
+    const c = await guard(coinHandle(post));
+    const state = await guard(c.read<CoinView["state"]>("state"));
+    const bids: Bid[] = [];
+    for (let i = 0; i < state.bids; i++) {
+      const b = await guard(c.read<Bid | undefined>("bid", { index: i }));
+      if (b) bids.push(b);
+    }
+    return {
+      accountId: account,
+      settled: state.settled,
+      nowMs: Date.now(),
+      bidders: bids.map((b) => ({ owner: b.bidder, revealed: b.revealed, allocated: b.allocated, refund: usdc(b.refund), claimed: b.claimed, escrow: usdc(b.escrow) })),
+      mine: account ? (bids.find((b) => b.bidder === account) ?? null) : null,
+    };
+  },
 
-  /** Every post on the factory, as markets. `missing` counts posts whose read failed. */
+  /** Every post on the factory, as markets. `missing` counts coins whose read failed. */
   coins: async (_limit?: number, opts: { viewer?: string | null; fresh?: boolean } = {}) => {
-    const factory = requireFactory();
-    const accounts = await guard(retry((rpc) => readPosts(factory, rpc)));
-    const raws = await readAll(opts.fresh);
-    const liked = localSet(`likes:${opts.viewer ?? "anon"}`);
-    const coins = raws.map((raw) => {
-      const coin = toCoin(raw);
-      coin.viewerLiked = liked.has(coin.address);
-      coin.likes = liked.has(coin.address) ? 1 : 0;
-      return coin;
-    });
-    return { coins, missing: Math.max(0, accounts.length - raws.length) };
+    const { raws, missing } = await readAll(opts.fresh);
+    const coins = raws.map(toCoin);
+    try {
+      const { counts } = await juno.likes(coins.map((c) => c.address), opts.viewer ?? null);
+      for (const c of coins) {
+        const n = counts[c.address];
+        c.likes = n?.likes ?? 0;
+        c.commentCount = n?.comments ?? 0;
+        c.viewerLiked = n?.viewerLiked ?? null;
+      }
+    } catch {
+      /* social counts are optional; the market is not */
+    }
+    return { coins, missing };
   },
 
   /** One post with its fills, holders and crowd. */
-  coin: async (token: string) => {
-    const raw = await guard(readOne(token));
+  coin: async (token: string, fresh = false) => {
+    const raw = await guard(readOne(token, fresh));
     const coin = toCoin(raw);
     return {
       coin,
       activity: activityOf(raw),
-      activityPartial: raw.trades.length >= 120,
+      activityPartial: false,
       holders: holdersOf(raw),
       holdersUnreadable: false,
-      crowd: crowdOf(raw, coin),
-      launchTxHash: null as string | null,
+      crowd: crowdOf(raw, coin) as Crowd | null,
+      launchTxHash: raw.launch?.launchTx ?? null,
     };
   },
 
   /** The newest fills across every post, for "Bought by". */
   feed: async (limit = 60) => {
-    const raws = await readAll();
+    const { raws } = await readAll();
     const items: FeedItem[] = raws
       .flatMap((raw) => {
         const coin = toCoin(raw);
-        return raw.trades.map((trade, i) => ({
+        return fills(raw).map((e) => ({
           kind: "trade" as const,
-          fill: trade.kind,
-          id: `${raw.account}:${trade.ms}:${i}`,
-          timestamp: new Date(trade.ms).toISOString(),
-          side: (trade.kind === "sell" || trade.kind === "redeem" ? "sell" : "buy") as "buy" | "sell",
-          amount: Number(trade.quantity),
-          valueUsd: near(trade.total),
-          price: fillPrice(trade) ?? 0,
+          fill: e.kind,
+          id: e.id,
+          timestamp: e.at,
+          side: (e.kind === "sell" || e.kind === "redeem" ? "sell" : "buy") as "buy" | "sell",
+          amount: Number(e.quantity ?? 0),
+          valueUsd: usdc(e.value ?? "0"),
+          price: fillPrice(e) ?? 0,
           priceNow: coin.priceQuote ?? null,
-          currency: "NEAR",
+          currency: QUOTE,
           note: null,
-          actor: { wallet: trade.account, handle: trade.account, avatarUrl: "" },
-          coin: { address: coin.address, name: coin.name, symbol: coin.symbol, mediaUrl: coin.media.url, mediaKind: coin.media.kind, posterUrl: null },
+          txHash: e.txHash,
+          actor: { wallet: e.who ?? "", handle: e.who ?? "", avatarUrl: "" },
+          coin: { address: coin.address, name: coin.name, symbol: coin.symbol, mediaUrl: coin.media.url || null, mediaKind: coin.media.kind, posterUrl: coin.media.posterUrl ?? null },
         }));
       })
       .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
@@ -676,10 +919,10 @@ export const juno = {
     return { items };
   },
 
-  /** What a buy or sell of each size does to the price, computed from the same curve maths as the contract. */
+  /** What a buy or sell of each size does to the price, from the same curve maths as the contract. */
   depth: async (mint: string, side: "buy" | "sell" = "buy", impact?: number) => {
     const { coin } = await juno.coin(mint);
-    const room = side === "buy" ? 800 - coin.near.curveSold : coin.near.curveSold;
+    const room = side === "buy" ? coin.chain.curveUnits - coin.chain.curveSold : coin.chain.curveSold;
     const sizes = [1, 5, 10, 25, 50, 100, 200, 400, 800].filter((n) => n <= room);
     const points: DepthPoint[] = sizes.map((n) => {
       const q = quoteFor(coin, side, n);
@@ -690,7 +933,7 @@ export const juno = {
         priceImpact: q.priceImpact,
         curveImpact: q.priceImpact,
         fee: q.fee,
-        allowed: coin.near.phase === "curve",
+        allowed: coin.chain.phase === "curve",
       };
     });
     const budget = impact ?? 0.01;
@@ -700,32 +943,35 @@ export const juno = {
       side,
       quoteUsdRate: null as number | null,
       points,
-      suggestion: best
-        ? { amountIn: side === "buy" ? best.amountOut : best.amountIn, curveImpact: best.curveImpact, ceilingReached: within.length === points.length }
-        : null,
+      suggestion: best ? { amountIn: side === "buy" ? best.amountOut : best.amountIn, curveImpact: best.curveImpact, ceilingReached: within.length === points.length } : null,
     };
   },
 
   /** Every post this account holds, priced at the curve and at the floor. */
   portfolio: async (wallet: string): Promise<Portfolio> => {
-    const raws = await readAll();
+    const { raws } = await readAll();
     const positions: Position[] = [];
     for (const raw of raws) {
-      const held = raw.holders.find(([account]) => account === wallet);
-      const mine = raw.trades.filter((t) => t.account === wallet);
-      if (!held && mine.length === 0) continue;
+      const held = holdings(raw.events).get(wallet) ?? 0n;
+      const mine = fills(raw).filter((e) => e.who === wallet);
+      if (held === 0n && mine.length === 0) continue;
       const coin = toCoin(raw);
-      const balance = held ? Number(held[1]) : 0;
+      const balance = Number(held);
       const price = coin.priceQuote ?? 0;
       const value = balance * price;
-      const accounting = positionAccounting(mine, balance, price, raw.trades.length >= 120);
+      const accounting = positionAccounting(
+        mine.map((e) => ({ kind: e.kind, quantity: e.quantity ?? "0", total: e.value ?? "0", ms: Date.parse(e.at) })),
+        balance,
+        price,
+        false,
+      );
       positions.push({
         baseMint: coin.address,
         poolAddress: coin.address,
         name: coin.name,
         symbol: coin.symbol,
-        mediaUrl: coin.media.url,
-        mediaMime: null,
+        mediaUrl: coin.media.url || null,
+        mediaMime: coin.media.kind === "video" ? "video/mp4" : null,
         curvePreset: coin.curvePreset,
         balance,
         price,
@@ -734,18 +980,16 @@ export const juno = {
         unrealisedPnl: accounting.unrealised,
         unrealisedPnlPct: accounting.unrealisedPct,
         realisedPnl: accounting.realised,
-        currency: "NEAR",
-        graduated: coin.curve.graduated,
-        trades: mine.map((t) => ({ t: new Date(t.ms).toISOString(), side: t.kind === "sell" || t.kind === "redeem" ? "sell" : "buy", base: Number(t.quantity), price: fillPrice(t) ?? 0 })),
-        floorValue: near(redeemQuote(BigInt(raw.market.floor_vault), BigInt(raw.market.total_supply), BigInt(balance))),
-        partial: raw.trades.length >= 120,
+        currency: QUOTE,
+        graduated: false,
+        trades: mine.map((e) => ({ t: e.at, side: e.kind === "sell" || e.kind === "redeem" ? "sell" : "buy", base: Number(e.quantity ?? 0), price: fillPrice(e) ?? 0 })),
+        floorValue: usdc(redeemPayout(raw.view.state.floor_vault, raw.view.state.supply, held)),
+        partial: false,
       });
     }
     const held = positions.filter((p) => p.balance > 0);
     const totalValue = held.reduce((s, p) => s + p.value, 0);
-    const totalPnl = positions.some((p) => p.realisedPnl === null || p.unrealisedPnl === null)
-      ? null
-      : positions.reduce((s, p) => s + p.realisedPnl! + p.unrealisedPnl!, 0);
+    const totalPnl = positions.some((p) => p.realisedPnl === null || p.unrealisedPnl === null) ? null : positions.reduce((s, p) => s + p.realisedPnl! + p.unrealisedPnl!, 0);
     const cost = held.reduce((s, p) => s + (p.averageCost ?? 0) * p.balance, 0);
     return {
       wallet,
@@ -754,35 +998,41 @@ export const juno = {
       totalValue,
       totalPnl,
       totalPnlPct: cost > 0 && totalPnl !== null ? totalPnl / cost : null,
-      currency: "NEAR",
-      partial: positions.some((p) => p.partial),
-      history: positions.some((p) => p.realisedPnl === null || p.partial) ? [] : [
-        ...portfolioHistory(raws.flatMap((raw) => raw.trades.map((trade) => ({
-          market: raw.account, account: trade.account, ms: trade.ms, kind: trade.kind,
-          quantity: Number(trade.quantity), price: fillPrice(trade),
-        }))), wallet),
-        ...(positions.length ? [{ t: new Date().toISOString(), value: totalValue }] : []),
-      ],
+      currency: QUOTE,
+      partial: false,
+      history: positions.some((p) => p.realisedPnl === null)
+        ? []
+        : [
+            ...portfolioHistory(
+              raws.flatMap((raw) => fills(raw).map((e) => ({ market: raw.id, account: e.who ?? "", ms: Date.parse(e.at), kind: e.kind, quantity: Number(e.quantity ?? 0), price: fillPrice(e) }))),
+              wallet,
+            ),
+            ...(positions.length ? [{ t: new Date().toISOString(), value: totalValue }] : []),
+          ],
     };
   },
 
-  /** Traders ranked by realised NEAR profit, with open cost shown separately. Gas is excluded. */
+  /** Traders ranked by realised USDC profit, with open value shown separately. Fees are excluded. */
   leaderboard: async (limit = 20) => {
-    const raws = await readAll();
-    const creators = new Set(raws.map((raw) => raw.market.creator));
+    const { raws } = await readAll();
+    const creators = new Set(raws.map((raw) => raw.view.state.creator));
     const rows = new Map<string, Trader>();
     const exits = new Map<string, number[]>();
     for (const raw of raws) {
       const coin = toCoin(raw);
-      const accounts = new Set([...raw.trades.map((t) => t.account), ...raw.holders.map(([id]) => id)]);
+      const held = holdings(raw.events);
+      const list = fills(raw);
+      const accounts = new Set([...list.map((e) => e.who ?? ""), ...held.keys()].filter(Boolean));
       for (const account of accounts) {
-        const mine = raw.trades.filter((t) => t.account === account);
-        const balance = Number(raw.holders.find(([id]) => id === account)?.[1] ?? 0);
-        const accounting = positionAccounting(mine, balance, coin.priceQuote ?? 0, raw.trades.length >= 120);
-        const row = rows.get(account) ?? {
-          wallet: account, realised: 0, unrealised: 0, trades: 0, coins: 0, winRate: null, bestExit: null, holding: 0,
-          isCreator: creators.has(account), followers: 0,
-        };
+        const mine = list.filter((e) => e.who === account);
+        const balance = Number(held.get(account) ?? 0n);
+        const accounting = positionAccounting(
+          mine.map((e) => ({ kind: e.kind, quantity: e.quantity ?? "0", total: e.value ?? "0", ms: Date.parse(e.at) })),
+          balance,
+          coin.priceQuote ?? 0,
+          false,
+        );
+        const row = rows.get(account) ?? { wallet: account, realised: 0, unrealised: 0, trades: 0, coins: 0, winRate: null, bestExit: null, holding: 0, isCreator: creators.has(account), followers: 0 };
         row.trades += mine.length;
         row.coins += 1;
         row.holding += balance * (coin.priceQuote ?? 0);
@@ -792,49 +1042,55 @@ export const juno = {
         rows.set(account, row);
       }
     }
-    const traders = [...rows.values()].map((row) => {
-      const closed = exits.get(row.wallet) ?? [];
-      return { ...row, winRate: row.realised !== null && closed.length ? closed.filter((pnl) => pnl > 0).length / closed.length : null,
-        bestExit: row.realised !== null && closed.length ? Math.max(...closed) : null };
-    }).sort((a, b) => (b.realised ?? -Infinity) - (a.realised ?? -Infinity)).slice(0, limit);
-    return { traders, currency: "NEAR", partial: raws.some((raw) => raw.trades.length >= 120), poolsRead: raws.length };
+    const traders = [...rows.values()]
+      .map((row) => {
+        const closed = exits.get(row.wallet) ?? [];
+        return { ...row, winRate: row.realised !== null && closed.length ? closed.filter((pnl) => pnl > 0).length / closed.length : null, bestExit: row.realised !== null && closed.length ? Math.max(...closed) : null };
+      })
+      .sort((a, b) => (b.realised ?? -Infinity) - (a.realised ?? -Infinity))
+      .slice(0, limit);
+    return { traders, currency: QUOTE, partial: false, poolsRead: raws.length };
   },
 
-  /** A NEAR balance, and optionally one post token's. */
+  /** A wallet's USDC and XLM, and optionally one coin's balance (read from the coin contract). */
   balances: async (wallet: string, token?: string | null): Promise<Balances> => {
-    const [nearBalance, held] = await Promise.all([
-      retry((rpc) => accountBalance(wallet, rpc)).then(near).catch(() => null),
-      token ? retry((rpc) => balanceOf(token, wallet, rpc)).then(Number).catch(() => null) : Promise.resolve(null),
+    const [b, held] = await Promise.all([
+      readBalances(wallet).catch(() => null),
+      token ? coinHandle(token).then((c) => c.read<bigint>("balance", { id: wallet })).then(Number).catch(() => null) : Promise.resolve(null),
     ]);
-    return { near: nearBalance, token: held };
+    const u = b?.usdc != null ? Number(b.usdc) : b ? 0 : null;
+    return { near: u, usdc: u, xlm: b ? Number(b.xlm) : null, token: held };
   },
 
-  /** A buy, sell or floor redemption, quoted against the post's live state and built as one function call. */
+  /** A buy, sell or floor redemption, quoted against the coin's live state and built as one contract call. */
   buildSwap: async (input: { curve: string; side: "buy" | "sell" | "redeem"; amountOut: number }): Promise<SwapBuild> => {
-    const { coin } = await juno.coin(input.curve);
+    const { coin } = await juno.coin(input.curve, true);
     const quantity = Math.floor(input.amountOut);
-    if (!(quantity > 0)) throw new ApiError("Enter a whole number of tokens", 400);
-    if (input.side !== "redeem" && coin.near.phase !== "curve") {
-      throw new ApiError(coin.near.phase === "graduated" ? "This post graduated: its curve is closed. You can still redeem against the floor." : "The curve opens when the sealed-bid auction settles.", 409);
-    }
-    if (input.side === "buy" && quantity > 800 - coin.near.curveSold) throw new ApiError(`Only ${800 - coin.near.curveSold} tokens are left on the curve`, 400);
-    if (input.side === "sell" && quantity > coin.near.curveSold) throw new ApiError(`At most ${coin.near.curveSold} can be sold back to the curve`, 400);
+    if (!(quantity > 0)) throw new ApiError("Enter a whole number of coins", 400);
+    if (input.side !== "redeem" && coin.chain.phase !== "curve") throw new ApiError("The curve opens when the sealed-bid auction settles.", 409);
+    const left = coin.chain.curveUnits - coin.chain.curveSold;
+    if (input.side === "buy" && quantity > left) throw new ApiError(`Only ${left} coins are left on the curve`, 400);
+    if (input.side === "sell" && quantity > coin.chain.curveSold) throw new ApiError(`At most ${coin.chain.curveSold} can be sold back to the curve`, 400);
     const quote = quoteFor(coin, input.side, quantity);
-    let deposit = 0n;
-    if (input.side === "buy") deposit = await retry((rpc) => quoteBuy(coin.address, BigInt(quantity), rpc));
-    const label = input.side === "buy" ? "Buy" : input.side === "sell" ? "Sell" : "Redeem";
+    const id = coin.address;
+    if (input.side === "buy") {
+      // 1% headroom for a buy that lands first; the contract refuses anything above max_cost (Slippage).
+      const maxCost = toUnits(quote.amountIn) + toUnits(quote.amountIn) / 100n + 1n;
+      return {
+        quote,
+        steps: [step("Buy", id, "buy", { quantity: `${quantity} $${coin.symbol}`, max_cost: fmt(usdc(maxCost)) }, `up to ${fmt(usdc(maxCost))}`, async (s) => (await buyCoin(s, id, quantity, maxCost)).txHash)],
+      };
+    }
+    if (input.side === "sell") {
+      const minOut = (toUnits(quote.amountOut) * 99n) / 100n;
+      return {
+        quote,
+        steps: [step("Sell", id, "sell", { quantity: `${quantity} $${coin.symbol}`, min_out: fmt(usdc(minOut)) }, null, async (s) => (await sellCoin(s, id, quantity, minOut)).txHash)],
+      };
+    }
     return {
       quote,
-      steps: [
-        {
-          label,
-          receiverId: coin.address,
-          methodName: input.side,
-          args: { quantity: String(quantity) },
-          deposit: deposit.toString(),
-          gas: (input.side === "buy" ? 100n * TGAS : 80n * TGAS).toString(),
-        },
-      ],
+      steps: [step("Redeem", id, "redeem", { quantity: `${quantity} $${coin.symbol}`, pays: `about ${fmt(quote.amountOut)} from the floor` }, null, async (s) => (await redeemCoin(s, id, BigInt(quantity))).txHash)],
     };
   },
 
@@ -844,88 +1100,174 @@ export const juno = {
     return quoteFor(coin, input.side, Math.floor(input.amountOut));
   },
 
-  /**
-   * Store a photo on NEAR: one `fs_store` call to the factory's media account (a locked account whose only
-   * method does nothing) with the JPEG bytes as its arguments. NEARFS serves them by CID; see lib/photo.ts.
-   */
-  buildStorePhoto: (bytes: Uint8Array): TxStep => ({
-    label: "Store photo",
-    receiverId: `media.${requireFactory()}`,
-    methodName: "fs_store",
-    args: bytes,
-    deposit: "0",
-    gas: (5n * TGAS).toString(),
-  }),
+  /** True when a coin already uses this ticker (the factory keeps tickers unique). */
+  nameTaken: async (slug: string) => {
+    const f = await factory();
+    const hit = await f.read<string | undefined>("by_slug", { slug });
+    return !!hit;
+  },
 
-  /** Launch a post: a named sub-account of the factory with its own market. */
-  buildLaunch: (input: { slug: string; caption: string; mediaUrl: string; dare: string; dareBondNear: number }): { steps: TxStep[]; account: string } => {
-    const factory = requireFactory();
-    const bond = toYocto(input.dareBondNear);
+  /** Upload a photo or clip to Juno's API: stored under its sha256, the hash the coin will record. */
+  upload: async (bytes: Uint8Array, mime: string) => {
+    const base = requireApi();
+    let response: Response;
+    try {
+      response = await fetch(`${base}/api/media`, { method: "POST", headers: { "content-type": mime }, body: bytes as unknown as BodyInit });
+    } catch {
+      throw new ApiError("Juno's API is not reachable, so the photo could not be stored.", 0);
+    }
+    const body = (await response.json().catch(() => ({}))) as { hash?: string; url?: string; bytes?: number; error?: string };
+    if (!response.ok || !body.hash || !body.url) throw new ApiError(body.error ?? `Upload failed (${response.status})`, response.status);
+    return { hash: body.hash, url: `${base || (typeof window !== "undefined" ? window.location.origin : "")}${body.url}`, bytes: body.bytes ?? bytes.length };
+  },
+
+  /** Record the post's words next to its media, so the feed can show the caption. */
+  addMoment: (m: { mediaHash: string; mime: string; bytes: number; author: string; title: string; caption: string; ticker: string }) =>
+    request<Moment>("/api/moments", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...m, seconds: 0 }) }),
+  linkMoment: (id: string, coin: string) => request<Moment>(`/api/moments/${id}/coin`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin }) }),
+
+  /** Launch a post: the factory deploys its coin contract, which opens with a sealed-bid auction. */
+  buildLaunch: (input: { slug: string; title: string; mediaUrl: string; mediaHash: string; video: boolean; commitSecs: number; revealSecs: number }): { steps: TxStep[]; result: { coin: string | null } } => {
+    const result = { coin: null as string | null };
+    const meta = { slug: input.slug, title: input.title.slice(0, 60), media: input.mediaUrl, media_hash: Buffer.from(input.mediaHash, "hex"), kind: input.video ? 0 : 1 };
     return {
-      account: `${input.slug}.${factory}`,
+      result,
       steps: [
-        {
-          label: "Launch",
-          receiverId: factory,
-          methodName: "create_post",
-          args: { slug: input.slug, caption: input.caption, media_url: input.mediaUrl, dare: input.dare, dare_bond: bond.toString() },
-          deposit: (3n * YOCTO + bond).toString(),
-          gas: (150n * TGAS).toString(),
-        },
+        step(
+          "Launch",
+          FACTORY ?? "",
+          "launch",
+          { ticker: `$${input.slug}`, media: input.mediaUrl.replace(/^https?:\/\//, "").slice(0, 60), media_hash: `${input.mediaHash.slice(0, 16)}…`, windows: `${input.commitSecs}s bids · ${input.revealSecs}s reveals` },
+          null,
+          async (s) => {
+            const sent = await launchMoment(s, meta, input.commitSecs, input.revealSecs);
+            result.coin = sent.result;
+            return sent.txHash;
+          },
+        ),
       ],
     };
   },
 
-  /** A function call on a post with no deposit (settle, reveal, refunds, earnings, dare votes). */
-  call: (receiverId: string, methodName: string, label: string, args: Record<string, unknown> = {}, deposit = 0n, gas = 120n * TGAS): TxStep => ({
-    label,
-    receiverId,
-    methodName,
-    args,
-    deposit: deposit.toString(),
-    gas: gas.toString(),
-  }),
-
-  /** The creator's fee share. */
-  buildClaim: (input: { curve: string }) => ({ steps: [juno.call(input.curve, "withdraw_earnings", "Claim")] }),
-
-  /* Device-local social state (see above). */
-  likes: (coins: string[], viewer?: string | null) => {
-    const liked = localSet(`likes:${viewer ?? "anon"}`);
-    return Promise.resolve({
-      counts: Object.fromEntries(coins.map((c) => [c, { likes: liked.has(c) ? 1 : 0, comments: 0, viewerLiked: liked.has(c) }])),
+  /** A sealed bid: only a hash goes on chain; the amount, price and salt stay on this device. */
+  buildCommit: (coin: Coin, bidder: string, amount: number, maxPriceUsdc: number, keep: (secret: BidSecret) => void): TxStep => {
+    const maxPrice = toUnits(maxPriceUsdc);
+    if (!(amount > 0) || maxPrice <= 0n) throw new ApiError("Enter how many coins and the most you would pay for each.", 400);
+    const lot = coin.chain.raw.config.escrow_lot;
+    const escrow = escrowFor(amount, maxPrice, lot);
+    const sealed = sealBid(bidder, amount, maxPrice);
+    const secret: BidSecret = { amount, maxPrice: maxPrice.toString(), salt: Buffer.from(sealed.salt).toString("hex"), escrow: escrow.toString() };
+    return step("Sealed bid", coin.address, "commit", { commitment: `${Buffer.from(sealed.commitment).toString("hex").slice(0, 20)}…`, escrow: fmt(usdc(escrow)) }, fmt(usdc(escrow)), async (s) => {
+      keep(secret);
+      return (await commitBid(s, coin.address, sealed.commitment, escrow)).txHash;
     });
   },
-  setLike: (input: { coin: string; wallet: string; like: boolean }) => {
-    const key = `likes:${input.wallet}`;
-    const liked = localSet(key);
-    if (input.like) liked.add(input.coin);
-    else liked.delete(input.coin);
-    setLocal(key, JSON.stringify([...liked]));
-    return Promise.resolve({ likes: input.like ? 1 : 0, liked: input.like });
-  },
-  followStats: (wallet: string, viewer?: string | null) => {
-    const following = localSet(`follows:${wallet}`);
-    const viewerFollows = viewer ? localSet(`follows:${viewer}`).has(wallet) : null;
-    return Promise.resolve({ wallet, followers: viewerFollows ? 1 : 0, following: following.size, followingList: [...following], viewerFollows });
-  },
-  setFollow: (follower: string, target: string, on: boolean) => {
-    const key = `follows:${follower}`;
-    const set = localSet(key);
-    if (on) set.add(target);
-    else set.delete(target);
-    setLocal(key, JSON.stringify([...set]));
-    return Promise.resolve({ isFollowing: on, followers: on ? 1 : 0 });
+  buildReveal: (coin: Coin, bidder: string, secret: BidSecret): TxStep =>
+    step("Reveal", coin.address, "reveal", { amount: `${secret.amount} coins`, max_price: `${fmt(usdc(secret.maxPrice))} each` }, null, async (s) =>
+      (await revealBid(s, coin.address, bidder, secret.amount, BigInt(secret.maxPrice), Uint8Array.from(Buffer.from(secret.salt, "hex")))).txHash,
+    ),
+  buildSettle: (coin: Coin): TxStep => step("Settle", coin.address, "settle", { clears: "every revealed bid at one price" }, null, async (s) => (await settleCoin(s, coin.address)).txHash),
+  buildRefund: (coin: Coin, bidder: string, refund: number): TxStep =>
+    step("Claim auction refund", coin.address, "claim", { bidder, refund: fmt(refund) }, null, async (s) => (await claimRefund(s, coin.address, bidder)).txHash),
+
+  /** The creator's fee share. */
+  buildClaim: (input: { curve: string }) => ({
+    steps: [step("Claim", input.curve, "withdraw_earnings", { to: "the creator" }, null, async (s) => (await withdrawEarnings(s, input.curve)).txHash)],
+  }),
+
+  /** Every floor redemption across Juno: coins burned for their share of a vault. */
+  burns: async (limit = 50): Promise<Burns> => {
+    const { raws } = await readAll();
+    const events: BurnEvent[] = raws
+      .flatMap((raw) =>
+        fills(raw)
+          .filter((e) => e.kind === "redeem")
+          .map((e) => ({
+            id: e.id,
+            coin: { address: raw.id, symbol: raw.view.meta.slug.toUpperCase(), name: raw.view.meta.title || titleCase(raw.view.meta.slug) },
+            wallet: e.who ?? "",
+            quantity: Number(e.quantity ?? 0),
+            paid: usdc(e.value ?? "0"),
+            timestamp: e.at,
+            txHash: e.txHash,
+          })),
+      )
+      .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+    return { total: events.length, coinsBurned: events.reduce((s, e) => s + e.quantity, 0), paid: events.reduce((s, e) => s + e.paid, 0), events: events.slice(0, limit) };
   },
 
+  /* Social (Juno's API; every write signed by the wallet). */
+  likes: (coins: string[], viewer?: string | null) =>
+    coins.length
+      ? request<{ counts: Record<string, { likes: number; comments: number; viewerLiked: boolean | null }> }>(`/api/social/likes?coins=${coins.join(",")}${viewer ? `&viewer=${viewer}` : ""}`)
+      : Promise.resolve({ counts: {} as Record<string, { likes: number; comments: number; viewerLiked: boolean | null }> }),
+  setLike: (input: { coin: string; wallet: string; like: boolean }) => authed<{ coin: string; likes: number; liked: boolean }>("POST", "/api/social/likes", { coin: input.coin, like: input.like }, input.wallet),
+  followStats: (wallet: string, viewer?: string | null) =>
+    request<{ wallet: string; followers: number; following: number; viewerFollows: boolean | null; followingList: string[] }>(`/api/social/follow?wallet=${wallet}${viewer ? `&viewer=${viewer}` : ""}`),
+  setFollow: (follower: string, target: string, on: boolean) =>
+    authed<{ target: string; isFollowing: boolean; followers: number; following: number }>("POST", "/api/social/follow", { target, follow: on }, follower),
+  comments: (mint: string) => request<{ comments: CoinComment[] }>(`/api/social/comments?coin=${mint}`),
+  addComment: (input: { coin: string; wallet: string; body: string; side?: "buy" | "sell"; txHash?: string }) =>
+    authed<{ comment: CoinComment }>("POST", "/api/social/comments", { coin: input.coin, body: input.body, side: input.side, txHash: input.txHash }, input.wallet),
+  posts: (opts: { coin?: string; author?: string; limit?: number } = {}) =>
+    request<{ posts: PostDetail[] }>(`/api/social/posts?limit=${opts.limit ?? 30}${opts.coin ? `&coin=${opts.coin}` : ""}${opts.author ? `&author=${opts.author}` : ""}`),
+  /** A thread, with the coin it is about read live from the chain (never a stored price). */
+  post: async (id: string) => {
+    const body = await request<{ post: PostDetail; replies: PostDetail[]; replyCount: number; coin: string | null }>(`/api/social/posts/${id}`);
+    const c = body.coin ? await juno.coin(body.coin).then((r) => r.coin).catch(() => null) : null;
+    return {
+      ...body,
+      coin: c
+        ? { address: c.address, name: c.name, symbol: c.symbol, marketCap: c.marketCap, currency: QUOTE, changePct: c.marketCapChangePct, graduated: false, progress: c.curve.progress }
+        : null,
+    };
+  },
+  createPost: (input: { authorWallet: string; body: string; parentId?: string; coin?: string }) =>
+    authed<{ post: PostDetail }>("POST", "/api/social/posts", { body: input.body, parentId: input.parentId, coin: input.coin }, input.authorWallet),
+  saved: (wallet: string, baseMint: string) =>
+    request<{ wallet: string; baseMint: string; watching: boolean; alertPrice: number | null; alertSetAtPrice: number | null; plans: Omit<Plan, "coin">[] }>(`/api/social/saved?wallet=${wallet}&coin=${baseMint}`),
+  watchlist: async (wallet: string) => {
+    const body = await request<{ wallet: string; items: Array<Omit<WatchItem, "coin" | "alertCrossed">> }>(`/api/social/watchlist?wallet=${wallet}`);
+    const { coins, missing } = await juno.coins();
+    const items: WatchItem[] = body.items.map((it) => {
+      const c = coins.find((x) => x.address === it.baseMint) ?? null;
+      const crossed = c && it.alertPrice !== null && it.alertSetAtPrice !== null ? (it.alertPrice >= it.alertSetAtPrice ? (c.priceUsd >= it.alertPrice ? "up" : null) : c.priceUsd <= it.alertPrice ? "down" : null) : null;
+      return {
+        ...it,
+        alertCrossed: crossed,
+        coin: c ? { address: c.address, name: c.name, symbol: c.symbol, priceUsd: c.priceUsd, marketCap: c.marketCap, currency: QUOTE, changePct: c.marketCapChangePct, progress: c.curve.progress, graduated: false, media: c.media } : null,
+      };
+    });
+    return { wallet, items, missing };
+  },
+  setWatch: (input: { wallet: string; baseMint: string; watch: boolean; alertPrice?: number; priceNow?: number }) =>
+    authed<{ baseMint: string; watching: boolean }>("POST", "/api/social/watchlist", { baseMint: input.baseMint, watch: input.watch, alertPrice: input.alertPrice, priceNow: input.priceNow }, input.wallet),
+  plans: async (wallet: string) => {
+    const body = await request<{ wallet: string; plans: Array<Omit<Plan, "coin">> }>(`/api/social/plans?wallet=${wallet}`);
+    const { coins } = await juno.coins();
+    const plans: Plan[] = body.plans.map((p) => {
+      const c = coins.find((x) => x.address === p.baseMint) ?? null;
+      return { ...p, coin: c ? { address: c.address, name: c.name, symbol: c.symbol, priceUsd: c.priceUsd, currency: QUOTE, quoteSymbol: QUOTE, quoteUsdRate: null, media: c.media } : null };
+    });
+    return { wallet, plans, missing: plans.filter((p) => !p.coin).length };
+  },
+  createPlan: (input: { wallet: string; baseMint: string; amount: number; cadence: "daily" | "weekly" | "monthly"; target?: number | null }) =>
+    authed<{ id: string }>("POST", "/api/social/plans", { baseMint: input.baseMint, amount: input.amount, cadence: input.cadence, target: input.target ?? null }, input.wallet),
+  /** Called only after a buy confirms, with its hash, so progress records real transactions. */
+  recordContribution: (id: string, contributed: number, txHash: string) => authed<{ plan: Plan }>("PATCH", "/api/social/plans", { id, contributed, txHash }),
+  setPlanActive: (id: string, active: boolean) => authed<{ id: string; active: boolean }>("PATCH", "/api/social/plans", { id, active }),
+
+  /** Ask Claude Haiku about one coin; it answers from live reads only (apps/api/src/ask.ts). */
+  ask: (coin: string, question: string) => request<{ answer: string; reads: { label: string; value: string }[] }>("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin, question }) }),
+
   /**
-   * A URL `<Image>` can load. The seeded posts store a path under the app's
-   * own `/art`, which resolves against the app's origin.
+   * A URL `<Image>` can load. Juno's own art lives under the app's /art;
+   * stored media resolves against the API by its sha256.
    */
   media: (url: string | null | undefined): string | null => {
     if (!url) return null;
     if (url.startsWith("data:image/svg")) return null;
-    if (/^https?:\/\//.test(url)) return url;
+    if (/^https?:\/\//.test(url)) return mediaFrom(url);
     return url.startsWith("/") ? `${APP_URL}${url}` : `${APP_URL}/${url}`;
   },
   still: (media: { kind: "image" | "video"; url: string; posterUrl?: string }): string | null => {
@@ -936,5 +1278,3 @@ export const juno = {
 
   explorer: (kind: "tx" | "address" | "token", id: string) => explorer(kind, id),
 };
-
-export { formatNear };

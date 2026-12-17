@@ -1,19 +1,16 @@
 import { shortAddress as shortAccount } from "./chain";
 
 /**
- * Display names for NEAR accounts.
+ * Display names for Stellar accounts.
  *
- * A NEAR account already is a name, so there is nothing to look up: a player
- * account under the Juno root shows its first label ("mira" for
- * mira.juno-k3x9.testnet), anything else shows the account without its
- * `.testnet` suffix.
+ * A Stellar account is a G… (or C…) strkey with no name service behind it in
+ * Juno, so a handle is the shortened key, the same everywhere it appears.
+ * Nothing is invented: no generated nicknames.
  */
-const ROOT = process.env.EXPO_PUBLIC_JUNO_FACTORY ?? "";
 
 export function rememberName(_wallet: string, _name: string) {}
 
 export function shortAddress(wallet: string): string {
-  if (ROOT && wallet.endsWith(`.${ROOT}`)) return wallet.slice(0, -ROOT.length - 1);
   return shortAccount(wallet);
 }
 

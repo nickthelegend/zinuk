@@ -72,7 +72,7 @@ export function FeedCard({
   const tone = change === null ? theme.colors.text : change >= 0 ? theme.colors.pos : theme.colors.neg;
   const comments = (coin.commentCount ?? 0) + extraComments;
   const pct = coin.curve.progress * 100;
-  const n = coin.near;
+  const n = coin.chain;
   const secondsLeft = useCountdown(n.phase === "commit" ? n.commitEndMs : n.phase === "reveal" ? n.revealEndMs : null);
   const auction = n.phase === "commit" || n.phase === "reveal" || n.phase === "settle";
 
@@ -110,7 +110,7 @@ export function FeedCard({
               {handle}
             </Text>
             <Text style={styles.meta} numberOfLines={1}>
-              {since(coin.createdAt)} · {auction ? "sealed-bid opening" : n.dare ? "dare post" : "sealed-bid curve"}
+              {since(coin.createdAt)} · {auction ? "sealed-bid opening" : "sealed-bid curve"}
             </Text>
           </View>
         </Pressable>
@@ -299,7 +299,7 @@ export function FeedCard({
             ? "Graduated"
             : auction
               ? "Curve opens after the auction"
-              : `${progressLabel(pct)} to graduation`}
+              : `${progressLabel(pct)} of the curve sold`}
         </Text>
         <FloorChip coin={coin} />
       </View>
@@ -307,12 +307,12 @@ export function FeedCard({
   );
 }
 
-/** A market cap that fits the action row at 375pt: two significant figures under 1 NEAR. */
+/** A market cap that fits the action row at 375pt: two significant figures under 1 USDC. */
 function shortNear(value: number): string {
   if (!Number.isFinite(value)) return "—";
-  if (value === 0) return "0 NEAR";
-  if (value < 1) return `${Number(value.toPrecision(2))} NEAR`;
-  return `${value < 100 ? value.toFixed(2) : Math.round(value).toLocaleString("en-US")} NEAR`;
+  if (value === 0) return "0 USDC";
+  if (value < 1) return `${Number(value.toPrecision(2))} USDC`;
+  return `${value < 100 ? value.toFixed(2) : Math.round(value).toLocaleString("en-US")} USDC`;
 }
 
 /**

@@ -1,58 +1,57 @@
+import { Platform } from "react-native";
 /**
  * The chain the app talks to, and everything that depends on which one it is.
  *
- * Juno on NEAR runs on NEAR testnet. Every post is a named sub-account of the
- * factory (`<slug>.<factory>`), and that account is the coin: its contract
- * holds the sealed-bid opening auction, the bonding curve, the redeemable
- * floor and the dare bond. One place, so no screen hardcodes an explorer, a
- * network name or an RPC.
+ * Juno on Stellar runs on Stellar testnet. Every post is a coin contract the
+ * Juno factory deploys (one Soroban contract per post): it holds the
+ * sealed-bid opening auction, the bonding curve priced in test USDC and the
+ * floor vault any holder can redeem against. One place, so no screen
+ * hardcodes an explorer, a network name or an RPC.
  */
-import { TESTNET_RPC } from "@juno/sdk";
+import { JunoError, TESTNET } from "@juno/sdk";
 
-export const RPC_URL = process.env.EXPO_PUBLIC_NEAR_RPC_URL || "https://near-testnet.drpc.org";
+export const RPC_URL = TESTNET.rpcUrl;
+export const HORIZON_URL = TESTNET.horizonUrl;
+/** The coin factory every post is launched from. */
+export const FACTORY: string | null = TESTNET.factory;
 /**
- * Public testnet RPCs tried in order when one throttles (FastNEAR answers a
- * burst with a 429 that carries no CORS header, which a browser reports as a
- * failed fetch). Reads only; every one of them is a real NEAR testnet node.
+ * Juno's API (apps/api): stores photos and clips by sha256, indexes the
+ * contracts' events, keeps comments, likes and follows (each signed by the
+ * wallet that wrote it) and sponsors fees for passkey and gift claims.
+ * Null means Setup required.
  */
-export const RPC_URLS: string[] = [...new Set([RPC_URL, TESTNET_RPC, "https://near-testnet.drpc.org", "https://rpc.testnet.near.org"])];
-/** The factory account every post is a sub-account of. Null means Setup required. */
-export const FACTORY: string | null = process.env.EXPO_PUBLIC_JUNO_FACTORY || null;
-/** The relayer that creates email accounts and submits NEP-366 meta transactions. */
-export const RELAYER_URL: string | null = process.env.EXPO_PUBLIC_RELAYER_URL?.replace(/\/$/, "") || null;
-/** A mainnet account to name in 1Click dry quotes. No swap is ever sent from the app. */
-export const MAINNET_ACCOUNT: string | null = process.env.EXPO_PUBLIC_NEAR_MAINNET_ACCOUNT || null;
+export const API_BASE: string | null =
+  (process.env.EXPO_PUBLIC_JUNO_API?.replace(/\/$/, "") ?? null) ||
+  (typeof window !== "undefined" && window.location?.hostname && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
+    ? "http://127.0.0.1:8787"
+    : null);
 
 export const IS_TESTNET = true;
 export const IS_FORK = false;
-export const NETWORK_NAME = "NEAR testnet";
+export const NETWORK_NAME = "Stellar testnet";
 /** What the money is, said once wherever a balance is shown. */
-export const NETWORK_LABEL = "NEAR testnet · test NEAR, no real money";
-export const EXPLORER_NAME = "NearBlocks";
-const EXPLORER = "https://testnet.nearblocks.io";
+export const NETWORK_LABEL = "Stellar testnet · test USDC, no real money";
+export const QUOTE = "USDC";
+export const EXPLORER_NAME = "stellar.expert";
+const EXPLORER = "https://stellar.expert/explorer/testnet";
 
-/** An explorer link. `address` covers accounts and contracts alike: on NEAR they are the same thing. */
+/** An explorer link. Contracts (C…) and accounts (G…) live under different paths. */
 export function explorer(kind: "tx" | "address" | "token", id: string): string {
-  if (kind === "tx") return `${EXPLORER}/txns/${id}`;
-  return `${EXPLORER}/address/${id}`;
+  if (kind === "tx") return `${EXPLORER}/tx/${id}`;
+  return id.startsWith("C") ? `${EXPLORER}/contract/${id}` : `${EXPLORER}/account/${id}`;
 }
 
 export function validAddress(value: string | null | undefined): value is string {
-  return !!value && /^(([a-z\d]+[-_])*[a-z\d]+\.)*([a-z\d]+[-_])*[a-z\d]+$/.test(value) && value.length >= 2 && value.length <= 64;
+  return !!value && /^[GC][A-Z2-7]{55}$/.test(value);
 }
 
-/** Accounts are shown as they are on chain. */
 export function displayAddress(value: string): string {
   return value;
 }
 
-/**
- * A NEAR account, short enough for a row: the `.testnet` suffix goes, and a
- * long name keeps its head and tail.
- */
-export function shortAddress(value: string, head = 10, tail = 6): string {
-  const bare = value.replace(/\.testnet$/, "");
-  return bare.length > head + tail + 1 ? `${bare.slice(0, head)}…${bare.slice(-tail)}` : bare;
+/** A Stellar address, short enough for a row: head and tail. */
+export function shortAddress(value: string, head = 4, tail = 4): string {
+  return value.length > head + tail + 1 ? `${value.slice(0, head)}…${value.slice(-tail)}` : value;
 }
 
 export function sameAddress(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -68,7 +67,7 @@ export type TxFailure = {
   message: string;
   /** The person backed out. Say nothing. */
   cancelled: boolean;
-  /** The contract's ERR_* code, when there was one. */
+  /** The contract's error name, when there was one. */
   reason: string | null;
 };
 
@@ -83,58 +82,71 @@ export class TxError extends Error {
   }
 }
 
-/** The contract's panics, one line each. */
+/** The contracts' errors, one line each (names from packages/sdk/src/errors.ts). */
 const REASONS: Record<string, string> = {
-  ERR_COMMIT_CLOSED: "The sealed-bid window has closed.",
-  ERR_REVEAL_WINDOW: "Bids can only be revealed in the minute after bidding closes.",
-  ERR_SETTLE_WINDOW: "The auction cannot be settled yet.",
-  ERR_DUPLICATE_BID: "You already placed a sealed bid on this post.",
-  ERR_FIXED_ESCROW: "A sealed bid escrows exactly 1 NEAR.",
-  ERR_HASH: "That reveal does not match your sealed bid.",
-  ERR_ESCROW: "Amount × max price is more than the 1 NEAR you escrowed.",
-  ERR_CURVE_CLOSED: "The curve is closed: the auction has not settled, or the post graduated.",
-  ERR_PAYMENT: "The price moved. Try again.",
-  ERR_SELL: "Nothing to sell at this size.",
-  ERR_BALANCE: "You do not hold that many.",
-  ERR_REDEEM: "Nothing to redeem yet.",
-  ERR_QUANTITY: "That is more than the curve has left.",
-  ERR_STORAGE_DEPOSIT: "Launching a post needs 3 NEAR for its account, plus any dare bond.",
-  ERR_SLUG: "Names are 2–32 lowercase letters, digits or dashes.",
-  ERR_DUPLICATE: "A post with that name already exists.",
-  ERR_CREATOR: "Only the creator can do that.",
-  ERR_PROOF: "Only the creator can post the dare proof.",
-  ERR_VOTE: "Only holders vote, once each.",
-  ERR_VOTE_WINDOW: "The dare vote is closed.",
-  ERR_DARE_WINDOW: "The dare cannot be finalised yet.",
+  CommitClosed: "The sealed-bid window has closed.",
+  DuplicateBid: "You already placed a sealed bid on this post.",
+  TooManyBids: "This auction is full.",
+  BadEscrow: "A sealed bid escrows a whole number of lots.",
+  RevealWindow: "Bids can only be revealed in the reveal window, after bidding closes.",
+  NoBid: "This account has no bid here.",
+  AlreadyRevealed: "That bid is already revealed.",
+  HashMismatch: "That reveal does not match your sealed bid.",
+  BadBid: "Amount and max price must both be above zero.",
+  EscrowTooSmall: "Amount × max price is more than the escrow you put in.",
+  SettleWindow: "The auction can be settled once the reveal window ends.",
+  AlreadySettled: "This auction is already settled.",
+  NotSettled: "The curve opens when the sealed-bid auction settles.",
+  NothingToClaim: "Nothing left to claim for this account.",
+  BadQuantity: "That is more than the curve has, or less than one.",
+  Slippage: "The price moved. Check the new quote and try again.",
+  Balance: "You do not hold that many.",
+  NotCreator: "Only the creator can do that.",
+  Reserve: "The reserve cannot cover that sale right now.",
+  SlugTaken: "A post with that name already exists.",
+  BadSlug: "Names are 2–32 lowercase letters, digits or dashes.",
+  BadWindow: "The bid and reveal windows must be between one minute and a day.",
+  BadAmount: "Enter an amount above zero.",
+  NotOpen: "This gift was already claimed or returned.",
+  Expired: "This gift expired and went back to the sender.",
+  SelfTip: "You cannot tip yourself.",
+  NoClaimText: "The post doesn't contain juno:<your address>.",
+  NotBound: "This Bluesky account hasn't claimed yet.",
+  Window: "That step isn't open right now.",
+  NotAllowlisted: "This wallet isn't on the private round's allowlist.",
+  RoundNotPublished: "The drand round for this lottery hasn't been submitted yet.",
 };
 
 export function describeTxError(error: unknown): TxFailure {
   if (error instanceof TxError) {
     return { message: error.cancelled ? "" : error.message, cancelled: error.cancelled, reason: error.reason };
   }
+  if (error instanceof JunoError && error.code !== "Network") {
+    return { message: REASONS[error.code] ?? error.message ?? `The contract refused it (${error.code}).`, cancelled: false, reason: error.code };
+  }
   const text = error instanceof Error ? error.message : typeof error === "string" ? error : "The transaction failed";
-  if (/cancel/i.test(text) && /sign/i.test(text)) return { message: "", cancelled: true, reason: null };
-  // A browser wallet: the person closed its window or cancelled.
-  if (/User closed the window|User cancelled|user rejected|rejected by (the )?user|didn't complete the action/i.test(text)) {
-    return { message: "", cancelled: true, reason: null };
+  if (/cancel/i.test(text) && /sign|approv/i.test(text)) return { message: "", cancelled: true, reason: null };
+  if (/op_underfunded|underfunded|insufficient|resulting balance is not within/i.test(text)) {
+    return { message: "Not enough USDC (or XLM for fees) for this.", cancelled: false, reason: null };
   }
-  if (/popup window|pop-up|Popup window blocked/i.test(text)) {
-    return { message: "Your browser blocked the wallet window. Allow pop-ups for this site, then try again.", cancelled: false, reason: null };
+  if (/trustline/i.test(text)) return { message: "This wallet has no USDC trustline yet. Add funds from your profile first.", cancelled: false, reason: null };
+  if (/429|rate limit|too many requests|timeout|timed out|fetch failed|network request failed|Failed to fetch/i.test(text)) {
+    return { message: "Stellar testnet is busy or unreachable. Try again in a moment.", cancelled: false, reason: null };
   }
-  if (/No Meteor account found/i.test(text)) {
-    return { message: "Meteor Wallet has no account yet. Create or import a testnet account there, then connect again.", cancelled: false, reason: null };
-  }
-  if (/Wallet not signed in/i.test(text)) return { message: "Your NEAR wallet session ended. Sign in again.", cancelled: false, reason: null };
-  const code = /ERR_[A-Z_]+/.exec(text)?.[0] ?? null;
-  if (code) return { message: REASONS[code] ?? `The contract refused it (${code}).`, cancelled: false, reason: code };
-  if (/NotEnoughBalance|LackBalanceForState|not enough balance|insufficient/i.test(text)) {
-    return { message: "Not enough NEAR for this and its gas.", cancelled: false, reason: null };
-  }
-  if (/429|rate limit|too many requests|timeout|timed out|fetch failed|network/i.test(text)) {
-    return { message: "The network is busy. Try again in a moment.", cancelled: false, reason: null };
-  }
-  // A panic that is not one of the contract's ERR_ codes: show the panic, not the JSON around it.
-  const panic = /Smart contract panicked: ((?:\\.|[^"\\])+)/.exec(text)?.[1];
-  if (panic) return { message: `The contract refused it: ${panic.replace(/\\n/g, " ").slice(0, 180)}`, cancelled: false, reason: null };
   return { message: text.split("\n")[0]!.slice(0, 220), cancelled: false, reason: null };
+}
+
+/**
+ * A file from the app's own `public/` folder. The web build is served under
+ * `/app` next to the Juno site, so its files are too; native builds load
+ * them from the hosted web app (EXPO_PUBLIC_APP_URL), and show nothing when
+ * that is not set.
+ */
+export function asset(path: string): string {
+  if (Platform.OS !== "web") {
+    const host = process.env.EXPO_PUBLIC_APP_URL?.replace(/\/$/, "");
+    return host ? `${host}${path}` : "";
+  }
+  const base = typeof window !== "undefined" && window.location.pathname.startsWith("/app") ? "/app" : "";
+  return `${base}${path}`;
 }

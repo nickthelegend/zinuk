@@ -36,8 +36,8 @@ export default function BurnsScreen() {
       >
         <BurnPanel burns={burns} />
         <Text style={s.how}>
-          Three ways WIF leaves supply: half of every post trade fee, 10% of a reserve at graduation, and tracker
-          fees anyone can flush into a burn.
+          A holder can hand coins back to any post&apos;s contract at any time and take their share of its floor
+          vault in USDC. Each redemption burns those coins for good.
         </Text>
         <BurnList burns={burns} />
       </ScrollView>

@@ -18,21 +18,20 @@ import { theme } from "../theme";
  * including the quote the person is deciding on — and a purpose-built pad
  * keeps the number, the quote and the button visible at once.
  *
- * ## On NEAR
+ * ## On Stellar
  *
- * A post token is one whole unit (the contract has no decimals), so the pad
- * takes whole tokens on every side. The quote is the contract's own maths:
- * a buy is `quote_buy` read from the post's account right before signing;
- * a sell and a redemption use `@juno/sdk`'s mirror of the contract.
+ * A post coin is one whole unit (the contract has 0 decimals), so the pad
+ * takes whole coins on every side. The quote is the contract's own maths,
+ * mirrored in lib/curve.ts from contracts/coin/src/curve.rs and re-read from
+ * the coin's live state right before signing; the buy carries a 1% max-cost
+ * guard and the sell a 99% min-out guard, so a moved price fails on chain
+ * instead of filling worse.
  *
- * - **Buy** pays the curve (or the floor, if that is higher), plus 20% into
- *   the floor and a 1% fee split between the creator and graduation.
- * - **Sell** returns tokens to the curve, minus 1%.
- * - **Redeem** burns tokens against the floor at any time — even after
- *   graduation — minus 1% that stays for the remaining holders.
- *
- * Mainnet funding is unconfigured. The buy sheet shows a NEAR-only setup line;
- * this testnet app does not request a quote or send a mainnet swap.
+ * - **Buy** pays the curve, plus 20% into the floor and a 1% creator fee.
+ * - **Sell** returns coins to the curve (or the floor share, if higher),
+ *   minus 1%.
+ * - **Redeem** burns coins against the floor at any time, minus 1% that
+ *   stays for the remaining holders.
  */
 
 type Side = "buy" | "sell" | "redeem";
@@ -57,14 +56,14 @@ export function TradeSheet({
   onDone: () => void;
   /** Tokens held, for a sell or redemption. Null when unknown. */
   holding?: number | null;
-  /** NEAR held, for a buy. Null when unknown. */
+  /** USDC held, for a buy. Null when unknown. */
   quoteBalance?: number | null;
   initialAmount?: string;
-  /** A trade confirmed, with the NEAR spent or received. */
+  /** A trade confirmed, with the USDC spent or received. */
   onFilled?: (quoteAmount: number) => void;
 }) {
   const wallet = useWallet();
-  const curveOpen = coin.near.phase === "curve";
+  const curveOpen = coin.chain.phase === "curve";
   const [side, setSide] = useState<Side>(curveOpen ? initialSide : "redeem");
   const [amount, setAmount] = useState(initialAmount);
   const [quote, setQuote] = useState<SwapQuote | null>(null);
@@ -78,7 +77,7 @@ export function TradeSheet({
   const value = Number(amount || "0");
   const valid = Number.isInteger(value) && value > 0;
   const balance = side === "buy" ? quoteBalance : holding;
-  const room = side === "buy" ? 800 - coin.near.curveSold : side === "sell" ? coin.near.curveSold : coin.near.totalSupply;
+  const room = side === "buy" ? coin.chain.curveUnits - coin.chain.curveSold : side === "sell" ? coin.chain.curveSold : coin.chain.totalSupply;
 
   const blocker = useMemo((): { text: string; short: string } | null => {
     if (side !== "redeem" && !curveOpen) {
@@ -86,15 +85,15 @@ export function TradeSheet({
         ? { text: "This post graduated: its curve is closed. You can still redeem against the floor.", short: "Curve closed" }
         : { text: "The curve opens when the sealed-bid auction settles.", short: "Auction first" };
     }
-    if (side === "redeem" && !(coin.near.floorVault > 0)) return { text: "The floor is empty until the auction settles.", short: "Nothing to redeem" };
+    if (side === "redeem" && !(coin.chain.floorVault > 0)) return { text: "The floor is empty until the auction settles.", short: "Nothing to redeem" };
     if (!valid) return null;
     if (value > room) return { text: `At most ${room} tokens on this side right now.`, short: `Max ${room}` };
     if (side !== "buy" && balance !== null && value > balance) return { text: `You hold ${balance} ${coin.symbol}.`, short: `Not enough ${coin.symbol}` };
     if (side === "buy" && balance !== null && quote && quote.amountIn > balance) {
-      return { text: `This costs ${money(quote.amountIn, "NEAR", { compact: false })} and you have ${money(balance, "NEAR")}.`, short: "Not enough NEAR" };
+      return { text: `This costs ${money(quote.amountIn, "USDC", { compact: false })} and you have ${money(balance, "USDC")}.`, short: "Not enough USDC" };
     }
     return null;
-  }, [side, curveOpen, coin.curve.graduated, coin.near.floorVault, coin.symbol, valid, value, room, balance, quote]);
+  }, [side, curveOpen, coin.curve.graduated, coin.chain.floorVault, coin.symbol, valid, value, room, balance, quote]);
 
   useEffect(() => {
     if (!valid || value > room || (side !== "redeem" && !curveOpen)) {
@@ -162,8 +161,8 @@ export function TradeSheet({
 
   const receiving = quote
     ? side === "buy"
-      ? `Costs ${money(quote.amountIn, "NEAR", { compact: false })} for ${quote.amountOut} ${coin.symbol}`
-      : `You'll receive ${money(quote.amountOut, "NEAR", { compact: false })}${quote.fromFloor ? " from the floor" : ""}`
+      ? `Costs ${money(quote.amountIn, "USDC", { compact: false })} for ${quote.amountOut} ${coin.symbol}`
+      : `You'll receive ${money(quote.amountOut, "USDC", { compact: false })}${quote.fromFloor ? " from the floor" : ""}`
     : null;
 
   const quickSizes = useMemo(() => {
@@ -248,8 +247,8 @@ export function TradeSheet({
                 </AmountRow>
                 <Caption>
                   {side === "redeem"
-                    ? `Floor ${money(coin.near.floorPerToken, "NEAR")} per token`
-                    : `Spot ${money(coin.priceQuote ?? null, "NEAR")} per token`}
+                    ? `Floor ${money(coin.chain.floorPerToken, "USDC")} per token`
+                    : `Spot ${money(coin.priceQuote ?? null, "USDC")} per coin`}
                 </Caption>
               </Col>
               <Col gap={4} style={{ alignItems: "flex-end" }}>
@@ -259,7 +258,7 @@ export function TradeSheet({
                 </TokenChip>
                 <Caption>
                   {side === "buy"
-                    ? `Balance: ${balance === null ? "—" : money(balance, "NEAR")}`
+                    ? `Balance: ${balance === null ? "—" : money(balance, "USDC")}`
                     : `Held: ${balance === null ? "—" : `${tokens(balance)} ${coin.symbol}`}`}
                 </Caption>
               </Col>
@@ -282,12 +281,12 @@ export function TradeSheet({
                 <Label muted>Trading fee</Label>
                 <Info />
               </Row>
-              <Mono_>{quote ? money(quote.fee, "NEAR", { compact: false }) : quoting ? "…" : "—"}</Mono_>
+              <Mono_>{quote ? money(quote.fee, "USDC", { compact: false }) : quoting ? "…" : "—"}</Mono_>
             </Line>
             {side === "buy" ? (
               <Line>
                 <Label muted>Added to the floor</Label>
-                <Mono_ style={{ color: theme.colors.pos }}>{quote ? money(quote.toFloor, "NEAR", { compact: false }) : quoting ? "…" : "—"}</Mono_>
+                <Mono_ style={{ color: theme.colors.pos }}>{quote ? money(quote.toFloor, "USDC", { compact: false }) : quoting ? "…" : "—"}</Mono_>
               </Line>
             ) : null}
             <Line>
@@ -299,14 +298,11 @@ export function TradeSheet({
 
             <Receive>{quoting ? "Quoting against the contract…" : (receiving ?? " ")}</Receive>
 
-            {/* Funding from NEAR mainnet is only relevant when this testnet account cannot cover the buy. */}
             {side === "buy" && quote && balance !== null && quote.amountIn > balance ? (
               <Depth>
                 <Col gap={2} style={{ flex: 1 }}>
-                  <Label style={{ fontWeight: "700", color: theme.colors.muted }}>
-                    Setup required: NEAR_MAINNET_ACCOUNT
-                  </Label>
-                  <Caption>NEAR mainnet funding is not configured. Trading uses NEAR testnet.</Caption>
+                  <Label style={{ fontWeight: "700", color: theme.colors.muted }}>Not enough test USDC</Label>
+                  <Caption>Swap some of your test XLM for USDC from the Profile tab, then buy.</Caption>
                 </Col>
               </Depth>
             ) : null}
@@ -330,7 +326,7 @@ export function TradeSheet({
                     ? progress
                       ? progress.at.phase === "signing"
                         ? `${progress.at.label}: signing…`
-                        : `${progress.at.label}: ${wallet.via === "wallet" ? "confirming" : "relaying"}…`
+                        : `${progress.at.label}: confirming…`
                       : "Confirming…"
                     : blocker
                       ? blocker.short

@@ -7,7 +7,7 @@ import Svg, { Path, Rect } from "react-native-svg";
 import styled from "styled-components/native";
 
 import { CoinGlyph, Identicon } from "../../components/art";
-import { AuctionCard, DareCard, FloorGlyph, GraduationMoment, PhaseChip, AuctionBar } from "../../components/Floor";
+import { AuctionCard, FloorGlyph, GraduationMoment, PhaseChip, AuctionBar } from "../../components/Floor";
 import { DepthChart } from "../../components/DepthChart";
 import { Handle } from "../../components/Handle";
 import { PriceLine } from "../../components/PriceLine";
@@ -56,12 +56,11 @@ import { theme } from "../../theme";
  * is arranged underneath in the order the questions get asked: what is this,
  * how big is it, who else is here, what are the details.
  *
- * On NEAR a coin is a post account. Under the size band sit the three things
- * only this build has: the redeemable floor, the sealed-bid opening auction
- * (live with a countdown while it runs, a record of the clearing price after)
- * and the dare. When the curve sells its last token it graduates by itself:
- * the curve closes, its liquidity stays in the post account's escrow, and the
- * floor stays redeemable.
+ * On Stellar a coin is its own Soroban contract, deployed by the factory
+ * when the post was made. Under the size band sit the two things only this
+ * build has: the redeemable floor and the sealed-bid opening auction (live
+ * with a countdown while it runs, a record of the clearing price after).
+ * The curve never closes; the floor stays redeemable for good.
  */
 
 const TABS = [
@@ -74,8 +73,8 @@ type Tab = (typeof TABS)[number]["id"];
 
 export default function CoinScreen() {
   const { address: rawAddress } = useLocalSearchParams<{ address: string }>();
-  // A post is a NEAR account; account ids are lowercase.
-  const mint = (rawAddress ?? "").toLowerCase();
+  // A post is a coin contract; contract ids are upper-case strkeys.
+  const mint = (rawAddress ?? "").toUpperCase();
   const router = useRouter();
   const [sheet, setSheet] = useState<"buy" | "sell" | "redeem" | null>(null);
   const [tab, setTab] = useState<Tab>("activity");
@@ -86,13 +85,13 @@ export default function CoinScreen() {
   // A link that is not an address is answered here, as the server would
   // answer it (400 → "No such coin"), without asking the server.
   const wellFormed = validAddress(mint);
-  const notAnAddress = () => Promise.reject(new ApiError("That is not a NEAR account.", 400));
+  const notAnAddress = () => Promise.reject(new ApiError("That is not a Stellar contract address.", 400));
   const detail = useApi(() => (wellFormed ? juno.coin(mint) : notAnAddress()), [mint, revision], { pollMs: 6000 });
   const coin = detail.data?.coin;
 
   /*
-   * What this wallet holds: the coin, for the sell side; NEAR, for the
-   * buy side and for gas. One read, re-read after each trade.
+   * What this wallet holds: the coin, for the sell side; USDC, for the
+   * buy side. One read, re-read after each trade.
    */
   const balances = useApi(
     async () => (wallet.address ? juno.balances(wallet.address, mint) : null),
@@ -110,8 +109,8 @@ export default function CoinScreen() {
   }, [copied]);
 
   const art = coin ? juno.still(coin.media) : null;
-  /* Every figure on this screen is in NEAR, the unit the curve prices in. */
-  const unit = coin?.quote.symbol ?? "NEAR";
+  /* Every figure on this screen is in USDC, the unit the curve prices in. */
+  const unit = coin?.quote.symbol ?? "USDC";
   const toQuote = (value: number) =>
     coin && coin.marketCapCurrency === "USD" && coin.quoteUsdRate ? value / coin.quoteUsdRate : value;
   const ticks = useMemo(
@@ -284,12 +283,12 @@ export default function CoinScreen() {
                 </Tappable>
               </Row>
 
-              {coin.near.phase !== "curve" && coin.near.phase !== "graduated" ? (
+              {coin.chain.phase !== "curve" && coin.chain.phase !== "graduated" ? (
                 <AuctionCard coin={coin} onChanged={detail.refresh} lifecycle={lifecycle} />
               ) : null}
             </Padded>
 
-            {coin.near.phase === "curve" || coin.near.phase === "graduated" ? (
+            {coin.chain.phase === "curve" || coin.chain.phase === "graduated" ? (
               <PriceLine
                 ticks={ticks}
                 livePrice={coin.priceQuote ?? toQuote(coin.priceUsd)}
@@ -299,7 +298,7 @@ export default function CoinScreen() {
             ) : null}
 
             <Padded>
-              {coin.near.phase === "curve" || coin.near.phase === "graduated" ? (
+              {coin.chain.phase === "curve" || coin.chain.phase === "graduated" ? (
                 <CurveCard>
                   <Row justify="space-between" align="baseline">
                     <CurveTitle>{coin.curve.graduated ? "Graduated" : "Bonding curve"}</CurveTitle>
@@ -311,7 +310,7 @@ export default function CoinScreen() {
                     ) : null}
                   </CurveTrack>
                   <Row justify="space-between">
-                    <Caption>{coin.near.curveSold} of 800 curve tokens sold</Caption>
+                    <Caption>{coin.chain.curveSold} of 800 curve tokens sold</Caption>
                     <Caption>
                       {coin.curve.graduated
                         ? "Curve closed"
@@ -343,18 +342,17 @@ export default function CoinScreen() {
                   <Caption numberOfLines={2}>Creator fees</Caption>
                 </Cell>
               </Band>
-              {/* What only NEAR has: the floor, the sealed-bid opening and the dare. */}
+              {/* What only Juno has: the floor and the sealed-bid opening. */}
               <FloorRow>
                 <FloorGlyph size={20} filled />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <FloorFigure>{money(coin.near.floorPerToken, unit)} floor per token</FloorFigure>
+                  <FloorFigure>{money(coin.chain.floorPerToken, unit)} floor per token</FloorFigure>
                   <Caption>
-                    {money(coin.near.floorVault, unit)} held for {tokens(coin.near.totalSupply)} tokens. Redeemable at any time, even after graduation.
+                    {money(coin.chain.floorVault, unit)} held for {tokens(coin.chain.totalSupply)} coins. Redeemable at any time.
                   </Caption>
                 </View>
               </FloorRow>
-              {coin.near.phase === "curve" || coin.near.phase === "graduated" ? <AuctionCard coin={coin} onChanged={detail.refresh} lifecycle={lifecycle} /> : null}
-              <DareCard coin={coin} lifecycle={lifecycle} />
+              {coin.chain.phase === "curve" || coin.chain.phase === "graduated" ? <AuctionCard coin={coin} onChanged={detail.refresh} lifecycle={lifecycle} /> : null}
 
               {/* The creator's own payday, on their own coin. The contract
                   checks it too; the button is simply not shown to anyone else. */}
@@ -424,7 +422,7 @@ export default function CoinScreen() {
             </Tappable>
             {coin.curve.graduated ? (
               <Button label="Redeem against the floor" variant="ink" tall onPress={() => setSheet("redeem")} style={{ flex: 1 }} />
-            ) : coin.near.phase !== "curve" ? (
+            ) : coin.chain.phase !== "curve" ? (
               <AuctionBar coin={coin} />
             ) : (
               <Button label="Buy" variant="lime" tall onPress={() => setSheet("buy")} style={{ flex: 1 }} />
@@ -574,7 +572,7 @@ function DetailsTab({ coin }: { coin: import("../../lib/api").Coin }) {
     await Clipboard.setStringAsync(displayAddress(value));
     setCopied(key);
   }
-  const n = coin.near;
+  const n = coin.chain;
 
   return (
     <Col gap={0}>
@@ -583,7 +581,7 @@ function DetailsTab({ coin }: { coin: import("../../lib/api").Coin }) {
       <Rows>
         <DetailRow label="Created" value={new Date(coin.createdAt).toLocaleString()} shaded={false} />
         <DetailRow
-          label="Post account"
+          label="Coin contract"
           value={shortAddress(coin.address)}
           shaded
           copied={copied === "token"}
@@ -591,17 +589,17 @@ function DetailsTab({ coin }: { coin: import("../../lib/api").Coin }) {
         />
         <DetailRow label="Ticker" value={coin.symbol} shaded={false} copied={copied === "ticker"} onCopy={() => void copy("ticker", coin.symbol)} />
         <DetailRow label="Network" value={NETWORK_NAME} shaded />
-        <DetailRow label="Quote" value="NEAR" shaded={false} />
-        <DetailRow label="Supply" value={`${tokens(n.totalSupply)} of 1,000`} shaded />
-        <DetailRow label="Curve sold" value={`${n.curveSold} of 800`} shaded={false} />
-        <DetailRow label="Auction cleared" value={n.clearingPrice > 0 ? money(n.clearingPrice, "NEAR") : "—"} shaded />
-        <DetailRow label="Floor vault" value={money(n.floorVault, "NEAR")} shaded={false} />
-        <DetailRow label="Graduation escrow" value={money(n.graduationEscrow, "NEAR")} shaded />
+        <DetailRow label="Quote" value="USDC (test)" shaded={false} />
+        <DetailRow label="Supply" value={`${tokens(n.totalSupply)} of ${(n.auctionUnits + n.curveUnits).toLocaleString("en-US")}`} shaded />
+        <DetailRow label="Curve sold" value={`${n.curveSold} of ${n.curveUnits}`} shaded={false} />
+        <DetailRow label="Auction cleared" value={n.clearingPrice > 0 ? money(n.clearingPrice, "USDC") : "—"} shaded />
+        <DetailRow label="Floor vault" value={money(n.floorVault, "USDC")} shaded={false} />
+        <DetailRow label="Bid escrow lot" value={money(n.escrowLot, "USDC")} shaded />
         {FACTORY ? <DetailRow label="Factory" value={shortAddress(FACTORY)} shaded={false} copied={copied === "factory"} onCopy={() => void copy("factory", FACTORY!)} /> : null}
       </Rows>
 
       <LinkTap onPress={() => Linking.openURL(explorer("address", coin.address))}>
-        <LinkText>The post account on {EXPLORER_NAME}</LinkText>
+        <LinkText>The coin contract on {EXPLORER_NAME}</LinkText>
         <ExternalGlyph />
       </LinkTap>
       {FACTORY ? (

@@ -1,7 +1,7 @@
 /**
- * near-api-js reads the global `Buffer` while it signs, and the browser has
- * none. Installed at the very top of the root layout, before anything that
- * imports the NEAR client.
+ * @stellar/stellar-sdk (and the repo SDK's atproto helpers) read the global
+ * `Buffer`, and the browser has none. Installed at the very top of the root
+ * layout, before anything that imports the Stellar client.
  */
 import { Buffer } from "buffer";
 

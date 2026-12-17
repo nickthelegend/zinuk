@@ -1,9 +1,8 @@
 import React from "react";
 import { Platform } from "react-native";
 import { Image as ExpoImage } from "expo-image";
+import { asset as fileUrl } from "../lib/chain";
 
-/** Native builds load the same files from the hosted web app (EXPO_PUBLIC_APP_URL). */
-const ART_HOST = process.env.EXPO_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://juno-near.vercel.app";
 
 /**
  * Juno's 3D object kit (docs/ART-3D.md): one glossy lilac-and-lime object per
@@ -52,9 +51,9 @@ export function Object3D({
   eager?: boolean;
   style?: React.CSSProperties;
 }) {
-  if (Platform.OS !== "web") return <ExpoImage source={{ uri: `${ART_HOST}${OBJECTS[art]}` }} style={{ width: size, height: size }} contentFit="contain" accessible={alt !== ""} accessibilityLabel={alt || undefined} />;
+  if (Platform.OS !== "web") return <ExpoImage source={{ uri: fileUrl(OBJECTS[art]) }} style={{ width: size, height: size }} contentFit="contain" accessible={alt !== ""} accessibilityLabel={alt || undefined} />;
   return React.createElement("img", {
-    src: OBJECTS[art],
+    src: fileUrl(OBJECTS[art]),
     width: size,
     height: size,
     alt,

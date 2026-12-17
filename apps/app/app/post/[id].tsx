@@ -129,7 +129,7 @@ export default function PostScreen() {
                     <ProgressWrap>
                       <Progress pct={coin.progress * 100} />
                       <Caption style={{ marginTop: 6 }}>
-                        {(coin.progress * 100).toFixed(2)}% to graduation
+                        {(coin.progress * 100).toFixed(2)}% of the curve sold
                       </Caption>
                     </ProgressWrap>
                   ) : null}

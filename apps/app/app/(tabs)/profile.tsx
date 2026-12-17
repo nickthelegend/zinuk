@@ -37,7 +37,7 @@ const c = theme.colors;
  * Read top to bottom it answers the questions in the order someone asks them:
  * who is this, what is it worth, how has that moved, what is it made of, what
  * have they posted, what have they done. One ink statement carries the money
- * (NEAR plus post coins, both read from NEAR testnet); everything below it is
+ * (USDC plus post coins, both read from Stellar testnet); everything below it is
  * on the app's white cards.
  *
  * Holdings come from chain. Cost does not exist on-chain, so it is derived from
@@ -75,7 +75,7 @@ export default function ProfileScreen() {
 
   const data = portfolio.data;
   const held = useMemo(() => (data?.positions ?? []).filter((position) => position.balance > 0), [data?.positions]);
-  const currency = data?.currency ?? "NEAR";
+  const currency = data?.currency ?? "USDC";
   const pnl =
     !data || data.totalPnl === null || (data.partial && data.positions.length === 0) ? null : data.totalPnl;
   const holdingsValue = !data || data.totalValue === null || (data.partial && data.positions.length === 0) ? null : data.totalValue;
@@ -119,9 +119,7 @@ export default function ProfileScreen() {
           detail={
             wallet.offer === "Test wallet"
               ? `One tap signs in with Juno's test wallet. It shows every transaction before it signs. ${NETWORK_LABEL}.`
-              : wallet.walletLogin
-                ? `Sign in with your email, or connect a NEAR wallet you already have. ${NETWORK_LABEL}.`
-                : `Sign in with your email. Juno makes you a NEAR account, with no seed phrase; the key stays on this device. ${NETWORK_LABEL}.`
+              : `One tap makes you a Stellar account, with no seed phrase to write down; the key stays on this device. ${NETWORK_LABEL}.`
           }
           action={<Button label="Sign in" onPress={() => void wallet.connect().catch(() => undefined)} />}
         />
@@ -162,7 +160,7 @@ export default function ProfileScreen() {
               <Handle wallet={address} />
             </Text>
             <Text style={styles.sub} numberOfLines={1}>
-              {wallet.walletName ?? (wallet.via === "email" ? "Email account" : "NEAR wallet")} · {NETWORK_NAME}
+              {wallet.walletName ?? "Juno wallet"} · {NETWORK_NAME}
             </Text>
             <Tappable onPress={() => void copy()} to={0.96} accessibilityRole="button" accessibilityLabel="Copy account">
               <View style={styles.addressChip}>
@@ -304,7 +302,7 @@ export default function ProfileScreen() {
             </View>
           )
         ) : trades.length === 0 ? (
-          <Empty art="curve" text={portfolio.loading ? "Reading your trades from NEAR testnet…" : "No trades yet."} />
+          <Empty art="curve" text={portfolio.loading ? "Reading your trades from Stellar testnet…" : "No trades yet."} />
         ) : (
           <View style={styles.list}>
             {trades.map((trade, i) => (
@@ -329,11 +327,7 @@ export default function ProfileScreen() {
         {/* The account itself, last. */}
         <View style={styles.footer}>
           <Text style={styles.body}>
-            {wallet.via === "wallet"
-              ? wallet.walletName === "Test wallet"
-                ? `A Juno test account on ${NETWORK_NAME}. Every call shows on the approval sheet first, and the account pays its own deposits and gas.`
-                : `Your own NEAR account on ${NETWORK_NAME}. You approve every call in ${wallet.walletName ?? "your wallet"} and pay its gas and deposit; Juno never sees its key.`
-              : `A named NEAR account on ${NETWORK_NAME}. Its key was generated on this device and stays here; the Juno relayer only submits the transactions you sign, as NEP-366 meta transactions, and pays their gas.`}
+            {`A Stellar account on ${NETWORK_NAME}. Its key was generated on this device and stays here; every call shows on the approval sheet first, and the account pays its own network fees in test XLM. Juno never sees the key.`}
           </Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <Button label={EXPLORER_NAME} variant="quiet" onPress={() => void Linking.openURL(explorer("address", address))} style={{ flex: 1 }} />
@@ -367,7 +361,7 @@ function Empty({ art, text, action }: { art: "warning" | "heartCoin" | "curve" |
 /** One of this account's posts: its photo, where it is in its life, and its price. */
 function PostTile({ coin, width, onPress }: { coin: Coin; width: number | null; onPress: () => void }) {
   const still = juno.still(coin.media);
-  const n = coin.near;
+  const n = coin.chain;
   const live = n.phase === "commit" || n.phase === "reveal" || n.phase === "settle";
   const stage =
     n.phase === "commit" ? "Bidding" : n.phase === "reveal" ? "Revealing" : n.phase === "settle" ? "Ready to settle" : n.phase === "graduated" ? "Graduated" : "On the curve";
@@ -382,7 +376,7 @@ function PostTile({ coin, width, onPress }: { coin: Coin; width: number | null; 
       <View style={{ paddingHorizontal: 10, paddingVertical: 8, gap: 1 }}>
         <Text style={styles.rowTitle} numberOfLines={1}>{coin.name}</Text>
         <Text style={styles.rowSub} numberOfLines={1}>
-          ${coin.symbol} · {live ? `${n.sealedBids} sealed ${n.sealedBids === 1 ? "bid" : "bids"}` : money(coin.priceQuote ?? coin.priceUsd, "NEAR")}
+          ${coin.symbol} · {live ? `${n.sealedBids} sealed ${n.sealedBids === 1 ? "bid" : "bids"}` : money(coin.priceQuote ?? coin.priceUsd, "USDC")}
         </Text>
       </View>
     </Tappable>

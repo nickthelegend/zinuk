@@ -1,15 +1,13 @@
 {
-  "name": "app",
-  "version": "3.0.0",
+  "name": "@juno/app",
+  "version": "4.0.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/metro-runtime": "~57.0.16",
     "@juno/sdk": "workspace:*",
-    "@near-wallet-selector/core": "10.1.4",
-    "@near-wallet-selector/meteor-wallet": "10.1.4",
     "buffer": "^6.0.3",
     "css-to-react-native": "^3.2.0",
-    "expo": "~57.0.24",
+    "expo": "57.0.32",
     "expo-clipboard": "~57.0.2",
     "expo-constants": "~57.0.19",
     "expo-file-system": "~57.0.7",
@@ -19,12 +17,11 @@
     "expo-image-manipulator": "~57.0.22",
     "expo-image-picker": "~57.0.19",
     "expo-linking": "~57.0.10",
-    "expo-router": "~57.0.22",
+    "expo-router": "57.0.30",
     "expo-secure-store": "~57.0.4",
     "expo-status-bar": "~57.0.1",
     "expo-video": "~57.0.4",
     "fast-text-encoding": "^1.0.6",
-    "near-api-js": "7.3.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
@@ -35,7 +32,9 @@
     "react-native-svg": "15.15.4",
     "react-native-web": "^0.21.2",
     "styled-components": "^6.5.3",
-    "util": "^0.12.5"
+    "util": "^0.12.5",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@noble/hashes": "^2.0.0"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
@@ -46,10 +45,10 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web --port 8091",
-    "export:web": "EXPO_PUBLIC_QA_SIGNER=0 expo export --platform web && node scripts/web-meta.mjs && cp vercel.web.json dist/vercel.json",
+    "export:web": "expo export --platform web && node scripts/web-meta.mjs && cp vercel.web.json dist/vercel.json",
     "serve": "node scripts/serve.mjs",
-    "build": "tsc --noEmit",
-    "test": "node --import tsx --test test/*.test.ts"
+    "typecheck": "tsc --noEmit -p ."
   },
-  "private": true
+  "private": true,
+  "license": "MIT"
 }

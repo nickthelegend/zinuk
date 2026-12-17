@@ -1,27 +1,23 @@
 import { Buffer } from "buffer";
 import * as ImagePicker from "expo-image-picker";
 import { manipulateAsync, SaveFormat, type Action } from "expo-image-manipulator";
-import { NEARFS_GATEWAY, NEARFS_MAX_BYTES, nearfsCid } from "@juno/sdk";
 
 /**
- * A photo for a post, made small enough to live on NEAR.
+ * A photo for a post, made small enough to keep the feed quick.
  *
- * Juno has no upload server. The photo is cropped square, shrunk and saved as a
- * JPEG of at most {@link MAX_BYTES}, and its bytes become the arguments of one
- * `fs_store` call to Juno's media account (`media.<factory>`, a locked account
- * whose only method does nothing). NEARFS indexes those bytes and serves them by
- * their CID, so the post's media URL points at data that lives in a NEAR
- * transaction. The CID is the SHA-256 of the bytes, computed here before sending.
+ * The photo is cropped square, shrunk and saved as a JPEG of at most
+ * {@link MAX_BYTES}. Juno's API stores it under its sha256, and the coin the
+ * post launches records that same hash (`media_hash`), so anyone can check
+ * the image a coin points at is the one that was posted.
  */
-export const MAX_BYTES = Math.min(NEARFS_MAX_BYTES, 200_000);
+export const MAX_BYTES = 400_000;
 
-export type Photo = { uri: string; bytes: Uint8Array; size: number; width: number; height: number; cid: string; url: string };
+export type Photo = { uri: string; bytes: Uint8Array; size: number; width: number; height: number; mime: string };
 
-/** Steps from sharp to small: the first that fits wins. */
 const LADDER: readonly (readonly [number, number])[] = [
-  [1080, 0.8],
-  [960, 0.72],
-  [800, 0.66],
+  [1080, 0.82],
+  [960, 0.74],
+  [800, 0.68],
   [640, 0.6],
   [480, 0.5],
 ];
@@ -56,10 +52,32 @@ async function shrink(asset: { uri: string; width: number; height: number }): Pr
     const out = await manipulateAsync(asset.uri, [...crop, { resize: { width } }], { compress: quality, format: SaveFormat.JPEG, base64: true });
     if (!out.base64) continue;
     const bytes = new Uint8Array(Buffer.from(out.base64.replace(/^data:[^,]*,/, ""), "base64"));
-    if (bytes.length <= MAX_BYTES) {
-      const cid = nearfsCid(bytes);
-      return { uri: out.uri, bytes, size: bytes.length, width: out.width, height: out.height, cid, url: `${NEARFS_GATEWAY}${cid}` };
-    }
+    if (bytes.length <= MAX_BYTES) return { uri: out.uri, bytes, size: bytes.length, width: out.width, height: out.height, mime: "image/jpeg" };
   }
-  throw new PhotoError(`That photo is too detailed to fit in one NEAR transaction (${Math.round(MAX_BYTES / 1000)} kB). Try another.`);
+  throw new PhotoError(`That photo is too detailed to post (over ${Math.round(MAX_BYTES / 1000)} kB even small). Try another.`);
+}
+
+/** The bytes behind a URL (Juno's own art, or a link someone pasted), for upload by hash. */
+export async function bytesOf(url: string): Promise<{ bytes: Uint8Array; mime: string }> {
+  const response = await fetch(url);
+  if (!response.ok) throw new PhotoError(`Could not load that image (${response.status}).`);
+  const mime = (response.headers.get("content-type") ?? "").split(";")[0]!.trim();
+  if (!/^image\/(jpeg|png|webp)$|^video\/(mp4|webm|quicktime)$/.test(mime)) throw new PhotoError(`That link is ${mime || "not an image"}; Juno takes JPEG, PNG, WebP or a video clip.`);
+  return { bytes: new Uint8Array(await response.arrayBuffer()), mime };
+}
+
+/** The largest clip Juno's API stores (apps/api/src/store.ts MAX_CLIP). */
+export const MAX_CLIP = 60 * 1024 * 1024;
+
+/** A video clip from the library, as bytes ready to store by hash. */
+export async function pickClip(): Promise<Photo | null> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["videos"], allowsEditing: false, quality: 1 });
+  if (result.canceled || !result.assets?.[0]) return null;
+  const asset = result.assets[0];
+  const response = await fetch(asset.uri);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const mime = (asset.mimeType ?? response.headers.get("content-type") ?? "video/mp4").split(";")[0]!;
+  if (!/^video\/(mp4|webm|quicktime)$/.test(mime)) throw new PhotoError(`That file is ${mime}; Juno takes MP4, WebM or MOV clips.`);
+  if (bytes.length > MAX_CLIP) throw new PhotoError("That clip is over 60 MB. Trim it and try again.");
+  return { uri: asset.uri, bytes, size: bytes.length, width: asset.width, height: asset.height, mime };
 }

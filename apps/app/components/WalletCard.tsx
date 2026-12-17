@@ -1,11 +1,13 @@
 import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { buyUsdc } from "@juno/sdk";
 
 import { Tappable } from "./Press";
 import { Button } from "./kit";
-import { juno } from "../lib/api";
-import { displayAddress, NETWORK_NAME } from "../lib/chain";
+import { juno, type TxStep } from "../lib/api";
+import { describeTxError, displayAddress, NETWORK_NAME } from "../lib/chain";
+import { deviceKeypair, useWallet } from "../lib/wallet";
 import { money, useApi } from "../lib/useApi";
 import { useFeedRevision } from "../lib/refresh";
 import { theme } from "../theme";
@@ -14,14 +16,16 @@ import { theme } from "../theme";
  * The account, as one ink statement: what it is worth, what that is made of,
  * and how to fund it.
  *
- * Total value is the NEAR in the account plus its post coins at their spot
- * price on the curve, both read from NEAR testnet. If either read is missing
- * the total is a dash, never a partial sum shown as if it were whole: a total
- * that left out the coins would read as a loss nobody took.
+ * Total value is the USDC in the account plus its post coins at their spot
+ * price on the curve, both read from Stellar testnet. If either read is
+ * missing the total is a dash, never a partial sum shown as if it were whole:
+ * a total that left out the coins would read as a loss nobody took.
  *
- * More test NEAR comes from the public testnet faucet.
+ * More test USDC comes from the testnet DEX: a path payment that swaps some
+ * of the account's friendbot XLM for Circle's testnet USDC, approved on the
+ * same sheet as every other call.
  */
-const FAUCET_URL = "https://near-faucet.io/";
+const TOP_UP_XLM = "50";
 export function WalletCard({
   address,
   holdings,
@@ -30,7 +34,7 @@ export function WalletCard({
   loading,
 }: {
   address: string;
-  /** The post coins at spot, in NEAR. Null when the read failed or did not finish. */
+  /** The post coins at spot, in USDC. Null when the read failed or did not finish. */
   holdings: number | null | undefined;
   pnl: number | null;
   pnlPct: number | null | undefined;
@@ -39,6 +43,34 @@ export function WalletCard({
   const revision = useFeedRevision();
   const balances = useApi(() => juno.balances(address), [address, revision]);
   const [copied, setCopied] = useState(false);
+  const wallet = useWallet();
+  const [topping, setTopping] = useState(false);
+  const [topError, setTopError] = useState<string | null>(null);
+  const topUp = async () => {
+    setTopping(true);
+    setTopError(null);
+    const step: TxStep = {
+      label: "Get test USDC",
+      receiverId: "Stellar testnet DEX",
+      methodName: "path_payment_strict_send",
+      args: { send: `${TOP_UP_XLM} XLM`, receive: "USDC (Circle testnet)", min_out: "98% of the best route" },
+      spend: `${TOP_UP_XLM} test XLM`,
+      run: async () => {
+        const kp = await deviceKeypair();
+        if (!kp) throw new Error("Sign in to continue.");
+        return (await buyUsdc(kp, TOP_UP_XLM)).txHash;
+      },
+    };
+    try {
+      await wallet.send([step]);
+      balances.refresh();
+    } catch (error) {
+      const failure = describeTxError(error);
+      if (!failure.cancelled) setTopError(failure.message);
+    } finally {
+      setTopping(false);
+    }
+  };
 
   const copy = async () => {
     await Clipboard.setStringAsync(displayAddress(address));
@@ -47,9 +79,10 @@ export function WalletCard({
   };
 
   const avax = balances.error ? null : (balances.data?.near ?? null);
+  const xlm = balances.error ? null : (balances.data?.xlm ?? null);
   const total = avax !== null && holdings !== null && holdings !== undefined ? avax + holdings : null;
   const figure = (value: number | null, busy: boolean) => (busy ? "…" : value === null ? "—" : fixed(value));
-  const empty = avax !== null && avax < 0.05;
+  const empty = avax !== null && avax < 0.5;
   const up = pnlPct !== null && pnlPct !== undefined && Number.isFinite(pnlPct) ? pnlPct >= 0 : null;
 
   return (
@@ -66,7 +99,7 @@ export function WalletCard({
         <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit>
           {figure(total, balances.loading || loading)}
         </Text>
-        <Text style={styles.totalUnit}>NEAR</Text>
+        <Text style={styles.totalUnit}>USDC</Text>
       </View>
 
       <View style={styles.pnlRow}>
@@ -80,15 +113,16 @@ export function WalletCard({
                 {((pnlPct ?? 0) * 100).toFixed(1)}%
               </Text>
             </View>
-            <Text style={styles.pnlNote}>{pnl === null ? "on your coins" : `${pnl >= 0 ? "+" : ""}${money(pnl, "NEAR")} on your coins`}</Text>
+            <Text style={styles.pnlNote}>{pnl === null ? "on your coins" : `${pnl >= 0 ? "+" : ""}${money(pnl, "USDC")} on your coins`}</Text>
           </>
         )}
       </View>
 
       <View style={styles.split}>
         <View style={styles.cell}>
-          <Text style={styles.cellLabel}>NEAR balance</Text>
+          <Text style={styles.cellLabel}>USDC balance</Text>
           <Text style={styles.cellValue}>{figure(avax, balances.loading)}</Text>
+          <Text style={styles.cellLabel}>{xlm === null ? " " : `${fixed(xlm)} XLM for fees`}</Text>
         </View>
         <View style={styles.rule} />
         <View style={styles.cell}>
@@ -97,10 +131,11 @@ export function WalletCard({
         </View>
       </View>
 
-      {empty ? <Text style={styles.hint}>A sealed bid escrows 1 NEAR, a launch attaches 3 NEAR for the post account, and every call needs a little gas.</Text> : null}
+      {empty ? <Text style={styles.hint}>A sealed bid escrows USDC in 0.1 lots and every buy is paid in USDC; network fees are a few stroops of XLM.</Text> : null}
+      {topError ? <Text style={[styles.hint, { color: "#FF8A80" }]}>{topError}</Text> : null}
 
       <View style={styles.actions}>
-        <Button label="Add test NEAR" variant="lime" onPress={() => void Linking.openURL(FAUCET_URL)} style={styles.action} />
+        <Button label={topping ? "Swapping…" : `Swap ${TOP_UP_XLM} XLM for USDC`} variant="lime" onPress={() => void topUp()} loading={topping} disabled={topping} style={styles.action} />
         <Tappable onPress={() => void copy()} to={0.95} accessibilityRole="button" accessibilityLabel="Copy account">
           <View style={styles.ghost}>
             <Text style={styles.ghostText}>{copied ? "Copied" : "Copy account"}</Text>
