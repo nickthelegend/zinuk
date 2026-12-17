@@ -90,7 +90,7 @@ export default function Raise() {
         </div>
         {p.demo && <div className="setup-box">DEMO config: windows are minutes and the holder veto window is {Number(p.veto_secs) < 120 ? `${Number(p.veto_secs)} seconds` : `${Number(p.veto_secs) / 60} minutes`}. A production raise uses 72 hours.</div>}
         <div className="stat-row">
-          <div><b>{usd(total || r.private_committed + r.public_demand)}</b><span>{total ? "raised" : "demand"} · USDC</span></div>
+          <div><b>{usd(r.status === 2 || r.status === 3 ? r.escrow : total || r.private_committed + r.public_demand)}</b><span>{r.status === 2 || r.status === 3 ? "returned to buyers" : total ? "raised" : "escrowed"} · USDC</span></div>
           <div><b>{usd(p.soft_cap, 0)}–{usd(p.hard_cap, 0)}</b><span>min–max</span></div>
           <div><b>{usd(p.price, 4)}</b><span>USDC per SAFT</span></div>
         </div>
@@ -112,7 +112,7 @@ export default function Raise() {
           <>
             <span className="label" style={{ color: "rgba(243,247,238,0.6)" }}>Private round closes in</span>
             <div className="countdown mono">{countdown(t.privEnd - now)}</div>
-            <p className="opening-copy">Private bids are hashes until close, so nobody can size theirs against anyone else's. Allowlisted addresses only; lots of {usd(p.private_lot)} USDC.</p>
+            <p className="opening-copy">Private bids are hashes until close, so nobody can size theirs against anyone else's. Allowlisted addresses only. Every bid escrows the same {usd(p.private_cap)} USDC, so the deposit doesn't give your size away; what isn't filled comes back.</p>
             {me?.commitment ? (
               <div className="mybid"><b>Your private bid is sealed</b><span>escrow {usd(me.private_escrow)} USDC · open it after close, from this browser</span></div>
             ) : w.address ? (
@@ -120,7 +120,9 @@ export default function Raise() {
                 <label className="field composer"><span>Amount <em className="mono" style={{ fontStyle: "normal", opacity: 0.6 }}>USDC</em></span><input className="input mono" inputMode="decimal" value={privAmt} onChange={(e) => setPrivAmt(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
                 <button className="btn btn-lime btn-block" disabled={!!busy} onClick={() => run("Sealing…", async () => {
                   const amt = toUnits(privAmt);
-                  const lots = (amt + p.private_lot - 1n) / p.private_lot;
+                  if (amt <= 0n || amt > p.private_cap) throw new Error(`Bid between 0 and ${usd(p.private_cap)} USDC.`);
+                  // Everyone escrows the same full private cap, so the deposit says nothing about the bid; the rest comes back at claim.
+                  const lots = (p.private_cap + p.private_lot - 1n) / p.private_lot;
                   const sealed = sealTicket(w.address!, amt);
                   localStorage.setItem(TICKETS, JSON.stringify([...loadTickets().filter((x) => !(x.id === rid && x.investor === w.address)), { id: rid, investor: w.address!, amount: amt.toString(), salt: Buffer.from(sealed.salt).toString("hex") }]));
                   return commitPrivate(s, rid, sealed.commitment, lots * p.private_lot);

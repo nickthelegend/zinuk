@@ -34,7 +34,7 @@ export function RaiseCard({ r }: { r: Raise }) {
       </div>
       <div className="capbar"><div style={{ width: `${pct}%` }} /></div>
       <div className="stat-row">
-        <div><b>{usd(total)}</b><span>{raised(r) ? "raised · USDC" : "demand · USDC"}</span></div>
+        <div><b>{usd(total)}</b><span>{raised(r) ? "raised · USDC" : "escrowed · USDC"}</span></div>
         <div><b>{usd(r.params.soft_cap)}</b><span>minimum</span></div>
         <div><b>{r.investors}</b><span>investors</span></div>
       </div>
