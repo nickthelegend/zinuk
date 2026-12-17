@@ -1,0 +1,56 @@
+{
+  "started": "2026-12-17T14:29:25.111Z",
+  "finished": "2026-12-17T14:30:21.475Z",
+  "which": "kol",
+  "accounts": {
+    "creator": "GBNJYISBPBBYPPQIK2X6V6MV5UBJL3B3HJJPFNALJMCGSMLWNPAEN4BV",
+    "a": "GCACTFNQWUAXGR6X5KEJ4HXVXLDCYR7CH4JC6MNGI5J3F2HETNLBV6X4",
+    "b": "GBVIG4SBKKUOCAFTVFGHAIQJTIYU6JHHDLE4SQKYOG4DXGEHAO4IWSTZ",
+    "sponsor": "GADLDSIWG4PCO6N3PB62247QICEAD5QZP3LPT5BEKBB2B474JTXBJ2ZE"
+  },
+  "txs": [
+    {
+      "label": "creator: buy USDC with XLM on the DEX (path payment)",
+      "tx": "b17b2dd1cecd10c606bb315d26a15b023c7b1487542b474bb24e845bc3b3e3b5",
+      "note": "135.4084372 USDC"
+    },
+    {
+      "label": "fan A: buy USDC with XLM on the DEX (path payment)",
+      "tx": "cf59829ab41bf50df773cff4613f75fa1454040bcb5936b45fa93e1a9e3fd105",
+      "note": "135.4080943 USDC"
+    },
+    {
+      "label": "fan B: buy USDC with XLM on the DEX (path payment)",
+      "tx": "0a3a8c29a1d6cbd66e31cf1736fece681ba1643c0b69ed4088b5fc059bdf2e8a",
+      "note": "135.4077514 USDC"
+    },
+    {
+      "label": "tip a Bluesky DID 0.75 USDC (synthetic test identity)",
+      "tx": "11ff4baa145d09a346e37f29621547ab688074a4698d03d8af39f8eeeb7dcb54",
+      "note": "did:plc:75mfks2lqzzmym2fbpdoelq2"
+    },
+    {
+      "label": "bind the DID with an ATProto signed-commit proof (verified on chain)",
+      "tx": "e982623b948486e0db551ab5af7cb183e7780d62a2e7445ad087dde5c8c93552"
+    },
+    {
+      "label": "claim the DID's tips to the bound address",
+      "tx": "87cff0b876d4af055d32fa9895af825c52a477e6e975d1ca0c2891d76919e24a"
+    }
+  ],
+  "facts": {
+    "realBlueskyVerify": {
+      "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+      "ops": 4,
+      "nodes": 5,
+      "cpu": 0,
+      "mem": 0,
+      "ok": false,
+      "error": "NoClaimText",
+      "note": "expected NoClaimText: every signature/hash/Merkle check passed, the post doesn't name an address"
+    },
+    "syntheticDid": "did:plc:75mfks2lqzzmym2fbpdoelq2",
+    "pendingBefore": 1,
+    "boundTo": "GBVIG4SBKKUOCAFTVFGHAIQJTIYU6JHHDLE4SQKYOG4DXGEHAO4IWSTZ"
+  }
+}

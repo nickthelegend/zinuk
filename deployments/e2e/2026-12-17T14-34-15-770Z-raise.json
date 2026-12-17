@@ -1,0 +1,245 @@
+{
+  "started": "2026-12-17T14:34:15.770Z",
+  "finished": "2026-12-17T14:42:46.035Z",
+  "which": "raise",
+  "accounts": {
+    "creator": "GBV52SOUQSZI6J4CCBHF45IHHZBJCRQDLS3JCWHZ53ZPL4OANCVIXGAT",
+    "a": "GBI24UOHYHIEKTXNQPEQKQVW5RTDMUMUQJZV5JV5WQLNFUCQPDKFLBMF",
+    "b": "GDBQHCZDXV5GGIBQPXU5ZBEEZ4XRGVT2KK7XTWTXIYMXZBM6OMFD66FY",
+    "sponsor": "GBPWMFL64TLXAG5FPZ4C3KR3FADC3WQCO37RMULRFQPZ5VVRPCL7LOZR"
+  },
+  "txs": [
+    {
+      "label": "creator: buy USDC with XLM on the DEX (path payment)",
+      "tx": "82627b6063c234c412e9063edc94484b707a7699e6f35357c8b6f30f96340d97",
+      "note": "135.4059611 USDC"
+    },
+    {
+      "label": "fan A: buy USDC with XLM on the DEX (path payment)",
+      "tx": "5610e70b4cb7534e810065c787e98aadb86338fb4c35720695bf0817f9333567",
+      "note": "135.4056525 USDC"
+    },
+    {
+      "label": "fan B: buy USDC with XLM on the DEX (path payment)",
+      "tx": "4a81d80eaaddfcd23e79e54ac98d096b67bcf73d335308459c312e6266737e05",
+      "note": "135.4053438 USDC"
+    },
+    {
+      "label": "fan C: buy USDC with XLM on the DEX (path payment)",
+      "tx": "49194937eef83dab12cf67b885fa96aa1d03609221d9c6e6175b3e60dbd5077b",
+      "note": "135.4050351 USDC"
+    },
+    {
+      "label": "create SAFT issuer ORBNV7D9 (AUTH_REVOCABLE)",
+      "tx": "de7cb25d3fc1bcd0ed9c1b9cdc001f0023423ca6af15e11219f4e503bb239c23",
+      "note": "GC2GLCCJKJHRSAB4VEYS4EXTDAYPFELUBM7MDJXLXMMXGG3CFTHHXTJC"
+    },
+    {
+      "label": "deploy the SAFT's Stellar Asset Contract",
+      "tx": "46f2d359f25ba68ae9457ac6527f174cca8a606e2bf68cdfbee2c409706019b6",
+      "note": "CAPSLLI66VXP445Z47WOCGQTAXZR7OMNIACIJ5UHDAPZQOQSIKDGEMJW"
+    },
+    {
+      "label": "hand the SAC admin to the launchpad",
+      "tx": "57239ebb219caec76c0d7bf5e105f494e02ba992da98de923823340a01ac6fd2"
+    },
+    {
+      "label": "lock the issuer (master weight 0)",
+      "tx": "df2ad0c44ecc94b34eb675aac7425c21e86a72253354d2dd448e5952643251a2"
+    },
+    {
+      "label": "vip: SAFT trustline",
+      "tx": "5c37df529b9ba625ca827facd24cb672e3bb399f3ddba96fdb73b9c4aca96294"
+    },
+    {
+      "label": "b: SAFT trustline",
+      "tx": "72d21774036805d9335a29d13fe3d8d82e446ba51407b7a7ef6239ea80bd1b0d"
+    },
+    {
+      "label": "c: SAFT trustline",
+      "tx": "e663e91174d26e674c71321828e0f381830ea95f78ffbc13d0d4a34e691d9d53"
+    },
+    {
+      "label": "create raise #1 (DEMO config: 60 s veto window; production is 72 h)",
+      "tx": "8fac395459a84bf0be4c1843468131d73446077042084427ebc051735d1cf5a7"
+    },
+    {
+      "label": "vip commits a hidden private ticket",
+      "tx": "13368a0539387d3a7bef91d608d3eb41ed975fa34c5c641a7af0d75893861e6a"
+    },
+    {
+      "label": "vip reveals the private ticket after close",
+      "tx": "49087ccd5cb84b379669741d9c4ba018f7a303f4e450ce44ba49245d97b222cd"
+    },
+    {
+      "label": "b enters the public sale (3 tickets)",
+      "tx": "07316711298d7d1040b31846268eec9a4d0b344a44da05a8b9283bd31d82c347"
+    },
+    {
+      "label": "c enters the public sale (2 tickets) -> oversubscribed",
+      "tx": "13256227544d3b08f10b348d44b2133300cfc71bfce1fe6e40f59fa0ca857005"
+    },
+    {
+      "label": "submit drand round 34904998 to the Lathra beacon (BLS-verified)",
+      "tx": "cfa0ab7c4121a92f2af08bb7fd354e20d21805d210f68f8deffa14318b036a3c"
+    },
+    {
+      "label": "draw the lottery from the drand round",
+      "tx": "b847621345f43dcd8a38bd3b8f821e87b2f1a43020f9cea116427da8f32e8e27",
+      "note": "raise funded"
+    },
+    {
+      "label": "vip claims (refund + frozen SAFT)",
+      "tx": "d32106bcd9b730aa11f1f35d5c1d4d55e70012fe3c1ca6511402184daab6beaf"
+    },
+    {
+      "label": "b claims (refund + frozen SAFT)",
+      "tx": "c201bf6f524357a8eddade8356ab7c707bf3eefb0722e75655984f21bf9c3298"
+    },
+    {
+      "label": "c claims (refund + frozen SAFT)",
+      "tx": "0dca56666f2fbad068c6f1a54b98c04400f6aa66b6abd44d762e39e419013f91"
+    },
+    {
+      "label": "founder claims milestone 1",
+      "tx": "a827bb14b21ef09e857f22285250ac1f9c885db31688f0741cdb1c5f16ddf897"
+    },
+    {
+      "label": "release milestone 1 after the veto window",
+      "tx": "bd880f0731f256c548ec1205d085bb8dc0a4d0eb58b5f4ac979019511fb4f028"
+    },
+    {
+      "label": "founder claims milestone 2",
+      "tx": "467a463e7bc1809cc9f7c76b7aaaefaffb16120c43420f46537c90e882537d13"
+    },
+    {
+      "label": "release milestone 2",
+      "tx": "94a67289931f3fa016e555309b744dcb0eeb95f07e495c8146a543b538300096"
+    },
+    {
+      "label": "launch: one call re-authorizes every SAFT holder",
+      "tx": "b55465abdcf26fe9018646db4297d1b94852a841e470f8545b03e5543b2ad2fa"
+    },
+    {
+      "label": "vip lists 10 SAFT for USDC on SDEX (tradable after launch)",
+      "tx": "6b32b9dde82865a386bd6eceec1b257aca734d157fac8947092c95bc2c03f377"
+    }
+  ],
+  "facts": {
+    "saft": {
+      "code": "ORBNV7D9",
+      "issuer": "GC2GLCCJKJHRSAB4VEYS4EXTDAYPFELUBM7MDJXLXMMXGG3CFTHHXTJC",
+      "sac": "CAPSLLI66VXP445Z47WOCGQTAXZR7OMNIACIJ5UHDAPZQOQSIKDGEMJW",
+      "txs": {
+        "issuer": "de7cb25d3fc1bcd0ed9c1b9cdc001f0023423ca6af15e11219f4e503bb239c23",
+        "sac": "46f2d359f25ba68ae9457ac6527f174cca8a606e2bf68cdfbee2c409706019b6",
+        "admin": "57239ebb219caec76c0d7bf5e105f494e02ba992da98de923823340a01ac6fd2",
+        "lock": "df2ad0c44ecc94b34eb675aac7425c21e86a72253354d2dd448e5952643251a2"
+      }
+    },
+    "raiseId": 1,
+    "frozenBeforeLaunch": {
+      "code": "ORBNV7D9",
+      "issuer": "GC2GLCCJKJHRSAB4VEYS4EXTDAYPFELUBM7MDJXLXMMXGG3CFTHHXTJC",
+      "balance": "200.0000000",
+      "authorized": false
+    },
+    "raise": {
+      "escrow": "50000000",
+      "founder": "GBV52SOUQSZI6J4CCBHF45IHHZBJCRQDLS3JCWHZ53ZPL4OANCVIXGAT",
+      "id": 1,
+      "investors": 3,
+      "milestones": [
+        {
+          "claimed_at": "1797518394",
+          "evidence": "https://example.invalid/testnet-beta",
+          "released": true,
+          "veto_weight": "0"
+        },
+        {
+          "claimed_at": "1797518469",
+          "evidence": "https://example.invalid/mainnet",
+          "released": true,
+          "veto_weight": "0"
+        }
+      ],
+      "params": {
+        "demo": true,
+        "hard_cap": "50000000",
+        "lottery_round": "34904998",
+        "max_tickets": 3,
+        "milestones": [
+          {
+            "bps": 5000,
+            "title": "Testnet beta"
+          },
+          {
+            "bps": 5000,
+            "title": "Mainnet launch"
+          }
+        ],
+        "name": "Orbit Labs (e2e)",
+        "price": "100000",
+        "private_cap": "20000000",
+        "private_end": "1797518210",
+        "private_lot": "10000000",
+        "public_end": "1797518345",
+        "public_start": "1797518255",
+        "quote": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "refund_bonus": "5000000",
+        "saft": "CAPSLLI66VXP445Z47WOCGQTAXZR7OMNIACIJ5UHDAPZQOQSIKDGEMJW",
+        "soft_cap": "30000000",
+        "ticket_size": "10000000",
+        "veto_bps": 3000,
+        "veto_secs": "60"
+      },
+      "private_accepted": "20000000",
+      "private_committed": "20000000",
+      "public_accepted": "30000000",
+      "public_demand": "50000000",
+      "randomness": {
+        "0": 153,
+        "1": 245,
+        "2": 142,
+        "3": 12,
+        "4": 87,
+        "5": 128,
+        "6": 38,
+        "7": 15,
+        "8": 125,
+        "9": 68,
+        "10": 145,
+        "11": 109,
+        "12": 218,
+        "13": 143,
+        "14": 140,
+        "15": 106,
+        "16": 10,
+        "17": 117,
+        "18": 162,
+        "19": 69,
+        "20": 3,
+        "21": 41,
+        "22": 231,
+        "23": 255,
+        "24": 242,
+        "25": 131,
+        "26": 46,
+        "27": 125,
+        "28": 81,
+        "29": 128,
+        "30": 195,
+        "31": 74
+      },
+      "released": "50000000",
+      "saft_total": "5000000000",
+      "status": 4
+    },
+    "authorizedAfterLaunch": {
+      "code": "ORBNV7D9",
+      "issuer": "GC2GLCCJKJHRSAB4VEYS4EXTDAYPFELUBM7MDJXLXMMXGG3CFTHHXTJC",
+      "balance": "200.0000000",
+      "authorized": true
+    }
+  }
+}

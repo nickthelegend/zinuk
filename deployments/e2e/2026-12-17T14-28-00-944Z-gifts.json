@@ -1,0 +1,141 @@
+{
+  "started": "2026-12-17T14:28:00.944Z",
+  "finished": "2026-12-17T14:29:16.380Z",
+  "which": "gifts",
+  "accounts": {
+    "creator": "GABWMIK4G5XRSXRO3X2TCVU47ETCZ6BMQ46JO5MLDHYFASSRZHRHOUZK",
+    "a": "GAB6E4K6UIP35KHKELUQ2AOCCMP3GW6G5S4WGHLWMFGHJFE6EMIMLY3H",
+    "b": "GDVRFDA2IKVA7WKL4ZXNTLX7EL47LH7KGM7DEBR4N4IQUMGRQDLDG4KT",
+    "sponsor": "GCF4DAGBN7RLEM3TV3NNKCTJPI33E7RAYOGEBCQDO4MKHJMVNDBUUWRP"
+  },
+  "txs": [
+    {
+      "label": "creator: buy USDC with XLM on the DEX (path payment)",
+      "tx": "394e44a19b954ab5b9e0c848cf5b2aedbacfdb0d66fab16de20f6261c0f2d377",
+      "note": "135.4097076 USDC"
+    },
+    {
+      "label": "fan A: buy USDC with XLM on the DEX (path payment)",
+      "tx": "b79528b2d40b96f2b98076afbd1f40a0ba7f657f28e73c0d1b001785796f2e3b",
+      "note": "135.4093533 USDC"
+    },
+    {
+      "label": "fan B: buy USDC with XLM on the DEX (path payment)",
+      "tx": "1f189ea4bff16d1ea70c2e9d72776947144cce0e0e49a6f34b539163ce1c3677",
+      "note": "135.4090446 USDC"
+    },
+    {
+      "label": "pay a creator 1 USDC, sender spends XLM (path payment strict receive)",
+      "tx": "9c12f5ca5615839dcd11876a2e61ba509925d580b77a3945f56fca27cdd60a2a",
+      "note": "0.4431024 XLM"
+    },
+    {
+      "label": "tip a moment 0.5 USDC (recorded per moment)",
+      "tx": "4ff6a79eb508ecd45c1ffa5494d5c65ba1d636d56675709e47efd99c54cf4b70"
+    },
+    {
+      "label": "send 2 USDC home attached to a moment",
+      "tx": "1cf2fbbc03f8ce2b6ce7f11db0fa30a6793be5c5db7924c7c4130cfdf40af1a8",
+      "note": "gift #3"
+    },
+    {
+      "label": "deploy the recipient's passkey account (fee sponsored)",
+      "tx": "5417e7e09da3fa262e5754dd6e3048fa809472c142a12fff1c212cdf286ca3d5",
+      "note": "CC6OB4J2GXA55BE7WFYFNWY4T33EABAALMF7IP7JJ3YE7J5YNPFHYJZQ"
+    },
+    {
+      "label": "claim the gift into the passkey account (link key signature)",
+      "tx": "08babb16bc8e713db4dbe172a3e44cd3c16dceb5dd2d1ccfe3e27e4a6be6bb22"
+    },
+    {
+      "label": "passkey account sends 0.5 USDC (WebAuthn-signed, fee sponsored)",
+      "tx": "273d4c8524fc797c121eb936061c3b675d22ce29899a695cacf27befc666becc"
+    }
+  ],
+  "facts": {
+    "tips": {
+      "amount": "15000000",
+      "count": 3
+    },
+    "passkeyAccount": "CC6OB4J2GXA55BE7WFYFNWY4T33EABAALMF7IP7JJ3YE7J5YNPFHYJZQ",
+    "gift": {
+      "amount": "20000000",
+      "claim_key": {
+        "0": 37,
+        "1": 25,
+        "2": 113,
+        "3": 42,
+        "4": 22,
+        "5": 56,
+        "6": 39,
+        "7": 173,
+        "8": 22,
+        "9": 229,
+        "10": 187,
+        "11": 44,
+        "12": 122,
+        "13": 135,
+        "14": 126,
+        "15": 138,
+        "16": 23,
+        "17": 108,
+        "18": 212,
+        "19": 144,
+        "20": 34,
+        "21": 18,
+        "22": 162,
+        "23": 246,
+        "24": 161,
+        "25": 36,
+        "26": 82,
+        "27": 177,
+        "28": 32,
+        "29": 224,
+        "30": 99,
+        "31": 226
+      },
+      "claimed_by": "CC6OB4J2GXA55BE7WFYFNWY4T33EABAALMF7IP7JJ3YE7J5YNPFHYJZQ",
+      "created_at": "1797517734",
+      "expires_at": "1797604134",
+      "from": "GAB6E4K6UIP35KHKELUQ2AOCCMP3GW6G5S4WGHLWMFGHJFE6EMIMLY3H",
+      "id": "3",
+      "media_hash": {
+        "0": 109,
+        "1": 135,
+        "2": 73,
+        "3": 196,
+        "4": 254,
+        "5": 0,
+        "6": 183,
+        "7": 87,
+        "8": 193,
+        "9": 188,
+        "10": 28,
+        "11": 55,
+        "12": 106,
+        "13": 153,
+        "14": 243,
+        "15": 29,
+        "16": 27,
+        "17": 211,
+        "18": 139,
+        "19": 66,
+        "20": 45,
+        "21": 68,
+        "22": 245,
+        "23": 182,
+        "24": 170,
+        "25": 45,
+        "26": 106,
+        "27": 108,
+        "28": 94,
+        "29": 151,
+        "30": 92,
+        "31": 186
+      },
+      "moment": "e2e-moment",
+      "status": 1,
+      "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+    }
+  }
+}

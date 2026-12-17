@@ -1,0 +1,137 @@
+{
+  "started": "2026-12-17T14:21:01.369Z",
+  "finished": "2026-12-17T14:22:04.532Z",
+  "which": "gifts",
+  "accounts": {
+    "creator": "GCDFK3FEFYO4DLTQPJMBXPRHIZDOMQIXEYH3AW6JPFUXCNUPB2YI3S5G",
+    "a": "GCRRAF7WGU5VGIXFGE5M55KG3DNVEIXAEPX2HGTH6LMNAPTLKPWAQ7Q4",
+    "b": "GDFGCACXU7BHIUU3FJRJTX5H3U3YDJVEZT7GXUWXG4PFXTEPFJTUMFOL",
+    "sponsor": "GDSXNMC3N6W7IZHUHMTY3HJMS27VI4PEA6REN4Y6ZW2GG6E6IUQJWMMQ"
+  },
+  "txs": [
+    {
+      "label": "creator: buy USDC with XLM on the DEX (path payment)",
+      "tx": "edfcd6b5429d0d7989f20c3c6d0ae9452bd16151f4e5a534de23033d2782b3d8",
+      "note": "135.4194533 USDC"
+    },
+    {
+      "label": "fan A: buy USDC with XLM on the DEX (path payment)",
+      "tx": "bf98f523106c684a160a4e5379e7f4b71ef83883122e8fca354f18594f1ccd99",
+      "note": "135.4191446 USDC"
+    },
+    {
+      "label": "fan B: buy USDC with XLM on the DEX (path payment)",
+      "tx": "2aa66c381dcca0213db88b013b50628a1162d87407b2eabe69a5c5ebd20a6bd8",
+      "note": "135.4188358 USDC"
+    },
+    {
+      "label": "pay a creator 1 USDC, sender spends XLM (path payment strict receive)",
+      "tx": "8608f8dfdd13ec3e28cf245e0b151d47b886ede1c30b31b2f6f857a2678fd6af",
+      "note": "0.4430704 XLM"
+    },
+    {
+      "label": "tip a moment 0.5 USDC (recorded per moment)",
+      "tx": "d6a6619631a6c97bbd90d42f1128f37f950d330a95c7c990bfe5e4a755e318c5"
+    },
+    {
+      "label": "send 2 USDC home attached to a moment",
+      "tx": "a567a8379a50f0ceaccb86a4655996003f49f698e68e98400c992a87e9a8143d",
+      "note": "gift #1"
+    },
+    {
+      "label": "deploy the recipient's passkey account (fee sponsored)",
+      "tx": "1f4d6ef5756479221397a1e5bbae882e7417f5f9e2b6fa58b23b6cf055364bdf",
+      "note": "CDRGR6JGNTGSGVGEZ7RZ3SGIF6OFQ6XXGM4XZFTULYXDWTUS4AYLLUGK"
+    },
+    {
+      "label": "claim the gift into the passkey account (link key signature)",
+      "tx": "17a18cb3e3b0d3667cb252409d8ab0aa5547714e0653b8ef89b1f652d589cd27"
+    }
+  ],
+  "facts": {
+    "tips": {
+      "amount": "5000000",
+      "count": 1
+    },
+    "passkeyAccount": "CDRGR6JGNTGSGVGEZ7RZ3SGIF6OFQ6XXGM4XZFTULYXDWTUS4AYLLUGK",
+    "gift": {
+      "amount": "20000000",
+      "claim_key": {
+        "0": 218,
+        "1": 138,
+        "2": 214,
+        "3": 152,
+        "4": 149,
+        "5": 243,
+        "6": 5,
+        "7": 64,
+        "8": 0,
+        "9": 222,
+        "10": 64,
+        "11": 65,
+        "12": 216,
+        "13": 133,
+        "14": 177,
+        "15": 209,
+        "16": 190,
+        "17": 20,
+        "18": 25,
+        "19": 7,
+        "20": 4,
+        "21": 130,
+        "22": 186,
+        "23": 12,
+        "24": 13,
+        "25": 99,
+        "26": 98,
+        "27": 57,
+        "28": 216,
+        "29": 52,
+        "30": 100,
+        "31": 41
+      },
+      "claimed_by": "CDRGR6JGNTGSGVGEZ7RZ3SGIF6OFQ6XXGM4XZFTULYXDWTUS4AYLLUGK",
+      "created_at": "1797517309",
+      "expires_at": "1797603709",
+      "from": "GCRRAF7WGU5VGIXFGE5M55KG3DNVEIXAEPX2HGTH6LMNAPTLKPWAQ7Q4",
+      "id": "1",
+      "media_hash": {
+        "0": 109,
+        "1": 135,
+        "2": 73,
+        "3": 196,
+        "4": 254,
+        "5": 0,
+        "6": 183,
+        "7": 87,
+        "8": 193,
+        "9": 188,
+        "10": 28,
+        "11": 55,
+        "12": 106,
+        "13": 153,
+        "14": 243,
+        "15": 29,
+        "16": 27,
+        "17": 211,
+        "18": 139,
+        "19": 66,
+        "20": 45,
+        "21": 68,
+        "22": 245,
+        "23": 182,
+        "24": 170,
+        "25": 45,
+        "26": 106,
+        "27": 108,
+        "28": 94,
+        "29": 151,
+        "30": 92,
+        "31": 186
+      },
+      "moment": "e2e-moment",
+      "status": 1,
+      "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+    }
+  }
+}

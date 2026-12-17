@@ -1,0 +1,90 @@
+{
+  "started": "2026-12-17T14:30:32.023Z",
+  "finished": "2026-12-17T14:34:05.174Z",
+  "which": "coins",
+  "accounts": {
+    "creator": "GDTOH5GUR5ZFZKL2MZB2B4B6KTGH4IMSZM24YU2ZRYRTU3C7DB5PHAML",
+    "a": "GBP6P2HWD5ZXGX5GQY7TP4ZQWYHF2LV3TYQLMZW7Y53GUT6CA3MAESWS",
+    "b": "GD4TCGRUUVWF7HPZ2TFRX4TVW6UCL5TF2MMORQJRUAS6RGFVT2U6QI4J",
+    "sponsor": "GCFNIF3NCJFB4RSQKKGNX5E4C2Z5YZTDTVZNF5QSOW6NITHPTZWVTSDU"
+  },
+  "txs": [
+    {
+      "label": "creator: buy USDC with XLM on the DEX (path payment)",
+      "tx": "b566402e4df375a8e0ec195e542750ad2beff697722294615437b7bf06092ad4",
+      "note": "135.4074427 USDC"
+    },
+    {
+      "label": "fan A: buy USDC with XLM on the DEX (path payment)",
+      "tx": "e5b8efef502d1347cc5f71bd5423ac56f16cd93ee7f4b250fbf5fe77a25aa417",
+      "note": "135.4066428 USDC"
+    },
+    {
+      "label": "fan B: buy USDC with XLM on the DEX (path payment)",
+      "tx": "216cd6b028ff9e5afd409efd443b303ea3e2554e97eb8e4664a27f011fc92ce3",
+      "note": "135.4063296 USDC"
+    },
+    {
+      "label": "launch coin E2ERNQ5KA via factory",
+      "tx": "5dbf63c10086d29a13835b738b4b01a17c3f4962c6bf5ec849342dfc3ebfe49a",
+      "note": "CCTKG27VFJXVILXD3UMWSFP57YJMJZ4KTKEMVKYJGV6DQPMV6AEP2L3D"
+    },
+    {
+      "label": "A commits a sealed bid",
+      "tx": "9e188b9b9eac727ee4d511685b8b5d2f7391f95d005ba3d7d03f085bef40eb87"
+    },
+    {
+      "label": "B commits a sealed bid",
+      "tx": "a70213f29fc3d69c85f8aba9bd440d699cb12ab6bea8302c4810e7dc579e75f6"
+    },
+    {
+      "label": "A reveals",
+      "tx": "faa0ffc0d19e7022d5df3b8dd5417f1569740e6fd192eefc9effc2cbf70b0cd7"
+    },
+    {
+      "label": "B reveals",
+      "tx": "4f9c0d12f9393482daab050c30c687f31e1edea33f2db485e02977d922b1878a"
+    },
+    {
+      "label": "settle at one clearing price",
+      "tx": "80487d5a81f1cb3d819881e8908862ff886f992639f8c21ae493233a1e47fcc6",
+      "note": "clearing 0.0020 USDC"
+    },
+    {
+      "label": "A claims refund",
+      "tx": "a4ba8cff1489b738d4fddcf3c09fc429cd7d9929596b175e1e5e31e7715fd513"
+    },
+    {
+      "label": "B claims refund",
+      "tx": "b9fe6fab41b5acb5ad60c00f6a784d0e94debbab32e703f8ad602d317046530a"
+    },
+    {
+      "label": "A buys 20 on the curve",
+      "tx": "2bcf5788bb26bf87c673d882da8d08793e2221d637e2f4f166f34d23b91b4a39",
+      "note": "0.0674 USDC"
+    },
+    {
+      "label": "A sells 5",
+      "tx": "1284f1c25e06f69d51ab607ac277c8258bc5fbb992d90a2f9db435ad28cd1401",
+      "note": "0.0169 USDC"
+    },
+    {
+      "label": "B redeems 10 against the floor vault",
+      "tx": "03a7b12cf99074fd2bf8bb06ff562a3812966f724bf3f6d855c5d3e99bee596e"
+    },
+    {
+      "label": "creator withdraws earnings",
+      "tx": "d5787ddab7b77c1b5b7775e5c5e6a91c1ce06906ea0d2759cd9948deb2895066"
+    }
+  ],
+  "facts": {
+    "coin": "CCTKG27VFJXVILXD3UMWSFP57YJMJZ4KTKEMVKYJGV6DQPMV6AEP2L3D",
+    "earlyReveal": "Bids can only be opened during the reveal window.",
+    "coinState": {
+      "clearing": "20000",
+      "supply": "205",
+      "floor": "2017691",
+      "a": "135"
+    }
+  }
+}
