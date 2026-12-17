@@ -112,8 +112,13 @@ export async function sorobanCall(kp: Keypair, op: ReturnType<typeof Operation.i
   const tx = new TransactionBuilder(acc, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(60).build();
   const prepared = await server.prepareTransaction(tx);
   prepared.sign(kp);
-  const sent = await server.sendTransaction(prepared);
-  if (sent.status === "ERROR") throw new Error(`send failed: ${sent.errorResult?.toXDR("base64")}`);
+  let sent = await server.sendTransaction(prepared);
+  // A busy RPC node answers TRY_AGAIN_LATER without taking the transaction.
+  for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 4; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    sent = await server.sendTransaction(prepared);
+  }
+  if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") throw new Error(`send failed (${sent.status}): ${sent.errorResult?.toXDR("base64") ?? "no result"}`);
   const res = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`tx ${sent.hash} ${res.status}`);
   return { hash: sent.hash, returnValue: (res as rpc.Api.GetSuccessfulTransactionResponse).returnValue };
@@ -130,7 +135,16 @@ export async function issueSaft(founder: Keypair, code: string, net: JunoNetwork
   if (!/^[A-Z0-9]{1,12}$/.test(code)) throw new Error("SAFT code: 1-12 capital letters or digits");
   const issuer = Keypair.random();
   const asset = new Asset(code, issuer.publicKey());
-  const t1 = await classic(
+  // Each of the four transactions names itself if it fails, so a failure
+  // says which step broke rather than a bare library error.
+  const step = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (e) {
+      throw new Error(`SAFT ${name}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+    }
+  };
+  const t1 = await step("issuer account", () => classic(
     net,
     founder,
     (b) =>
@@ -138,16 +152,14 @@ export async function issueSaft(founder: Keypair, code: string, net: JunoNetwork
         .addOperation(Operation.createAccount({ destination: issuer.publicKey(), startingBalance: "4" }))
         .addOperation(Operation.setOptions({ source: issuer.publicKey(), setFlags: AuthRevocableFlag })),
     [founder, issuer],
-  );
-  const t2 = await sorobanOp(founder, Operation.createStellarAssetContract({ asset }), net);
+  ));
+  const t2 = await step("asset contract", () => sorobanOp(founder, Operation.createStellarAssetContract({ asset }), net));
   const sac = asset.contractId(net.passphrase);
-  const t3 = await sorobanOp(
-    issuer,
-    Operation.invokeContractFunction({ contract: sac, function: "set_admin", args: [nativeToScVal(Address.fromString(launchpadId))] }),
-    net,
+  const t3 = await step("launchpad as admin", () =>
+    sorobanOp(issuer, Operation.invokeContractFunction({ contract: sac, function: "set_admin", args: [nativeToScVal(Address.fromString(launchpadId))] }), net),
   );
   // Lock the issuer: from now on only the launchpad (as SAC admin) can mint.
-  const t4 = await classic(net, issuer, (b) => b.addOperation(Operation.setOptions({ masterWeight: 0 })), [issuer]);
+  const t4 = await step("issuer lock", () => classic(net, issuer, (b) => b.addOperation(Operation.setOptions({ masterWeight: 0 })), [issuer]));
   return { code, issuer: issuer.publicKey(), sac, txs: { issuer: t1, sac: t2, admin: t3, lock: t4 } };
 }
 
