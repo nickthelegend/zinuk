@@ -132,48 +132,48 @@ Honest scope: the bind above used a **test identity** (`did:plc:75mf…`, a real
 
 ### The phone app, driven in Chrome by Playwright (2026-12-17, 390 × 844)
 
-`apps/app`'s web export at `/mobile`, a fresh wallet per flow, each transaction approved on the app's own sheet and then checked `successful` on Horizon by the test itself. The same three flows also ran at 1440 × 900; every run's file is in [`deployments/e2e/`](deployments/e2e/) (`*-app-post.json`, `*-app-money.json`, `*-app-raise.json`).
+`apps/app`'s web export at `/mobile`, a fresh wallet per flow, each transaction approved on the app's own sheet and then checked `successful` on Horizon by the test itself. All six flow runs (three flows at 390 and at 1440) run at the same time; every run's file is in [`deployments/e2e/`](deployments/e2e/) (`*-app-post.json`, `*-app-money.json`, `*-app-raise.json`).
 
-Post a photo (a locally generated image labelled TEST FILE), run its sealed-bid opening, trade and redeem:
-
-| Step | Transaction |
-|---|---|
-| Launch $E2EYSZ2E through the factory (media stored by sha256) | [966f4e8b…eec1](https://stellar.expert/explorer/testnet/tx/966f4e8b06594a17b77200b0210d69470ba2f1ccde2e88e5c609ea945fc5eec1) |
-| Commit a sealed bid (50 coins, max 0.002 USDC, escrow in 0.1 USDC lots) | [2a021163…e69f](https://stellar.expert/explorer/testnet/tx/2a0211631ab97b98109a250360366d6824dae7ea053eab44aceaedaafae1e69f) |
-| Reveal the bid (amount, max price, salt) | [f6cdf822…927b](https://stellar.expert/explorer/testnet/tx/f6cdf82208af34256f5298db99d16dddeb6c9580a57de7765c9db164b8cd927b) |
-| Settle the auction at one clearing price | [f03b216b…2813](https://stellar.expert/explorer/testnet/tx/f03b216b0eaa654e52be894f2362d089182b35de804eeaeb697e987e19e72813) |
-| Buy 10 coins on the curve (max-cost guard 1%) | [ef86918c…079d](https://stellar.expert/explorer/testnet/tx/ef86918ce4cfbdb8e3f8c835b8ef4551168e1ef8f492b2e3b55bfc0c6c00079d) |
-| Sell 3 coins back to the curve (min-out guard 99%) | [83aeb9bf…29ae](https://stellar.expert/explorer/testnet/tx/83aeb9bf528475fab5de9caa37f1e4bf409426615718dcfc4a03fdb9848d29ae) |
-| Redeem 2 coins against the floor vault | [72787b60…63b4](https://stellar.expert/explorer/testnet/tx/72787b604ae1a43c7108f3c34b58ff36e4b9ab2f69ac30dba8ba14ce453c63b4) |
-
-Swap, post a clip (a generated 3-second clip labelled TEST FILE), tip a Bluesky account, send money home and claim it on the web claim page with a passkey (a Chrome virtual authenticator):
+Post a photo (a locally generated image labelled TEST FILE), run its sealed-bid opening, trade and redeem; the caption goes up as the creator's signed post and its thread opens from the feed:
 
 | Step | Transaction |
 |---|---|
-| Swap 50 XLM for USDC on the testnet DEX (path payment) | [710a5050…2da2](https://stellar.expert/explorer/testnet/tx/710a50509005d407a90f53af5527997bdd146c217a9820c676c38dbd50ef2da2) |
-| Launch $CLIPY6RIW with a clip stored by sha256 | [c4c784e2…744f](https://stellar.expert/explorer/testnet/tx/c4c784e223ae6007664a6e805d76cf481adc22128222a4f4e7dc011ab647744f) |
-| Tip @bsky.app 1 USDC (waits under its DID in the kol contract) | [893c7fb2…c700](https://stellar.expert/explorer/testnet/tx/893c7fb2f03846a60491544962a7e8b81598b193b169c52d9d065064d51dc700) |
-| Send 1 USDC home with the clip post (gift with a one-time claim key) | [aac2cbfb…2e3b](https://stellar.expert/explorer/testnet/tx/aac2cbfb0aed1cd1cd7a445f9ab53445974e39c4833ca5d232a3536849182e3b) |
-| Create the receiver's passkey smart account (fee sponsored) | [9f3b7d88…5ccb](https://stellar.expert/explorer/testnet/tx/9f3b7d8860465967a29a236bbc6e8fdf14d3896bbd2e77ca736e49ee33f55ccb) |
-| Claim the gift on the web claim page (passkey smart account, sponsored) | [76a77a8d…6068](https://stellar.expert/explorer/testnet/tx/76a77a8db449d690b16f2e13ab16e845f8753984023a6d1b8222bd41020b6068) |
+| Launch $E2E1UHVW through the factory (media stored by sha256) | [5ffa3e52…1079](https://stellar.expert/explorer/testnet/tx/5ffa3e527aa1050e50ddc4ea1349dd21cf9306120b040f748bc21bfdd9711079) |
+| Commit a sealed bid (50 coins, max 0.002 USDC, escrow in 0.1 USDC lots) | [d49aee66…5b03](https://stellar.expert/explorer/testnet/tx/d49aee6603bd23de818d8c244de69b08e70957a6cfe98fd20e99297bcec45b03) |
+| Reveal the bid (amount, max price, salt) | [035ae7eb…bbb7](https://stellar.expert/explorer/testnet/tx/035ae7ebf8f59fe29d1a0885798f976cf5735fb6e0b6f30d1fda7eb1ce1cbbb7) |
+| Settle the auction at one clearing price | [1ccf6788…3284](https://stellar.expert/explorer/testnet/tx/1ccf678817aac77603a80974465c19acb0616e6353a29fa048192089666c3284) |
+| Buy 10 coins on the curve (max-cost guard 1%) | [946db0a7…cf8b](https://stellar.expert/explorer/testnet/tx/946db0a757cdbd30f2d49fb2b45480d19cd0d09fed1c376a08eabd8ce7b4cf8b) |
+| Sell 3 coins back to the curve (min-out guard 99%) | [79e5c838…10f6](https://stellar.expert/explorer/testnet/tx/79e5c83816f2852332418f551800db51debd8014c438c9ea9c073b07e31d10f6) |
+| Redeem 2 coins against the floor vault | [82295192…7b83](https://stellar.expert/explorer/testnet/tx/82295192705cccb637853c921dae659cb2a9d1339872f7481bb5761fd7fe7b83) |
+
+Swap, post a clip (a generated 3-second clip labelled TEST FILE, with a poster frame), tip a Bluesky account, send money home and claim it on the web claim page with a passkey (a Chrome virtual authenticator):
+
+| Step | Transaction |
+|---|---|
+| Swap 50 XLM for USDC on the testnet DEX (path payment) | [2e7b262a…ead2](https://stellar.expert/explorer/testnet/tx/2e7b262aab801547dbf78b98394794e799019195662c86cde8a6d9cc06f6ead2) |
+| Launch $CLIP1LWDJ with a clip stored by sha256 | [f0ace4cc…50af](https://stellar.expert/explorer/testnet/tx/f0ace4cc4099aaf54ff763249f9da610317624de6e8567ae0ce80faec89d50af) |
+| Tip @bsky.app 1 USDC (waits under its DID in the kol contract) | [4b7be31f…7769](https://stellar.expert/explorer/testnet/tx/4b7be31fbd603da22a99487f12ee43810163cc677411833ea53e2859495f7769) |
+| Send 1 USDC home with the clip post (gift with a one-time claim key) | [a3d52bc8…97b6](https://stellar.expert/explorer/testnet/tx/a3d52bc86a59e3d175dfb1088cd81aff0de8511e17b5178f327fe611b8e097b6) |
+| Create the receiver's passkey smart account (fee sponsored) | [2dff7a74…2993](https://stellar.expert/explorer/testnet/tx/2dff7a7449d4e2851c26cdcc007fe467af4874dcad4074ffe140b583fb902993) |
+| Claim the gift on the web claim page (passkey smart account, sponsored) | [9fcc0a83…8155](https://stellar.expert/explorer/testnet/tx/9fcc0a83b7e6c1bc1be3158a4828fe1eb1d805875c5e39318396a0452f9b8155) |
 
 Start a raise and run it to launch (DEMO timings, labelled in the app):
 
 | Step | Transaction |
 |---|---|
-| Issue the TRZ9GGK SAFT (issuer, SAC, launchpad admin, issuer locked; lock tx) | [a5ba77a2…0c3d](https://stellar.expert/explorer/testnet/tx/a5ba77a2e196111d0a415a1dd6efc0987cee438ddd11fedb24dc9ff74f4d0c3d) |
-| Open the raise on the launchpad (demo timings) | [b808e998…bd26](https://stellar.expert/explorer/testnet/tx/b808e998556237af6c2711db882c2c21e168a6eb2de06cbfb6fb2da8b9c0bd26) |
-| Seal a private bid (10 USDC escrow, the same for everyone) | [364dc0bb…347d](https://stellar.expert/explorer/testnet/tx/364dc0bbffba05aa6a56a4d635578fd319a929b48de056be922c73cc1ac4347d) |
-| Open the private bid | [6be2c6fd…8635](https://stellar.expert/explorer/testnet/tx/6be2c6fde83c1a212965072ce76f056e5be8f06ae747bc2ee3530ed8080d8635) |
-| Enter the public sale with 5 tickets (10 USDC) | [4b77a470…5c28](https://stellar.expert/explorer/testnet/tx/4b77a470e22b7dac6a38a608930c21affdb7680226244e434f97fdb3ae325c28) |
-| Bring the drand quicknet round on chain (BLS checked by the beacon) | [f364b986…c20a](https://stellar.expert/explorer/testnet/tx/f364b9864894408b60e32cc65daeb9dc2879843e6400b643515c93480d53c20a) |
-| Draw the lottery with the drand randomness | [afeca866…3742](https://stellar.expert/explorer/testnet/tx/afeca8664831e42fe30c253340ffc263ae7ccc4f2e9ffdea2b83cf08c7353742) |
-| Claim the SAFT (trustline added first) | [fb6cbe56…e105](https://stellar.expert/explorer/testnet/tx/fb6cbe567622a52c624348528b1987dce22a63bbb86661fe005adc35e17de105) |
-| Claim milestone 1 (Testnet beta) | [e4cf556d…27b1](https://stellar.expert/explorer/testnet/tx/e4cf556d1761f9bdc4014ef96454f8ee5338708e643952fb22d87b7e8f8027b1) |
-| Release milestone 1 after the 60 s veto window | [a8f64717…59d8](https://stellar.expert/explorer/testnet/tx/a8f647173e6c693df50523f331fdc4db7c6a2d1615afa8a9093ed735328359d8) |
-| Claim milestone 2 (Mainnet launch) | [ba3e3ed6…e467](https://stellar.expert/explorer/testnet/tx/ba3e3ed6360abe21bee448b441a54d21c656539d66707b5a583bdb149943e467) |
-| Release milestone 2 after the 60 s veto window | [c93ce052…a513](https://stellar.expert/explorer/testnet/tx/c93ce05273b51b4e0ad7339eedf60d767dc9db054997c4e2bca60ebe573fa513) |
-| Launch: unfreeze every SAFT holder | [ddea52b8…c7d2](https://stellar.expert/explorer/testnet/tx/ddea52b89ba4d2494367c9e58e1f57c8dec59b2069a57d6956de26cdc4bac7d2) |
+| Issue the TS15ATZ SAFT (issuer, SAC, launchpad admin, issuer locked; lock tx) | [cfa7ccd5…954c](https://stellar.expert/explorer/testnet/tx/cfa7ccd531deec9bf708ffc442c38fe5203e8c269fb7982042eeb678cc29954c) |
+| Open the raise on the launchpad (demo timings) | [a0c8d5df…92ca](https://stellar.expert/explorer/testnet/tx/a0c8d5dfd4bfbee67990e866ecc12d1fdc8c483e58b2dc7e38bb682ff31e92ca) |
+| Seal a private bid (10 USDC escrow, the same for everyone) | [c40c8c23…4054](https://stellar.expert/explorer/testnet/tx/c40c8c2384c5e38223b745112d6dcf3523e73202f8e909b51ff6ae8957294054) |
+| Open the private bid | [83e3ed2e…8cf0](https://stellar.expert/explorer/testnet/tx/83e3ed2e136ecc7d04f13fbbfc119c149ad24b1031b214b90e3a12ee0c8d8cf0) |
+| Enter the public sale with 5 tickets (10 USDC) | [ef26461c…7f10](https://stellar.expert/explorer/testnet/tx/ef26461c538c514c12e52403d5d6af5218edfc05363cb2bb1318da05f33f7f10) |
+| Bring the drand quicknet round on chain (BLS checked by the beacon) | [cc12a348…e973](https://stellar.expert/explorer/testnet/tx/cc12a34895e124560f6e54ac71261f9f1cb9f196798dc73da32cff4a7c23e973) |
+| Draw the lottery with the drand randomness | [55f92887…40b2](https://stellar.expert/explorer/testnet/tx/55f928874eaaa910f7e6c878da5df93e0cdddfce24ae541a053430278bc640b2) |
+| Claim the SAFT (trustline added first) | [55e645d3…276e](https://stellar.expert/explorer/testnet/tx/55e645d3d96a57586d3886102b7c9a60fae3c268f28a523820c87642dced276e) |
+| Claim milestone 1 (Testnet beta) | [f4b61c2c…d364](https://stellar.expert/explorer/testnet/tx/f4b61c2cf7f93e228d82999fd3f40e1c3856b5c4cc0eca6876e2fbfb3cb6d364) |
+| Release milestone 1 after the 60 s veto window | [fcde53af…fb03](https://stellar.expert/explorer/testnet/tx/fcde53afacad554a9b5e82d6ba58881bb7dd4cc1c462e7e879291ffba191fb03) |
+| Claim milestone 2 (Mainnet launch) | [e25425bc…eb32](https://stellar.expert/explorer/testnet/tx/e25425bc2271923461a3594df1d8d152c4829d80964b4d70949be305b05feb32) |
+| Release milestone 2 after the 60 s veto window | [90a2dbd5…90da](https://stellar.expert/explorer/testnet/tx/90a2dbd5f48128c0b700689390dd78e04a5b8482d5100f30df7515f6f72590da) |
+| Launch: unfreeze every SAFT holder | [a8f24b1a…0b1c](https://stellar.expert/explorer/testnet/tx/a8f24b1a4cc7218b4b721e823cd57e32aebed30df4a3649bf222a4a3be760b1c) |
 
 ## Not done, said plainly
 
@@ -182,6 +182,7 @@ Start a raise and run it to launch (DEMO timings, labelled in the app):
 - **SEP-24 cash-out** reaches the anchor's interactive page; completing it is the user's KYC to fill.
 - **Paid video calls with a creator** (spec item, through Daka) are not built.
 - **A clip recorded on a real camera: BLOCKED, needs Nick to record one.** The upload path is run end to end with a generated 3-second clip labelled TEST FILE (stored by sha256, coin launched, money sent home with it; table above). No real person's video is in any run.
+- **Native clip posts have no poster frame yet** (the frame is cut in the browser); they fall back to the coin's own art until played.
 - **Native iOS and Android builds** are configured (`apps/app/app.json`, `scripts/build-ios-sim.sh`) but were not built or run in this window; they need `EXPO_PUBLIC_JUNO_API` pointed at a hosted API (not deployed yet). The web export is what was tested.
 - **Claiming Bluesky tips from the phone app** needs a real account to post its `juno:<address>` line (same as above); the Claim tab is built and shows the line, the run only tips.
 - Testnet only. No audit.

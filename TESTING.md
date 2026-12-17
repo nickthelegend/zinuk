@@ -13,7 +13,7 @@ Real counts from the runs on 2026-12-17. Nothing here uses a mocked chain, a stu
 | Phone app end to end (Playwright, Chrome, live testnet) | `pnpm --filter @juno/app e2e` | **8** (4 tests × 390 and 1440) | 8 passed (see below) |
 | **Total automated** | | **85** | **85 passed** |
 | Live testnet end-to-end runs | `pnpm test:testnet` (per flow) | 5 flows | all finished, txs in `deployments/e2e/` |
-| Phone app flows on testnet | Playwright, see below | 3 flows × 2 widths | all finished, 52 txs, every one `successful` on Horizon |
+| Phone app flows on testnet | Playwright, see below | 3 flows × 2 widths, in parallel | all finished, 52 txs in the final round, every one `successful` on Horizon |
 | Web app driven by hand on testnet | browser, see below | 2 flows | done, txs below |
 
 ### Contract tests by crate
@@ -50,24 +50,27 @@ Key transactions (all in the README tables too):
 
 ## Phone app end to end (Playwright, 2026-12-17)
 
-`apps/app/e2e/`, run with Chrome (`channel: "chrome"`) against the app's web export at `/mobile` (served by `apps/web`, which proxies `/api` and `/media` to `apps/api`). Projects: **phone** 390 × 844 and **desktop** 1440 × 900. No route is mocked. Each flow makes its own wallet with friendbot, approves every transaction on the app's own approval sheet, waits for the app to confirm a hash it has not seen before (an error the app shows fails the test with its text), and re-checks every hash `successful` on Horizon before writing its file.
+`apps/app/e2e/`, run with Chrome (`channel: "chrome"`) against the app's web export at `/mobile` (served by `apps/web`, which proxies `/api` and `/media` to `apps/api`). Projects: **phone** 390 × 844 and **desktop** 1440 × 900. No route is mocked. Each flow makes its own wallet with friendbot, approves every transaction on the app's own approval sheet, waits for the app to confirm a hash it has not seen before (an error the app shows fails the test with its text), checks the posted photo actually loads on the coin page, and re-checks every hash `successful` on Horizon before writing its file. The six flow runs go at the same time (`--workers=6`), then the screens test.
 
 | Test | 390 × 844 | 1440 × 900 | Transactions per run |
 |---|---|---|---|
-| Post a photo (generated TEST FILE), sealed bid → reveal → settle, buy, sell, redeem, comment, watch, Ask Juno AI (live Haiku answer) | passed, `2026-12-17T19-41-02-062Z-app-post.json` | passed, `2026-12-17T19-34-38-837Z-app-post.json` | 7 |
-| Swap XLM→USDC, post a clip (generated TEST FILE), tip `@bsky.app`, send money home with the clip, claim it on the web claim page with a virtual passkey | passed, `2026-12-17T19-23-37-802Z-app-money.json` | passed, `2026-12-17T19-34-13-379Z-app-money.json` | 6 |
-| Start a raise (SAFT + launchpad), private bid, open it, 5 tickets, drand round on chain, draw, claim, two milestones claimed and released after the veto, launch | passed, `2026-12-17T19-53-49-286Z-app-raise.json` (raise #6) | passed, `2026-12-17T20-03-59-345Z-app-raise.json` | 13 |
-| Every screen and sheet (landing, feed, markets, reels, post, post thread, coin, trader, profile, redemptions, launchpad, creators, send; sign-in, approve, create, trade, comments, Ask sheets) renders live data, no sideways scroll, no page errors | passed | passed | 0 (sign-in only; the approve sheet is opened and rejected) |
+| Post a photo (generated TEST FILE), sealed bid → reveal → settle, buy, sell, redeem, comment, watch, Ask Juno AI (live Haiku answer), open the caption's thread from the feed | passed, `2026-12-17T21-06-08-420Z-app-post.json` | passed, `2026-12-17T20-59-25-771Z-app-post.json` | 7 |
+| Swap XLM→USDC, post a clip (generated TEST FILE, poster frame checked), tip `@bsky.app`, send money home with the clip, claim it on the web claim page with a virtual passkey | passed, `2026-12-17T20-59-26-324Z-app-money.json` | passed, `2026-12-17T20-59-25-819Z-app-money.json` | 6 |
+| Start a raise (SAFT + launchpad), private bid, open it, 5 tickets, drand round on chain, draw, claim, two milestones claimed and released after the veto, launch | passed, `2026-12-17T20-46-33-470Z-app-raise.json` | passed, `2026-12-17T20-46-33-692Z-app-raise.json` (both at once) | 13 |
+| Every screen and sheet (landing, feed, markets, reels, post, post thread, coin, trader, profile, redemptions, launchpad, raise, creators, send; sign-in, approve, create, trade, comments, Ask sheets) renders live data, no sideways scroll, no page errors | passed | passed | 0 (sign-in only; the approve sheet is opened and rejected) |
 
-An earlier photo-post run at 1280 × 720 is also kept (`2026-12-17T19-18-46-687Z-app-post.json`). Every recorded hash was also checked against the function it invoked (`launch`, `commit`, `reveal`, `settle`, `buy`, `sell`, `redeem`, `tip`, `send`, `claim`, …) to make sure each label names the right transaction.
+Earlier runs from the same day are kept too (`2026-12-17T19-*` and `20-23`/`20-38` files, 10 more). Every recorded hash was checked against the function it invoked (`launch`, `commit`, `reveal`, `settle`, `buy`, `sell`, `redeem`, `tip`, `send`, `claim`, …) so each label names the right transaction.
 
-Honest notes:
+What running them in parallel found, and what changed:
 
-- The two raise flows failed when run **at the same time** (one at the SAFT step with "Cannot read properties of undefined (reading 'type')", one at the drand step with "That step isn't open right now."). Run one at a time, both passed. Not yet diagnosed; run the raise test alone (`pnpm --filter @juno/app e2e -g "start a raise" --workers=1`).
-- The money flow's claim uses Chrome's virtual WebAuthn authenticator (CDP), not a person's phone.
-- The photo and clip are files generated locally for the test and labelled TEST FILE on the image itself.
+- **Posted media did not load in the phone app** (feed, coin, reels, trader). Under `/mobile` the API base was "", so stored media was a root-relative `/media/<sha>` path; the web build prefixes root-relative image sources with its `/mobile` base, the request got the app shell back, and nothing drew. The base is now the page's origin. Clip posts also now carry a poster frame.
+- **"Cannot read properties of undefined (reading 'type')" when two raises started together.** Root cause: the launchpad numbers raises from a counter in instance storage. Two `create` calls simulated in the same ledger both plan to write raise #N; the second to land writes #N+1, outside its footprint, and fails on chain, and parsing that failed result threw the error above. The factory (coin index), gifts (gift id) and kol (tip id) work the same way, and parallel launches and tips failed for the same reason. `ContractHandle.write` now checks the on-chain status first: `launch`, `send`, `create` and `tip` re-simulate and resend up to twice, and any other failed transaction gets a readable "failed on chain" error. (A contract-side fix, such as per-caller ids, would need a redeploy.)
+- **"That step isn't open right now" on opening a private bid.** The page used the wall clock, and the ledger's close time trails it by seconds. The raise page now runs 8 s behind, and demo raises give 90 s (was 30 s) to open bids.
+- **tx_bad_seq on a gift claim** when two claims ran together: every sponsored call is sourced from the one sponsor account. The API now sends sponsored transactions one at a time.
 
-Screens from these runs: `shots/stellar-ui-redo/juno-stellar/app/` in the workspace (not in this repo), 68 PNGs at 390 and 1440.
+Other notes: the money flow's claim uses Chrome's virtual WebAuthn authenticator (CDP), not a person's phone; the photo and clip are files generated locally for the test and labelled TEST FILE on the image itself.
+
+Screens from these runs: `shots/stellar-ui-redo/juno-stellar/app/` in the workspace (not in this repo), 74 PNGs (37 screens and sheets at 390 and 1440).
 
 ## Driven by hand in the web app
 
