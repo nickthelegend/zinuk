@@ -14,6 +14,7 @@ import {
 import { PORT, sponsorKey } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
 import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CLIP, MEDIA_TYPES, type Moment } from "./store.js";
+import { market, startIndexer } from "./indexer.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -207,6 +208,17 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return send(res, 200, { txHash: out.txHash });
   }
 
+  // ---- event index --------------------------------------------------------
+  if (req.method === "GET" && p === "/api/market") {
+    const coin = url.searchParams.get("coin");
+    if (coin && !isAddr(coin)) throw new HttpError(400, "coin must be a Stellar contract id");
+    try {
+      return send(res, 200, await market(coin ?? undefined));
+    } catch (e) {
+      throw new HttpError(502, `Stellar testnet RPC did not answer the event read: ${(e as Error).message}`);
+    }
+  }
+
   // ---- gifts ------------------------------------------------------------
   r = m(/^\/api\/gifts\/(\d+)\/claim$/);
   if (req.method === "POST" && r) {
@@ -268,6 +280,7 @@ export const server = createServer((req, res) => {
 });
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()!)) {
+  startIndexer();
   server.listen(PORT, async () => {
     const sp = await sponsorKey();
     console.log(`juno api on :${PORT} (testnet, sponsor ${sp.publicKey()}, haiku ${haikuReady() ? "SETUP REQUIRED" : "ready"})`);
