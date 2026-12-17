@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["coin", "factory", "gifts", "kol", "raise"]
+members = ["coin", "factory", "gifts", "kol", "raise", "account"]
 
 [workspace.package]
 version = "0.1.0"
