@@ -12,7 +12,7 @@
  * withdrawal. The interactive step is the anchor's own KYC / bank page: Juno
  * opens it for the person and never fills it in for them.
  */
-import { Account, Address, MuxedAccount, Networks, authorizeEntry, buildAuthorizationEntryPreimage, hash, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Keypair, MuxedAccount, Networks, TransactionBuilder, WebAuth, authorizeEntry, buildAuthorizationEntryPreimage, hash, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { TESTNET } from "./network.js";
 import { passkeySignatureScVal, type WebAuthnAssertion } from "./account.js";
@@ -135,6 +135,21 @@ export async function sep45Token(a: AnchorInfo, account: string, publicKey: Uint
   const res = await fetch(a.webAuthForContracts!, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ authorization_entries: packed }) });
   const body = await res.json();
   if (!res.ok || !body.token) throw new Error(`SEP-45 token refused: ${body.error ?? res.status}`);
+  return body.token as string;
+}
+
+/** SEP-10 for classic (G...) accounts, from Daka: verify the anchor's challenge, sign it, get a JWT. */
+export async function sep10Token(a: AnchorInfo, account: Keypair): Promise<string> {
+  if (!a.webAuthEndpoint) throw new Error(`anchor ${a.domain} does not support SEP-10`);
+  const res = await fetch(`${a.webAuthEndpoint}?account=${account.publicKey()}`);
+  if (!res.ok) throw new Error(`SEP-10 challenge HTTP ${res.status}`);
+  const { transaction } = await res.json();
+  WebAuth.readChallengeTx(transaction, a.signingKey, a.networkPassphrase, a.domain, new URL(a.webAuthEndpoint).host);
+  const tx = TransactionBuilder.fromXDR(transaction, a.networkPassphrase);
+  tx.sign(account);
+  const post = await fetch(a.webAuthEndpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transaction: tx.toXDR() }) });
+  const body = await post.json();
+  if (!post.ok || !body.token) throw new Error(`SEP-10 token refused: ${body.error ?? post.status}`);
   return body.token as string;
 }
 
