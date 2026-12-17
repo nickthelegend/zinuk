@@ -1,0 +1,22 @@
+{
+  "name": "@juno/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "juno-mcp": "src/main.ts"
+  },
+  "scripts": {
+    "start": "tsx --conditions=source src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:testnet": "tsx --conditions=source scripts/e2e-testnet.ts"
+  },
+  "dependencies": {
+    "@juno/sdk": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "zod": "4.6.7"
+  }
+}
