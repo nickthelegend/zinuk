@@ -15,6 +15,7 @@ import { PORT, sponsorKey } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
 import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CLIP, MEDIA_TYPES, type Moment } from "./store.js";
 import { market, startIndexer } from "./indexer.js";
+import { ask, askReady } from "./ask.js";
 import * as social from "./social.js";
 
 class HttpError extends Error {
@@ -218,6 +219,18 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     } catch (e) {
       throw new HttpError(502, `Stellar testnet RPC did not answer the event read: ${(e as Error).message}`);
     }
+  }
+
+  // ---- ask Juno (Claude Haiku over live reads) -----------------------------
+  if (req.method === "POST" && p === "/api/ask") {
+    spend(req, 30);
+    const b = await json<{ coin: string; question: string }>(req);
+    if (!isAddr(b.coin) || !b.coin.startsWith("C")) throw new HttpError(400, "coin must be a Stellar contract id");
+    if (typeof b.question !== "string" || !b.question.trim()) throw new HttpError(400, "ask a question");
+    const ready = askReady();
+    if (ready) throw new HttpError(503, ready);
+    if (!(await allowed(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
+    return send(res, 200, await ask(b.coin, b.question.trim()));
   }
 
   // ---- social (writes signed by the actor's Stellar key) -------------------
