@@ -1,0 +1,687 @@
+//! Juno launchpad: startup raises with a SAFT that can't rug.
+//!
+//! * **Pre-ICO SAFT as a real Stellar asset.** The startup issues a classic
+//!   asset, deploys its Stellar Asset Contract and makes THIS contract the SAC
+//!   admin. Every SAFT is minted here and immediately frozen
+//!   (`set_authorized(false)`), so nobody can sell it before launch. `launch`
+//!   re-authorizes every holder in one transaction and the asset trades on SDEX.
+//! * **Private round, hidden until close.** Allowlisted investors post a hash of
+//!   their ticket plus an escrow; amounts open only after the round closes.
+//!   (OZ Confidential Token was evaluated first: a contract can receive it but
+//!   can't spend it without an off-chain secret key, so it can't hold tickets
+//!   trustlessly here. See docs/LAUNCHPAD.md.)
+//! * **Public sale with an oversubscription lottery** drawn from a drand
+//!   quicknet round verified on chain by the Lathra beacon contract. The round
+//!   is fixed at creation and must come after the sale closes.
+//! * **Anti-rug.** Raised money stays here and is released milestone by
+//!   milestone. Each claimed milestone opens a veto window (72 h in
+//!   production); frozen SAFT is the vote lock, so a holder can't vote, sell
+//!   and vote again. A veto stops all further releases and returns what is
+//!   left to holders pro rata, with the founder's refund bonus.
+//! * **Refund bonus.** The founder posts a bonus up front. If the minimum is
+//!   missed, every investor gets their money back plus a share of the bonus.
+#![no_std]
+
+#[cfg(test)]
+mod test;
+
+use soroban_sdk::{
+    contract, contracterror, contractevent, contractimpl, contracttype, token, xdr::ToXdr, Address, Bytes, BytesN, Env, IntoVal, String,
+    Symbol, Val, Vec,
+};
+
+const DAY_LEDGERS: u32 = 17_280;
+const KEEP: u32 = 120 * DAY_LEDGERS;
+const BUMP: u32 = 60 * DAY_LEDGERS;
+pub const DRAND_GENESIS: u64 = 1_692_803_367;
+pub const DRAND_PERIOD: u64 = 3;
+pub const PROD_VETO_SECS: u64 = 72 * 3_600;
+pub const MAX_INVESTORS: u32 = 100;
+pub const MAX_MILESTONES: u32 = 8;
+pub const SAFT_UNIT: i128 = 10_000_000; // classic assets have 7 decimals
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum Error {
+    BadParams = 1,
+    NotSaftAdmin = 2,
+    NoRaise = 3,
+    NotAllowlisted = 4,
+    Window = 5,
+    Duplicate = 6,
+    BadEscrow = 7,
+    HashMismatch = 8,
+    TooManyInvestors = 9,
+    TicketLimit = 10,
+    RoundNotPublished = 11,
+    AlreadyDrawn = 12,
+    NotDrawn = 13,
+    AlreadyClaimed = 14,
+    NothingToClaim = 15,
+    BadMilestone = 16,
+    MilestoneState = 17,
+    Vetoed = 18,
+    AlreadyVoted = 19,
+    NoWeight = 20,
+    NotLaunchable = 21,
+    Failed = 22,
+    NotVetoed = 23,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MilestoneSpec {
+    pub bps: u32,
+    pub title: String,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Params {
+    pub name: String,
+    /// The SAFT asset's Stellar Asset Contract (this contract must be its admin).
+    pub saft: Address,
+    /// USDC SAC.
+    pub quote: Address,
+    /// Quote stroops per whole SAFT.
+    pub price: i128,
+    pub soft_cap: i128,
+    pub hard_cap: i128,
+    /// Private round takes at most this much.
+    pub private_cap: i128,
+    pub private_lot: i128,
+    pub private_end: u64,
+    pub public_start: u64,
+    pub public_end: u64,
+    pub ticket_size: i128,
+    pub max_tickets: u32,
+    /// drand quicknet round that draws the lottery; must be published after public_end.
+    pub lottery_round: u64,
+    pub milestones: Vec<MilestoneSpec>,
+    pub veto_secs: u64,
+    /// Share of SAFT supply (basis points) whose veto stops the raise.
+    pub veto_bps: u32,
+    /// Posted by the founder; paid to investors if the minimum is missed or a milestone is vetoed.
+    pub refund_bonus: i128,
+    /// Must be true when veto_secs < 72 h. Shown as "demo config" in the app.
+    pub demo: bool,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MilestoneState {
+    pub claimed_at: u64,
+    pub evidence: String,
+    pub veto_weight: i128,
+    pub released: bool,
+}
+
+/// status: 0 open, 1 succeeded (drawn), 2 failed (minimum missed), 3 vetoed, 4 launched.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Raise {
+    pub id: u32,
+    pub founder: Address,
+    pub params: Params,
+    pub status: u32,
+    pub private_committed: i128,
+    pub private_accepted: i128,
+    pub public_demand: i128,
+    pub public_accepted: i128,
+    pub randomness: Option<BytesN<32>>,
+    pub saft_total: i128,
+    pub escrow: i128,
+    pub released: i128,
+    pub milestones: Vec<MilestoneState>,
+    pub investors: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Position {
+    pub commitment: Option<BytesN<32>>,
+    pub private_escrow: i128,
+    pub private_amount: i128,
+    pub tickets: u32,
+    pub public_paid: i128,
+    /// Quote accepted after the private cap / lottery (set at draw).
+    pub accepted: i128,
+    pub saft: i128,
+    pub claimed: bool,
+    pub vetoed_refund: bool,
+}
+
+#[contracttype]
+#[derive(Clone)]
+enum Key {
+    Next,
+    Raise(u32),
+    Allow(u32, Address),
+    Pos(u32, Address),
+    Investors(u32),
+    Voted(u32, u32, Address),
+    Beacon,
+}
+
+#[contractevent(topics = ["raise", "created"])]
+pub struct Created {
+    #[topic]
+    pub id: u32,
+    pub founder: Address,
+    pub saft: Address,
+    pub demo: bool,
+}
+
+#[contractevent(topics = ["raise", "drawn"])]
+pub struct Drawn {
+    #[topic]
+    pub id: u32,
+    pub success: bool,
+    pub raised: i128,
+    pub round: u64,
+}
+
+#[contractevent(topics = ["raise", "milestone"])]
+pub struct MilestoneEvent {
+    #[topic]
+    pub id: u32,
+    pub index: u32,
+    pub action: Symbol,
+    pub amount: i128,
+}
+
+#[contractevent(topics = ["raise", "launch"])]
+pub struct Launched {
+    #[topic]
+    pub id: u32,
+    pub holders: u32,
+}
+
+#[contract]
+pub struct Launchpad;
+
+fn persist<V: IntoVal<Env, Val>>(env: &Env, k: &Key, v: &V) {
+    env.storage().persistent().set(k, v);
+    env.storage().persistent().extend_ttl(k, BUMP, KEEP);
+}
+
+fn load(env: &Env, id: u32) -> Result<Raise, Error> {
+    env.storage().persistent().get(&Key::Raise(id)).ok_or(Error::NoRaise)
+}
+
+fn pos(env: &Env, id: u32, who: &Address) -> Position {
+    env.storage().persistent().get(&Key::Pos(id, who.clone())).unwrap_or(Position {
+        commitment: None,
+        private_escrow: 0,
+        private_amount: 0,
+        tickets: 0,
+        public_paid: 0,
+        accepted: 0,
+        saft: 0,
+        claimed: false,
+        vetoed_refund: false,
+    })
+}
+
+pub fn round_at(ts: u64) -> u64 {
+    if ts < DRAND_GENESIS {
+        0
+    } else {
+        (ts - DRAND_GENESIS) / DRAND_PERIOD + 1
+    }
+}
+
+pub fn ticket_hash(env: &Env, investor: &Address, amount: i128, salt: &BytesN<32>) -> BytesN<32> {
+    let mut b: Bytes = investor.clone().to_xdr(env);
+    b.extend_from_array(&amount.to_be_bytes());
+    b.extend_from_array(&salt.to_array());
+    env.crypto().sha256(&b).to_bytes()
+}
+
+fn now(env: &Env) -> u64 {
+    env.ledger().timestamp()
+}
+
+fn add_investor(env: &Env, id: u32, r: &mut Raise, who: &Address, p: &Position) -> Result<(), Error> {
+    let fresh = p.commitment.is_none() && p.tickets == 0;
+    if fresh {
+        if r.investors >= MAX_INVESTORS {
+            return Err(Error::TooManyInvestors);
+        }
+        let mut list: Vec<Address> = env.storage().persistent().get(&Key::Investors(id)).unwrap_or(Vec::new(env));
+        list.push_back(who.clone());
+        persist(env, &Key::Investors(id), &list);
+        r.investors += 1;
+    }
+    Ok(())
+}
+
+#[contractimpl]
+impl Launchpad {
+    pub fn __constructor(env: Env, beacon: Address) {
+        env.storage().instance().set(&Key::Beacon, &beacon);
+    }
+
+    pub fn create(env: Env, founder: Address, p: Params, allowlist: Vec<Address>) -> Result<u32, Error> {
+        founder.require_auth();
+        let t = now(&env);
+        let mut bps = 0u32;
+        for m in p.milestones.iter() {
+            if m.bps == 0 {
+                return Err(Error::BadParams);
+            }
+            bps += m.bps;
+        }
+        if bps != 10_000
+            || p.milestones.len() > MAX_MILESTONES
+            || p.price <= 0
+            || p.soft_cap <= 0
+            || p.hard_cap < p.soft_cap
+            || p.private_cap > p.hard_cap
+            || p.private_lot <= 0
+            || p.ticket_size <= 0
+            || p.max_tickets == 0
+            || !(t < p.private_end && p.private_end < p.public_start && p.public_start < p.public_end)
+            || round_at(p.public_end) + 2 > p.lottery_round
+            || p.lottery_round > round_at(p.public_end) + 28_800
+            || p.veto_secs < 60
+            || (p.veto_secs < PROD_VETO_SECS && !p.demo)
+            || p.veto_bps == 0
+            || p.veto_bps > 10_000
+            || p.refund_bonus < 0
+            || allowlist.len() > MAX_INVESTORS
+        {
+            return Err(Error::BadParams);
+        }
+        // The SAFT's SAC must already answer to this contract, or nothing here holds.
+        let admin: Address = env.invoke_contract(&p.saft, &Symbol::new(&env, "admin"), Vec::new(&env));
+        if admin != env.current_contract_address() {
+            return Err(Error::NotSaftAdmin);
+        }
+        if p.refund_bonus > 0 {
+            token::Client::new(&env, &p.quote).transfer(&founder, &env.current_contract_address(), &p.refund_bonus);
+        }
+        let id: u32 = env.storage().instance().get(&Key::Next).unwrap_or(1);
+        env.storage().instance().set(&Key::Next, &(id + 1));
+        env.storage().instance().extend_ttl(BUMP, KEEP);
+        for a in allowlist.iter() {
+            persist(&env, &Key::Allow(id, a), &true);
+        }
+        let mut ms = Vec::new(&env);
+        for _ in p.milestones.iter() {
+            ms.push_back(MilestoneState { claimed_at: 0, evidence: String::from_str(&env, ""), veto_weight: 0, released: false });
+        }
+        let r = Raise {
+            id,
+            founder: founder.clone(),
+            params: p.clone(),
+            status: 0,
+            private_committed: 0,
+            private_accepted: 0,
+            public_demand: 0,
+            public_accepted: 0,
+            randomness: None,
+            saft_total: 0,
+            escrow: 0,
+            released: 0,
+            milestones: ms,
+            investors: 0,
+        };
+        persist(&env, &Key::Raise(id), &r);
+        Created { id, founder, saft: p.saft, demo: p.demo }.publish(&env);
+        Ok(id)
+    }
+
+    // ------------------------------------------------------------ private round
+
+    pub fn commit_private(env: Env, id: u32, investor: Address, commitment: BytesN<32>, escrow: i128) -> Result<(), Error> {
+        investor.require_auth();
+        let mut r = load(&env, id)?;
+        if now(&env) >= r.params.private_end {
+            return Err(Error::Window);
+        }
+        if !env.storage().persistent().has(&Key::Allow(id, investor.clone())) {
+            return Err(Error::NotAllowlisted);
+        }
+        let mut p = pos(&env, id, &investor);
+        if p.commitment.is_some() {
+            return Err(Error::Duplicate);
+        }
+        if escrow <= 0 || escrow % r.params.private_lot != 0 {
+            return Err(Error::BadEscrow);
+        }
+        add_investor(&env, id, &mut r, &investor, &p)?;
+        token::Client::new(&env, &r.params.quote).transfer(&investor, &env.current_contract_address(), &escrow);
+        p.commitment = Some(commitment);
+        p.private_escrow = escrow;
+        r.private_committed += escrow;
+        persist(&env, &Key::Pos(id, investor), &p);
+        persist(&env, &Key::Raise(id), &r);
+        Ok(())
+    }
+
+    /// Opens a private ticket once the private round has closed.
+    pub fn reveal_private(env: Env, id: u32, investor: Address, amount: i128, salt: BytesN<32>) -> Result<(), Error> {
+        let r = load(&env, id)?;
+        let t = now(&env);
+        if t < r.params.private_end || t >= r.params.public_start {
+            return Err(Error::Window);
+        }
+        let mut p = pos(&env, id, &investor);
+        let c = p.commitment.clone().ok_or(Error::NothingToClaim)?;
+        if p.private_amount > 0 {
+            return Err(Error::Duplicate);
+        }
+        if ticket_hash(&env, &investor, amount, &salt) != c {
+            return Err(Error::HashMismatch);
+        }
+        if amount <= 0 || amount > p.private_escrow {
+            return Err(Error::BadEscrow);
+        }
+        p.private_amount = amount;
+        persist(&env, &Key::Pos(id, investor), &p);
+        Ok(())
+    }
+
+    // ------------------------------------------------------------ public sale
+
+    pub fn enter(env: Env, id: u32, investor: Address, tickets: u32) -> Result<(), Error> {
+        investor.require_auth();
+        let mut r = load(&env, id)?;
+        let t = now(&env);
+        if t < r.params.public_start || t >= r.params.public_end {
+            return Err(Error::Window);
+        }
+        let mut p = pos(&env, id, &investor);
+        if tickets == 0 || p.tickets + tickets > r.params.max_tickets {
+            return Err(Error::TicketLimit);
+        }
+        add_investor(&env, id, &mut r, &investor, &p)?;
+        let cost = tickets as i128 * r.params.ticket_size;
+        token::Client::new(&env, &r.params.quote).transfer(&investor, &env.current_contract_address(), &cost);
+        p.tickets += tickets;
+        p.public_paid += cost;
+        r.public_demand += cost;
+        persist(&env, &Key::Pos(id, investor), &p);
+        persist(&env, &Key::Raise(id), &r);
+        Ok(())
+    }
+
+    // ------------------------------------------------------------ draw
+
+    /// Allocates the raise. Private tickets fill first (in commit order, up to
+    /// the private cap); the public sale fills the rest, by lottery if it is
+    /// oversubscribed. Needs the lottery round on the Lathra beacon (anyone can
+    /// submit it there; the beacon verifies drand's BLS signature).
+    pub fn draw(env: Env, id: u32) -> Result<bool, Error> {
+        let mut r = load(&env, id)?;
+        if r.status != 0 {
+            return Err(Error::AlreadyDrawn);
+        }
+        if now(&env) < r.params.public_end {
+            return Err(Error::Window);
+        }
+        let beacon: Address = env.storage().instance().get(&Key::Beacon).unwrap();
+        let rand: Option<BytesN<32>> = env.invoke_contract(&beacon, &Symbol::new(&env, "randomness"), soroban_sdk::vec![&env, r.params.lottery_round.into_val(&env)]);
+        let rand = rand.ok_or(Error::RoundNotPublished)?;
+        let list: Vec<Address> = env.storage().persistent().get(&Key::Investors(id)).unwrap_or(Vec::new(&env));
+        let mut positions: Vec<Position> = Vec::new(&env);
+        for a in list.iter() {
+            positions.push_back(pos(&env, id, &a));
+        }
+        // Private: revealed tickets in commit order up to the private cap.
+        let mut private_left = r.params.private_cap;
+        for i in 0..positions.len() {
+            let mut p = positions.get_unchecked(i);
+            if p.private_amount > 0 {
+                let take = if p.private_amount < private_left { p.private_amount } else { private_left };
+                p.accepted += take;
+                private_left -= take;
+                r.private_accepted += take;
+                positions.set(i, p);
+            }
+        }
+        // Public: whole entries in a drand-shuffled order until the cap is hit.
+        let mut public_left = r.params.hard_cap - r.private_accepted;
+        let n = positions.len();
+        let mut order: Vec<u32> = Vec::new(&env);
+        for i in 0..n {
+            order.push_back(i);
+        }
+        let mut seed = rand.clone();
+        let mut i = n;
+        while i > 1 {
+            let mut b = Bytes::from_array(&env, &seed.to_array());
+            b.extend_from_array(&i.to_be_bytes());
+            seed = env.crypto().sha256(&b).to_bytes();
+            let arr = seed.to_array();
+            let x = u32::from_be_bytes([arr[0], arr[1], arr[2], arr[3]]);
+            let j = x % i;
+            let a = order.get_unchecked(i - 1);
+            order.set(i - 1, order.get_unchecked(j));
+            order.set(j, a);
+            i -= 1;
+        }
+        for k in order.iter() {
+            let mut p = positions.get_unchecked(k);
+            if p.public_paid > 0 && public_left > 0 {
+                // Fill in whole tickets.
+                let max_tickets = (public_left / r.params.ticket_size) as u32;
+                let won = if p.tickets < max_tickets { p.tickets } else { max_tickets };
+                let take = won as i128 * r.params.ticket_size;
+                p.accepted += take;
+                public_left -= take;
+                r.public_accepted += take;
+                positions.set(k, p);
+            }
+        }
+        let raised = r.private_accepted + r.public_accepted;
+        let success = raised >= r.params.soft_cap;
+        for i in 0..n {
+            let mut p = positions.get_unchecked(i);
+            if success {
+                p.saft = p.accepted * SAFT_UNIT / r.params.price;
+                r.saft_total += p.saft;
+            } else {
+                p.accepted = 0;
+            }
+            persist(&env, &Key::Pos(id, list.get_unchecked(i)), &p);
+        }
+        r.randomness = Some(rand);
+        r.status = if success { 1 } else { 2 };
+        r.escrow = if success { raised } else { 0 };
+        persist(&env, &Key::Raise(id), &r);
+        Drawn { id, success, raised, round: r.params.lottery_round }.publish(&env);
+        Ok(success)
+    }
+
+    /// After the draw: refunds what wasn't accepted (plus a bonus share if the
+    /// raise failed) and mints the investor's SAFT, frozen.
+    pub fn claim(env: Env, id: u32, investor: Address) -> Result<i128, Error> {
+        let r = load(&env, id)?;
+        if r.status == 0 {
+            return Err(Error::NotDrawn);
+        }
+        let mut p = pos(&env, id, &investor);
+        if p.claimed {
+            return Err(Error::AlreadyClaimed);
+        }
+        let paid = p.private_escrow + p.public_paid;
+        if paid == 0 {
+            return Err(Error::NothingToClaim);
+        }
+        p.claimed = true;
+        persist(&env, &Key::Pos(id, investor.clone()), &p);
+        let mut refund = paid - p.accepted;
+        if r.status == 2 && r.params.refund_bonus > 0 {
+            let total = r.private_committed + r.public_demand;
+            refund += r.params.refund_bonus * paid / total;
+        }
+        if refund > 0 {
+            token::Client::new(&env, &r.params.quote).transfer(&env.current_contract_address(), &investor, &refund);
+        }
+        if p.saft > 0 {
+            let sac = token::StellarAssetClient::new(&env, &r.params.saft);
+            sac.set_authorized(&investor, &true);
+            sac.mint(&investor, &p.saft);
+            sac.set_authorized(&investor, &false);
+        }
+        Ok(refund)
+    }
+
+    // ------------------------------------------------------------ milestones
+
+    pub fn claim_milestone(env: Env, id: u32, index: u32, evidence: String) -> Result<(), Error> {
+        let mut r = load(&env, id)?;
+        r.founder.require_auth();
+        if r.status != 1 {
+            return Err(Error::MilestoneState);
+        }
+        let mut m = r.milestones.get(index).ok_or(Error::BadMilestone)?;
+        if m.claimed_at != 0 {
+            return Err(Error::MilestoneState);
+        }
+        // Milestones go in order.
+        if index > 0 && !r.milestones.get_unchecked(index - 1).released {
+            return Err(Error::MilestoneState);
+        }
+        m.claimed_at = now(&env);
+        m.evidence = evidence;
+        r.milestones.set(index, m);
+        persist(&env, &Key::Raise(id), &r);
+        MilestoneEvent { id, index, action: Symbol::new(&env, "claimed"), amount: 0 }.publish(&env);
+        Ok(())
+    }
+
+    /// A SAFT holder vetoes a claimed milestone during its window. Weight is
+    /// the holder's frozen SAFT balance, which can't move before launch.
+    pub fn veto(env: Env, id: u32, index: u32, holder: Address) -> Result<bool, Error> {
+        holder.require_auth();
+        let mut r = load(&env, id)?;
+        if r.status != 1 {
+            return Err(Error::MilestoneState);
+        }
+        let mut m = r.milestones.get(index).ok_or(Error::BadMilestone)?;
+        if m.claimed_at == 0 || m.released || now(&env) >= m.claimed_at + r.params.veto_secs {
+            return Err(Error::Window);
+        }
+        let vk = Key::Voted(id, index, holder.clone());
+        if env.storage().persistent().has(&vk) {
+            return Err(Error::AlreadyVoted);
+        }
+        let w = token::Client::new(&env, &r.params.saft).balance(&holder);
+        if w <= 0 {
+            return Err(Error::NoWeight);
+        }
+        persist(&env, &vk, &true);
+        m.veto_weight += w;
+        let stopped = m.veto_weight * 10_000 >= r.saft_total * r.params.veto_bps as i128;
+        r.milestones.set(index, m);
+        if stopped {
+            r.status = 3;
+            MilestoneEvent { id, index, action: Symbol::new(&env, "vetoed"), amount: r.escrow - r.released }.publish(&env);
+        }
+        persist(&env, &Key::Raise(id), &r);
+        Ok(stopped)
+    }
+
+    /// Pays a milestone to the founder once its veto window has passed.
+    pub fn release(env: Env, id: u32, index: u32) -> Result<i128, Error> {
+        let mut r = load(&env, id)?;
+        if r.status == 3 {
+            return Err(Error::Vetoed);
+        }
+        if r.status != 1 {
+            return Err(Error::MilestoneState);
+        }
+        let mut m = r.milestones.get(index).ok_or(Error::BadMilestone)?;
+        if m.claimed_at == 0 || m.released {
+            return Err(Error::MilestoneState);
+        }
+        if now(&env) < m.claimed_at + r.params.veto_secs {
+            return Err(Error::Window);
+        }
+        let last = index + 1 == r.milestones.len();
+        let amount = if last { r.escrow - r.released } else { r.escrow * r.params.milestones.get_unchecked(index).bps as i128 / 10_000 };
+        m.released = true;
+        r.milestones.set(index, m);
+        r.released += amount;
+        persist(&env, &Key::Raise(id), &r);
+        token::Client::new(&env, &r.params.quote).transfer(&env.current_contract_address(), &r.founder, &amount);
+        MilestoneEvent { id, index, action: Symbol::new(&env, "released"), amount }.publish(&env);
+        Ok(amount)
+    }
+
+    /// After a veto: a holder's pro-rata share of the unreleased money plus the bonus.
+    pub fn refund_vetoed(env: Env, id: u32, holder: Address) -> Result<i128, Error> {
+        let r = load(&env, id)?;
+        if r.status != 3 {
+            return Err(Error::NotVetoed);
+        }
+        let mut p = pos(&env, id, &holder);
+        if p.vetoed_refund || p.saft == 0 {
+            return Err(Error::NothingToClaim);
+        }
+        p.vetoed_refund = true;
+        persist(&env, &Key::Pos(id, holder.clone()), &p);
+        let pool = r.escrow - r.released + r.params.refund_bonus;
+        let amount = pool * p.saft / r.saft_total;
+        token::Client::new(&env, &r.params.quote).transfer(&env.current_contract_address(), &holder, &amount);
+        Ok(amount)
+    }
+
+    /// One flip: re-authorizes every SAFT holder so the asset trades on SDEX,
+    /// and returns the refund bonus. Only after every milestone is released.
+    pub fn launch(env: Env, id: u32) -> Result<u32, Error> {
+        let mut r = load(&env, id)?;
+        r.founder.require_auth();
+        if r.status != 1 || r.milestones.iter().any(|m| !m.released) {
+            return Err(Error::NotLaunchable);
+        }
+        let list: Vec<Address> = env.storage().persistent().get(&Key::Investors(id)).unwrap_or(Vec::new(&env));
+        let sac = token::StellarAssetClient::new(&env, &r.params.saft);
+        let mut holders = 0u32;
+        for a in list.iter() {
+            let p = pos(&env, id, &a);
+            if p.saft > 0 && p.claimed {
+                sac.set_authorized(&a, &true);
+                holders += 1;
+            }
+        }
+        r.status = 4;
+        persist(&env, &Key::Raise(id), &r);
+        if r.params.refund_bonus > 0 {
+            token::Client::new(&env, &r.params.quote).transfer(&env.current_contract_address(), &r.founder, &r.params.refund_bonus);
+        }
+        Launched { id, holders }.publish(&env);
+        Ok(holders)
+    }
+
+    // ------------------------------------------------------------ views
+
+    pub fn raise(env: Env, id: u32) -> Option<Raise> {
+        env.storage().persistent().get(&Key::Raise(id))
+    }
+    pub fn position(env: Env, id: u32, investor: Address) -> Position {
+        pos(&env, id, &investor)
+    }
+    pub fn investors(env: Env, id: u32) -> Vec<Address> {
+        env.storage().persistent().get(&Key::Investors(id)).unwrap_or(Vec::new(&env))
+    }
+    pub fn allowed(env: Env, id: u32, who: Address) -> bool {
+        env.storage().persistent().has(&Key::Allow(id, who))
+    }
+    pub fn count(env: Env) -> u32 {
+        env.storage().instance().get::<_, u32>(&Key::Next).unwrap_or(1) - 1
+    }
+    pub fn beacon(env: Env) -> Address {
+        env.storage().instance().get(&Key::Beacon).unwrap()
+    }
+    pub fn ticket_commitment(env: Env, investor: Address, amount: i128, salt: BytesN<32>) -> BytesN<32> {
+        ticket_hash(&env, &investor, amount, &salt)
+    }
+    pub fn drand_round_at(_env: Env, ts: u64) -> u64 {
+        round_at(ts)
+    }
+}
