@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 
 import { CoinArt } from "../../components/art";
+import { CommentsSheet } from "../../components/CommentsSheet";
 import { FeedCard, type Buyers } from "../../components/FeedCard";
 import { Button, Placeholder, Skeleton } from "../../components/kit";
 import { JunoMark } from "../../components/logo";
@@ -72,6 +73,8 @@ export default function SocialScreen() {
   );
 
   const [trade, setTrade] = useState<Coin | null>(null);
+  const [talking, setTalking] = useState<Coin | null>(null);
+  const [extraComments, setExtraComments] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
 
   const flash = useCallback((message: string) => {
@@ -255,7 +258,8 @@ export default function SocialScreen() {
                 buyers={record.loading ? null : (buyers.get(coin.address) ?? { wallets: [], handles: [] })}
                 onOpen={() => router.push(`/coin/${coin.address}`)}
                 onBuy={() => setTrade(coin)}
-                onComments={() => router.push(`/coin/${coin.address}`)}
+                extraComments={extraComments[coin.address] ?? 0}
+                onComments={() => setTalking(coin)}
                 onShare={async () => {
                   const outcome = await shareCoin(coin);
                   if (outcome === "copied") flash("Link copied");
@@ -287,6 +291,16 @@ export default function SocialScreen() {
         />
       ) : null}
 
+      <CommentsSheet
+        visible={talking !== null}
+        onClose={() => setTalking(null)}
+        target={{ kind: "coin", mint: talking?.address ?? "", symbol: talking?.symbol ?? "" }}
+        onPosted={() => {
+          if (!talking) return;
+          setExtraComments((all) => ({ ...all, [talking.address]: (all[talking.address] ?? 0) + 1 }));
+        }}
+        bottomInset={tabBar.height}
+      />
     </SafeAreaView>
   );
 }
