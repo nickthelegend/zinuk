@@ -163,31 +163,12 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
       spend: null,
       run: async (signer) => {
         if (!out.sac) throw new Error("The SAFT was not issued.");
-        // The launchpad numbers raises from a counter in its instance
-        // storage. Two creates simulated in the same ledger both plan to
-        // write raise #N; the second to land then writes #N+1, which is not
-        // in its footprint, and fails on chain. A fresh simulation picks the
-        // next number, so a failure that is not the contract refusing is
-        // tried again (twice at most).
-        for (let attempt = 0; ; attempt++) {
-          try {
-            return await openRaise(signer, out.sac);
-          } catch (e) {
-            const code = (e as { code?: string }).code;
-            if (attempt >= 2 || (code && code !== "Network")) throw e;
-            await new Promise((r) => setTimeout(r, 6000));
-          }
-        }
-      },
-    },
-  ];
-  async function openRaise(signer: Parameters<TxStep["run"]>[0], sac: string): Promise<string> {
         const now = Math.floor(Date.now() / 1000);
         const sent = await createRaise(
           signer,
           {
             name: input.name,
-            saft: sac,
+            saft: out.sac,
             quote: TESTNET.usdcSac,
             price: toUnits("0.01"),
             soft_cap: toUnits("20"),
@@ -213,7 +194,9 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
         );
         out.id = Number(sent.result);
         return sent.txHash;
-  }
+      },
+    },
+  ];
   return { steps, out };
 }
 
