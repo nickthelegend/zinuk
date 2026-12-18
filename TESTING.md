@@ -59,6 +59,8 @@ Key transactions (all in the README tables too):
 | Start a raise (SAFT + launchpad), private bid, open it, 5 tickets, drand round on chain, draw, claim, two milestones claimed and released after the veto, launch | passed, `2026-12-17T20-46-33-470Z-app-raise.json` | passed, `2026-12-17T20-46-33-692Z-app-raise.json` (both at once) | 13 |
 | Every screen and sheet (landing, feed, markets, reels, post, post thread, coin, trader, profile, redemptions, launchpad, raise, creators, send; sign-in, approve, create, trade, comments, Ask sheets) renders live data, no sideways scroll, no page errors | passed | passed | 0 (sign-in only; the approve sheet is opened and rejected) |
 
+After the motion commits (Reanimated in the phone app, `motion` on the web), the post and raise flows were run again at 390 × 844 (`--workers=2`, Dec 18 04:20 to 04:30 UTC): both passed, `2026-12-18T04-20-22-643Z-app-post.json` (7 transactions) and `2026-12-18T04-20-22-476Z-app-raise.json` (13), all 20 hashes `successful` on Horizon.
+
 Earlier runs from the same day are kept too (`2026-12-17T19-*` and `20-23`/`20-38` files, 10 more). Every recorded hash was checked against the function it invoked (`launch`, `commit`, `reveal`, `settle`, `buy`, `sell`, `redeem`, `tip`, `send`, `claim`, …) so each label names the right transaction.
 
 What running them in parallel found, and what changed:
