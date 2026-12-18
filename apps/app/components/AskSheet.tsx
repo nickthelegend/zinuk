@@ -8,6 +8,7 @@ import { Body, Button, Caption, Chevron, Title } from "./kit";
 import { Tappable } from "./Press";
 import { juno } from "../lib/api";
 import { theme } from "../theme";
+import { Landed } from "./Motion";
 
 const SUGGESTED = ["Explain this coin", "How did the opening clear?", "Floor vs. spot price?", "Who holds the most?"];
 
@@ -77,6 +78,7 @@ export function AskSheet({ visible, onClose, coin, symbol }: { visible: boolean;
         <Button label={busy ? "Reading Stellar testnet…" : "Ask Juno AI"} variant="lime" loading={busy} disabled={!question.trim()} onPress={() => void ask(question)} />
 
         {answer ? (
+          <Landed key={answer.answer}>
           <Answer>
             {answer.reads.length ? (
               <Chips>
@@ -94,6 +96,7 @@ export function AskSheet({ visible, onClose, coin, symbol }: { visible: boolean;
               Claude Haiku · {(answer.ms / 1000).toFixed(1)} s · read-only, live reads
             </Caption>
           </Answer>
+          </Landed>
         ) : null}
         {error ? <ErrorText>{error}</ErrorText> : null}
       </Sheet>

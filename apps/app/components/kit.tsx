@@ -7,6 +7,7 @@ import { BrandImage } from "./brand";
 import { Object3D, type ObjectArt } from "./art3d";
 import { usePressScale } from "./Press";
 import { theme } from "../theme";
+import { CountUp } from "./Motion";
 
 /**
  * The component kit, written from scratch with styled-components.
@@ -513,7 +514,7 @@ export function Stat({
       <StatValue
         $fg={tone === "pos" ? theme.colors.pos : tone === "neg" ? theme.colors.neg : undefined}
       >
-        {value}
+        <CountUp text={value} />
       </StatValue>
       <Caption>{label}</Caption>
     </StatCol>

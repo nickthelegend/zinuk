@@ -33,6 +33,7 @@ import { money, useApi } from "../../lib/useApi";
 import { useViewerOnce } from "../../lib/social";
 import { useFeedRevision } from "../../lib/refresh";
 import { theme } from "../../theme";
+import { Enter } from "../../components/Motion";
 
 type Sort = "memes" | "traders";
 
@@ -155,9 +156,11 @@ export default function TradeScreen() {
                 const [king, ...rest] = ranked;
                 return (
                   <>
-                    <KingCard coin={king} onOpen={() => router.push(`/coin/${king.address}`)} />
+                    <Enter index={0}>
+                      <KingCard coin={king} onOpen={() => router.push(`/coin/${king.address}`)} />
+                    </Enter>
                     {rest.map((coin, i) => (
-                      <View key={coin.address}>
+                      <Enter key={coin.address} index={i + 1}>
                         <RankTag>
                           <RankTagText>#{i + 2}</RankTagText>
                         </RankTag>
@@ -166,7 +169,7 @@ export default function TradeScreen() {
                           onOpen={() => router.push(`/coin/${coin.address}`)}
                           onTrade={() => setTrade({ coin, side: coin.curve.graduated ? "redeem" : "buy" })}
                         />
-                      </View>
+                      </Enter>
                     ))}
                   </>
                 );
@@ -605,7 +608,8 @@ function TraderBoard({
         </View>
         <Ledger>
           {traders.map((trader, index) => (
-            <Tappable key={trader.wallet} onPress={() => onOpen(trader.wallet)} to={0.985}>
+            <Enter key={trader.wallet} index={index}>
+            <Tappable onPress={() => onOpen(trader.wallet)} to={0.985}>
               <Entry $first={index === 0}>
                 <Row gap={12}>
                   <Rank>{index + 1}</Rank>
@@ -659,6 +663,7 @@ function TraderBoard({
                 </Row>
               </Entry>
             </Tappable>
+            </Enter>
           ))}
         </Ledger>
         </>

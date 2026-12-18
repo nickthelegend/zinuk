@@ -30,6 +30,7 @@ import type { TxStep } from "../../lib/api";
 import { useApi } from "../../lib/useApi";
 import { useWallet } from "../../lib/wallet";
 import { theme } from "../../theme";
+import { Enter } from "../../components/Motion";
 
 /**
  * One raise, run end to end from the app: seal a private bid, open it, buy
@@ -159,6 +160,8 @@ export default function RaiseScreen() {
       </View>
 
       <InkPanel>
+        {/* Each stage of the raise arrives as its own step. */}
+        <Enter key={`stage-${stage}`} style={{ gap: 12 }}>
         {stage === 0 ? (
           <>
             <Kicker night>Private round closes in</Kicker>
@@ -233,6 +236,7 @@ export default function RaiseScreen() {
           </>
         )}
         <SenderStatus sender={sender} night />
+        </Enter>
       </InkPanel>
 
       {r.status >= 1 && r.milestones.length > 0 ? (

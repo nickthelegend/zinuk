@@ -12,6 +12,7 @@ import { describeTxError, EXPLORER_NAME, explorer } from "../lib/chain";
 import { useTabBarHeight } from "../lib/tabbar";
 import { useWallet, type SendProgress } from "../lib/wallet";
 import { theme } from "../theme";
+import { CountUp, Landed } from "./Motion";
 
 /**
  * The pieces the launchpad, creators and money-home screens share, cut from
@@ -106,7 +107,7 @@ export function Tiles({ items }: { items: { label: string; value: string; on?: b
             {t.label}
           </Text>
           <Text style={m.tileValue} numberOfLines={1} adjustsFontSizeToFit>
-            {t.value}
+            <CountUp text={t.value} />
           </Text>
         </View>
       ))}
@@ -243,9 +244,11 @@ export function SenderStatus({ sender, night, labels }: { sender: ReturnType<typ
   return (
     <>
       {sender.progress ? <TransactionProgress labels={sender.progress.labels} at={sender.progress.at} /> : null}
-      {sender.error ? <Notice tone="error">{sender.error}</Notice> : null}
+      {sender.error ? <Landed><Notice tone="error">{sender.error}</Notice></Landed> : null}
       {sender.hashes.map((h, i) => (
-        <TxLink key={h} hash={h} label={labels?.[i]} night={night} />
+        <Landed key={h}>
+          <TxLink hash={h} label={labels?.[i]} night={night} />
+        </Landed>
       ))}
     </>
   );

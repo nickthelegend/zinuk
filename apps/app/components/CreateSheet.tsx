@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
 import Svg, { Circle, Path } from "react-native-svg";
 import styled from "styled-components/native";
 
 import { BottomSheet } from "./BottomSheet";
+import { Enter } from "./Motion";
 import { Tappable } from "./Press";
 import { Caption, Chevron, Col, Label } from "./kit";
 import { theme } from "../theme";
@@ -34,10 +36,17 @@ export function CreateSheet({
   /** Hand off to the launch screen with the chosen format. */
   onLaunch: (format: "post" | "raise" | "creators" | "send") => void;
 }) {
+  // Each opening re-runs the options' entrance as the sheet rises.
+  const [opens, setOpens] = useState(0);
+  useEffect(() => {
+    if (visible) setOpens((n) => n + 1);
+  }, [visible]);
   return (
     <BottomSheet visible={visible} onClose={onClose}>
       <Body_>
         <Option
+          key={`0-${opens}`}
+          index={0}
           icon={<CoinIcon />}
           title="Post a photo or clip"
           blurb="It becomes its own coin contract, opening with a sealed-bid auction."
@@ -48,6 +57,8 @@ export function CreateSheet({
           }}
         />
         <Option
+          key={`1-${opens}`}
+          index={1}
           icon={<RaiseIcon />}
           title="Start a raise"
           blurb="Sell a SAFT with a sealed private round and a drand lottery. Holders can veto each milestone."
@@ -57,6 +68,8 @@ export function CreateSheet({
           }}
         />
         <Option
+          key={`2-${opens}`}
+          index={2}
           icon={<TipIcon />}
           title="Tip a creator"
           blurb="USDC to any Bluesky account. It waits on chain until they prove the account is theirs."
@@ -66,6 +79,8 @@ export function CreateSheet({
           }}
         />
         <Option
+          key={`3-${opens}`}
+          index={3}
           icon={<SendIcon />}
           title="Send money home"
           blurb="Put USDC on a post and share a link. They claim it with a passkey, no app needed."
@@ -85,6 +100,7 @@ function Option({
   blurb,
   onPress,
   accent = false,
+  index,
 }: {
   icon: React.ReactNode;
   title: string;
@@ -92,8 +108,10 @@ function Option({
   onPress: () => void;
   /** The one that is Juno's actual claim, marked in lime. */
   accent?: boolean;
+  index: number;
 }) {
   return (
+    <Enter index={index}>
     <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${blurb}`}>
       <OptionRow>
         <Disc $accent={accent}>{icon}</Disc>
@@ -104,6 +122,7 @@ function Option({
         <Chevron />
       </OptionRow>
     </Tappable>
+    </Enter>
   );
 }
 

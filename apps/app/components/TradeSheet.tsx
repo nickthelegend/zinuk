@@ -10,6 +10,7 @@ import { describeTxError, explorer, EXPLORER_NAME, NETWORK_NAME } from "../lib/c
 import { money, tokens } from "../lib/useApi";
 import { ApprovalOutlet, useWallet, type SendProgress } from "../lib/wallet";
 import { theme } from "../theme";
+import { Pop } from "./Motion";
 
 /**
  * Buy, sell and redeem, with a numpad.
@@ -380,12 +381,14 @@ function Steps({ labels, at }: { labels: string[]; at: SendProgress }) {
         return (
           <Row key={`${label}-${index}`} gap={8} align="center">
             {index > 0 ? <StepArrow>→</StepArrow> : null}
-            <StepChip $done={done} $active={active}>
-              <StepText $done={done} $active={active}>
-                {done ? "✓ " : active ? "… " : ""}
-                {label}
-              </StepText>
-            </StepChip>
+            <Pop on={done}>
+              <StepChip $done={done} $active={active}>
+                <StepText $done={done} $active={active}>
+                  {done ? "✓ " : active ? "… " : ""}
+                  {label}
+                </StepText>
+              </StepChip>
+            </Pop>
           </Row>
         );
       })}

@@ -14,6 +14,7 @@ import { useWallet } from "../lib/wallet";
 import { useReducedMotion } from "../lib/motion";
 import { amountOf, since, useApi, type AsyncState } from "../lib/useApi";
 import { theme } from "../theme";
+import { CountUp, Enter } from "./Motion";
 
 /**
  * Coins leaving supply, as the coin contracts recorded it.
@@ -206,7 +207,7 @@ function SplitFigure({ label, value, hint }: { label: string; value: string; hin
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text style={s.splitLabel}>{label}</Text>
       <Text style={s.splitValue} numberOfLines={1}>
-        {value}
+        <CountUp text={value} />
       </Text>
       <Text style={s.splitHint}>{hint}</Text>
     </View>
@@ -226,9 +227,9 @@ export function BurnFilters({ value, onChange }: { value: Filter; onChange: (f: 
       {FILTERS.map((f) => {
         const on = f.id === value;
         return (
-          <Pressable key={f.id} onPress={() => onChange(f.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[s.chip, on ? s.chipOn : null]}>
+          <Tappable key={f.id} onPress={() => onChange(f.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[s.chip, on ? s.chipOn : null]}>
             <Text style={[s.chipText, on ? s.chipTextOn : null]}>{f.label}</Text>
-          </Pressable>
+          </Tappable>
         );
       })}
     </View>
@@ -297,7 +298,11 @@ export function BurnList({ burns, limit }: { burns: AsyncState<Burns>; limit?: n
             <Text style={s.rowDetail}>Redeem from any coin page: the coin burns and its floor share comes back in USDC.</Text>
           </View>
         ) : (
-          events.map((event, i) => <BurnRow key={event.id} event={event} first={i === 0} />)
+          events.map((event, i) => (
+            <Enter key={event.id} index={i}>
+              <BurnRow event={event} first={i === 0} />
+            </Enter>
+          ))
         )}
       </View>
     </View>

@@ -14,6 +14,7 @@ import { count, inQuote, progressLabel } from "../lib/markets";
 import { useFollow, useLike } from "../lib/social";
 import { money, since } from "../lib/useApi";
 import { theme } from "../theme";
+import { CountUp, Pop } from "./Motion";
 
 /**
  * One post in the feed — which is one market.
@@ -181,13 +182,15 @@ export function FeedCard({
 
         <Tappable onPress={like.toggle} to={0.86} accessibilityRole="button" accessibilityLabel={like.liked ? "Unlike" : "Like"}>
           <View style={styles.action}>
-            <HeartGlyph
-              size={23}
-              filled={like.liked}
-              color={like.liked ? theme.colors.heart : theme.colors.text}
-              stroke={1.9}
-            />
-            {like.likes ? <Text style={styles.actionText}>{count(like.likes)}</Text> : null}
+            <Pop on={like.liked}>
+              <HeartGlyph
+                size={23}
+                filled={like.liked}
+                color={like.liked ? theme.colors.heart : theme.colors.text}
+                stroke={1.9}
+              />
+            </Pop>
+            {like.likes ? <Text style={styles.actionText}><CountUp text={count(like.likes)} /></Text> : null}
           </View>
         </Tappable>
 

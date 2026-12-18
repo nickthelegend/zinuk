@@ -19,12 +19,11 @@ import { AccessibilityInfo, Easing, Platform } from "react-native";
  * rather than a longer duration — and a spring can be caught mid-flight by a
  * finger, which is the whole point on a surface people drag.
  *
- * There is no list-entrance constant here on purpose. A staggered cascade on a
- * feed shipped briefly and was wrong: this app's surfaces are for completing a
- * task, the feed can take fifteen seconds to read, and choreography on top of
- * that is asking someone to watch it load. The skeletons say "loading"; the
- * rows arrive. Motion in this app conveys state — a press, a sheet, a glyph
- * turning — and nothing else.
+ * List entrances live in components/Motion.tsx (Moti): a fade and an 8pt rise,
+ * 40ms apart, capped at eight items and only on first mount, so a refresh or a
+ * re-render never replays them. They are kept that short on purpose: these
+ * surfaces are for completing a task, and choreography that makes someone
+ * watch a feed load would be the wrong trade.
  */
 /**
  * Whether animations can run on the native thread.
@@ -92,7 +91,11 @@ export const motion = {
  * the fade.
  */
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
+  // On web the answer is available synchronously, so the first frame already
+  // honours it; native answers asynchronously below.
+  const [reduced, setReduced] = useState(
+    () => Platform.OS === "web" && typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+  );
 
   useEffect(() => {
     let alive = true;

@@ -9,6 +9,7 @@ import { usePressScale } from "../../components/Press";
 import { motion, useReducedMotion, nativeDriver } from "../../lib/motion";
 import { TAB_GAP, TAB_PILL, useTabBarHeight } from "../../lib/tabbar";
 import { theme } from "../../theme";
+import { ScreenFade } from "../../components/Motion";
 
 /**
  * The bottom bar: five slots, Post raised in the centre.
@@ -66,6 +67,7 @@ export default function TabsLayout() {
     // navigator happens to render its children into.
     <Shell>
     <Tabs
+      screenLayout={ScreenFade}
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,

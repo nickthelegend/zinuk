@@ -51,6 +51,7 @@ import { useWallet } from "../../lib/wallet";
 import { useLifecycle } from "../../lib/useLifecycle";
 import { useFeedRevision } from "../../lib/refresh";
 import { theme } from "../../theme";
+import { CountUp } from "../../components/Motion";
 
 /**
  * One coin: what it is, what it costs, and how to trade it.
@@ -325,7 +326,7 @@ export default function CoinScreen() {
                 <CurveCard>
                   <Row justify="space-between" align="baseline">
                     <CurveTitle>{coin.curve.graduated ? "Graduated" : "Bonding curve"}</CurveTitle>
-                    <CurvePct>{Math.floor(coin.curve.progress * 100)}%</CurvePct>
+                    <CurvePct><CountUp text={`${Math.floor(coin.curve.progress * 100)}%`} /></CurvePct>
                   </Row>
                   <CurveTrack>
                     {coin.curve.progress > 0 ? (
@@ -347,20 +348,20 @@ export default function CoinScreen() {
                   reading of size, not three separate cards. */}
               <Band>
                 <Cell>
-                  <CellValue>{money(coin.marketCapQuote ?? toQuote(coin.marketCap), unit)}</CellValue>
+                  <CellValue><CountUp text={money(coin.marketCapQuote ?? toQuote(coin.marketCap), unit)} /></CellValue>
                   <Caption numberOfLines={2}>Market cap</Caption>
                 </Cell>
                 <Divider />
                 <Cell>
                   <CellValue>
-                    {coin.totalVolume === null ? "—" : money(coin.totalVolumeQuote ?? toQuote(coin.totalVolume), unit)}
+                    <CountUp text={coin.totalVolume === null ? "—" : money(coin.totalVolumeQuote ?? toQuote(coin.totalVolume), unit)} />
                   </CellValue>
                   <Caption numberOfLines={2}>Total volume</Caption>
                 </Cell>
                 <Divider />
                 <Cell>
                   <CellValue>
-                    {money(coin.creatorFeesQuote ?? toQuote(coin.creatorRewards), unit)}
+                    <CountUp text={money(coin.creatorFeesQuote ?? toQuote(coin.creatorRewards), unit)} />
                   </CellValue>
                   <Caption numberOfLines={2}>Creator fees</Caption>
                 </Cell>
@@ -369,7 +370,7 @@ export default function CoinScreen() {
               <FloorRow>
                 <FloorGlyph size={20} filled />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <FloorFigure>{money(coin.chain.floorPerToken, unit)} floor per token</FloorFigure>
+                  <FloorFigure><CountUp text={`${money(coin.chain.floorPerToken, unit)} floor per token`} /></FloorFigure>
                   <Caption>
                     {money(coin.chain.floorVault, unit)} held for {tokens(coin.chain.totalSupply)} coins. Redeemable at any time.
                   </Caption>

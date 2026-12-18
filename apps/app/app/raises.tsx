@@ -10,6 +10,7 @@ import { buildNewRaise, loadRaises, RAISE_LABEL, raised, usdcOf, type Raise } fr
 import { useApi } from "../lib/useApi";
 import { useWallet } from "../lib/wallet";
 import { theme } from "../theme";
+import { Enter } from "../components/Motion";
 
 /**
  * Launchpad: every raise on the launchpad contract, newest first, and a form
@@ -50,7 +51,11 @@ export default function RaisesScreen() {
           <Placeholder art="empty" title="No raises yet" detail="Start one: it takes a SAFT code and a name." />
         </Card>
       ) : (
-        raises.data.map((r) => <RaiseCard key={r.id} r={r} onPress={() => router.push(`/raise/${r.id}` as never)} />)
+        raises.data.map((r, i) => (
+          <Enter key={r.id} index={i}>
+            <RaiseCard r={r} onPress={() => router.push(`/raise/${r.id}` as never)} />
+          </Enter>
+        ))
       )}
     </SubScreen>
   );

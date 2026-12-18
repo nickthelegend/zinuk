@@ -11,6 +11,7 @@ import { deviceKeypair, useWallet } from "../lib/wallet";
 import { money, useApi } from "../lib/useApi";
 import { useFeedRevision } from "../lib/refresh";
 import { theme } from "../theme";
+import { CountUp } from "./Motion";
 
 /**
  * The account, as one ink statement: what it is worth, what that is made of,
@@ -97,7 +98,7 @@ export function WalletCard({
 
       <View style={styles.totalRow}>
         <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit>
-          {figure(total, balances.loading || loading)}
+          <CountUp text={figure(total, balances.loading || loading)} />
         </Text>
         <Text style={styles.totalUnit}>USDC</Text>
       </View>
@@ -121,13 +122,13 @@ export function WalletCard({
       <View style={styles.split}>
         <View style={styles.cell}>
           <Text style={styles.cellLabel}>USDC balance</Text>
-          <Text style={styles.cellValue}>{figure(usdc, balances.loading)}</Text>
+          <Text style={styles.cellValue}><CountUp text={figure(usdc, balances.loading)} /></Text>
           <Text style={styles.cellLabel}>{xlm === null ? " " : `${fixed(xlm)} XLM for fees`}</Text>
         </View>
         <View style={styles.rule} />
         <View style={styles.cell}>
           <Text style={styles.cellLabel}>In post coins</Text>
-          <Text style={styles.cellValue}>{figure(holdings ?? null, loading)}</Text>
+          <Text style={styles.cellValue}><CountUp text={figure(holdings ?? null, loading)} /></Text>
         </View>
       </View>
 

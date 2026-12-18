@@ -9,6 +9,7 @@ import { Body, Button, Caption, Col, Label, Pill, Progress, Row, Segmented } fro
 import { juno, type Coin, type Plan } from "../lib/api";
 import { money, tokens } from "../lib/useApi";
 import { theme } from "../theme";
+import { Pop } from "./Motion";
 
 /**
  * The savings half of the app, on a coin's own page.
@@ -97,7 +98,9 @@ export function WatchToggle({
   return (
     <Tappable onPress={() => void toggle()} to={0.92}>
       <WatchBox $on={on} accessibilityRole="button" accessibilityLabel={on ? "Stop watching" : "Watch"}>
-        <EyeGlyph on={on} />
+        <Pop on={on}>
+          <EyeGlyph on={on} />
+        </Pop>
         <WatchText $on={on}>{on ? "Watching" : "Watch"}</WatchText>
       </WatchBox>
     </Tappable>

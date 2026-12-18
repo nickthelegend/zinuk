@@ -15,6 +15,7 @@ import { JunoMark } from "../components/logo";
 import { NETWORK_LABEL } from "../lib/chain";
 import { WalletProvider } from "../lib/wallet";
 import { theme } from "../theme";
+import { ScreenFade } from "../components/Motion";
 
 /**
  * The app shell.
@@ -36,6 +37,8 @@ export default function RootLayout() {
         <WalletProvider>
           <StatusBar style="dark" />
           <Stack
+            // Native already slides stack screens in; the web build had no transition at all.
+            screenLayout={Platform.OS === "web" ? ScreenFade : undefined}
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: theme.colors.bg },

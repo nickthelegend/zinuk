@@ -19,6 +19,7 @@ import { useApi } from "../../lib/useApi";
 import { useWallet } from "../../lib/wallet";
 import { useTabBarHeight } from "../../lib/tabbar";
 import { theme } from "../../theme";
+import { Enter } from "../../components/Motion";
 
 /**
  * The feed: posts, and every post is a market.
@@ -264,9 +265,9 @@ export default function SocialScreen() {
               />
             )
           ) : (
-            posts.map((coin) => (
+            posts.map((coin, i) => (
+              <Enter key={coin.address} index={i}>
               <FeedCard
-                key={coin.address}
                 coin={coin}
                 caption={captions.get(coin.address)?.body ?? coin.description ?? null}
                 thread={captions.get(coin.address) ?? null}
@@ -289,6 +290,7 @@ export default function SocialScreen() {
                 onPlay={() => router.push(`/(tabs)/reels?start=${coin.address}` as never)}
                 onOpenCreator={() => router.push(`/trader/${coin.creator.wallet}` as never)}
               />
+              </Enter>
             ))
           )}
         </ScrollView>
