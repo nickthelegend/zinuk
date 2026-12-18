@@ -4,7 +4,9 @@ import { WalletProvider } from "./lib/wallet";
 import { TabBar, Spinner } from "./components/ui";
 import { Rail } from "./components/kit";
 import "./components/kit.css";
+import "./components/motion.css";
 import { Landing } from "./pages/Landing";
+import { MotionRoot, RouteFade } from "./components/motion";
 
 const Home = lazy(() => import("./pages/Home"));
 const Reels = lazy(() => import("./pages/Reels"));
@@ -26,7 +28,8 @@ function Shell() {
     <div className={inApp ? `app has-rail${dark ? " is-reels" : ""}` : ""}>
       {inApp && <Rail />}
       <Suspense fallback={<div className="page"><Spinner label="Loading…" /></div>}>
-        <Routes>
+        <RouteFade id={loc.pathname}>
+        <Routes location={loc}>
           <Route path="/" element={<Landing />} />
           <Route path="/app" element={<Home />} />
           <Route path="/app/reels" element={<Reels />} />
@@ -41,6 +44,7 @@ function Shell() {
           <Route path="/claim/:id" element={<Claim />} />
           <Route path="*" element={<Landing />} />
         </Routes>
+        </RouteFade>
       </Suspense>
       {inApp && <TabBar dark={dark} />}
     </div>
@@ -49,10 +53,12 @@ function Shell() {
 
 export function App() {
   return (
-    <WalletProvider>
-      <BrowserRouter>
-        <Shell />
-      </BrowserRouter>
-    </WalletProvider>
+    <MotionRoot>
+      <WalletProvider>
+        <BrowserRouter>
+          <Shell />
+        </BrowserRouter>
+      </WalletProvider>
+    </MotionRoot>
   );
 }

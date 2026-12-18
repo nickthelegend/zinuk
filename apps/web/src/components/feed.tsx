@@ -7,6 +7,7 @@ import { useWallet } from "../lib/wallet";
 import { ago, countdown, price, short, usd } from "../lib/format";
 import { ErrorBox, I, Icon, Sheet, Tx } from "./ui";
 import { KitAvatar } from "./kit";
+import { Landed, m as mm, reveal } from "./motion";
 
 /** Default animal avatar picked from the address (no profile photos exist on chain). */
 export function Avatar({ address, size = 40 }: { address: string; size?: number }) {
@@ -60,7 +61,7 @@ export function InlineVideo({ m, className = "", controls = false }: { m: Moment
   );
 }
 
-export function FeedCard({ item, onTip }: { item: FeedItem; onTip: (m: Moment) => void }) {
+export function FeedCard({ item, onTip, index = 0 }: { item: FeedItem; onTip: (m: Moment) => void; index?: number }) {
   const now = useNow();
   const { moment: m, coin: c } = item;
   const author = m?.author ?? c?.state.creator ?? "";
@@ -68,7 +69,7 @@ export function FeedCard({ item, onTip }: { item: FeedItem; onTip: (m: Moment) =
   const ph = c ? phaseLine(c, now) : null;
   const href = c ? `/app/coin/${c.id}` : undefined;
   return (
-    <article className="fc">
+    <mm.article className="fc" {...reveal(index)}>
       <header className="fc-head">
         <Avatar address={author} />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -117,7 +118,7 @@ export function FeedCard({ item, onTip }: { item: FeedItem; onTip: (m: Moment) =
         </p>
         {m && <p style={{ margin: "2px 0 0" }}>{m.caption}</p>}
       </div>
-    </article>
+    </mm.article>
   );
 }
 
@@ -154,7 +155,7 @@ export function TipSheet({ moment, onClose }: { moment: Moment | null; onClose: 
         </div>
       ) : tx ? (
         <div style={{ display: "grid", gap: 10 }}>
-          <div className="ok-box">Sent {amt} USDC to {short(moment?.author, 5)}. It's counted on this moment.</div>
+          <Landed className="ok-box">Sent {amt} USDC to {short(moment?.author, 5)}. It's counted on this moment.</Landed>
           <Tx hash={tx} />
           <button className="btn btn-ghost" onClick={onClose}>Done</button>
         </div>

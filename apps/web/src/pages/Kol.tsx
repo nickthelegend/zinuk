@@ -12,6 +12,7 @@ import { AmountWell, FeeChips, MoneyFrame, QuickChips } from "../components/kit"
 import { api } from "../lib/api";
 import { usd, short } from "../lib/format";
 import { useWallet } from "../lib/wallet";
+import { Landed } from "../components/motion";
 
 type Prof = Awaited<ReturnType<typeof api.kolProfile>>;
 
@@ -113,7 +114,7 @@ export default function Kol() {
             </>
           )}
           <ErrorBox error={err} />
-          {tx && <div className="ok-box">Tip sent. It waits in the contract until @{prof?.handle} claims it.</div>}
+          {tx && <Landed className="ok-box">Tip sent. It waits in the contract until @{prof?.handle} claims it.</Landed>}
           <Tx hash={tx} />
         </MoneyFrame>
       ) : (
@@ -142,7 +143,7 @@ export default function Kol() {
           <ErrorBox error={err} />
           {claimed ? (
             <>
-              <div className="ok-box">Bound {claimed.did} to your address{claimed.claimTx ? ` and claimed ${usd(claimed.claimed)} USDC` : ". No tips were waiting yet"}.</div>
+              <Landed className="ok-box">Bound {claimed.did} to your address{claimed.claimTx ? ` and claimed ${usd(claimed.claimed)} USDC` : ". No tips were waiting yet"}.</Landed>
               <Tx hash={claimed.bindTx} label="On-chain proof check" />
               <Tx hash={claimed.claimTx} label="Tips paid out" />
             </>

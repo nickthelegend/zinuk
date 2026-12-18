@@ -14,6 +14,7 @@ import { useWallet } from "../lib/wallet";
 import { raised, RaiseBar } from "./Launchpad";
 import { PhaseStrip, UiArtImg } from "../components/kit";
 import "./coin.css";
+import { m as mm, reveal } from "../components/motion";
 
 const TICKETS = "juno.tickets.v1";
 type SavedTicket = { id: number; investor: string; amount: string; salt: string };
@@ -218,7 +219,7 @@ export default function Raise() {
             const inWindow = m.claimed_at > 0n && !m.released && now < ends;
             const vetoPct = r.saft_total > 0n ? Number((m.veto_weight * 10000n) / r.saft_total) / 100 : 0;
             return (
-              <div key={i} className="well" style={{ display: "grid", gap: 8 }}>
+              <mm.div key={i} {...reveal(i)} className="well" style={{ display: "grid", gap: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                   <b>{i + 1}. {spec.title}</b>
                   <span className="mono">{spec.bps / 100}% · {usd((r.escrow * BigInt(spec.bps)) / 10000n)} USDC</span>
@@ -239,7 +240,7 @@ export default function Raise() {
                 {r.status === 1 && m.claimed_at > 0n && !m.released && !inWindow && w.address && (
                   <button className="btn btn-lime btn-sm" disabled={!!busy} onClick={() => run("Releasing…", () => release(s, rid, i))}>Release</button>
                 )}
-              </div>
+              </mm.div>
             );
           })}
           {r.status === 1 && isFounder && nextMilestone === -1 && (

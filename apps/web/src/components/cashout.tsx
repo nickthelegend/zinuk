@@ -10,6 +10,7 @@ import { anchor, TESTNET, toUnits } from "@juno/sdk";
 import { api } from "../lib/api";
 import { b64, passkeySign, type StoredPasskey } from "../lib/passkey";
 import { ErrorBox, Spinner, Tx } from "./ui";
+import { Landed } from "./motion";
 
 type Who = { kind: "classic"; keypair: Keypair } | { kind: "passkey"; pk: StoredPasskey & { accountId: string } };
 
@@ -129,7 +130,7 @@ export function CashOut({ who, max }: { who: Who; max: number }) {
       {phase === "auth" && <Spinner label={who.kind === "passkey" ? "Sign in to the anchor with your passkey…" : "Signing in to the anchor…"} />}
       {phase === "form" && <div className="setup-box">Finish the anchor's form in the window that opened. Juno pays it as soon as the anchor is ready. {status && <span className="mono">({status})</span>}</div>}
       {phase === "paying" && <Spinner label="Sending the USDC to the anchor…" />}
-      {(phase === "sent" || phase === "done") && <div className="ok-box">{phase === "done" ? "The anchor marked the withdrawal completed." : `Sent. The anchor's status: ${status}.`}</div>}
+      {(phase === "sent" || phase === "done") && <Landed className="ok-box">{phase === "done" ? "The anchor marked the withdrawal completed." : `Sent. The anchor's status: ${status}.`}</Landed>}
       <Tx hash={tx} label="Payment to the anchor" />
       <ErrorBox error={err} />
     </div>

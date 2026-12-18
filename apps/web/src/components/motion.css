@@ -1,0 +1,12 @@
+/* Motion only: the gliding tab/segment indicator, pointer hover lift, and the reduced-motion guard. No colours change. */
+.tabbar.has-pill a:not(.plus), .rail.has-pill .rail-item, .seg.has-pill button { position: relative; isolation: isolate; }
+.tabbar.has-pill a[aria-current="page"]:not(.plus), .rail.has-pill .rail-item[aria-current="page"], .seg.has-pill button[aria-pressed="true"] { background: transparent; }
+.m-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--lime); pointer-events: none; }
+.sheet-scrim.m-sheet, .sheet-scrim.m-sheet .sheet { animation: none; }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not([disabled]) { transform: translateY(-1px); }
+  .btn:active:not([disabled]) { transform: scale(0.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover, .btn:active { transform: none !important; }
+}

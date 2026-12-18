@@ -6,6 +6,7 @@ import { MiniCurve, UiArtImg } from "../components/kit";
 import { price, usd } from "../lib/format";
 import { loadFeed, useAsync } from "../lib/data";
 import type { Moment } from "../lib/api";
+import { m, reveal, tap } from "../components/motion";
 
 export default function Home() {
   const feed = useAsync(loadFeed, [], 20_000);
@@ -39,7 +40,7 @@ export default function Home() {
           </State>
         </div>
       ) : (
-        feed.data?.map((it) => <FeedCard key={it.moment?.id ?? it.coin?.id} item={it} onTip={setTipFor} />)
+        feed.data?.map((it, i) => <FeedCard key={it.moment?.id ?? it.coin?.id} item={it} onTip={setTipFor} index={i} />)
       )}
       </div>
       <aside className="home-side" aria-label="Top coins">
@@ -52,12 +53,14 @@ export default function Home() {
             <p className="muted" style={{ margin: 0, fontSize: 14 }}>{feed.data ? "No coins yet." : "Reading testnet…"}</p>
           ) : (
             top.map((x, i) => (
-              <Link key={x.coin!.id} to={`/app/coin/${x.coin!.id}`} className="toprow">
+              <m.div key={x.coin!.id} {...reveal(i)} {...tap}>
+              <Link to={`/app/coin/${x.coin!.id}`} className="toprow">
                 <span className="mono faint">{i + 1}</span>
                 <span style={{ minWidth: 0 }}><b className="ellipsis" style={{ display: "block" }}>${x.coin!.meta.slug}</b><span className="muted ellipsis" style={{ display: "block", fontSize: 12 }}>{usd(x.coin!.state.volume)} USDC volume</span></span>
                 {x.coin!.state.settled ? <MiniCurve base={Number(x.coin!.state.curve_base)} supply={x.coin!.config.curve_units} sold={x.coin!.state.curve_sold} w={64} h={28} /> : <span className="chip chip-ink">sealed</span>}
                 <b className="mono" style={{ fontSize: 13 }}>{x.coin!.state.settled ? price(x.coin!.spot) : price(x.coin!.config.base_price)}</b>
               </Link>
+              </m.div>
             ))
           )}
         </section>

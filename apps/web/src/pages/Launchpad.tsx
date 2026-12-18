@@ -11,6 +11,7 @@ import { SegmentBar, UiArtImg, type Seg } from "../components/kit";
 import { useAsync } from "../lib/data";
 import { usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";
+import { CountUp, MLink, reveal, tap } from "../components/motion";
 
 export async function loadRaises(): Promise<Raise[]> {
   const n = await raiseCount();
@@ -38,10 +39,10 @@ export function RaiseBar({ r, count = 40 }: { r: Raise; count?: number }) {
   );
 }
 
-export function RaiseCard({ r }: { r: Raise }) {
+export function RaiseCard({ r, index = 0 }: { r: Raise; index?: number }) {
   const total = raised(r) || r.private_committed + r.public_demand;
   return (
-    <Link to={`/app/launch/${r.id}`} className="card coinrow">
+    <MLink {...reveal(index)} {...tap} to={`/app/launch/${r.id}`} className="card coinrow">
       <div className="coinrow-top">
         <Art name="launch-rocket" size={56} float={false} />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -52,11 +53,11 @@ export function RaiseCard({ r }: { r: Raise }) {
       </div>
       <RaiseBar r={r} count={32} />
       <div className="stat-row">
-        <div><b>{usd(total)}</b><span>{r.status === 2 || r.status === 3 ? "refunded · USDC" : raised(r) ? "raised · USDC" : "escrowed · USDC"}</span></div>
+        <div><b><CountUp value={Number(total)} format={(n) => usd(Math.round(n))} /></b><span>{r.status === 2 || r.status === 3 ? "refunded · USDC" : raised(r) ? "raised · USDC" : "escrowed · USDC"}</span></div>
         <div><b>{usd(r.params.soft_cap)}</b><span>minimum</span></div>
         <div><b>{r.investors}</b><span>investors</span></div>
       </div>
-    </Link>
+    </MLink>
   );
 }
 
@@ -142,7 +143,7 @@ export default function Launchpad() {
       ) : (raises.data ?? []).length === 0 ? (
         <div className="card"><State media={<UiArtImg name="coin-stack" size={120} />} title="No raises yet" body="Start one: it takes a SAFT code and a name." /></div>
       ) : (
-        raises.data!.map((r) => <RaiseCard key={r.id} r={r} />)
+        raises.data!.map((r, i) => <RaiseCard key={r.id} r={r} index={i} />)
       )}
       <Sheet open={open} onClose={() => setOpen(false)} title="Start a raise">
         <NewRaise onDone={(id) => { setOpen(false); nav(`/app/launch/${id}`); }} />

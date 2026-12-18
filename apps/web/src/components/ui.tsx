@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { txUrl } from "../lib/format";
+import { AnimatePresence, m, Pill, SPRING } from "./motion";
+import { useReducedMotion } from "motion/react";
 
 type ArtName =
   | "money-home" | "gift-piece" | "bluesky-tip" | "dual-cam" | "launch-rocket" | "safe-ticket" | "lottery" | "call-creator" | "human-badge";
@@ -72,11 +74,16 @@ export function TabBar({ dark = false }: { dark?: boolean }) {
     ["/app/me", I.user, "Me"],
   ];
   return (
-    <nav className={`tabbar ${dark ? "dark" : ""}`} aria-label="Juno">
+    <nav className={`tabbar has-pill ${dark ? "dark" : ""}`} aria-label="Juno">
       {tabs.map(([to, d, label]) => (
         <NavLink key={to} to={to} end={to === "/app"} className={to === "/app/post" ? "plus" : ""} aria-label={label}>
-          <Icon d={d} size={to === "/app/post" ? 26 : 22} stroke={to === "/app/post" ? 2.8 : 2.2} />
-          {to !== "/app/post" && <span className="tab-label">{label}</span>}
+          {({ isActive }) => (
+            <>
+              {isActive && to !== "/app/post" && <Pill id="tabbar-pill" />}
+              <Icon d={d} size={to === "/app/post" ? 26 : 22} stroke={to === "/app/post" ? 2.8 : 2.2} />
+              {to !== "/app/post" && <span className="tab-label">{label}</span>}
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -90,20 +97,41 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [open, onClose]);
-  if (!open) return null;
+  const still = useReducedMotion();
   return (
-    <div className="sheet-scrim" onClick={onClose} role="presentation">
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <div className="grab" />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, letterSpacing: "-0.03em" }}>{title}</h2>
-          <button className="icon-btn" style={{ background: "var(--surface-alt)" }} onClick={onClose} aria-label="Close">
-            <Icon d={I.close} size={20} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
+    <AnimatePresence>
+      {open && (
+        <m.div
+          key="scrim"
+          className="sheet-scrim m-sheet"
+          onClick={onClose}
+          role="presentation"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.18 } }}
+          exit={{ opacity: 0, transition: { duration: 0.16 } }}
+        >
+          <m.div
+            className="sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            onClick={(e) => e.stopPropagation()}
+            initial={{ opacity: 0, y: still ? 0 : 40 }}
+            animate={{ opacity: 1, y: 0, transition: SPRING }}
+            exit={{ opacity: 0, y: still ? 0 : 40, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }}
+          >
+            <div className="grab" />
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, letterSpacing: "-0.03em" }}>{title}</h2>
+              <button className="icon-btn" style={{ background: "var(--surface-alt)" }} onClick={onClose} aria-label="Close">
+                <Icon d={I.close} size={20} />
+              </button>
+            </div>
+            {children}
+          </m.div>
+        </m.div>
+      )}
+    </AnimatePresence>
   );
 }
 

@@ -6,9 +6,10 @@
  * object row, a reaction tray, a profile header and a sticky CTA dock.
  * Every number they show is passed in from chain reads; nothing here invents data.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { I, Icon } from "./ui";
+import { CountUp, Pill } from "./motion";
 import { short, txUrl } from "../lib/format";
 
 /* ---------- art ---------- */
@@ -65,31 +66,7 @@ export function KitAvatar({ address, size = 40, ring = false }: { address: strin
 /* ---------- number ticker ---------- */
 /** Counts up to a value once when it scrolls into view; static under reduced motion. */
 export function Ticker({ value, decimals = 0, suffix = "" }: { value: number; decimals?: number; suffix?: string }) {
-  const [shown, setShown] = useState(value);
-  const ref = useRef<HTMLSpanElement>(null);
-  const done = useRef(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || done.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(value);
-      return;
-    }
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      done.current = true;
-      io.disconnect();
-      const t0 = performance.now();
-      const step = (t: number) => {
-        const p = Math.min(1, (t - t0) / 900);
-        setShown(value * (1 - Math.pow(1 - p, 3)));
-        if (p < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [value]);
-  return <span ref={ref}>{shown.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</span>;
+  return <CountUp value={value} format={(n) => `${n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`} />;
 }
 
 /* ---------- time strip (m77) ---------- */
@@ -275,13 +252,18 @@ export function Rail() {
     ["/app/me", I.user, "Me"],
   ];
   return (
-    <nav className="rail" aria-label="Juno">
+    <nav className="rail has-pill" aria-label="Juno">
       <NavLink to="/" className="rail-logo" aria-label="Juno home page"><img src="/art/juno-mark.webp" width={36} height={36} alt="" /></NavLink>
       <NavLink to="/app/post" className="rail-plus" aria-label="Post a moment"><Icon d={I.plus} size={24} stroke={2.8} /></NavLink>
       {items.map(([to, d, label]) => (
         <NavLink key={to} to={to} end={to === "/app"} className="rail-item">
-          <Icon d={d} size={22} />
-          <span>{label}</span>
+          {({ isActive }) => (
+            <>
+              {isActive && <Pill id="rail-pill" />}
+              <Icon d={d} size={22} />
+              <span>{label}</span>
+            </>
+          )}
         </NavLink>
       ))}
     </nav>

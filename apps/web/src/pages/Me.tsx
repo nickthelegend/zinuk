@@ -4,6 +4,7 @@
  * one tabbed area for moments (3-column grid), coins held and sealed bids.
  */
 import { useState } from "react";
+import { CountUp, MLink, Pill, reveal as enter, tap } from "../components/motion";
 import { Link } from "react-router-dom";
 import { coinBalance, toUnits, windows } from "@juno/sdk";
 import { useNow } from "../components/feed";
@@ -113,7 +114,7 @@ export default function Me() {
       <section className="money">
         <span className="label" style={{ color: "rgba(243,247,238,0.6)" }}>Juno balance · Stellar testnet</span>
         <div className="money-amt">
-          {usdc === null ? (w.balances ? "0.00" : <span className="skeleton" style={{ display: "inline-block", width: 160, height: 48 }} />) : usd(toUnits(usdc))}
+          {usdc === null ? (w.balances ? "0.00" : <span className="skeleton" style={{ display: "inline-block", width: 160, height: 48 }} />) : <CountUp value={Number(toUnits(usdc))} format={(n) => usd(Math.round(n))} />}
           <small>USDC</small>
         </div>
         <span className="money-sub mono">{w.balances ? `${Number(w.balances.xlm).toLocaleString("en-US", { maximumFractionDigits: 2 })} XLM for fees` : "…"}{worth > 0n ? ` · coins worth ${usd(worth)} USDC` : ""}</span>
@@ -124,9 +125,9 @@ export default function Me() {
         </div>
       </section>
 
-      <div className="seg me-tabs" role="tablist" aria-label="Your things">
+      <div className="seg me-tabs has-pill" role="tablist" aria-label="Your things">
         {([["moments", `Moments ${mine.length}`], ["coins", `Coins ${held.length}`], ["bids", `Bids ${toOpen.length}`]] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
+          <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{tab === k && <Pill id="me-seg" />}{l}</button>
         ))}
       </div>
 
@@ -135,11 +136,11 @@ export default function Me() {
           <div className="card"><State media={<UiArtImg name="empty-stage" size={120} />} title="Nothing posted yet" body="Record with both cameras; Haiku writes the words; the moment opens with sealed bids."><Link to="/app/post" className="btn btn-lime">Post a moment</Link></State></div>
         ) : (
           <div className="grid3">
-            {mine.map((x) => (
-              <Link key={x.moment!.id} to={x.coin ? `/app/coin/${x.coin.id}` : "/app/reels"} className="tile" aria-label={x.moment!.title}>
+            {mine.map((x, i) => (
+              <MLink {...enter(i)} {...tap} key={x.moment!.id} to={x.coin ? `/app/coin/${x.coin.id}` : "/app/reels"} className="tile" aria-label={x.moment!.title}>
                 <video src={`${mediaUrl(x.moment!)}#t=0.5`} poster={x.moment!.poster} muted playsInline preload="metadata" />
                 <span>${x.coin?.meta.slug ?? x.moment!.ticker}</span>
-              </Link>
+              </MLink>
             ))}
             <Link to="/app/post" className="tile tile-new" aria-label="Post a moment"><Icon d={I.plus} size={28} stroke={2.8} /></Link>
           </div>
@@ -153,12 +154,12 @@ export default function Me() {
           ) : held.length === 0 ? (
             <State media={<UiArtImg name="coin-stack" size={120} />} title="No coins yet" body="Bid in an opening or buy on a curve."><Link to="/app/trade" className="btn btn-lime">Find a coin</Link></State>
           ) : (
-            held.map(({ it, bal }) => (
-              <Link key={it.coin!.id} to={`/app/coin/${it.coin!.id}`} className="holding">
+            held.map(({ it, bal }, i) => (
+              <MLink {...enter(i)} {...tap} key={it.coin!.id} to={`/app/coin/${it.coin!.id}`} className="holding">
                 <b>${it.coin!.meta.slug}</b>
                 <span className="muted ellipsis">{it.coin!.meta.title}</span>
                 <span className="mono" style={{ textAlign: "right" }}>{String(bal)} · {usd(it.coin!.spot * bal)} USDC</span>
-              </Link>
+              </MLink>
             ))
           )}
         </section>

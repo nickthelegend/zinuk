@@ -12,6 +12,8 @@ import { ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
 import { loadFeed, useAsync, type FeedItem } from "../lib/data";
 import { mediaUrl } from "../lib/api";
 import { price, short, usd } from "../lib/format";
+import { CountUp, m, Pill, reveal, tap } from "../components/motion";
+import { useReducedMotion } from "motion/react";
 
 type Tab = "trending" | "top" | "new";
 const SORT: Record<Tab, (a: FeedItem, b: FeedItem) => number> = {
@@ -20,12 +22,13 @@ const SORT: Record<Tab, (a: FeedItem, b: FeedItem) => number> = {
   new: (a, b) => Number(b.coin!.state.opened_at - a.coin!.state.opened_at),
 };
 
-function Row({ it, rank }: { it: FeedItem; rank: number }) {
+function Row({ it, rank, index }: { it: FeedItem; rank: number; index: number }) {
   const now = useNow();
+  const still = useReducedMotion();
   const c = it.coin!;
   const ph = phaseLine(c, now);
   return (
-    <li>
+    <m.li layout={still ? false : "position"} {...reveal(index)} {...tap}>
       <Link to={`/app/coin/${c.id}`} className="crow">
         <span className="crow-rank mono">{rank}</span>
         {it.moment ? (
@@ -54,7 +57,7 @@ function Row({ it, rank }: { it: FeedItem; rank: number }) {
         </span>
         <span className={`chip chip-${ph.tone} crow-chip`}>{ph.chip}</span>
       </Link>
-    </li>
+    </m.li>
   );
 }
 
@@ -71,13 +74,13 @@ export default function Trade() {
         <Link to="/app/launch" className="btn btn-ink btn-sm"><Icon d={I.rocket} size={16} /> <span className="lime">Launchpad</span></Link>
       </div>
       <section className="trade-sum">
-        <div><span className="label">Coins</span><b>{feed.data ? coins.length : "…"}</b></div>
-        <div><span className="label">Openings</span><b>{feed.data ? open : "…"}</b></div>
-        <div><span className="label">USDC vol.</span><b>{feed.data ? usd(vol) : "…"}</b></div>
+        <div><span className="label">Coins</span><b>{feed.data ? <CountUp value={coins.length} format={(n) => String(Math.round(n))} /> : "…"}</b></div>
+        <div><span className="label">Openings</span><b>{feed.data ? <CountUp value={open} format={(n) => String(Math.round(n))} /> : "…"}</b></div>
+        <div><span className="label">USDC vol.</span><b>{feed.data ? <CountUp value={Number(vol)} format={(n) => usd(Math.round(n))} /> : "…"}</b></div>
       </section>
-      <div className="seg" role="tablist" aria-label="Sort coins">
+      <div className="seg has-pill" role="tablist" aria-label="Sort coins">
         {(["trending", "top", "new"] as Tab[]).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
+          <button key={t} role="tab" aria-selected={tab === t} aria-pressed={tab === t} onClick={() => setTab(t)}>{tab === t && <Pill id="trade-seg" />}{t[0].toUpperCase() + t.slice(1)}</button>
         ))}
       </div>
       <ErrorBox error={feed.error} />
@@ -87,7 +90,7 @@ export default function Trade() {
         <div className="card"><State media={<UiArtImg name="coin-face" size={120} />} title="No coins yet" body="Every moment posted on Juno opens as a coin with sealed bids. Post the first one."><Link to="/app/post" className="btn btn-lime">Post a moment</Link></State></div>
       ) : (
         <ol className="crows card" aria-label={`Coins, ${tab}`}>
-          {coins.map((it, i) => <Row key={it.coin!.id} it={it} rank={i + 1} />)}
+          {coins.map((it, i) => <Row key={it.coin!.id} it={it} rank={i + 1} index={i} />)}
         </ol>
       )}
       <p className="muted" style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>

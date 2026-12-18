@@ -16,6 +16,7 @@ import { useAsync } from "../lib/data";
 import { acctUrl, short, usd } from "../lib/format";
 import { createPasskey, loadPasskey, passkeysSupported, savePasskey, type StoredPasskey } from "../lib/passkey";
 import "./claim.css";
+import { Landed } from "../components/motion";
 
 async function usdcOf(id: string) {
   const c = await ContractHandle.connect(TESTNET.usdcSac, {});
@@ -108,7 +109,7 @@ export default function Claim() {
 
         {claimedByMe || tx?.claim ? (
           <div className="claim-body">
-            <div className="ok-box">It's yours. {usd(g.amount)} USDC is in your Stellar account, which only your passkey can move.</div>
+            <Landed className="ok-box">It's yours. {usd(g.amount)} USDC is in your Stellar account, which only your passkey can move.</Landed>
             <div className="well" style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
               <span>Balance</span>
               <span className="mono">{bal.data != null ? `${usd(bal.data)} USDC` : "…"}</span>
