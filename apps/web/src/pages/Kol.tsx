@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import { atproto, tipBluesky, toUnits } from "@juno/sdk";
 const claimText = atproto.claimText;
 import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
-import { AmountWell, FeeChips, MoneyFrame, QuickChips } from "../components/kit";
+import { AmountWell, FeeChips, MoneyFrame, QuickChips, UiArtImg } from "../components/kit";
 import { api } from "../lib/api";
 import { usd, short } from "../lib/format";
 import { useWallet } from "../lib/wallet";
@@ -119,6 +119,7 @@ export default function Kol() {
         </MoneyFrame>
       ) : (
         <section className="card" style={{ display: "grid", gap: 12 }}>
+          <div className="art-center"><UiArtImg name="tip-jar" size={104} /></div>
           <ol className="kol-steps">
             <li>
               <b>Post this from your Bluesky account</b>

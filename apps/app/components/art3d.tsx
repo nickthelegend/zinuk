@@ -30,6 +30,25 @@ export const OBJECTS = {
   wallet: "/art/3d/juno-3d-wallet.webp",
   curve: "/art/3d/juno-3d-curve.webp",
   mark: "/art/3d/juno-3d-mark.webp",
+  // More objects in the same set (Dec 2026, prompts in docs/ART.md).
+  lostCompass: "/art/3d/juno-3d-lost-compass.webp",
+  setupPlug: "/art/3d/juno-3d-setup-plug.webp",
+  rainCloud: "/art/3d/juno-3d-rain-cloud.webp",
+  hourglass: "/art/3d/juno-3d-hourglass.webp",
+  milestoneFlag: "/art/3d/juno-3d-milestone-flag.webp",
+  milestoneUnlock: "/art/3d/juno-3d-milestone-unlock.webp",
+  refundCoin: "/art/3d/juno-3d-refund-coin.webp",
+  chatBubbles: "/art/3d/juno-3d-chat-bubbles.webp",
+  tipJar: "/art/3d/juno-3d-tip-jar.webp",
+  binoculars: "/art/3d/juno-3d-binoculars.webp",
+  openEnvelope: "/art/3d/juno-3d-open-envelope.webp",
+  balanceScale: "/art/3d/juno-3d-balance-scale.webp",
+  pencilSparkle: "/art/3d/juno-3d-pencil-sparkle.webp",
+  rocketRest: "/art/3d/juno-3d-rocket-rest.webp",
+  flameVault: "/art/3d/juno-3d-flame-vault.webp",
+  megaphone: "/art/3d/juno-3d-megaphone.webp",
+  partyPopper: "/art/3d/juno-3d-party-popper.webp",
+  magnifier: "/art/3d/juno-3d-magnifier.webp",
 } as const;
 
 export type ObjectArt = keyof typeof OBJECTS;

@@ -217,7 +217,10 @@ export default function RaiseScreen() {
           </>
         ) : (
           <>
-            <Kicker night>{RAISE_LABEL[r.status]}</Kicker>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+              <Kicker night>{RAISE_LABEL[r.status]}</Kicker>
+              {r.status === 1 ? <Object3D art="milestoneUnlock" alt="" size={64} float /> : r.status === 2 || r.status === 3 ? <Object3D art="refundCoin" alt="" size={64} float /> : null}
+            </View>
             <BodyText night>
               {r.status === 1
                 ? `Raised ${usdcOf(total).toFixed(2)} USDC. ${usdcOf(r.escrow - r.released).toFixed(2)} is still locked, released milestone by milestone.`
@@ -251,9 +254,12 @@ export default function RaiseScreen() {
             return (
               <View key={i} style={s.milestone}>
                 <View style={s.milestoneTop}>
-                  <Text style={s.milestoneTitle}>
-                    {i + 1}. {spec.title}
-                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
+                    <Object3D art={m.released ? "milestoneUnlock" : inWindow ? "hourglass" : "milestoneFlag"} alt="" size={32} />
+                    <Text style={[s.milestoneTitle, { flexShrink: 1 }]}>
+                      {i + 1}. {spec.title}
+                    </Text>
+                  </View>
                   <Text style={s.milestoneFig}>
                     {spec.bps / 100}% · {usdcOf((r.escrow * BigInt(spec.bps)) / 10000n).toFixed(2)} USDC
                   </Text>

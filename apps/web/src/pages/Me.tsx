@@ -205,7 +205,7 @@ export default function Me() {
       <Sheet open={sheet === "cash"} onClose={() => setSheet(null)} title="Cash out">
         {w.keypair && <CashOut who={{ kind: "classic", keypair: w.keypair }} max={Number(usdc ?? 0)} />}
       </Sheet>
-      <Sheet open={sheet === "address"} onClose={() => setSheet(null)} title="Your address">
+      <Sheet open={sheet === "address"} onClose={() => setSheet(null)} title="Your address" art={<UiArtImg name="key-ring" size={52} float={false} />}>
         <div style={{ display: "grid", gap: 12 }}>
           <div className="well mono" style={{ overflowWrap: "anywhere", fontSize: 14 }}>{w.address}</div>
           <button className="btn btn-lime" onClick={() => navigator.clipboard?.writeText(w.address!)}><Icon d={I.copy} size={18} /> Copy</button>

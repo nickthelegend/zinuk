@@ -170,7 +170,7 @@ export default function CoinScreen() {
       ) : detail.errorStatus === 404 || detail.errorStatus === 400 ? (
         // Not a failure to retry: there is no such coin on this chain.
         <Placeholder
-          art="empty"
+          art="magnifier"
           title="No such coin"
           detail="Nothing on Juno has this address. It may be on another network, or the link is wrong."
           action={<Button label="Back to the feed" onPress={() => router.replace("/(tabs)/social" as never)} />}

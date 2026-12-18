@@ -229,3 +229,9 @@
 }
 .qchips button { min-width: 56px; }
 @media (max-width: 420px) { .route-side { padding: 8px 10px; gap: 6px; } .route-side img { width: 30px !important; height: 30px !important; } }
+
+/* ---------- more generated art: placement helpers (layout only; the float lives in .float-s) ---------- */
+.art-line { display: flex; align-items: center; gap: 12px; }
+.art-line > span { flex: 1; min-width: 0; }
+.art-center { display: flex; justify-content: center; }
+.art-line > .ms-art { flex: none; display: inline-flex; }

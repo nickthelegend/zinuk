@@ -27,7 +27,9 @@ export default function Home() {
         <Link to="/app/kol"><Art name="bluesky-tip" size={54} float={false} /><b>Tip on Bluesky</b></Link>
         <Link to="/app/launch"><Art name="launch-rocket" size={54} float={false} /><b>Launchpad</b></Link>
       </nav>
-      <ErrorBox error={feed.error} />
+      {feed.error && !feed.data && !feed.loading ? (
+        <div className="card"><State media={<UiArtImg name="rain-cloud" size={130} />} title="Could not read Stellar testnet" body={feed.error} /></div>
+      ) : <ErrorBox error={feed.error} />}
       {feed.loading && !feed.data ? (
         <>
           <Skeleton h={420} />

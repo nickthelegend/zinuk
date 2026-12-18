@@ -149,7 +149,7 @@ export default function TraderScreen() {
           </Back>
         </Nav>
         <Placeholder
-          art="empty"
+          art="magnifier"
           title="No such wallet"
           detail="That is not a wallet address. The link may be cut short."
           action={<Button label="Back to the feed" onPress={() => router.replace("/(tabs)/social" as never)} />}

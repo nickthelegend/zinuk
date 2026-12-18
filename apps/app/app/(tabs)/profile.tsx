@@ -319,7 +319,7 @@ export default function ProfileScreen() {
             </View>
           )
         ) : trades.length === 0 ? (
-          <Empty art="curve" text={portfolio.loading ? "Reading your trades from Stellar testnet…" : "No trades yet."} />
+          <Empty art={portfolio.loading ? "hourglass" : "curve"} text={portfolio.loading ? "Reading your trades from Stellar testnet…" : "No trades yet."} />
         ) : (
           <View style={styles.list}>
             {trades.map((trade, i) => (
@@ -365,7 +365,7 @@ function Count({ value, label }: { value: string; label: string }) {
   );
 }
 
-function Empty({ art, text, action }: { art: "warning" | "heartCoin" | "curve" | "postCoin"; text: string; action?: React.ReactNode }) {
+function Empty({ art, text, action }: { art: "warning" | "heartCoin" | "curve" | "postCoin" | "hourglass"; text: string; action?: React.ReactNode }) {
   return (
     <View style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 14, flexWrap: "wrap" }]}>
       <Object3D art={art} alt="" size={56} />

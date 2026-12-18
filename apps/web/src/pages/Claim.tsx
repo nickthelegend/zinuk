@@ -109,6 +109,7 @@ export default function Claim() {
 
         {claimedByMe || tx?.claim ? (
           <div className="claim-body">
+            <div className="art-center"><UiArtImg name="gift-check" size={110} /></div>
             <Landed className="ok-box">It's yours. {usd(g.amount)} USDC is in your Stellar account, which only your passkey can move.</Landed>
             <div className="well" style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
               <span>Balance</span>
@@ -127,9 +128,9 @@ export default function Claim() {
         ) : g.status === 1 ? (
           <div className="claim-body"><State media={<UiArtImg name="split-ticket" size={110} />} title="Already claimed" body={`Account ${short(g.claimed_by, 4)} claimed this already. If that wasn't you, ask the sender.`} /></div>
         ) : g.status === 2 ? (
-          <div className="claim-body"><State title="Returned to the sender" body="This gift expired and went back." /></div>
+          <div className="claim-body"><State media={<UiArtImg name="refund-coin" size={110} />} title="Returned to the sender" body="This gift expired and went back." /></div>
         ) : expired ? (
-          <div className="claim-body"><State media={<UiArtImg name="empty-wallet" size={110} />} title="This gift expired" body="The sender can take it back now. Ask them to send a new link." /></div>
+          <div className="claim-body"><State media={<UiArtImg name="alarm-clock" size={110} />} title="This gift expired" body="The sender can take it back now. Ask them to send a new link." /></div>
         ) : !secret || !keyOk ? (
           <div className="claim-body"><ErrorBox error={!secret ? "This link is missing its key (the part after #k=). Open the full link the sender shared." : "This link's key doesn't match the gift. Open the exact link the sender shared."} /></div>
         ) : (
@@ -139,8 +140,9 @@ export default function Claim() {
               to={{ label: "To", value: pk?.accountId ? short(pk.accountId, 4) : "Your account", art: <img src="/art/kit/sticker-heart.png" width={40} height={40} alt="" /> }}
             />
             <FeeChips items={["No app", "No seed phrase", "Fees sponsored", `Gift #${String(g.id)}`]} />
-            <p className="muted" style={{ margin: 0 }}>
-              Claim it with a passkey (Face ID, Touch ID or your phone's screen lock). That creates your own Stellar account. No app, no seed phrase, no fees.
+            <p className="muted art-line" style={{ margin: 0 }}>
+              <UiArtImg name="passkey" size={56} float={false} />
+              <span>Claim it with a passkey (Face ID, Touch ID or your phone's screen lock). That creates your own Stellar account. No app, no seed phrase, no fees.</span>
             </p>
             {!passkeysSupported() && <div className="setup-box">This browser has no passkeys. Open the link in Safari, Chrome or Edge.</div>}
             <ErrorBox error={err} />

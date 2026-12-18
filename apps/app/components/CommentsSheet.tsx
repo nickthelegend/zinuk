@@ -7,6 +7,7 @@ import { Handle } from "./Handle";
 import { Identicon } from "./art";
 import { Tappable } from "./Press";
 import { Body, Caption, Label, Row } from "./kit";
+import { Object3D } from "./art3d";
 import { juno } from "../lib/api";
 import { since } from "../lib/useApi";
 import { useWallet } from "../lib/wallet";
@@ -161,6 +162,7 @@ export function CommentsSheet({
           </Centre>
         ) : rows!.length === 0 ? (
           <Centre>
+            <Object3D art="chatBubbles" alt="" size={88} float />
             <Body muted style={{ textAlign: "center" }}>
               {target.kind === "coin"
                 ? `Nothing said about $${target.symbol} yet. Say the first thing.`

@@ -90,7 +90,7 @@ export function TabBar({ dark = false }: { dark?: boolean }) {
   );
 }
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, art, children }: { open: boolean; onClose: () => void; title: string; art?: ReactNode; children: ReactNode }) {
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -122,7 +122,10 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           >
             <div className="grab" />
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-              <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, letterSpacing: "-0.03em" }}>{title}</h2>
+              <div className="art-line" style={{ gap: 10, minWidth: 0 }}>
+                {art}
+                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, letterSpacing: "-0.03em" }}>{title}</h2>
+              </div>
               <button className="icon-btn" style={{ background: "var(--surface-alt)" }} onClick={onClose} aria-label="Close">
                 <Icon d={I.close} size={20} />
               </button>

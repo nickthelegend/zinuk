@@ -10,6 +10,7 @@ import { anchor, TESTNET, toUnits } from "@juno/sdk";
 import { api } from "../lib/api";
 import { b64, passkeySign, type StoredPasskey } from "../lib/passkey";
 import { ErrorBox, Spinner, Tx } from "./ui";
+import { UiArtImg } from "./kit";
 import { Landed } from "./motion";
 
 type Who = { kind: "classic"; keypair: Keypair } | { kind: "passkey"; pk: StoredPasskey & { accountId: string } };
@@ -112,9 +113,10 @@ export function CashOut({ who, max }: { who: Who; max: number }) {
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-        Through SDF's test anchor (testanchor.stellar.org). It runs the same SEP-24 flow as a real cash-out partner but pays out no real money.
-        {limits && ` It takes ${limits.minAmount} to ${limits.maxAmount} USDC at a time.`}
+      <p className="muted art-line" style={{ margin: 0, fontSize: 14 }}>
+        <UiArtImg name="anchor-bank" size={60} float={false} />
+        <span>Through SDF's test anchor (testanchor.stellar.org). It runs the same SEP-24 flow as a real cash-out partner but pays out no real money.
+        {limits && ` It takes ${limits.minAmount} to ${limits.maxAmount} USDC at a time.`}</span>
       </p>
       {phase === "idle" && (
         <>

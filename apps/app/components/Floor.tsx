@@ -176,6 +176,7 @@ export function FloorPanel() {
     const setup = /setup required/i.test(markets.error ?? "");
     return (
       <View style={s.panel}>
+        <Object3D art={setup ? "setupPlug" : "rainCloud"} alt="" size={72} float style={{ marginBottom: 6 }} />
         <Row>
           <FloorGlyph color={c.lime} />
           <Text style={s.panelLabel}>{setup ? "Setup required" : "Could not read Stellar testnet"}</Text>
@@ -371,7 +372,7 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
             <SealGlyph />
             <Text style={f.title}>Opening auction</Text>
           </Row>
-          <Object3D art="envelope" alt="" size={44} style={{ margin: "-6px 0" }} />
+          <Object3D art="balanceScale" alt="" size={44} style={{ margin: "-6px 0" }} />
         </Row>
         <PhaseSteps at={3} dark={false} />
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
@@ -473,11 +474,14 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
           </View>
           <Text style={a.stageStep}>Step {stepNo} of 3</Text>
         </View>
-        <View style={{ gap: 2 }}>
-          <Text style={a.clock}>{n.phase === "settle" ? "0:00" : left !== null ? clock(left) : "…"}</Text>
-          <Text style={a.clockLabel}>
-            {n.phase === "commit" ? "until sealed bids close" : n.phase === "reveal" ? "until reveals close" : "Bids and reveals are in. Ready to settle."}
-          </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ gap: 2, flex: 1, minWidth: 0 }}>
+            <Text style={a.clock}>{n.phase === "settle" ? "0:00" : left !== null ? clock(left) : "…"}</Text>
+            <Text style={a.clockLabel}>
+              {n.phase === "commit" ? "until sealed bids close" : n.phase === "reveal" ? "until reveals close" : "Bids and reveals are in. Ready to settle."}
+            </Text>
+          </View>
+          {n.phase === "reveal" || n.phase === "settle" ? <Object3D art={n.phase === "reveal" ? "openEnvelope" : "balanceScale"} alt="" size={64} float /> : null}
         </View>
         <View style={a.bar}>
           <View style={[a.fill, { width: `${Math.round((n.phase === "settle" ? 1 : elapsed) * 100)}%` }]} />
@@ -597,7 +601,7 @@ function Sealed({ title, detail, pending, open }: { title: string; detail: strin
   return (
     <View style={a.sealed}>
       <View style={[a.sealedDisc, open ? { backgroundColor: c.limeSoft } : null]}>
-        <Object3D art="envelope" alt="" size={54} float={pending} />
+        <Object3D art={open ? "openEnvelope" : "envelope"} alt="" size={54} float={pending} />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text style={a.sealedTitle}>{title}</Text>

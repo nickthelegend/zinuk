@@ -8,7 +8,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Buffer } from "buffer";
 import { claimLink, getGift, newClaimKey, payInXlm, quoteXlmForUsdc, refundGift, sendGift, toUnits, type Gift } from "@juno/sdk";
 import { Art, ErrorBox, I, Icon, Spinner, State, Tx } from "../components/ui";
-import { AmountWell, FeeChips, KitAvatar, MoneyFrame, QuickChips, RouteRow } from "../components/kit";
+import { AmountWell, FeeChips, KitAvatar, MoneyFrame, QuickChips, RouteRow, UiArtImg } from "../components/kit";
 import { loadFeed, useAsync } from "../lib/data";
 import { mediaUrl, type Moment } from "../lib/api";
 import { useWallet } from "../lib/wallet";
@@ -142,7 +142,7 @@ export default function Send() {
             />
             <QuickChips options={["5", "10", "25", "50"]} value={amount} onPick={setAmount} fmt={(v) => v} />
             <RouteRow
-              from={{ label: "You pay", value: payWith === "usdc" ? "USDC" : "XLM", art: <KitAvatar address={w.address} size={36} /> }}
+              from={{ label: "You pay", value: payWith === "usdc" ? "USDC" : "XLM", art: payWith === "xlm" ? <UiArtImg name="swap-coins" size={40} float={false} /> : <KitAvatar address={w.address} size={36} /> }}
               to={{ label: "They get", value: "USDC", art: <img src="/art/kit/sticker-home.png" width={40} height={40} alt="" /> }}
             />
             <div className="seg" role="group" aria-label="Pay with">

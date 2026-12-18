@@ -68,13 +68,14 @@ export default function PostScreen() {
         </Padded>
       ) : detail.errorStatus === 404 ? (
         <Placeholder
-          art
+          art="magnifier"
           title="No such post"
           detail="It may have been removed, or the link is wrong."
           action={<Button label="Back to the feed" onPress={() => router.replace("/(tabs)/social" as never)} />}
         />
       ) : detail.error || !post ? (
         <Placeholder
+          art="rainCloud"
           title="Could not load this post"
           detail={detail.error ?? undefined}
           action={<Button label="Try again" onPress={detail.refresh} />}

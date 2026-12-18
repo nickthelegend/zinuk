@@ -48,7 +48,7 @@ export default function RaisesScreen() {
         </>
       ) : raises.data.length === 0 ? (
         <Card>
-          <Placeholder art="empty" title="No raises yet" detail="Start one: it takes a SAFT code and a name." />
+          <Placeholder art="rocketRest" title="No raises yet" detail="Start one: it takes a SAFT code and a name." />
         </Card>
       ) : (
         raises.data.map((r, i) => (

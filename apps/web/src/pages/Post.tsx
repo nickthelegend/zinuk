@@ -184,8 +184,8 @@ export default function Post() {
               <span>Anything Haiku should know? <em className="faint" style={{ fontStyle: "normal" }}>optional</em></span>
               <input className="input" value={note} maxLength={300} placeholder="Grandma's 80th, Lagos" onChange={(e) => setNote(e.target.value)} />
             </label>
-            {writing === "busy" && <Spinner label="Haiku is looking at three frames…" />}
-            {writing === "setup" && <div className="setup-box">{writeErr} Write them yourself below.</div>}
+            {writing === "busy" && <div className="art-line"><UiArtImg name="pencil-sparkle" size={56} /><Spinner label="Haiku is looking at three frames…" /></div>}
+            {writing === "setup" && <div className="setup-box art-line"><UiArtImg name="setup-plug" size={52} float={false} /><span>{writeErr} Write them yourself below.</span></div>}
             {writing === "error" && <ErrorBox error={writeErr} />}
             {words && (
               <>

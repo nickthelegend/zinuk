@@ -243,7 +243,7 @@ export default function SocialScreen() {
           {posts.length === 0 ? (
             scope === "following" ? (
               <Placeholder
-                art={!follows.loading}
+                art={follows.loading ? false : "binoculars"}
                 title={follows.loading ? "Reading who you follow" : "Nothing from people you follow"}
                 detail={
                   follows.loading

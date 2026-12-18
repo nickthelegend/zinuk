@@ -62,7 +62,10 @@ export default function SendScreen() {
 
       {link ? (
         <Card lime>
-          <Kicker>{amount} USDC is on its way</Kicker>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <Kicker>{amount} USDC is on its way</Kicker>
+            <Object3D art="megaphone" alt="" size={64} float />
+          </View>
           <BodyText>Send this link to them. Whoever opens it first claims it, so send it privately.</BodyText>
           <View style={s.link}>
             <Text style={s.linkText} selectable testID="gift-link">

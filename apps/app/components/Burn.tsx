@@ -6,6 +6,7 @@ import Svg, { Path } from "react-native-svg";
 import { CoinGlyph } from "./art";
 import { BrandImage } from "./brand";
 import { Button, Skeleton } from "./kit";
+import { Object3D } from "./art3d";
 import { Tappable } from "./Press";
 import { Handle } from "./Handle";
 import { juno, type BurnEvent, type Burns } from "../lib/api";
@@ -125,6 +126,7 @@ export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSee
     const setup = isSetup(burns);
     return (
       <View style={s.panel}>
+        <Object3D art={setup ? "setupPlug" : "rainCloud"} alt="" size={72} float style={{ marginBottom: 6 }} />
         <Row>
           <FlameGlyph color={c.ember} />
           <Text style={s.panelLabel}>{setup ? "Setup required" : "Could not read the redemptions"}</Text>
@@ -293,7 +295,8 @@ export function BurnList({ burns, limit }: { burns: AsyncState<Burns>; limit?: n
             <Text style={s.rowDetail}>{burns.error}</Text>
           </View>
         ) : events.length === 0 ? (
-          <View style={{ padding: 16, gap: 6 }}>
+          <View style={{ padding: 16, gap: 6, alignItems: "flex-start" }}>
+            <Object3D art="flameVault" alt="" size={72} float />
             <Text style={s.rowTitle}>{filter === "all" ? "No redemptions yet" : wallet.address ? "You have not redeemed yet" : "Sign in to see yours"}</Text>
             <Text style={s.rowDetail}>Redeem from any coin page: the coin burns and its floor share comes back in USDC.</Text>
           </View>

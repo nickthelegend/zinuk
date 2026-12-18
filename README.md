@@ -235,7 +235,7 @@ Prior art we learned from, credited: Zama's encrypted ICO, Boundless (Stellar mi
 
 ## Credits
 
-Art generated with ChatGPT's image model (the illustrations, and the 2D kit of avatars, reactions, stickers and badges) and with the Codex image tool (the eight clay UI pieces in `apps/web/public/art/ui/`). Fonts: Urbanist and Space Mono (OFL).
+Art generated with ChatGPT's image model (the illustrations, and the 2D kit of avatars, reactions, stickers and badges) and with the Codex image tool (the eight clay UI pieces in `apps/web/public/art/ui/`, plus 24 more glossy lilac-and-lime objects for empty, error, setup and milestone states on the web and phone apps; prompts in [docs/ART.md](docs/ART.md)). Fonts: Urbanist and Space Mono (OFL).
 
 ## License
 

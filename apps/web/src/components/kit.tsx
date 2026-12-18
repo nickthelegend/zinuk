@@ -13,7 +13,10 @@ import { CountUp, Pill } from "./motion";
 import { short, txUrl } from "../lib/format";
 
 /* ---------- art ---------- */
-export type UiArt = "coin-face" | "sealed-envelope" | "coin-stack" | "randomness-orb" | "veto-shield" | "empty-stage" | "empty-wallet" | "split-ticket";
+export type UiArt = "coin-face" | "sealed-envelope" | "coin-stack" | "randomness-orb" | "veto-shield" | "empty-stage" | "empty-wallet" | "split-ticket"
+  | "lost-compass" | "setup-plug" | "rain-cloud" | "hourglass" | "milestone-flag" | "milestone-unlock" | "refund-coin" | "alarm-clock"
+  | "tip-jar" | "passkey" | "anchor-bank" | "open-envelope" | "balance-scale" | "pencil-sparkle" | "rocket-rest" | "flame-vault"
+  | "gift-check" | "key-ring" | "swap-coins";
 const UI_ALT: Record<UiArt, string> = {
   "coin-face": "A lilac coin with a lime rim and a small smiling face",
   "sealed-envelope": "A lilac envelope sealed with a lime padlock seal",
@@ -23,6 +26,25 @@ const UI_ALT: Record<UiArt, string> = {
   "empty-stage": "An empty little stage under a lime spotlight",
   "empty-wallet": "An open, empty lilac wallet",
   "split-ticket": "A ticket torn in two, both halves high-fiving",
+  "lost-compass": "A puzzled lilac compass with a spinning lime needle",
+  "setup-plug": "A lilac plug waiting beside a lime socket",
+  "rain-cloud": "A worried lilac cloud with a small lime lightning bolt",
+  hourglass: "A lilac hourglass with lime sand running",
+  "milestone-flag": "A lime flag planted on a little lilac hill",
+  "milestone-unlock": "An open lilac padlock with lime coins popping out",
+  "refund-coin": "A lime coin riding a return arrow back",
+  "alarm-clock": "A sleepy lilac alarm clock",
+  "tip-jar": "A jar of lime coins with a butterfly on the lid",
+  passkey: "A lilac key whose bow is a fingerprint",
+  "anchor-bank": "A little lilac bank with a coin flying out of the door",
+  "open-envelope": "An opened lilac envelope with a card rising out",
+  "balance-scale": "A lilac balance scale with both pans level",
+  "pencil-sparkle": "A lilac pencil writing a lime squiggle",
+  "rocket-rest": "A sleeping lilac rocket on its launch stand",
+  "flame-vault": "A lilac vault with a lime flame melting a coin",
+  "gift-check": "A lilac gift box with a lime check badge",
+  "key-ring": "A key ring holding a lilac phone fob and a lime fob",
+  "swap-coins": "A lilac coin and a lime coin swapping places",
 };
 /** One of the redo's generated pieces (Codex image tool, see README art credits). */
 export function UiArtImg({ name, size = 96, float = true, delay = 0 }: { name: UiArt; size?: number; float?: boolean; delay?: 0 | 1 | 2 | 3 }) {

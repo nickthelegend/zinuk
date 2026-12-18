@@ -185,7 +185,10 @@ export default function Raise() {
         )}
         {stage === 4 && (
           <>
-            <span className="label" style={{ color: "rgba(243,247,238,0.6)" }}>{RAISE_STATUS[r.status]}</span>
+            <div className="opening-top">
+              <span className="label" style={{ color: "rgba(243,247,238,0.6)" }}>{RAISE_STATUS[r.status]}</span>
+              {r.status === 1 ? <UiArtImg name="milestone-unlock" size={84} /> : r.status === 2 || r.status === 3 ? <UiArtImg name="refund-coin" size={84} /> : null}
+            </div>
             <p className="opening-copy">
               {r.status === 1 && `Raised ${usd(total)} USDC. ${usd(r.escrow - r.released)} is still locked, released milestone by milestone.`}
               {r.status === 2 && "The minimum wasn't reached. Everyone gets their USDC back plus a share of the founder's refund bonus."}
@@ -221,7 +224,7 @@ export default function Raise() {
             return (
               <mm.div key={i} {...reveal(i)} className="well" style={{ display: "grid", gap: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                  <b>{i + 1}. {spec.title}</b>
+                  <b className="art-line" style={{ gap: 8 }}><span className="ms-art"><UiArtImg name={m.released ? "milestone-unlock" : inWindow ? "hourglass" : "milestone-flag"} size={36} float={false} /></span>{i + 1}. {spec.title}</b>
                   <span className="mono">{spec.bps / 100}% · {usd((r.escrow * BigInt(spec.bps)) / 10000n)} USDC</span>
                 </div>
                 <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>

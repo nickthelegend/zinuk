@@ -146,7 +146,7 @@ function Opening({ c, step, win, bid, onDone }: { c: CoinView; step: number; win
           <span className="label" style={{ color: "rgba(243,247,238,0.6)" }}>{step === 0 ? "Bids seal in" : step === 1 ? "Reveal closes in" : "Bidding is over"}</span>
           <div className="countdown mono">{step < 2 ? countdown(left) : "Settle"}</div>
         </div>
-        <UiArtImg name="sealed-envelope" size={96} />
+        <UiArtImg name={step === 0 ? "sealed-envelope" : step === 1 ? "open-envelope" : "balance-scale"} size={96} />
       </div>
       <Envelopes n={c.state.bids} opened={c.state.revealed} />
       <SegmentBar
@@ -315,7 +315,10 @@ function Trading({ c, bal, bid, onDone }: { c: CoinView; bal: bigint; bid: Bid |
 
       {w.address && (
         <section className="card" style={{ display: "grid", gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 900 }}>You</h2>
+          <div className="art-line" style={{ justifyContent: "space-between" }}>
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 900 }}>You</h2>
+            <UiArtImg name="flame-vault" size={52} float={false} />
+          </div>
           <div className="stat-row">
             <div><b>{String(bal)}</b><span>${c.meta.slug} held</span></div>
             <div><b>{usd(c.floor * bal)}</b><span>USDC at floor</span></div>

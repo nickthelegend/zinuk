@@ -5,6 +5,7 @@ import styled from "styled-components/native";
 
 import { BottomSheet } from "./BottomSheet";
 import { Body, Button, Caption, Chevron, Title } from "./kit";
+import { Object3D } from "./art3d";
 import { Tappable } from "./Press";
 import { juno } from "../lib/api";
 import { theme } from "../theme";
@@ -55,7 +56,10 @@ export function AskSheet({ visible, onClose, coin, symbol }: { visible: boolean;
   return (
     <BottomSheet visible={visible} onClose={onClose}>
       <Sheet>
-        <Title>Ask about ${symbol}</Title>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Object3D art={error && /setup required/i.test(error) ? "setupPlug" : "pencilSparkle"} alt="" size={52} float={busy} />
+          <Title style={{ flexShrink: 1 }}>Ask about ${symbol}</Title>
+        </View>
         <Chips>
           {SUGGESTED.map((s) => (
             <Tappable key={s} onPress={() => void ask(s)} to={0.96} disabled={busy}>

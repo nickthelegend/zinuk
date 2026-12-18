@@ -145,7 +145,7 @@ export default function Launchpad() {
       ) : (
         raises.data!.map((r, i) => <RaiseCard key={r.id} r={r} index={i} />)
       )}
-      <Sheet open={open} onClose={() => setOpen(false)} title="Start a raise">
+      <Sheet open={open} onClose={() => setOpen(false)} title="Start a raise" art={<UiArtImg name="rocket-rest" size={52} float={false} />}>
         <NewRaise onDone={(id) => { setOpen(false); nav(`/app/launch/${id}`); }} />
       </Sheet>
     </main>

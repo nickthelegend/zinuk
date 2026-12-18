@@ -16,7 +16,7 @@ export default function NotFound() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg }}>
       <Placeholder
-        art
+        art="lostCompass"
         title="Nothing here"
         detail="This page does not exist. The feed does."
         action={<Button label="Go to the feed" onPress={() => router.replace("/(tabs)/social" as never)} />}

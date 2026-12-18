@@ -150,6 +150,9 @@ function Claim() {
 
   return (
     <Card>
+      <View style={{ alignItems: "center" }}>
+        <Object3D art="tipJar" alt="" size={92} float />
+      </View>
       <Kicker>Claim the tips sent to your Bluesky account</Kicker>
       <CardTitle>1 · Post this from your Bluesky account</CardTitle>
       <View style={s.line}>
@@ -177,6 +180,7 @@ function Claim() {
       {error ? <Notice tone={/setup required/i.test(error) ? "setup" : "error"}>{error}</Notice> : null}
       {claimed ? (
         <>
+          {claimed.claimTx ? <View style={{ alignItems: "center" }}><Object3D art="partyPopper" alt="" size={88} float /></View> : null}
           <Notice tone="ok">
             Bound {claimed.did} to your address{claimed.claimTx ? ` and claimed ${usdcOf(claimed.claimed).toFixed(2)} USDC` : ". No tips were waiting yet"}.
           </Notice>

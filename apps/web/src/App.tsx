@@ -19,6 +19,7 @@ const Claim = lazy(() => import("./pages/Claim"));
 const Kol = lazy(() => import("./pages/Kol"));
 const Launchpad = lazy(() => import("./pages/Launchpad"));
 const Raise = lazy(() => import("./pages/Raise"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 function Shell() {
   const loc = useLocation();
@@ -42,7 +43,7 @@ function Shell() {
           <Route path="/app/launch" element={<Launchpad />} />
           <Route path="/app/launch/:id" element={<Raise />} />
           <Route path="/claim/:id" element={<Claim />} />
-          <Route path="*" element={<Landing />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
         </RouteFade>
       </Suspense>
