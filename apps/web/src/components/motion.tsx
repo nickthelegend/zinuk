@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
-import { AnimatePresence, cubicBezier, PresenceContext, type HTMLMotionProps, LazyMotion, m, MotionConfig, useInView, useReducedMotion } from "motion/react";
+import { AnimatePresence, cubicBezier, PresenceContext, type HTMLMotionProps, LazyMotion, m, MotionConfig, useReducedMotion } from "motion/react";
 
 /**
  * Juno's motion, in one place. Motion only: nothing here sets a colour, a size
@@ -76,35 +76,56 @@ export function Pill({ id, className = "" }: { id: string; className?: string })
 }
 
 /**
- * Counts a real figure up from 0 the first time it is on screen. Static under
- * reduced motion, and once only: later updates of the value show at once.
+ * Counts a real figure up from 0 if it is on screen when it first renders.
+ * Static under reduced motion, and once only (see useCountUp).
  */
 export function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
+  const [ref, shown] = useCountUp(value);
+  return <span ref={ref} style={{ fontVariantNumeric: "tabular-nums" }}>{format(shown)}</span>;
+}
+
+/**
+ * The count-up as a hook, for figures with their own markup. A figure on screen
+ * when it first renders counts up from 0 once (set before paint, so no flash);
+ * one off screen shows its real value from the start, so the page text never
+ * reads 0 for a figure nobody has scrolled to. Later changes show at once.
+ */
+export function useCountUp(value: number) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
   const reduced = useReducedMotion();
-  const played = useRef(false);
-  const [shown, setShown] = useState(reduced ? value : 0);
-  useEffect(() => {
-    if (!Number.isFinite(value)) return;
-    if (reduced || played.current) {
-      setShown(value);
-      return;
-    }
-    if (!inView) return;
-    played.current = true;
+  const [shown, setShown] = useState(value);
+  const latest = useRef(value);
+  const tweening = useRef(false);
+  latest.current = value;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (reduced || !el || !Number.isFinite(value) || value === 0) return;
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= 0 || r.top >= window.innerHeight) return;
+    setShown(0);
+    tweening.current = true;
     // A plain rAF tween on the same ease-out curve keeps the full `animate` engine out of the entry bundle.
     const t0 = performance.now();
     let raf = 0;
     const step = (t: number) => {
       const p = Math.min(1, (t - t0) / 900);
-      setShown(p < 1 ? value * easeOut(p) : value);
+      setShown(p < 1 ? latest.current * easeOut(p) : latest.current);
       if (p < 1) raf = requestAnimationFrame(step);
+      else tweening.current = false;
     };
     raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [value, inView, reduced]);
-  return <span ref={ref} style={{ fontVariantNumeric: "tabular-nums" }}>{format(shown)}</span>;
+    return () => {
+      cancelAnimationFrame(raf);
+      tweening.current = false;
+      setShown(latest.current);
+    };
+    // Mount only: the first view decides whether this figure counts up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!tweening.current) setShown(value);
+  }, [value]);
+  return [ref, shown] as const;
 }
 
 /** A short emphasis when a status lands (pending → confirmed / refused). */
