@@ -103,7 +103,7 @@ function requireApi(): string {
   return API_BASE;
 }
 
-const API_DOWN = "Juno's API is not reachable. Start it with `pnpm --filter @juno/api start` (or `pnpm dev`), then try again.";
+const API_DOWN = "Juno's API is not reachable. Start it with pnpm dev, then try again.";
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const base = requireApi();
