@@ -199,7 +199,7 @@ pnpm --filter @juno/app export:web   # the phone app's web build, served at :519
 pnpm --filter @juno/app e2e          # Playwright in Chrome against /mobile (real testnet txs)
 ```
 
-The API reads `ANTHROPIC_API_KEY` from the environment (or `~/.config/grokbot/anthropic.env`); without it the post screen says **Setup required** and lets you write the words yourself. It creates a friendbot-funded fee sponsor in `.secrets/` (gitignored) on first start. Everything else is public testnet.
+The API reads `ANTHROPIC_API_KEY` from the environment (or `~/.config/grokbot/anthropic.env`); without it the post screen says **Setup required** and lets you write the words yourself. It creates a friendbot-funded fee sponsor in `.secrets/` (gitignored) on first start, and copies `fixtures/api-seed/` (the e2e runs' TEST FILE photo and clip, named by the sha256 their coins store on chain, plus their signed captions and comments) into `apps/api/data/` so a clean clone shows the posts the README links. Everything else is public testnet.
 
 MCP for agents:
 

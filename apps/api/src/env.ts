@@ -4,7 +4,7 @@
  * fee sponsor is a testnet account kept in .secrets/sponsor.json (gitignored),
  * created and friendbot-funded on first start.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,19 @@ import { friendbot } from "@juno/sdk";
 
 export const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 export const DATA = process.env.JUNO_DATA ?? join(ROOT, "apps/api/data");
+
+/**
+ * A clean clone has no apps/api/data (gitignored), so the coins the e2e runs
+ * launched would point at media this API never stored. fixtures/api-seed holds
+ * that run's off-chain half as it was recorded: the TEST FILE photo and clip
+ * (named by the sha256 each coin stores on chain), their captions, comments and
+ * threads (each signed by the wallet that wrote it). Copied once, only into the
+ * default data dir, only when it has no index yet.
+ */
+const SEED = join(ROOT, "fixtures/api-seed");
+if (!process.env.JUNO_DATA && !existsSync(join(DATA, "moments.json")) && existsSync(SEED)) {
+  cpSync(SEED, DATA, { recursive: true });
+}
 /** JUNO_API_PORT is the one the web app's /api proxy also reads; PORT is kept for hosts that set it. */
 export const PORT = Number(process.env.JUNO_API_PORT ?? process.env.PORT ?? 8787);
 export const MODEL = process.env.JUNO_MODEL ?? "claude-haiku-5-5";
