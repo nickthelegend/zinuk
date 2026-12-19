@@ -1,6 +1,6 @@
 # Testing
 
-Real counts from the runs on 2026-12-17. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
+Real counts from the runs on 2026-12-17; contracts, SDK, MCP and API suites re-run from a clean clone on 2026-12-19 with the same counts (see [JUDGE-FRESH-CLONE.md](JUDGE-FRESH-CLONE.md)). Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
 
 ## Summary
 
