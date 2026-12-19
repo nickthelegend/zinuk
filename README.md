@@ -194,7 +194,7 @@ pnpm install
 pnpm test                      # SDK unit tests + MCP tests (the MCP tests read testnet)
 pnpm test:contracts            # 44 Soroban contract tests
 bash scripts/verify.sh         # everything judges need, see JUDGES.md
-pnpm dev                       # API on :8787 and the web app on :5190
+pnpm dev                       # API on :8787 and the web app on :5190 (JUNO_API_PORT / JUNO_WEB_PORT move them)
 pnpm --filter @juno/app export:web   # the phone app's web build, served at :5190/mobile
 pnpm --filter @juno/app e2e          # Playwright in Chrome against /mobile (real testnet txs)
 ```

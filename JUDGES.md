@@ -22,6 +22,7 @@ Nothing in it needs a key or an account.
 
 ```bash
 pnpm dev        # API on :8787, web on :5190
+# ports taken? JUNO_API_PORT=8897 JUNO_WEB_PORT=5397 pnpm dev
 ```
 
 1. **Me → Make my wallet.** Friendbot funds a testnet account and the app buys test USDC on the DEX (a real path payment).
