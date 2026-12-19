@@ -40,10 +40,13 @@ export async function loadFeed(): Promise<FeedItem[]> {
   const [moments, launched] = await Promise.all([api.moments().catch(() => [] as Moment[]), recentCoins(30)]);
   const views = await Promise.all(launched.map((l) => coinView(l.coin).catch(() => null)));
   const byHash = new Map(views.filter(Boolean).map((v) => [Buffer.from(v!.meta.media_hash).toString("hex"), v!]));
-  const used = new Set<string>();
+  // A moment linked to its coin shows that coin only. An unlinked moment may take the
+  // coin with its media hash, unless another moment already has it (many test coins
+  // share one TEST FILE hash, and a coin is listed once).
+  const used = new Set<string>(moments.flatMap((m) => (m.coin ? [m.coin] : [])));
   const items: FeedItem[] = moments.map((m) => {
-    // A moment linked to its coin shows that coin only; many test coins share one TEST FILE hash.
-    const c = m.coin ? (views.find((v) => v?.id === m.coin) ?? null) : (byHash.get(m.mediaHash) ?? null);
+    const byMedia = byHash.get(m.mediaHash);
+    const c = m.coin ? (views.find((v) => v?.id === m.coin) ?? null) : byMedia && !used.has(byMedia.id) ? byMedia : null;
     if (c) used.add(c.id);
     return { moment: m, coin: c };
   });
