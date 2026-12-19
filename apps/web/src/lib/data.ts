@@ -42,7 +42,8 @@ export async function loadFeed(): Promise<FeedItem[]> {
   const byHash = new Map(views.filter(Boolean).map((v) => [Buffer.from(v!.meta.media_hash).toString("hex"), v!]));
   const used = new Set<string>();
   const items: FeedItem[] = moments.map((m) => {
-    const c = (m.coin && views.find((v) => v?.id === m.coin)) || byHash.get(m.mediaHash) || null;
+    // A moment linked to its coin shows that coin only; many test coins share one TEST FILE hash.
+    const c = m.coin ? (views.find((v) => v?.id === m.coin) ?? null) : (byHash.get(m.mediaHash) ?? null);
     if (c) used.add(c.id);
     return { moment: m, coin: c };
   });
