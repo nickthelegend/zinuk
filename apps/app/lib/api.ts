@@ -103,16 +103,24 @@ function requireApi(): string {
   return API_BASE;
 }
 
+const API_DOWN = "Juno's API is not reachable. Start it with `pnpm --filter @juno/api start` (or `pnpm dev`), then try again.";
+
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const base = requireApi();
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, init);
   } catch {
-    throw new ApiError("Juno's API is not reachable. Start it with `pnpm --filter @juno/api start`.", 0);
+    throw new ApiError(API_DOWN, 0);
   }
   const body = (await response.json().catch(() => ({}))) as { error?: string };
-  if (!response.ok) throw new ApiError(body.error ?? `API ${response.status}`, response.status, body);
+  if (!response.ok) {
+    if (body.error) throw new ApiError(body.error, response.status, body);
+    // No JSON error from Juno's API: a proxy or gateway answered for it (the
+    // web app's /api proxy returns a bare 500 when apps/api is not running).
+    if (response.status >= 500) throw new ApiError(API_DOWN, 0, body);
+    throw new ApiError(`Juno's API answered ${response.status} for ${path.split("?")[0]}.`, response.status, body);
+  }
   return body as T;
 }
 

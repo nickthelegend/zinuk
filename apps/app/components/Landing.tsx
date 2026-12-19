@@ -149,6 +149,8 @@ export default function Landing() {
   };
 
   const failed = !!markets.error && !posts;
+  // The figures come from Juno's API (an index of the factory's events): say which one is down.
+  const down = failed && /^Juno's API is not reachable/.test(String(markets.error)) ? "Juno's API is offline" : "Testnet unreadable";
   const stat = (value: string | number | undefined) => (failed ? "—" : value === undefined ? "…" : String(value));
   const holders = posts?.reduce((n, c) => n + (c.holders ?? 0), 0);
   const floors = posts?.reduce((n, c) => n + c.chain.floorVault, 0);
@@ -204,7 +206,7 @@ export default function Landing() {
         <section className="jl-live" aria-labelledby="jl-live-title">
           <div className="jl-wrap">
             <div className="jl-live-head">
-              <p className="jl-lbl"><i className={`jl-pulse ${failed ? "is-off" : ""}`} />{failed ? "Testnet unreadable" : posts ? "Live from the factory" : "Reading testnet"}</p>
+              <p className="jl-lbl"><i className={`jl-pulse ${failed ? "is-off" : ""}`} />{failed ? down : posts ? "Live from the factory" : "Reading testnet"}</p>
               <h2 id="jl-live-title" className="jl-visually-hidden">Live figures</h2>
               {FACTORY ? (
                 <a className="jl-acct" href={explorer("address", FACTORY)} target="_blank" rel="noreferrer">{FACTORY} <External /></a>
@@ -218,7 +220,7 @@ export default function Landing() {
               <div><dt>In floors</dt><dd>{stat(floors !== undefined ? nearFigure(floors) : undefined)}<small>USDC</small></dd><span>redeemable by holders</span></div>
             </dl>
             {failed ? (
-              <p className="jl-err" role="alert"><img className="jl-obj" src={asset("/art/3d/juno-3d-warning.webp")} width={64} height={64} alt="" aria-hidden="true" decoding="async" draggable={false} /><span>Could not read {FACTORY ?? "the factory"} on NEAR testnet: {markets.error}</span></p>
+              <p className="jl-err" role="alert"><img className="jl-obj" src={asset("/art/3d/juno-3d-warning.webp")} width={64} height={64} alt="" aria-hidden="true" decoding="async" draggable={false} /><span>Could not read {FACTORY ?? "the factory"} on {NETWORK_NAME}: {markets.error}</span></p>
             ) : (
               <ul className="jl-tape-row" aria-label="Posts on the factory">
                 {(posts ?? []).map((c) => (
@@ -253,7 +255,7 @@ export default function Landing() {
                 <span className="jl-beat-n">01 · Post</span>
                 <h3>Post a photo. It becomes a coin.</h3>
                 <p>Posting calls <code>launch</code> on the factory, which deploys the post its own coin contract. That contract is the token, the auction and the vault.</p>
-                <p className="jl-fig">{sprout ? <><b>{sprout.address}</b><span>a live coin contract</span></> : <span>{failed ? "Testnet unreadable" : "Reading testnet…"}</span>}</p>
+                <p className="jl-fig">{sprout ? <><b>{sprout.address}</b><span>a live coin contract</span></> : <span>{failed ? down : "Reading testnet…"}</span>}</p>
               </li>
               <li>
                 <div className="jl-beat-art jl-seal" aria-hidden="true">
@@ -262,14 +264,14 @@ export default function Landing() {
                 <span className="jl-beat-n">02 · Sealed opening</span>
                 <h3>Sealed bids. One price for all.</h3>
                 <p>Every bidder escrows USDC in whole lots and posts only a hash. After the reveal, every winner pays the same clearing price, so being first buys nothing.</p>
-                <p className="jl-fig">{settled ? <><b>{settled.chain.sealedBids} sealed bids · {nearFigure(settled.chain.clearingPrice)} USDC</b><span>${settled.symbol} cleared at one price</span></> : bids !== undefined ? <><b>{bids} sealed bids</b><span>across every post</span></> : <span>{failed ? "Testnet unreadable" : "Reading testnet…"}</span>}</p>
+                <p className="jl-fig">{settled ? <><b>{settled.chain.sealedBids} sealed bids · {nearFigure(settled.chain.clearingPrice)} USDC</b><span>${settled.symbol} cleared at one price</span></> : bids !== undefined ? <><b>{bids} sealed bids</b><span>across every post</span></> : <span>{failed ? down : "Reading testnet…"}</span>}</p>
               </li>
               <li>
                 <div className="jl-beat-art"><img className="jl-die beat-coin" src={ART.coin} alt="" aria-hidden="true" /></div>
                 <span className="jl-beat-n">03 · Floor</span>
                 <h3>A floor you can always redeem.</h3>
                 <p>20% of every curve buy and half the auction raise go into the post's vault. Any holder can burn coins and take their share of it, at any time.</p>
-                <p className="jl-fig">{deepest ? <><b>{nearFigure(deepest.chain.floorVault)} USDC</b><span>in ${deepest.symbol}'s floor vault</span></> : <span>{failed ? "Testnet unreadable" : "Reading testnet…"}</span>}</p>
+                <p className="jl-fig">{deepest ? <><b>{nearFigure(deepest.chain.floorVault)} USDC</b><span>in ${deepest.symbol}'s floor vault</span></> : <span>{failed ? down : "Reading testnet…"}</span>}</p>
               </li>
             </ol>
           </div>
