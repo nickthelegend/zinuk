@@ -1,11 +1,13 @@
-//! Factory tests deploy the REAL coin wasm (built by scripts/build-contracts.sh).
+//! Factory tests deploy the REAL coin wasm: the committed build in
+//! contracts/wasm/out (written by scripts/build-contracts.sh), whose sha256 is
+//! the coin wasm hash deployed on testnet (deployments/testnet.json).
 extern crate std;
 
 use super::*;
 use soroban_sdk::{testutils::{Address as _, Ledger}, token::StellarAssetClient, Address, BytesN, Env, String};
 
 mod coin {
-    soroban_sdk::contractimport!(file = "../target/wasm32v1-none/release/juno_coin.wasm");
+    soroban_sdk::contractimport!(file = "../wasm/out/juno_coin.wasm");
 }
 
 fn setup() -> (Env, FactoryClient<'static>, Address) {
