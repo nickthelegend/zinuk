@@ -27,7 +27,9 @@ export interface Health {
   haiku: string;
 }
 
-const EXT: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" };
+const EXT: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+/** Photo moments (posted from the phone app) are images, not clips. */
+export const isPhoto = (m: Pick<Moment, "mime">) => m.mime.startsWith("image/");
 export const mediaUrl = (m: Pick<Moment, "mediaHash" | "mime">) => `${API}/media/${m.mediaHash}.${EXT[m.mime.split(";")[0]] ?? "webm"}`;
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {

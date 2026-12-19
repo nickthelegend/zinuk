@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { tip, toUnits, windows, type CoinView } from "@juno/sdk";
-import { mediaUrl, type Moment } from "../lib/api";
+import { isPhoto, mediaUrl, type Moment } from "../lib/api";
 import type { FeedItem } from "../lib/data";
 import { useWallet } from "../lib/wallet";
 import { ago, countdown, price, short, usd } from "../lib/format";
@@ -45,6 +45,7 @@ export function InlineVideo({ m, className = "", controls = false }: { m: Moment
     io.observe(v);
     return () => io.disconnect();
   }, []);
+  if (isPhoto(m)) return <img className={className} src={mediaUrl(m)} alt={m.summary || m.title} />;
   return (
     <video
       ref={ref}

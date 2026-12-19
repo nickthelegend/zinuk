@@ -6,7 +6,7 @@ import { KitAvatar, ReactionTray } from "../components/kit";
 import { I, Icon, Spinner } from "../components/ui";
 import { useWallet } from "../lib/wallet";
 import { loadFeed, useAsync, type FeedItem } from "../lib/data";
-import { mediaUrl, type Moment } from "../lib/api";
+import { isPhoto, mediaUrl, type Moment } from "../lib/api";
 import { price, short, txUrl } from "../lib/format";
 
 function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; setMuted: (m: boolean) => void; onTip: (m: Moment) => void }) {
@@ -38,7 +38,11 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
   const ph = c ? phaseLine(c, now) : null;
   return (
     <section className="reel" aria-label={m.title}>
-      <video ref={ref} src={mediaUrl(m)} poster={m.poster} muted={muted} loop playsInline preload="metadata" aria-label={m.summary || m.title} />
+      {isPhoto(m) ? (
+        <img src={mediaUrl(m)} alt={m.summary || m.title} />
+      ) : (
+        <video ref={ref} src={mediaUrl(m)} poster={m.poster} muted={muted} loop playsInline preload="metadata" aria-label={m.summary || m.title} />
+      )}
       <div className="reel-info">
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <KitAvatar address={m.author} size={36} />

@@ -12,7 +12,7 @@ import { KitAvatar, ProfileHeader, UiArtImg } from "../components/kit";
 import { CashOut } from "../components/cashout";
 import { Art, ErrorBox, I, Icon, Sheet, Skeleton, Spinner, State } from "../components/ui";
 import { loadFeed, savedBids, useAsync } from "../lib/data";
-import { mediaUrl } from "../lib/api";
+import { isPhoto, mediaUrl } from "../lib/api";
 import { acctUrl, price, short, usd } from "../lib/format";
 import { loadPasskey } from "../lib/passkey";
 import { useWallet } from "../lib/wallet";
@@ -138,7 +138,7 @@ export default function Me() {
           <div className="grid3">
             {mine.map((x, i) => (
               <MLink {...enter(i)} {...tap} key={x.moment!.id} to={x.coin ? `/app/coin/${x.coin.id}` : "/app/reels"} className="tile" aria-label={x.moment!.title}>
-                <video src={`${mediaUrl(x.moment!)}#t=0.5`} poster={x.moment!.poster} muted playsInline preload="metadata" />
+                {isPhoto(x.moment!) ? <img src={mediaUrl(x.moment!)} alt="" /> : <video src={`${mediaUrl(x.moment!)}#t=0.5`} poster={x.moment!.poster} muted playsInline preload="metadata" />}
                 <span>${x.coin?.meta.slug ?? x.moment!.ticker}</span>
               </MLink>
             ))}

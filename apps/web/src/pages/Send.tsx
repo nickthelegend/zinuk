@@ -10,7 +10,7 @@ import { claimLink, getGift, newClaimKey, payInXlm, quoteXlmForUsdc, refundGift,
 import { Art, ErrorBox, I, Icon, Spinner, State, Tx } from "../components/ui";
 import { AmountWell, FeeChips, KitAvatar, MoneyFrame, QuickChips, RouteRow, UiArtImg } from "../components/kit";
 import { loadFeed, useAsync } from "../lib/data";
-import { mediaUrl, type Moment } from "../lib/api";
+import { isPhoto, mediaUrl, type Moment } from "../lib/api";
 import { useWallet } from "../lib/wallet";
 import { ago, usd } from "../lib/format";
 
@@ -122,7 +122,7 @@ export default function Send() {
               <div className="pickrow" role="radiogroup" aria-label="Pick a moment">
                 {moments.slice(0, 12).map((x) => (
                   <button key={x.id} role="radio" aria-checked={sel === x.id} className="pick" onClick={() => setSel(x.id)}>
-                    <video src={`${mediaUrl(x)}#t=0.5`} poster={x.poster} muted playsInline preload="metadata" aria-hidden="true" />
+                    {isPhoto(x) ? <img src={mediaUrl(x)} alt="" aria-hidden="true" /> : <video src={`${mediaUrl(x)}#t=0.5`} poster={x.poster} muted playsInline preload="metadata" aria-hidden="true" />}
                     <span className="ellipsis">{x.title}</span>
                   </button>
                 ))}

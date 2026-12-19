@@ -10,7 +10,7 @@ import { phaseLine, useNow } from "../components/feed";
 import { KitAvatar, MiniCurve, UiArtImg } from "../components/kit";
 import { ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
 import { loadFeed, useAsync, type FeedItem } from "../lib/data";
-import { mediaUrl } from "../lib/api";
+import { isPhoto, mediaUrl } from "../lib/api";
 import { price, short, usd } from "../lib/format";
 import { CountUp, m, Pill, reveal, tap } from "../components/motion";
 import { useReducedMotion } from "motion/react";
@@ -32,7 +32,11 @@ function Row({ it, rank, index }: { it: FeedItem; rank: number; index: number })
       <Link to={`/app/coin/${c.id}`} className="crow">
         <span className="crow-rank mono">{rank}</span>
         {it.moment ? (
-          <video className="crow-thumb" src={`${mediaUrl(it.moment)}#t=0.5`} poster={it.moment.poster} muted playsInline preload="metadata" aria-hidden="true" />
+          isPhoto(it.moment) ? (
+            <img className="crow-thumb" src={mediaUrl(it.moment)} alt="" aria-hidden="true" />
+          ) : (
+            <video className="crow-thumb" src={`${mediaUrl(it.moment)}#t=0.5`} poster={it.moment.poster} muted playsInline preload="metadata" aria-hidden="true" />
+          )
         ) : (
           <span className="crow-thumb crow-nothumb"><KitAvatar address={c.state.creator} size={34} /></span>
         )}
