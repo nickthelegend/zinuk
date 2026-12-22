@@ -3,7 +3,7 @@
  * key signs the social writes; the indexer reads the real factory's events.
  */
 import { createHash } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
@@ -182,5 +182,51 @@ describe("media types", () => {
     expect(back.headers.get("content-type")).toBe("image/png");
     expect(Buffer.from(await back.arrayBuffer()).equals(body)).toBe(true);
     expect((await fetch(`${base}/api/media`, { method: "POST", headers: { "content-type": "text/plain" }, body })).status).toBe(415);
+  });
+});
+
+describe("the house: sample bidders for one person's opening", () => {
+  it("names five labelled accounts and never shows a key", async () => {
+    const { status, json } = await get("/api/house");
+    expect(status).toBe(200);
+    expect(json.accounts.map((a: any) => a.name)).toEqual(["Cat", "Fox", "Bunny", "Duck", "Owl"]);
+    for (const a of json.accounts) expect(a.address).toMatch(/^G[A-Z2-7]{55}$/);
+    expect(JSON.stringify(json)).not.toMatch(/\bS[A-Z2-7]{55}\b/);
+    expect(json.windowSecs).toBeGreaterThanOrEqual(60);
+  });
+
+  it("opens only a stored moment, and bids only on a coin from Juno's factory", async () => {
+    const post = (path: string, body: object) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    expect((await post("/api/house/open", { moment: "nothing-here" })).status).toBe(404);
+    expect((await post("/api/house/bid", { coin: TESTNET.gifts })).status).toBe(400);
+    expect((await post("/api/house/bid", { coin: "nonsense" })).status).toBe(400);
+  });
+
+  it("won't bid on an opening that is already over", async () => {
+    const r = await fetch(`${base}/api/house/bid`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin: COIN }) });
+    expect(r.status).toBeGreaterThanOrEqual(400);
+    expect((await get(`/api/house/run/${COIN}`)).json.run).toBeNull();
+  });
+});
+
+describe("hosting the built web app", () => {
+  it("serves files and routes from the build, never from outside it, and leaves the API alone", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "juno-web-"));
+    const dist = join(dir, "dist");
+    mkdirSync(dist);
+    writeFileSync(join(dist, "index.html"), "<title>app</title>");
+    writeFileSync(join(dir, "secret.txt"), "outside");
+    process.env.JUNO_WEB_DIST = dist;
+    try {
+      expect(await (await fetch(`${base}/app/trade`)).text()).toContain("app");
+      for (const path of ["/..%2fsecret.txt", "/%2e%2e/secret.txt", "/missing.js"]) {
+        const r = await fetch(base + path);
+        expect(r.status, path).toBe(404);
+        expect(await r.text()).not.toContain("outside");
+      }
+      expect((await get("/api/nothing")).status).toBe(404);
+    } finally {
+      delete process.env.JUNO_WEB_DIST;
+    }
   });
 });

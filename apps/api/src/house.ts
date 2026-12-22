@@ -154,10 +154,10 @@ export async function inviteBidders(coin: string): Promise<Run> {
   const known = runs.get(coin);
   if (known) return known;
   if (live().length >= MAX_LIVE) throw new HouseBusy(`${MAX_LIVE} openings are already running here. Try again in a minute.`);
-  await prepareHouse();
   const v = await coinNow(coin);
   const left = windows(v).commitLeft;
   if (v.phase !== "bidding" || left < 25) throw new HouseBusy("Bidding on this coin is over, or too close to its end for the sample bidders to get in.");
+  await prepareHouse();
   const run = startRun(coin, v.meta.slug, false);
   void play(run).catch((e) => finish(run, e));
   return run;

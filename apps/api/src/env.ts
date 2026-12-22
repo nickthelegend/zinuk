@@ -32,7 +32,7 @@ if (!process.env.JUNO_DATA && existsSync(SEED)) {
   if (missing.length) writeFileSync(join(DATA, "moments.json"), JSON.stringify([...have, ...missing].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), null, 1));
 }
 /** JUNO_API_PORT is the one the web app's /api proxy also reads; PORT is kept for hosts that set it. */
-export const PORT = Number(process.env.JUNO_API_PORT ?? process.env.PORT ?? 8787);
+export const PORT = Number(process.env.JUNO_API_PORT || process.env.PORT || 8787);
 export const MODEL = process.env.JUNO_MODEL ?? "claude-haiku-5-5";
 const ENV_FILE = process.env.JUNO_ANTHROPIC_ENV ?? join(homedir(), ".config/grokbot/anthropic.env");
 

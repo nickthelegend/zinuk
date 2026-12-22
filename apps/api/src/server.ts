@@ -17,6 +17,7 @@ import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CL
 import { market, startIndexer } from "./indexer.js";
 import { ask, askReady } from "./ask.js";
 import * as social from "./social.js";
+import { serveWeb } from "./static.js";
 import { HouseBusy, houseInfo, inviteBidders, openPractice, prepareHouse, runOf } from "./house.js";
 
 class HttpError extends Error {
@@ -76,8 +77,8 @@ function sponsored<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** Contracts a sponsored passkey call may touch: Juno's own, USDC, and coins the factory launched. */
-async function allowed(contract: string): Promise<boolean> {
-  if ([TESTNET.gifts, TESTNET.kol, TESTNET.factory, TESTNET.usdcSac, TESTNET.launchpad].includes(contract)) return true;
+/** A coin the factory launched, and nothing that only looks like one. */
+async function isCoin(contract: string): Promise<boolean> {
   try {
     const v = await coinView(contract);
     const f = await factory();
@@ -87,6 +88,8 @@ async function allowed(contract: string): Promise<boolean> {
     return false;
   }
 }
+/** Contracts whose calls Juno pays the fee for. */
+const sponsorable = async (contract: string) => [TESTNET.gifts, TESTNET.kol, TESTNET.factory, TESTNET.usdcSac, TESTNET.launchpad].includes(contract) || (await isCoin(contract));
 
 const pending = new Map<string, { accountId: string; publicKey: string; call: PreparedAccountCall; at: number }>();
 
@@ -188,7 +191,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const b = await json<{ coin: string }>(req);
     const mom = listMoments().find((x) => x.id === r![1]);
     if (!mom) throw new HttpError(404, "no such moment");
-    if (!isAddr(b.coin) || !(await allowed(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
+    if (!isAddr(b.coin) || !(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
     const v = await coinView(b.coin);
     if (Buffer.from(v.meta.media_hash).toString("hex") !== mom.mediaHash) throw new HttpError(400, "that coin's media_hash is a different clip");
     return send(res, 200, updateMoment(mom.id, { coin: b.coin }));
@@ -206,7 +209,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     spend(req);
     const b = await json<{ accountId: string; publicKey: string; contract: string; fn: string; args: string[] }>(req);
     if (!isAddr(b.accountId) || !isHex(b.publicKey, 65)) throw new HttpError(400, "accountId and publicKey required");
-    if (!(await allowed(b.contract))) throw new HttpError(403, "Juno only sponsors calls to its own contracts and USDC");
+    if (!(await sponsorable(b.contract))) throw new HttpError(403, "Juno only sponsors calls to its own contracts and USDC");
     const args = (b.args ?? []).map((a) => xdr.ScVal.fromXDR(a, "base64"));
     const call = await prepareAccountCall((await sponsorKey()).publicKey(), b.accountId, b.contract, b.fn, args);
     const id = randomBytes(12).toString("hex");
@@ -251,7 +254,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "POST" && p === "/api/house/bid") {
     spend(req);
     const b = await json<{ coin: string }>(req);
-    if (!isAddr(b.coin) || !(await allowed(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
+    if (!isAddr(b.coin) || !(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
     return send(res, 200, await inviteBidders(b.coin));
   }
   r = m(/^\/api\/house\/run\/(C[A-Z2-7]{55})$/);
@@ -265,7 +268,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (typeof b.question !== "string" || !b.question.trim()) throw new HttpError(400, "ask a question");
     const ready = askReady();
     if (ready) throw new HttpError(503, ready);
-    if (!(await allowed(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
+    if (!(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
     return send(res, 200, await ask(b.coin, b.question.trim()));
   }
 
@@ -313,6 +316,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return send(res, 200, { did, bindTx: bind.txHash, claimTx: claim?.txHash ?? null, claimed: claim?.result ?? 0n });
   }
 
+  if (req.method === "GET" && !p.startsWith("/api/") && serveWeb(res, p)) return;
   throw new HttpError(404, "not found");
 }
 
