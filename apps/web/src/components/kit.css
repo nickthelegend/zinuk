@@ -492,3 +492,13 @@
 .scene.slim.send-scene { min-height: 248px; }
 @media (max-width: 760px) { .scene.slim.send-scene { min-height: 168px; } }
 @media (min-width: 1100px) { .strip { grid-template-columns: repeat(var(--n), minmax(max-content, 1fr)); } }
+
+/* network cost: the sheet that asks, and the line that only says it */
+.fee-ask { display: grid; gap: 14px; }
+.fee-ask .bigprice { font-size: 56px; line-height: 1; }
+.fee-ask .bigprice small { font-size: 20px; font-weight: 800; }
+.fee-ask p { margin: 0; font-size: 16px; }
+.fee-act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.fee-line { position: fixed; left: 0; right: 0; bottom: 104px; z-index: 70; display: grid; justify-items: center; pointer-events: none; }
+.fee-line span { background: var(--ink); color: #fff; border-radius: 999px; padding: 11px 18px; font-size: 15px; font-weight: 700; box-shadow: 0 10px 30px rgba(18, 21, 14, 0.22); }
+@media (min-width: 900px) { .fee-line { bottom: 32px; } }

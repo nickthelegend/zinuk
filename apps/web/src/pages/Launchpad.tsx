@@ -77,7 +77,7 @@ function NewRaise({ onDone }: { onDone: (id: number) => void }) {
       const list = allow.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
       if (list.some((a) => !/^G[A-Z2-7]{55}$/.test(a))) throw new Error("Use Stellar addresses that start with G.");
       setBusy("Issuing your token (4 transactions)…");
-      const saft = await issueSaft(w.keypair, code);
+      const saft = await issueSaft(w.keypair, code, TESTNET, TESTNET.launchpad, w.signer.onFee);
       setBusy("Opening the raise…");
       const now = Math.floor(Date.now() / 1000);
       // DEMO config: minutes instead of days so the whole flow fits in one sitting.

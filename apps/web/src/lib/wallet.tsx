@@ -3,10 +3,14 @@
  * (localStorage). Creating one asks friendbot for test XLM, then buys test
  * USDC with XLM on the testnet DEX (a real path payment). It holds no real
  * money and the UI says so wherever it shows the wallet.
+ *
+ * Every contract call shows its simulated network cost before this key signs:
+ * a sheet to approve from 1 XLM up, one line for the small ones.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
-import { balances as readBalances, buyUsdc, friendbot, keypairSigner, type Balances, type Signer } from "@juno/sdk";
+import { balances as readBalances, buyUsdc, FeeDeclined, feeText, friendbot, keypairSigner, type Balances, type NetworkFee, type Signer } from "@juno/sdk";
+import { FeeLine, FeeSheet } from "../components/fee";
 
 const KEY = "juno.wallet.v1";
 
@@ -23,6 +27,9 @@ export interface WalletCtx {
   refresh: () => Promise<void>;
   forget: () => void;
 }
+
+/** From here up the cost is a decision, so it is asked about. */
+const ASK_FROM = 10_000_000n;
 
 const Ctx = createContext<WalletCtx | null>(null);
 
@@ -96,6 +103,22 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, [kp]);
 
+  // The cost of the call being sent: `ask` waits for an answer, `line` just says it.
+  const [ask, setAsk] = useState<{ fee: NetworkFee; answer: (ok: boolean) => void } | null>(null);
+  const [line, setLine] = useState<{ text: string; at: number } | null>(null);
+  useEffect(() => {
+    if (!line) return;
+    const t = setTimeout(() => setLine(null), 5_000);
+    return () => clearTimeout(t);
+  }, [line]);
+  const onFee = useCallback(async (fee: NetworkFee) => {
+    // An envelope opens by itself after bidding closes. Waiting for an answer there could cost its owner the bid.
+    if (fee.simulated < ASK_FROM || fee.call === "reveal") return setLine({ text: `Network cost: ${feeText(fee.simulated)}`, at: Date.now() });
+    const ok = await new Promise<boolean>((answer) => setAsk({ fee, answer }));
+    setAsk(null);
+    if (!ok) throw new FeeDeclined();
+  }, []);
+
   const forget = useCallback(() => {
     localStorage.removeItem(KEY);
     setKp(null);
@@ -103,10 +126,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<WalletCtx>(
-    () => ({ address: kp?.publicKey() ?? null, keypair: kp, signer: kp ? keypairSigner(kp) : null, balances: bal, creating, error, create, topUp, refresh, forget }),
-    [kp, bal, creating, error, create, topUp, refresh, forget],
+    () => ({ address: kp?.publicKey() ?? null, keypair: kp, signer: kp ? { ...keypairSigner(kp), onFee } : null, balances: bal, creating, error, create, topUp, refresh, forget }),
+    [kp, bal, creating, error, create, topUp, refresh, forget, onFee],
   );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <FeeLine text={line?.text ?? null} />
+      <FeeSheet fee={ask?.fee ?? null} onAnswer={(ok) => ask?.answer(ok)} />
+    </Ctx.Provider>
+  );
 }
 
 export function useWallet() {

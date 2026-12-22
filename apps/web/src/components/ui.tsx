@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import { txUrl } from "../lib/format";
 import { AnimatePresence, m, Pill, SPRING } from "./motion";
 import { useReducedMotion } from "motion/react";
+import { FeeDeclined } from "@juno/sdk";
 
 type ArtName =
   | "money-home" | "gift-piece" | "bluesky-tip" | "dual-cam" | "launch-rocket" | "safe-ticket" | "lottery" | "call-creator" | "human-badge";
@@ -158,8 +159,10 @@ export function Tx({ hash, label = "View on stellar.expert" }: { hash?: string |
   );
 }
 
+/** Backing out of a network cost isn't an error, so it says nothing. */
+const CANCELLED = new FeeDeclined().message;
 export function ErrorBox({ error }: { error?: string | null }) {
-  return error ? <div className="error-box" role="alert">{error}</div> : null;
+  return error && error !== CANCELLED ? <div className="error-box" role="alert">{error}</div> : null;
 }
 
 export function Spinner({ label }: { label?: string }) {
