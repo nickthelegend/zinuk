@@ -26,9 +26,9 @@ for (const m of moments) {
   const ts = String(Date.now());
   const message = `juno-social|POST|${path}|${ts}|${createHash("sha256").update(raw).digest("hex")}`;
   const r = await fetch(api + path, { method: "POST", headers: { "content-type": "application/json", "x-juno-wallet": who.address, "x-juno-ts": ts, "x-juno-sig": Buffer.from(who.kp.sign(Buffer.from(message))).toString("base64") }, body: raw });
-  const out = (await r.json()) as { post?: { id: string; createdAt: string }; error?: string };
+  const out = (await r.json()) as { post?: { id: string; timestamp: string }; error?: string };
   if (!r.ok || !out.post) throw new Error(`${who.name}: ${r.status} ${out.error ?? ""}`);
-  social.posts.push({ id: out.post.id, wallet: who.address, body: m.caption, parentId: null, coin: m.coin, createdAt: out.post.createdAt });
+  social.posts.push({ id: out.post.id, wallet: who.address, body: m.caption, parentId: null, coin: m.coin, createdAt: out.post.timestamp });
   console.log(`${who.name} posted "${m.caption}"`);
 }
 writeFileSync(seed, JSON.stringify(social));

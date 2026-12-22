@@ -10,10 +10,10 @@ Counts from the runs on 2026-12-22. What is real, blocked or missing is in the R
 | SDK unit | `pnpm --filter @juno/sdk test` | **27** | 27 passed |
 | People bidding at the same moment (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **2** | 2 passed |
 | MCP (real MCP client, live testnet reads) | `pnpm --filter @juno/mcp test` | **6** | 6 passed |
-| API (signed social writes, event index, media, sample bidders, hosting; live testnet) | `pnpm --filter @juno/api test` | **18** | 18 passed |
+| API (signed social writes, event index, media, sample bidders, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @juno/api test` | **20** | 20 passed |
 | Web app end to end (Chrome, live testnet) | `pnpm --filter @juno/web e2e` | **4** (2 tests × 390 and 1440) | 4 passed, on a fresh clone |
 | Phone app end to end (Playwright, Chrome, live testnet) | `pnpm --filter @juno/app e2e` | **8** (4 tests × 390 and 1440) | 8 passed (see below) |
-| **Total automated** | | **113** | 113 passed |
+| **Total automated** | | **115** | 115 passed |
 | Live testnet end-to-end runs | `pnpm test:testnet` (per flow) | 5 flows | all finished, txs in `deployments/e2e/` |
 | Phone app flows on testnet | Playwright, see below | 3 flows × 2 widths, in parallel | all finished, 52 txs in the final round, every one `successful` on Horizon |
 | Web app driven by hand on testnet | browser, see below | 2 flows | done, txs below |
