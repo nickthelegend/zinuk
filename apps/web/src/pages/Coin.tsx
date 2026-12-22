@@ -82,7 +82,7 @@ export default function Coin() {
         </div>
       </div>
 
-      <div className="coin-grid">
+      <div className={`coin-grid${step === 0 ? " bidding" : ""}`}>
       <div className="coin-main">
       <section className="coin-hero">
         {moment.data ? <InlineVideo m={moment.data} className="coin-video" /> : <div className="coin-video coin-novideo"><UiArtImg name="coin-face" size={110} /></div>}

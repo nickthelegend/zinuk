@@ -68,3 +68,15 @@ input[type="range"] { width: 100%; accent-color: var(--lime); height: 32px; }
 .yours p { margin: 0; font-size: 16px; }
 .yours p b { color: var(--ink); }
 .topup { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(214, 255, 61, 0.12); border-radius: var(--r-md); padding: 10px 10px 10px 14px; font-size: 15px; font-weight: 600; }
+
+/* On a phone the panel you act on comes right after the picture it belongs to. */
+@media (max-width: 899px) {
+  .coin-main, .coin-side { display: contents; }
+  .coin-grid > div > * { order: 6; }
+  .coin-grid > div > .coin-hero, .coin-grid > div > .strip { order: 0; }
+  .coin-grid > div > .stage-card { order: 2; }
+  .coin-grid > div > .opening, .coin-grid > div > .yours { order: 3; }
+  .coin-grid.bidding > div > .opening { order: 1; }
+  .coin-grid > div > .trade, .coin-grid > div > .trade ~ .card { order: 4; }
+  .coin-grid > div > .steps-card { order: 5; }
+}
