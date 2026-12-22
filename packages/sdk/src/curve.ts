@@ -1,5 +1,7 @@
 /**
  * The coin contract's curve maths, in TypeScript, for quotes while typing.
+ * Used by the web app, the phone app and the API (one copy, tested against the
+ * Rust fixture numbers in test/unit/curve.test.ts).
  *
  * A line-for-line mirror of contracts/coin/src/curve.rs (16 segments, price
  * from `base` to 100 × `base` over `supply` coins, buys round up, sells round
@@ -103,4 +105,19 @@ export function redeemPayout(vault: bigint, circulating: bigint, quantity: bigin
 export function spot(base: bigint, supply: bigint, sold: bigint): bigint {
   if (sold >= supply) return table(base, supply).prices[16]!;
   return rangeCost(base, supply, sold, 1n, true) ?? 0n;
+}
+
+/** `floor_price`: what redeeming one coin pays before the 1%. */
+export const floorOf = (vault: bigint, circulating: bigint): bigint => (circulating <= 0n ? 0n : vault / circulating);
+
+/** The curve's 17 corner points as plain numbers (coins sold, price), for drawing it. */
+export function curvePoints(base: bigint | number, supply: number): [number, number][] {
+  const { prices, sizes } = table(BigInt(Math.max(1, Math.round(Number(base)))), BigInt(Math.max(1, supply)));
+  const pts: [number, number][] = [[0, Number(prices[0])]];
+  let x = 0;
+  for (let i = 0; i < 16; i++) {
+    x += Number(sizes[i]);
+    pts.push([x, Number(prices[i + 1])]);
+  }
+  return pts;
 }

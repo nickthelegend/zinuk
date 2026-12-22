@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { curvePoints, floorOf, rangeCost, spot } from "../../src/curve.js";
+import { ladder } from "../../src/opening.js";
+import { coinKind, isTestRaise, practiceSlug } from "../../src/labels.js";
+import { phaseAt } from "../../src/views.js";
+import { whenOpen, type Bid, type CoinConfig, type CoinState } from "../../src/coin.js";
+import { JunoError } from "../../src/errors.js";
+import { TESTNET } from "../../src/network.js";
+
+const LOT = 1_000_000n;
+const bid = (bidder: string, amount: number, max_price: bigint, escrow: bigint, revealed = true): Bid => ({
+  bidder, commitment: Buffer.alloc(32), escrow, amount, max_price, revealed, allocated: 0, refund: 0n, claimed: false,
+});
+
+describe("curve maths", () => {
+  // The numbers in contracts/coin/src/curve.rs::matches_the_near_edition_exactly.
+  it("gives the same prices as the Rust contract", () => {
+    const base = 100_000_000_000_000_000_000n;
+    expect(rangeCost(base, 800n, 0n, 1n, true)).toBe(101852896845351800139n);
+    expect(rangeCost(base, 800n, 100n, 25n, true)).toBe(18539463988387537570164n);
+    expect(rangeCost(base, 800n, 799n, 1n, true)).toBe(9991663140311081779785n);
+    expect(rangeCost(10_000n, 800n, 790n, 11n, true)).toBeNull();
+  });
+  it("draws 17 rising corner points that end at the last coin", () => {
+    const pts = curvePoints(10_000n, 800);
+    expect(pts).toHaveLength(17);
+    expect(pts[16]![0]).toBe(800);
+    expect(pts.every(([, y], i) => i === 0 || y >= pts[i - 1]![1])).toBe(true);
+    // What spot_price returns on testnet for a coin with base 10,000 and nothing sold (e.g. CLIP1M0F5).
+    expect(spot(10_000n, 800n, 0n)).toBe(10_186n);
+    expect(floorOf(0n, 0n)).toBe(0n);
+  });
+});
+
+describe("the opening", () => {
+  // The book in contracts/coin/src/test.rs::uniform_clearing_price_and_refunds, plus one bid that misses out.
+  it("clears at one price, fills the last winner in part and refunds the rest", () => {
+    const l = ladder([bid("a", 120, 500_000n, 10n * LOT), bid("b", 60, 400_000n, 3n * LOT), bid("c", 50, 300_000n, 2n * LOT), bid("d", 50, 200_000n, LOT)], 200);
+    expect(l.price).toBe(300_000n);
+    expect(l.sold).toBe(200);
+    expect(l.rows.map((r) => [r.bidder, r.won, r.result])).toEqual([["a", 120, "won"], ["b", 60, "won"], ["c", 20, "part"], ["d", 0, "outbid"]]);
+    expect(l.rows[0]!.back).toBe(10n * LOT - 120n * 300_000n);
+    expect(l.rows[3]!.back).toBe(LOT);
+    expect(l.rows.map((r) => [r.from, r.to])).toEqual([[0, 120], [120, 180], [180, 230], [230, 280]]);
+  });
+  it("breaks ties by commit order and leaves sealed bids out", () => {
+    const l = ladder([bid("late", 0, 0n, LOT, false), bid("x", 150, 100_000n, 2n * LOT), bid("y", 150, 100_000n, 2n * LOT)], 200);
+    expect(l.sealed).toBe(1);
+    expect(l.rows.map((r) => [r.bidder, r.won])).toEqual([["x", 150], ["y", 50]]);
+    expect(ladder([], 200).price).toBe(0n);
+  });
+  const view = (over: Partial<CoinState>, wasm?: string) => ({ state: { opened_at: 1000n, bids: 2, revealed: 0, settled: false, ...over } as CoinState, config: { commit_secs: 60n, reveal_secs: 60n } as CoinConfig, wasm });
+  it("follows the contract's phases, old and new coins", () => {
+    expect(phaseAt(view({}), 1059)).toBe("bidding");
+    expect(phaseAt(view({ revealed: 1 }), 1061)).toBe("revealing");
+    expect(phaseAt(view({ revealed: 2 }), 1061)).toBe("settling");
+    expect(phaseAt(view({ revealed: 2 }, TESTNET.coinWasmHashV1), 1061)).toBe("revealing");
+    expect(phaseAt(view({}), 1120)).toBe("settling");
+    expect(phaseAt(view({ settled: true }), 1061)).toBe("trading");
+  });
+  it("waits for the ledger to reach the window, and gives up on any other refusal", async () => {
+    let n = 0;
+    await expect(whenOpen(["RevealWindow"], async () => (n++ ? "ok" : Promise.reject(new JunoError("RevealWindow", "early"))), 5000)).resolves.toBe("ok");
+    await expect(whenOpen(["RevealWindow"], async () => Promise.reject(new JunoError("HashMismatch", "wrong")), 5000)).rejects.toThrow("wrong");
+  });
+});
+
+describe("labels", () => {
+  it("tells test coins, practice openings and moments apart", () => {
+    expect(coinKind({ slug: "E2EHCTOH" })).toBe("test");
+    expect(coinKind({ slug: "CLIP1LWDJ", media_hash: "2d1534e70f85cbe73509f203df37a1353ed7cf8d35bd7b3ce59bde35e072b11c" })).toBe("test");
+    expect(coinKind({ slug: "TOASTCAT" })).toBe("moment");
+    expect(coinKind({ slug: practiceSlug("PAPERBOATS") })).toBe("practice");
+    expect(practiceSlug("PAPERBOATS").length).toBeLessThanOrEqual(12);
+    expect(isTestRaise("Juno e2e raise 3")).toBe(true);
+    expect(isTestRaise("Noodle cart, second stall")).toBe(false);
+  });
+});

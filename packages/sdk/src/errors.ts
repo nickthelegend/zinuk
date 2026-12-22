@@ -30,7 +30,7 @@ export const BEACON_ERRORS: Record<number, string> = {
 const HINTS: Record<string, string> = {
   CommitClosed: "Bidding has closed for this coin.",
   RevealWindow: "Bids can only be opened during the reveal window.",
-  SettleWindow: "The auction can be settled once the reveal window ends.",
+  SettleWindow: "The auction settles once every bid is open, or when the reveal window ends.",
   NotSettled: "This coin is still in its opening auction.",
   Slippage: "The price moved. Check the new quote and try again.",
   EscrowTooSmall: "Your escrow doesn't cover amount x max price.",

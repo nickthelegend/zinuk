@@ -2,8 +2,13 @@ import { Buffer } from "buffer";
 import {
   buy as buyCoin,
   claimRefund,
+  curve,
+  bidBook,
   coin as coinHandle,
-  coinView,
+  coinKind,
+  coinNow,
+  coinViews,
+  sampleAccount,
   commitBid,
   escrowFor,
   factory,
@@ -24,7 +29,6 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { Platform } from "react-native";
 
 import { API_BASE, explorer, FACTORY, QUOTE } from "./chain";
-import { buyTotal, rangeCost, redeemPayout, sellPayout } from "./curve";
 import { portfolioHistory, positionAccounting } from "./accounting";
 
 /**
@@ -71,6 +75,8 @@ function appBase(): string {
 
 /** Kept for the share link and anything that names the app's own origin. */
 export const API_URL = APP_URL;
+
+const { buyTotal, rangeCost, redeemPayout, sellPayout } = curve;
 
 const UNIT = 10_000_000;
 /** 7-decimal units → USDC, as a number for display. Exact bigints stay in the quotes. */
@@ -694,7 +700,7 @@ const views = new Map<string, { at: number; value: Promise<CoinView> }>();
 function view(id: string, fresh = false): Promise<CoinView> {
   const hit = views.get(id);
   if (!fresh && hit && Date.now() - hit.at < 5000) return hit.value;
-  const value = coinView(id);
+  const value = coinNow(id);
   views.set(id, { at: Date.now(), value });
   value.catch(() => views.delete(id));
   return value;
@@ -715,16 +721,14 @@ async function readAll(fresh = false): Promise<{ raws: Raw[]; missing: number }>
   if (!fresh && allShared && Date.now() - allShared.at < 8000) return allShared.value;
   const value = (async () => {
     const [idx, list] = await Promise.all([market(fresh), moments().catch(() => [] as Moment[])]);
-    const read = await Promise.all(
-      idx.coins.map(async (c) => {
-        try {
-          const v = await view(c.id, fresh);
-          return { id: c.id, view: v, events: idx.events.filter((e) => e.coin === c.id), launch: c, moment: momentFor(list, c.id, v) } as Raw;
-        } catch {
-          return null;
-        }
-      }),
-    );
+    // Every coin in one ledger read; each lands in the per-coin cache too.
+    const now = await guard(coinViews(idx.coins.map((c) => c.id)));
+    const at = Date.now();
+    for (const [id, v] of now) views.set(id, { at, value: Promise.resolve(v) });
+    const read = idx.coins.map((c): Raw | null => {
+      const v = now.get(c.id);
+      return v ? { id: c.id, view: v, events: idx.events.filter((e) => e.coin === c.id), launch: c, moment: momentFor(list, c.id, v) } : null;
+    });
     const raws = read.filter((r): r is Raw => r !== null).sort((a, b) => Date.parse(b.launch!.launchedAt) - Date.parse(a.launch!.launchedAt));
     return { raws, missing: read.length - raws.length };
   })();
@@ -850,16 +854,11 @@ export type BidSecret = { amount: number; maxPrice: string; salt: string; escrow
 export const juno = {
   /** The opening auction's book and the viewer's own bid, read from the coin contract. */
   lifecycle: async (post: string, account: string | null): Promise<AuctionSnapshot> => {
-    const c = await guard(coinHandle(post));
-    const state = await guard(c.read<CoinView["state"]>("state"));
-    const bids: Bid[] = [];
-    for (let i = 0; i < state.bids; i++) {
-      const b = await guard(c.read<Bid | undefined>("bid", { index: i }));
-      if (b) bids.push(b);
-    }
+    const v = await guard(view(post, true));
+    const bids = await guard(bidBook(v));
     return {
       accountId: account,
-      settled: state.settled,
+      settled: v.state.settled,
       nowMs: Date.now(),
       bidders: bids.map((b) => ({ owner: b.bidder, revealed: b.revealed, allocated: b.allocated, refund: usdc(b.refund), claimed: b.claimed, escrow: usdc(b.escrow) })),
       mine: account ? (bids.find((b) => b.bidder === account) ?? null) : null,
