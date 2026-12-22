@@ -7,8 +7,8 @@ Counts from the runs on 2026-12-22. What is real, blocked or missing is in the R
 | Suite | Command | Tests | Result |
 |---|---|---|---|
 | Soroban contracts | `pnpm test:contracts` | **48** | 48 passed |
-| SDK unit | `pnpm --filter @juno/sdk test` | **38** | 38 passed |
-| People bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **6** | 6 passed, not all in one sitting |
+| SDK unit | `pnpm --filter @juno/sdk test` | **42** | 42 passed |
+| People bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **7** | 7 passed, not all in one sitting |
 | MCP (real MCP client, live testnet reads) | `pnpm --filter @juno/mcp test` | **6** | 6 passed |
 | API (signed social writes, event index, media, sample bidders, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @juno/api test` | **21** | 21 passed |
 | Web app end to end (Chrome, live testnet) | `pnpm --filter @juno/web e2e` | **8** (4 tests × 390 and 1440) | 8 passed |
@@ -36,7 +36,8 @@ Testnet's contract storage went past its 7.00 GB target that morning (UTC), and 
 - Every contract call is simulated first and its network cost shown before the wallet signs: a sheet to approve from 1 XLM up, one line below that. On the phone app it is a row on the approval sheet every call already has.
 - Each call sets 20 XLM aside for rent that moves before the ledger. What isn't used comes back.
 - One retry, only when the network says the refundable fee ran out. `fee-retry.test.ts` makes that happen on testnet by setting too little aside: `b051ea4cf0c37e3ed94154c78b4f4af3f8cb8e1cdbfc1b96915123d18b41a8a7` was refused, and `c990cdf34b8a32f1b3ebd19318c0983210a4dc47c9700e7c0159a8769a384dcb` landed by itself.
-- A call that needs more than a transaction can pay (429.5 XLM) says so in one sentence, and nothing is sent.
+- A transaction's own fee field stops at 429.5 XLM. A call that needs more goes inside a fee bump, signed by the same key. `fee-limit.test.ts` sends one just under (`5ebe89f0ee7657d8205576cdb8f9916c30f91c3c9c01d3bfd3d23e1654fb49e3`) and one just over (`6e572a0d874c541b539c0f2597e66b38d7ccd479cdcde810e9d3160ddcc353c5`).
+- Opening a raise passed that limit in the afternoon: it had to offer 480.3 XLM and was charged 417.6 (`fdb95783d7851e5885b8d110809f000449d9f7b158b80ae816ac4c55933c0e84`).
 
 `pnpm --filter @juno/sdk exec tsx --conditions=source scripts/fees-testnet.ts` prints today's cost of each call. It only simulates.
 

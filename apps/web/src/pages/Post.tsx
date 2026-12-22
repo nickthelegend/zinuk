@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Buffer } from "buffer";
-import { factory, launchFee, launchMoment, practiceSlug, sampleAccount, tooDear } from "@juno/sdk";
+import { factory, launchMoment, practiceSlug, sampleAccount } from "@juno/sdk";
 import { Recorder, framesOf, type Clip } from "../components/recorder";
 import { ErrorBox, Spinner, Tx } from "../components/ui";
 import { More, PhaseStrip, StickyDock, UiArtImg } from "../components/kit";
@@ -127,8 +127,6 @@ export default function Post() {
     }
   }
 
-  // Known before anyone records, not after they have written the words.
-  const dear = useAsync(() => tooDear(launchFee), [], 120_000);
   const step = done ? 4 : !clip ? 1 : !words ? 2 : 3;
   const s = settings.data;
 
@@ -148,8 +146,7 @@ export default function Post() {
         ]}
       />
 
-      {dear.data && !done && <ErrorBox error="Posting costs too much today." />}
-      {!w.address && !dear.data && (
+      {!w.address && (
         <div className="topup on-paper">
           <span>A post needs a testnet wallet.</span>
           <button className="btn btn-ink btn-sm" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label="Making it…" /> : <span className="lime">Make one</span>}</button>
@@ -268,7 +265,7 @@ export default function Post() {
           </section>
           <StickyDock>
             <ErrorBox error={err} />
-            <button className="btn btn-ink btn-huge" disabled={!!busy || !upload || !words || !w.signer || !!dear.data} onClick={launch}>
+            <button className="btn btn-ink btn-huge" disabled={!!busy || !upload || !words || !w.signer} onClick={launch}>
               {busy ? <Spinner label={busy} /> : <span className="lime">Post and open bids</span>}
             </button>
           </StickyDock>

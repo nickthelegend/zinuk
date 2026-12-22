@@ -130,9 +130,8 @@ export async function finishAccountCall(
   const args = p.args.map((a) => xdr.ScVal.fromXDR(a, "base64"));
   const op = Operation.invokeContractFunction({ contract: p.contract, function: p.fn, args, auth: entries });
   const { hash: txHash, returnValue } = await landSoroban(net, {
-    source: sponsor.publicKey(),
+    payer: sponsor,
     op,
-    sign: (tx) => tx.sign(sponsor),
     // A passkey bid can land behind other bids just like any other: leave the same room.
     room: (data, fee) => makeRoom(data, fee, SHARED_LIST_CALLS.has(p.fn) ? LIST_ROOM : 0),
   });

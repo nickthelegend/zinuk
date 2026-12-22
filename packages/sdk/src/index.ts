@@ -1,6 +1,7 @@
 export * from "./network.js";
 export * from "./errors.js";
 export * from "./fees.js";
+export * from "./fee-bump.js";
 export * from "./chain.js";
 export * from "./bytes.js";
 export * from "./money.js";

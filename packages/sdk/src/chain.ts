@@ -4,7 +4,8 @@
  */
 import { Keypair, SorobanDataBuilder, contract, rpc, type xdr, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { explain, JunoError } from "./errors.js";
-import { FEE_MARGIN, INCLUSION_FEE, feeRanOutTwice, feeRefusal, overLimit, refundableFeeRanOut, withMargin, type NetworkFee, type OnFee } from "./fees.js";
+import { payWith } from "./fee-bump.js";
+import { FEE_MARGIN, INCLUSION_FEE, MAX_FEE, Refused, feeRanOutTwice, feeRefusal, overLimit, refundableFeeRanOut, sendSoroban, withMargin, type NetworkFee, type OnFee } from "./fees.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 import { inTurn } from "./submit.js";
 
@@ -12,12 +13,14 @@ export interface Signer {
   publicKey: string;
   signTransaction: contract.SignTransaction;
   signAuthEntry?: contract.SignAuthEntry;
+  /** Signs both halves of a fee bump, for a call that costs more than 429 XLM. Without it such a call is refused. */
+  keypair?: Keypair;
   /** Shown the network cost before every signature. Throwing stops the call with nothing sent. */
   onFee?: OnFee;
 }
 
 export function keypairSigner(kp: Keypair, passphrase = TESTNET.passphrase): Signer {
-  return { publicKey: kp.publicKey(), ...contract.basicNodeSigner(kp, passphrase) };
+  return { publicKey: kp.publicKey(), keypair: kp, ...contract.basicNodeSigner(kp, passphrase) };
 }
 
 /** A funded testnet account used only to simulate reads. */
@@ -37,7 +40,7 @@ export class ContractHandle {
     readonly contractId: string,
     readonly client: contract.Client,
     private readonly errors: Record<number, string>,
-    private readonly onFee?: OnFee,
+    private readonly signer?: Signer,
   ) {}
 
   static async connect(contractId: string, errors: Record<number, string>, signer?: Signer, net: JunoNetwork = TESTNET) {
@@ -56,7 +59,7 @@ export class ContractHandle {
       client = await contract.Client.from(opts);
       specCache.set(contractId, client);
     }
-    return new ContractHandle(net, contractId, client, errors, signer?.onFee);
+    return new ContractHandle(net, contractId, client, errors, signer);
   }
 
   private method(name: string) {
@@ -96,44 +99,40 @@ export class ContractHandle {
     }
   }
 
-  /**
-   * Sends a signed transaction and asks once a second whether it is in a ledger.
-   * The SDK's own wait backs off (1 s, 1.5 s, 2.3 s, 3.4 s, 5 s…), which can sit
-   * out most of a ledger after the transaction already landed.
-   */
+  /** Sends a signed transaction and waits until it is in a ledger. */
   private async deliver(tx: Transaction | FeeBumpTransaction): Promise<{ txHash: string; resp: rpc.Api.GetTransactionResponse }> {
-    const server = new rpc.Server(this.net.rpcUrl);
-    let sent = await server.sendTransaction(tx);
-    for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 5; i++) {
-      await pause(2000);
-      sent = await server.sendTransaction(tx);
+    try {
+      const { hash, got } = await sendSoroban(new rpc.Server(this.net.rpcUrl), tx);
+      return { txHash: hash, resp: got };
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      if (/bad_?seq/i.test(e.code)) throw new StaleSequence();
+      throw feeRefusal(e.code) ?? new JunoError("NotAccepted", `${e.message} Try again.`);
     }
-    if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
-      const code = sent.errorResult?.result.type ?? sent.status;
-      if (/bad_?seq/i.test(String(code))) throw new StaleSequence();
-      const refused = feeRefusal(String(code));
-      if (refused) throw refused;
-      throw new JunoError("NotAccepted", `Stellar testnet did not accept the transaction (${code}). Try again.`);
-    }
-    const until = Date.now() + LAND_MS;
-    for (;;) {
-      await pause(1000);
-      // One dropped poll is not a failed transaction: keep asking until the time is up.
-      const resp = await server.getTransaction(sent.hash).catch(() => null);
-      if (resp && resp.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) return { txHash: sent.hash, resp };
-      if (Date.now() > until) throw new JunoError("StillPending", `Transaction ${sent.hash} was sent but isn't in a ledger after a minute. It may still land: check it on the explorer before trying again.`);
-    }
+  }
+
+  /** A simulated call, and the same transaction from before the simulation filled its fee in. */
+  private async simulated(name: string, args?: object) {
+    const tx = await this.method(name)(args, { simulate: false });
+    const plain = (tx.built = tx.raw!.build());
+    // Past 429 XLM the simulation is fine, and the Stellar SDK only refuses to build a normal transaction around it.
+    await tx.simulate().catch((e: unknown) => {
+      if (!overLimit(e)) throw e;
+    });
+    const err = this.simError(tx);
+    if (err) throw err;
+    return { tx, plain };
+  }
+  /** Reading needs no signature, so only a signer that can't sign a fee bump is held to 429 XLM. */
+  private get canBump() {
+    return !this.signer || !!this.signer.keypair;
   }
 
   /** What the network would charge for a call right now, from simulation. Nothing is signed or sent. */
   async networkFee(name: string, args?: object): Promise<NetworkFee> {
-    const tx = await this.method(name)(args, { simulate: true }).catch((e) => {
-      throw overLimit(e) ?? e;
-    });
-    const err = this.simError(tx);
-    if (err) throw err;
+    const { tx } = await this.simulated(name, args);
     const simulated = BigInt((tx.simulation as rpc.Api.SimulateTransactionSuccessResponse).minResourceFee);
-    return { call: name, simulated, most: withMargin(simulated) + INCLUSION_FEE };
+    return { call: name, simulated, most: withMargin(simulated, FEE_MARGIN, this.canBump) + INCLUSION_FEE };
   }
 
   /** CPU instructions a call would use (from simulation). */
@@ -184,22 +183,21 @@ export class ContractHandle {
     let shown = -1n;
     for (let attempt = 0; ; attempt++) {
       let tx: contract.AssembledTransaction<unknown>;
+      let plain: Transaction;
       let fee: NetworkFee;
       try {
-        tx = await this.method(name)(args);
-        const err = this.simError(tx);
-        if (err) throw err;
+        ({ tx, plain } = await this.simulated(name, args));
         this.unwrap<T>(tx.result);
-        fee = setFee(tx, name, feeRetried ? 2n * FEE_MARGIN : (opts?.margin ?? FEE_MARGIN), opts?.grow);
+        fee = setFee(tx, name, feeRetried ? 2n * FEE_MARGIN : (opts?.margin ?? FEE_MARGIN), opts?.grow, this.canBump);
       } catch (e) {
         if (e instanceof JunoError) throw e;
-        throw overLimit(e) ?? explain(e, this.errors);
+        throw explain(e, this.errors);
       }
       // A resend that costs no more than what was already shown isn't asked about twice.
       if (fee.simulated > shown) {
         shown = fee.simulated;
         const asked = Date.now();
-        await this.onFee?.(fee);
+        await this.signer?.onFee?.(fee);
         // Prices move while someone decides, and a transaction only lives 5 minutes: look again before signing.
         if (Date.now() - asked > DECIDE_MS) {
           attempt--;
@@ -207,8 +205,16 @@ export class ContractHandle {
         }
       }
       try {
-        await tx.sign({ force: opts?.force ?? false });
-        const { txHash, resp } = await this.deliver(tx.signed!);
+        let signed: Transaction | FeeBumpTransaction;
+        if (fee.most > MAX_FEE) {
+          const sim = tx.simulation as rpc.Api.SimulateTransactionSuccessResponse;
+          const data = tx.simulationData.transactionData;
+          signed = payWith(this.signer!.keypair!, plain, { ...sim, transactionData: new SorobanDataBuilder(data) }, Number(data.resourceFee));
+        } else {
+          await tx.sign({ force: opts?.force ?? false });
+          signed = tx.signed!;
+        }
+        const { txHash, resp } = await this.deliver(signed);
         if (refundableFeeRanOut(resp)) {
           if (feeRetried) throw feeRanOutTwice(txHash);
           feeRetried = true;
@@ -257,9 +263,6 @@ class StaleSequence extends JunoError {
   }
 }
 
-/** How long a sent transaction may take to land: its own time bound is 5 minutes, the wait here is shorter. */
-const LAND_MS = 60_000;
-
 /** After this long on the cost, the call is simulated again. It is only shown again if it got dearer. */
 const DECIDE_MS = 45_000;
 
@@ -280,13 +283,13 @@ export function makeRoom(data: xdr.SorobanTransactionData, fee: bigint, grow: nu
 }
 
 /** Declares the simulated fee plus a flat margin (what isn't used is refunded), and room to write `grow` more bytes. */
-function setFee(tx: contract.AssembledTransaction<unknown>, call: string, margin: bigint, grow = 0): NetworkFee {
+function setFee(tx: contract.AssembledTransaction<unknown>, call: string, margin: bigint, grow = 0, canBump = true): NetworkFee {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const t = tx as any;
   const data = t.simulationData?.transactionData;
   if (!data) return { call, simulated: 0n, most: INCLUSION_FEE };
   const simulated = BigInt(data.resourceFee);
-  const built = makeRoom(data, withMargin(simulated, margin), grow).build();
+  const built = makeRoom(data, withMargin(simulated, margin, canBump), grow).build();
   t.simulationTransactionData = built;
   return { call, simulated, most: BigInt(built.resourceFee) + INCLUSION_FEE };
 }

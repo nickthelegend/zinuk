@@ -1,4 +1,4 @@
-import { isTestRaise, raiseFee, tooDear } from "@juno/sdk";
+import { isTestRaise } from "@juno/sdk";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -26,15 +26,13 @@ export default function RaisesScreen() {
   const router = useRouter();
   const wallet = useWallet();
   const raises = useApi(loadRaises, [], { pollMs: 20_000 });
-  // Known before the form opens, not after it is filled in.
-  const dear = useApi(() => tooDear(raiseFee), [], { pollMs: 120_000 });
   const [open, setOpen] = useState(false);
   const [tests, setTests] = useState(false);
   const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name)).length;
   const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));
 
   return (
-    <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : dear.data ? "Too costly" : "New raise"} variant={open ? "quiet" : "ink"} disabled={!open && !!dear.data} onPress={() => setOpen(!open)} style={{ paddingHorizontal: 18 }} />}>
+    <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : "New raise"} variant={open ? "quiet" : "ink"} onPress={() => setOpen(!open)} style={{ paddingHorizontal: 18 }} />}>
       <Scene art="rocketRest" title="Backers can veto" chip="Testnet" />
 
       {open ? <NewRaise onDone={(id) => { setOpen(false); raises.refresh(); router.push(`/raise/${id}` as never); }} founder={wallet.address} /> : null}

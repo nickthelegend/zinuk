@@ -105,7 +105,7 @@ export async function sorobanOp(kp: Keypair, op: ReturnType<typeof Operation.inv
 }
 
 export async function sorobanCall(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET, margin?: bigint) {
-  return inTurn(kp.publicKey(), () => landSoroban(net, { source: kp.publicKey(), op, margin, sign: (tx) => tx.sign(kp) }));
+  return inTurn(kp.publicKey(), () => landSoroban(net, { payer: kp, op, margin }));
 }
 
 /** The issuer account is made with 4 XLM and only rewrites its own entry, so it sets less aside (1 XLM). */

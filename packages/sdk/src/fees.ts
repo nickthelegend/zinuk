@@ -4,14 +4,16 @@
  * how full the network is. So every write simulates first, says what the
  * network will take before anything is signed, sets a flat margin aside for
  * rent that moves on the way to the ledger, and tries once more if the network
- * says that margin was too small. What isn't used comes back.
+ * says that margin was too small. What isn't used comes back. A call that needs
+ * more than a transaction's own fee field holds goes inside a fee bump.
  */
-import { TransactionBuilder, rpc, type Operation, type SorobanDataBuilder, type Transaction, type xdr } from "@stellar/stellar-sdk";
+import { TransactionBuilder, rpc, type FeeBumpTransaction, type Keypair, type Operation, type SorobanDataBuilder, type Transaction, type xdr } from "@stellar/stellar-sdk";
 import { JunoError } from "./errors.js";
+import { FEE_LIMIT, SentError, hashesOf, payWith, sendOnce } from "./fee-bump.js";
 import type { JunoNetwork } from "./network.js";
 
-/** A transaction's fee field is a u32 of stroops, so no transaction can pay more than 429.4967295 XLM. */
-export const MAX_FEE = 4_294_967_295n;
+/** A transaction's own fee field is a u32 of stroops: 429.4967295 XLM. Past it, the fee needs a fee bump (fee-bump.ts). */
+export const MAX_FEE = BigInt(FEE_LIMIT);
 /** What a transaction bids to get into a ledger, in stroops. It is only charged in full when ledgers are crowded. */
 export const INCLUSION_FEE = 100_000n;
 /** The most one classic operation (a payment, a swap, a trustline) is charged, in stroops. */
@@ -48,32 +50,26 @@ export class FeeDeclined extends JunoError {
   }
 }
 
+/** Only for a signer that can't sign a fee bump: Juno's own wallets hold their key and can. */
 export class FeeOverLimit extends JunoError {
   constructor(readonly needed: bigint) {
     super("FeeOverLimit", "Testnet storage costs too much right now. Nothing was sent. Try again later.");
   }
 }
 
-/** True when no transaction could pay for the call today, so a form can say so before anyone fills it in. */
-export async function tooDear(fee: () => Promise<NetworkFee>): Promise<boolean> {
-  try {
-    await fee();
-    return false;
-  } catch (e) {
-    if (e instanceof FeeOverLimit) return true;
-    throw e;
-  }
-}
-
-/** The resource fee to declare for a simulated one. Refuses a call the network could not take at all. */
-export function withMargin(simulated: bigint, margin = FEE_MARGIN): bigint {
-  const room = MAX_FEE - 2n * INCLUSION_FEE;
-  if (simulated > room) throw new FeeOverLimit(simulated);
+/**
+ * The resource fee to declare for a simulated one. Without a fee bump it stops
+ * at what a transaction can offer, and refuses a call that needs more.
+ */
+export function withMargin(simulated: bigint, margin = FEE_MARGIN, canBump = true): bigint {
   const fee = simulated + margin;
-  return fee > room ? room : fee;
+  const room = MAX_FEE - 2n * INCLUSION_FEE;
+  if (canBump || fee <= room) return fee;
+  if (simulated > room) throw new FeeOverLimit(simulated);
+  return room;
 }
 
-/** The SDK refuses to build a transaction whose fee doesn't fit; say so in words. */
+/** The Stellar SDK refuses to build a transaction whose fee doesn't fit; say so in words. */
 export function overLimit(e: unknown): JunoError | null {
   const m = /exceeds the maximum uint32 value.*?Got (\d+)/.exec(e instanceof Error ? e.message : String(e));
   return m ? new FeeOverLimit(BigInt(m[1]!)) : null;
@@ -85,7 +81,8 @@ export function refundableFeeRanOut(resp: rpc.Api.GetTransactionResponse): boole
   return feeRanOutIn(resp.resultXdr);
 }
 export function feeRanOutIn(result: xdr.TransactionResult): boolean {
-  const r = result.result;
+  // Inside a fee bump, the call's own result sits one level down.
+  const r = result.result.type === "txFeeBumpInnerFailed" ? result.result.innerResultPair.result.result : result.result;
   if (r.type !== "txFailed") return false;
   return r.results.some((o) => o.type === "opInner" && o.tr.type === "invokeHostFunction" && o.tr.invokeHostFunctionResult.type === "invokeHostFunctionInsufficientRefundableFee");
 }
@@ -118,6 +115,36 @@ export async function simulatedFee(net: JunoNetwork, source: string, op: Op, cal
   return { call, simulated, most: withMargin(simulated) + INCLUSION_FEE };
 }
 
+/** The network turned a transaction away before a ledger, so nothing was sent. `code` is its reason, e.g. tx_bad_seq. */
+export class Refused extends Error {
+  constructor(readonly code: string, cause: unknown) {
+    super(`Stellar testnet did not accept the transaction (${code}).`, { cause });
+  }
+}
+
+/**
+ * Sends a signed transaction and waits for the ledger. A lost reply is followed
+ * up with the same signed bytes, which can only land once. A busy RPC node
+ * answers TRY_AGAIN_LATER without taking it, so it is offered again.
+ */
+export async function sendSoroban(server: rpc.Server, tx: Transaction | FeeBumpTransaction) {
+  for (let i = 0; ; i++) {
+    try {
+      const { got } = await sendOnce(server, tx);
+      // The ledger may answer to the wrapped transaction's hash first; the one to show is the fee bump's own.
+      return { hash: hashesOf(tx)[0]!, got };
+    } catch (e) {
+      if (e instanceof SentError) {
+        throw new JunoError("StillPending", `Transaction ${e.hash} was sent but isn't in a ledger yet. It may still land: check it on the explorer before trying again.`, { cause: e });
+      }
+      const [, status, detail] = /^sendTransaction (\w+): (.*)/s.exec((e as Error).message) ?? [];
+      if (!status) throw e;
+      if (status !== "TRY_AGAIN_LATER" || i === 4) throw new Refused(/"(tx_\w+)"/.exec(detail!)?.[1] ?? status, e);
+      await pause(2000);
+    }
+  }
+}
+
 /**
  * One Soroban operation from an account whose key we hold: simulate, sign,
  * send, wait. Used for deploys and sponsored calls, which don't go through a
@@ -125,32 +152,22 @@ export async function simulatedFee(net: JunoNetwork, source: string, op: Op, cal
  */
 export async function landSoroban(
   net: JunoNetwork,
-  o: { source: string; op: Op; sign: (tx: Transaction) => void; margin?: bigint; room?: (data: xdr.SorobanTransactionData, fee: bigint) => SorobanDataBuilder },
+  o: { payer: Keypair; op: Op; margin?: bigint; room?: (data: xdr.SorobanTransactionData, fee: bigint) => SorobanDataBuilder },
 ): Promise<{ hash: string; returnValue?: xdr.ScVal }> {
   const server = new rpc.Server(net.rpcUrl);
   for (let attempt = 0; ; attempt++) {
-    const { tx, sim } = await simulate(net, server, o.source, o.op);
+    const { tx, sim } = await simulate(net, server, o.payer.publicKey(), o.op);
     const simulated = BigInt(sim.minResourceFee);
     // The first margin is flat. If rent outran it, the second try sets aside twice as much.
     const fee = withMargin(simulated, (o.margin ?? FEE_MARGIN) * (attempt ? 2n : 1n));
-    const data = sim.transactionData.build();
-    sim.transactionData = o.room ? o.room(data, fee) : sim.transactionData.setResourceFee(fee);
-    sim.minResourceFee = String(sim.transactionData.build().resourceFee);
-    const ready = rpc.assembleTransaction(tx, sim).build();
-    o.sign(ready);
-    let sent = await server.sendTransaction(ready);
-    // A busy RPC node answers TRY_AGAIN_LATER without taking the transaction.
-    for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 4; i++) {
-      await pause(2000);
-      sent = await server.sendTransaction(ready);
-    }
-    if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
-      throw feeRefusal(String(sent.errorResult?.result.type ?? "")) ?? new Error(`send failed (${sent.status}): ${sent.errorResult?.toXDR("base64") ?? "no result"}`);
-    }
-    const res = await server.pollTransaction(sent.hash, { attempts: 30 });
-    if (res.status === rpc.Api.GetTransactionStatus.SUCCESS) return { hash: sent.hash, returnValue: res.returnValue };
-    if (!refundableFeeRanOut(res)) throw new Error(`tx ${sent.hash} ${res.status}`);
-    if (attempt) throw feeRanOutTwice(sent.hash);
+    if (o.room) sim.transactionData = o.room(sim.transactionData.build(), fee);
+    const ready = payWith(o.payer, tx, sim, Number(o.room ? sim.transactionData.build().resourceFee : fee));
+    const { hash, got } = await sendSoroban(server, ready).catch((e) => {
+      throw (e instanceof Refused && feeRefusal(e.code)) || e;
+    });
+    if (got.status === rpc.Api.GetTransactionStatus.SUCCESS) return { hash, returnValue: got.returnValue };
+    if (!refundableFeeRanOut(got)) throw new Error(`tx ${hash} ${got.status}`);
+    if (attempt) throw feeRanOutTwice(hash);
     await pause(500);
   }
 }
