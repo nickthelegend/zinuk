@@ -73,10 +73,10 @@ A web app (`apps/web`) and Juno's phone app (`apps/app`, Expo) share the same co
 
 <p>
 <img src="docs/screens/home.jpg" width="49%" alt="Juno's home: start an opening, and the latest one with its price line">
-<img src="docs/screens/trade.jpg" width="49%" alt="Trade: sample coins with price, volume and where each sits on its curve">
+<img src="docs/screens/trade.jpg" width="49%" alt="Trade: start an opening, and sample coins with their curve, price and volume">
 </p>
 <p>
-<img src="docs/screens/launchpad.jpg" width="49%" alt="Launchpad: two sample raises with their minimums">
+<img src="docs/screens/launchpad.jpg" width="49%" alt="Launchpad: two sample raises, each with what it raised against its minimum">
 <img src="docs/screens/share.jpg" width="49%" alt="A coin's share card with its opening price and bids">
 </p>
 <p>
