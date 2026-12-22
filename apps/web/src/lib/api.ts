@@ -83,7 +83,7 @@ const post = <T>(path: string, body: unknown) => call<T>(path, { method: "POST",
 
 export const api = {
   health: () => call<Health>("/api/health"),
-  moments: () => call<{ moments: Moment[] }>("/api/moments").then((r) => r.moments),
+  moments: () => call<{ moments: Moment[] }>("/api/moments").then((r) => r.moments.map((m) => (m.poster?.startsWith("/media/") ? { ...m, poster: API + m.poster } : m))),
   upload: (blob: Blob) => call<{ hash: string; url: string; bytes: number }>("/api/media", { method: "POST", headers: { "content-type": blob.type.split(";")[0] }, body: blob }),
   write: (frames: string[], note: string, seconds: number) => post<{ title: string; caption: string; summary: string; tags: string[]; ticker: string }>("/api/moments/write", { frames, note, seconds }),
   addMoment: (m: Partial<Moment> & { poster?: string }) => post<Moment>("/api/moments", m),

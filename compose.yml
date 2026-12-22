@@ -1,0 +1,17 @@
+# One container for all of Juno on Stellar testnet: docker compose up --build
+services:
+  juno:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      # Optional. Without it, captions say "Setup required" and you write them yourself.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      # Posts and the event index.
+      - data:/juno/apps/api/data
+      # Testnet keys for the fee sponsor and the sample bidders, made on first start.
+      - keys:/juno/.secrets
+    restart: unless-stopped
+volumes:
+  data:
+  keys:

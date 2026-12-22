@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm --filter @juno/sdk build && pnpm --filter @juno/app export:web && pnpm --filter @juno/web build",
+  "outputDirectory": "apps/web/dist",
+  "rewrites": [
+    { "source": "/mobile/:path*", "destination": "/mobile/index.html" },
+    { "source": "/((?!mobile/).*)", "destination": "/index.html" }
+  ]
+}
