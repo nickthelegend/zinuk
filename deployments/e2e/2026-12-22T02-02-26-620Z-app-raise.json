@@ -1,0 +1,78 @@
+{
+  "started": "2026-12-22T02:02:26.620Z",
+  "finished": "2026-12-22T02:12:44.780Z",
+  "which": "app-raise",
+  "via": "apps/app web export in Chrome (Playwright)",
+  "viewport": "390x844",
+  "accounts": {
+    "wallet": "GDVTEGJIS5Y3A6NBW5SDMKNP6JC5N4AO4N5F5X3A6MUG67NLKQ46YALP",
+    "raise": "18"
+  },
+  "txs": [
+    {
+      "label": "issue the TY270QQ SAFT (issuer, SAC, launchpad admin, issuer locked; lock tx)",
+      "tx": "1cb5d5c1566c71b0773dddad2255ef52d423262287fdfc16df6d4384148ce052",
+      "successful": true
+    },
+    {
+      "label": "open the raise on the launchpad (demo timings)",
+      "tx": "47966528255bb00d581b5bd2d63d9810fce58af6bbaa8a8d9fdcdcabc739102a",
+      "successful": true
+    },
+    {
+      "label": "seal a private bid (10 USDC escrow, the same for everyone)",
+      "tx": "47baafe50242d1b7380a17c973c87c6e09060bdc4a0b0a5232f016a0c753bcb1",
+      "successful": true
+    },
+    {
+      "label": "open the private bid",
+      "tx": "a1d6de1950d799ed7f2fb6c20452c0b6005c149e199d512cbbbab2c88a1a00dd",
+      "successful": true
+    },
+    {
+      "label": "enter the public sale with 5 tickets (10 USDC)",
+      "tx": "8aca0f773a8e1c7a4f9470b5b584018441dbe1595c66e5c72c6e8cc6a1f57cd2",
+      "successful": true
+    },
+    {
+      "label": "bring the drand quicknet round on chain (BLS checked by the beacon)",
+      "tx": "1be24ac5c26db314d40d34706f3e08869783487f225d6e3d6efe6687bc85318f",
+      "successful": true
+    },
+    {
+      "label": "draw the lottery with the drand randomness",
+      "tx": "84c32ea0c4bb8dab35950def52684bbe8423c185426cb9c5adc0c9e391014283",
+      "successful": true
+    },
+    {
+      "label": "claim the SAFT (trustline added first)",
+      "tx": "2a2e8d843fa75438da6d1fcef7ed53a26b5441a4c8ca89c04a034f97564e960a",
+      "successful": true
+    },
+    {
+      "label": "claim milestone 1 (Testnet beta)",
+      "tx": "ebd5d1ecab9c1da3ed6a128f352fd29b055967445de068d0bcfb001bc27b02e0",
+      "successful": true
+    },
+    {
+      "label": "release milestone 1 after the 60 s veto window",
+      "tx": "e2e19e829c6f3f973aed760b7922cc8b30ec4363feb0dcc4c668fa4e4a0cf54c",
+      "successful": true
+    },
+    {
+      "label": "claim milestone 2 (Mainnet launch)",
+      "tx": "a78034b3d07126fc793332126c01868c6e317d657e03ce02ba29c241cd3d21ee",
+      "successful": true
+    },
+    {
+      "label": "release milestone 2 after the 60 s veto window",
+      "tx": "338c76cfec3266e9efd146fdf4d9c177f81005726244803733abb4183d2b7f22",
+      "successful": true
+    },
+    {
+      "label": "launch: unfreeze every SAFT holder",
+      "tx": "8658b1912268f851faed19348f2d76ca07986081976e92484caf26e7e23a024d",
+      "successful": true
+    }
+  ]
+}
