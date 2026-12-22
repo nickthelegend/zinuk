@@ -7,13 +7,13 @@ Counts from the runs on 2026-12-22. What is real, blocked or missing is in the R
 | Suite | Command | Tests | Result |
 |---|---|---|---|
 | Soroban contracts | `pnpm test:contracts` | **48** | 48 passed |
-| SDK unit | `pnpm --filter @juno/sdk test` | **27** | 27 passed |
-| People bidding at the same moment (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **2** | 2 passed |
+| SDK unit | `pnpm --filter @juno/sdk test` | **28** | 28 passed |
+| People bidding at the same moment, one account doing two things at once, Horizon timing out (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **5** | 5 passed |
 | MCP (real MCP client, live testnet reads) | `pnpm --filter @juno/mcp test` | **6** | 6 passed |
-| API (signed social writes, event index, media, sample bidders, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @juno/api test` | **20** | 20 passed |
-| Web app end to end (Chrome, live testnet) | `pnpm --filter @juno/web e2e` | **4** (2 tests × 390 and 1440) | 4 passed, on a fresh clone |
+| API (signed social writes, event index, media, sample bidders, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @juno/api test` | **21** | 21 passed |
+| Web app end to end (Chrome, live testnet) | `pnpm --filter @juno/web e2e` | **8** (4 tests × 390 and 1440) | 8 passed |
 | Phone app end to end (Playwright, Chrome, live testnet) | `pnpm --filter @juno/app e2e` | **8** (4 tests × 390 and 1440) | 8 passed (see below) |
-| **Total automated** | | **115** | 115 passed |
+| **Total automated** | | **124** | 124 passed, not all in one sitting: see the phone app section |
 | Live testnet end-to-end runs | `pnpm test:testnet` (per flow) | 5 flows | all finished, txs in `deployments/e2e/` |
 | Phone app flows on testnet | Playwright, see below | 3 flows × 2 widths, in parallel | all finished, 52 txs in the final round, every one `successful` on Horizon |
 | Web app driven by hand on testnet | browser, see below | 2 flows | done, txs below |
@@ -43,6 +43,9 @@ Counts from the runs on 2026-12-22. What is real, blocked or missing is in the R
 What testing on fresh clones found, and what changed:
 
 - **A bid could fail when others bid in the same ledger.** Every bid makes the coin's bidder list 44 bytes longer, and a transaction declares how much it will write. Bids simulated together failed with `resource_limit_exceeded` for everyone but the first to land; on one run the visitor's bid never got in. Bids now declare room for 64 more entries, for wallets and for passkey accounts. Six fresh accounts bidding at once now all land on the first try, and the same test fails without the change.
+- **A launch could vanish on a new wallet.** The app let you post while the wallet was still buying its test USDC. Both transactions took the same sequence number, so the network dropped one and the page waited a minute to say so (3 out of 3 tries). Sends from one account now queue.
+- **A sample showed up twice in the feed.** Coins are public on testnet, so once someone posted one of our clips from their own copy, every fresh clone matched that coin to the sample as well. Such coins now sit behind a switch on the Trade page.
+- **A Horizon timeout stopped wallet setup.** The public server sometimes answers 504 without saying whether the payment landed. The SDK now looks the transaction up and sends the same signed bytes again, so it is paid exactly once. The tests put a proxy in front of the real Horizon that spoils its first answer.
 - **`pnpm install` failed on every machine but one.** A committed `.npmrc` pointed pnpm at a folder on one Mac's disk. It is gone, and CI installs from the lockfile on Linux.
 - **Selling coins won in an opening was refused.** The curve only buys back coins it sold. The Sell tab now offers the floor for the rest.
 
@@ -69,7 +72,12 @@ Key transactions (all in the README tables too):
 
 ## Phone app end to end (Playwright)
 
-**2026-12-22, on the current code: all 8 pass.** The first round passed 5 and failed 3. Two looked for a button by a name the app doesn't use. The third needed a post with a reply thread in the feed, where test coins no longer appear; the sample captions are signed posts now, so there is one. Those three passed when run again. New transaction files: `2026-12-22T01-*-app-post.json`, `-app-money.json` and `-app-raise.json` in `deployments/e2e/`.
+**2026-12-22: all 8 pass, over two rounds.**
+
+- Round 1: 5 passed. Two looked for a button by a name the app doesn't use, and one needed a post with a reply thread in the feed. The sample captions are signed posts now, so there is one.
+- Round 2, after the sending code changed: 7 passed. The money flow at 1440 stopped when Bluesky's public server briefly answered 400 for `@bsky.app`. The API now asks Bluesky's second server too, and that flow then passed on a fresh clone.
+
+Transaction files: `2026-12-22T01-*` and `2026-12-22T02-*` in `deployments/e2e/`.
 
 ### First full run (2026-12-17)
 

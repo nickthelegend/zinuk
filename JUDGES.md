@@ -18,7 +18,7 @@ bash scripts/verify.sh
 It runs, in order, and stops at the first failure:
 
 1. **48 Soroban contract tests** (`cargo test`; needs Rust and about 1.5 GB of disk. Use `SKIP_CONTRACTS=1` to skip).
-2. **27 SDK unit tests.**
+2. **28 SDK unit tests.**
 3. **6 MCP tests** through a real MCP client, reading live testnet.
 4. **Typechecks** for the SDK, MCP, API and web app.
 5. **Every transaction hash linked in README.md, TESTING.md and docs/LAUNCHPAD.md checked on Horizon testnet.** Each one must exist and be `successful`.
