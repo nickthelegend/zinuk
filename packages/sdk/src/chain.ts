@@ -142,6 +142,9 @@ export class ContractHandle {
    * raise): two simulated in the same ledger plan to write the same new
    * entry, and the second to land writes the next one, outside its
    * footprint. A fresh simulation sees the new count.
+   * It also happens to calls that share one entry, such as two people
+   * entering the same raise at once. A failed call changes nothing on chain,
+   * so sending it again is safe.
    */
   async write<T>(name: string, args?: object, opts?: { force?: boolean; retries?: number }): Promise<Sent<T>> {
     for (let attempt = 0; ; attempt++) {

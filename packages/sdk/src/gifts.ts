@@ -6,7 +6,7 @@
  * the contract checks that ed25519 signature, so a copied claim can't be
  * redirected.
  */
-import { Keypair } from "@stellar/stellar-sdk";
+import { Contract, Keypair, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { ContractHandle, type Signer } from "./chain.js";
 import { GIFT_ERRORS } from "./errors.js";
@@ -79,6 +79,19 @@ export async function refundGift(submitter: Signer, id: bigint) {
 
 export async function getGift(id: bigint): Promise<Gift | undefined> {
   return (await gifts()).read<Gift | undefined>("gift", { id });
+}
+
+/** The newest gifts on the contract. Ids count up from 1, and `next` in instance storage is one past the last. */
+export async function recentGifts(n: number): Promise<Gift[]> {
+  const s = new rpc.Server(TESTNET.rpcUrl);
+  const res = await s.getLedgerEntries(new Contract(TESTNET.gifts).getFootprint());
+  const d = res.entries[0]?.val;
+  if (d?.type !== "contractData" || d.contractData.val.type !== "scvContractInstance") return [];
+  const next = d.contractData.val.instance.storage?.find((e) => String(scValToNative(e.key)) === "Next");
+  const last = next ? (BigInt(scValToNative(next.val) as bigint) - 1n) : 0n;
+  const ids = Array.from({ length: n }, (_, i) => last - BigInt(i)).filter((i) => i > 0n);
+  const list = await Promise.all(ids.map((id) => getGift(id).catch(() => undefined)));
+  return list.filter((g): g is Gift => !!g);
 }
 
 export async function tip(signer: Signer, to: string, amount: bigint, moment: string, token = TESTNET.usdcSac) {

@@ -73,6 +73,23 @@ export async function coinNow(id: string): Promise<CoinView> {
   return v;
 }
 
+/** One holder's balance in many coins, in one read per 200 coins. Coins they never held are left out. */
+export async function coinBalances(ids: string[], holder: string): Promise<Map<string, bigint>> {
+  const out = new Map<string, bigint>();
+  const s = new rpc.Server(TESTNET.rpcUrl);
+  const name = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Balance"), new Address(holder).toScVal()]);
+  const keys = ids.map((id) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ contract: new Address(id).toScAddress(), key: name, durability: xdr.ContractDataDurability.persistent })));
+  for (let i = 0; i < keys.length; i += 200) {
+    const r = await s.getLedgerEntries(...keys.slice(i, i + 200));
+    for (const e of r.entries) {
+      if (e.val.type !== "contractData") continue;
+      const d = e.val.contractData;
+      out.set(Address.fromScAddress(d.contract).toString(), scValToNative(d.val) as bigint);
+    }
+  }
+  return out;
+}
+
 /** Every bid of a coin's opening, in commit order. Sealed bids show amount 0. */
 export async function bidBook(v: Pick<CoinView, "id" | "state" | "wasm">): Promise<Bid[]> {
   if (v.state.bids === 0) return [];
