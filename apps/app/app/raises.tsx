@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { SampleTag } from "../components/Handle";
 import { Button, Placeholder, Progress, Skeleton } from "../components/kit";
 import { Card, CardTitle, Field, Notice, Scene, SenderStatus, SubScreen, Tiles, useSender } from "../components/Money";
 import { Tappable } from "../components/Press";
@@ -33,7 +34,7 @@ export default function RaisesScreen() {
   const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));
 
   return (
-    <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : dear.data ? "Too costly" : "New raise"} variant={open ? "quiet" : "ink"} disabled={!open && !!dear.data} onPress={() => setOpen(!open)} />}>
+    <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : dear.data ? "Too costly" : "New raise"} variant={open ? "quiet" : "ink"} disabled={!open && !!dear.data} onPress={() => setOpen(!open)} style={{ paddingHorizontal: 18 }} />}>
       <Scene art="rocketRest" title="Backers can veto" chip="Testnet" />
 
       {open ? <NewRaise onDone={(id) => { setOpen(false); raises.refresh(); router.push(`/raise/${id}` as never); }} founder={wallet.address} /> : null}
@@ -71,7 +72,7 @@ function RaiseCard({ r, onPress }: { r: Raise; onPress: () => void }) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <CardTitle>{raiseName(r.params.name)}</CardTitle>
             <Text style={s.meta}>
-              {r.investors} {r.investors === 1 ? "backer" : "backers"}{isSampleRaise(r.params.name) ? " · sample" : ""}
+              {r.investors} {r.investors === 1 ? "backer" : "backers"} {isSampleRaise(r.params.name) ? <SampleTag /> : null}
             </Text>
           </View>
           <View style={[s.status, r.status === 4 ? s.statusPos : r.status >= 2 ? s.statusNeg : r.status === 1 ? s.statusLime : null]}>

@@ -15,10 +15,16 @@ export function Handle({ wallet, night }: { wallet: string; night?: boolean }) {
   if (!sample) return <>{handle}</>;
   return (
     <>
-      {sample.name}{" "}
-      <View style={{ backgroundColor: night ? "rgba(255,255,255,0.18)" : "#E4D9FF", borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
-        <Text style={{ color: night ? "#FFFFFF" : theme.colors.text, fontSize: 13, lineHeight: 17, fontWeight: "700", letterSpacing: 0 }}>sample</Text>
-      </View>
+      {sample.name} <SampleTag night={night} />
     </>
+  );
+}
+
+/** The small "sample" chip, inside a line of text. */
+export function SampleTag({ night }: { night?: boolean }) {
+  return (
+    <View style={{ backgroundColor: night ? "rgba(255,255,255,0.18)" : "#E4D9FF", borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
+      <Text style={{ color: night ? "#FFFFFF" : theme.colors.text, fontSize: 13, lineHeight: 17, fontWeight: "700", letterSpacing: 0 }}>sample</Text>
+    </View>
   );
 }
