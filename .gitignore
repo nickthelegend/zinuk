@@ -13,3 +13,4 @@ apps/api/data/
 *.log
 .secrets/
 test_snapshots/
+e2e/.results/
