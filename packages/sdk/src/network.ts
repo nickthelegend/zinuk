@@ -14,7 +14,9 @@ export const TESTNET = {
   gifts: "CBIS7Q4TXMSGRFYZS5TD56KOAZN3XXD7ONHPLLNUFSFB65RYQ2ZIKUH7",
   kol: "CC2VJ44DOGSX7CLKQJ6TN3X52XUACQYQUUF2YUPZG2D36W25HQZASM26",
   launchpad: "CAXHNY6GTSDOGQJJEHS6DNI425PQSO5CN4LIJHXYDMFA5GV2NABTNVGO",
-  coinWasmHash: "19c6fd87a5ce52289e80192167c845d223f726e9feac8b7c3d0726c7fe465306",
+  coinWasmHash: "9a2c889ea77f7f6ca3f5921702f585ac8784e44face1440574474144d8ae8abd",
+  /** Coins launched before Dec 22 2026 keep this one: their auctions always wait out the reveal window. */
+  coinWasmHashV1: "19c6fd87a5ce52289e80192167c845d223f726e9feac8b7c3d0726c7fe465306",
   accountWasmHash: "ae84d2fe7b41c75260a51d9eceb69e8a88ae2a4d2dabd3b9153256d19dfb7624",
   anchorDomain: "testanchor.stellar.org",
 };

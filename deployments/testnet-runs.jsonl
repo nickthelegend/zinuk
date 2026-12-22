@@ -95,3 +95,5 @@
 {"at":"2026-12-17T14:42:28.543Z","label":"release milestone 2","tx":"94a67289931f3fa016e555309b744dcb0eeb95f07e495c8146a543b538300096","note":null}
 {"at":"2026-12-17T14:42:38.475Z","label":"launch: one call re-authorizes every SAFT holder","tx":"b55465abdcf26fe9018646db4297d1b94852a841e470f8545b03e5543b2ad2fa","note":null}
 {"at":"2026-12-17T14:42:46.033Z","label":"vip lists 10 SAFT for USDC on SDEX (tradable after launch)","tx":"6b32b9dde82865a386bd6eceec1b257aca734d157fac8947092c95bc2c03f377","note":null}
+{"at":"2026-12-22T00:15:58.400Z","label":"upload juno_coin wasm v2","tx":"2d4ac2b4863fe2e07d160efeab5bccb1cbf64da800bc7a6bb92341c91cdc36ad","result":"9a2c889ea77f7f6ca3f5921702f585ac8784e44face1440574474144d8ae8abd"}
+{"at":"2026-12-22T00:16:02.000Z","label":"factory set_coin_wasm v2","tx":"5ffb3fad91dc3c607ee6cf54ec2134a1a4d004bccfe7a69ac1c94457cd81c1bc","result":""}

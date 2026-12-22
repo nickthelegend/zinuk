@@ -20,8 +20,15 @@
     "deployTx": "41bf2ce1225aafeb11528fb2584851ade3528dbb83f5fd94fce59cefd1ae2547"
   },
   "coinWasm": {
+    "wasmHash": "9a2c889ea77f7f6ca3f5921702f585ac8784e44face1440574474144d8ae8abd",
+    "uploadTx": "2d4ac2b4863fe2e07d160efeab5bccb1cbf64da800bc7a6bb92341c91cdc36ad",
+    "setTx": "5ffb3fad91dc3c607ee6cf54ec2134a1a4d004bccfe7a69ac1c94457cd81c1bc",
+    "since": "2026-12-22T00:16:02.000Z"
+  },
+  "coinWasmV1": {
     "wasmHash": "19c6fd87a5ce52289e80192167c845d223f726e9feac8b7c3d0726c7fe465306",
-    "uploadTx": "cdd2e29e6e6b444690f73d3d673def8bd94641410572f69dba5e3b1bb8bcb932"
+    "uploadTx": "cdd2e29e6e6b444690f73d3d673def8bd94641410572f69dba5e3b1bb8bcb932",
+    "note": "Coins launched before Dec 22 2026 keep this wasm"
   },
   "gifts": {
     "contract": "CBIS7Q4TXMSGRFYZS5TD56KOAZN3XXD7ONHPLLNUFSFB65RYQ2ZIKUH7",

@@ -146,6 +146,73 @@ fn snipe_attack_early_reveal_and_early_curve_buy_are_refused() {
 }
 
 #[test]
+fn settles_as_soon_as_every_bid_is_open() {
+    let t = setup();
+    let (a, b) = (t.funded(10 * LOT), t.funded(10 * LOT));
+    t.bid(&a, 150, 200_000, 1, 3 * LOT);
+    t.bid(&b, 100, 100_000, 2, LOT);
+    t.to_reveal();
+    t.coin.reveal(&a, &150, &200_000, &salt(&t.env, 1));
+    // b still holds a sealed bid, so nobody can close the door on it.
+    assert_eq!(t.coin.phase(), 1);
+    assert_eq!(t.coin.try_settle(), Err(Ok(err(Error::SettleWindow))));
+    t.coin.reveal(&b, &100, &100_000, &salt(&t.env, 2));
+    // Every envelope is open: nothing can change any more, so it settles now.
+    assert_eq!(t.coin.phase(), 2);
+    assert_eq!(t.coin.settle(), 100_000);
+    assert_eq!((t.coin.balance(&a), t.coin.balance(&b)), (150, 50));
+}
+
+#[test]
+fn early_settle_attacks_are_refused() {
+    let t = setup();
+    let a = t.funded(10 * LOT);
+    // Before anyone has bid, revealed == bids == 0. That must not count as
+    // "every bid is open" while the commit window is still running.
+    assert_eq!(t.coin.try_settle(), Err(Ok(err(Error::SettleWindow))));
+    t.bid(&a, 10, 100_000, 1, LOT);
+    assert_eq!(t.coin.try_settle(), Err(Ok(err(Error::SettleWindow))));
+    t.to_reveal();
+    t.coin.reveal(&a, &10, &100_000, &salt(&t.env, 1));
+    t.coin.settle();
+    // After an early settle, inside what was the reveal window, no late bid
+    // gets in, nothing opens twice and nothing settles twice.
+    let late = t.funded(10 * LOT);
+    let h = t.coin.commitment_for(&late, &10, &200_000, &salt(&t.env, 5));
+    assert_eq!(t.coin.try_commit(&late, &h, &LOT), Err(Ok(err(Error::CommitClosed))));
+    assert_eq!(t.coin.try_reveal(&a, &10, &100_000, &salt(&t.env, 1)), Err(Ok(err(Error::AlreadyRevealed))));
+    assert_eq!(t.coin.try_settle(), Err(Ok(err(Error::AlreadySettled))));
+}
+
+#[test]
+fn an_opening_nobody_bid_on_settles_when_bids_close() {
+    let t = setup();
+    t.to_reveal();
+    assert_eq!(t.coin.phase(), 2);
+    assert_eq!(t.coin.settle(), 0);
+    let s = t.coin.state();
+    assert_eq!((s.supply, s.curve_base, s.floor_vault), (0, BASE, 0));
+}
+
+#[test]
+fn the_book_lists_every_bid_in_commit_order() {
+    let t = setup();
+    let (a, b, c) = (t.funded(10 * LOT), t.funded(10 * LOT), t.funded(10 * LOT));
+    t.bid(&b, 10, 100_000, 2, LOT);
+    t.bid(&a, 20, 200_000, 1, LOT);
+    t.bid(&c, 30, 300_000, 3, 2 * LOT);
+    let book = t.coin.book();
+    assert_eq!(book.len(), 3);
+    assert_eq!(book.get(0).unwrap().bidder, b);
+    assert_eq!(book.get(1).unwrap().bidder, a);
+    assert_eq!(book.get(2).unwrap().escrow, 2 * LOT);
+    // The book leaks nothing while bids are sealed.
+    assert!(book.iter().all(|x| x.amount == 0 && x.max_price == 0 && !x.revealed));
+    assert_eq!(t.coin.bid(&1).unwrap().bidder, a);
+    assert_eq!(t.coin.bid(&3), None);
+}
+
+#[test]
 fn late_reveal_is_refused_and_unrevealed_bid_pays_one_percent() {
     let t = setup();
     let (a, b) = (t.funded(10 * LOT), t.funded(10 * LOT));

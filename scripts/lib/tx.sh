@@ -16,7 +16,8 @@ run_tx() {
     return 1
   fi
   TX_HASH="$(echo "$out" | sed -n 's/.*Signing transaction: \([0-9a-f]\{64\}\).*/\1/p' | tail -1)"
-  TX_RESULT="$(echo "$out" | grep -v -iE "dotenv|\[settings\]|Add it to|^\s*$|^ℹ️|^🌎|^✅|^🔗|^⚠️|^\+|^📅|^\s" | tail -1)"
+  # A call that returns nothing leaves no line to pick, which is not a failure.
+  TX_RESULT="$(echo "$out" | grep -v -iE "dotenv|\[settings\]|Add it to|^\s*$|^ℹ️|^🌎|^✅|^🔗|^⚠️|^\+|^📅|^\s" | tail -1 || true)"
   node -e 'const [l,h,r,f]=process.argv.slice(1);require("fs").appendFileSync(f,JSON.stringify({at:new Date().toISOString(),label:l,tx:h||null,result:r})+"\n")' \
     "$label" "$TX_HASH" "$TX_RESULT" "$RUNS"
   echo "  $label: tx ${TX_HASH:-<read-only>} -> $TX_RESULT"

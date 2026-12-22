@@ -7,7 +7,9 @@
 //!    their bids. `settle` sorts the revealed bids by max price and fills
 //!    `auction_units` coins at ONE clearing price (the lowest winning max
 //!    price), so every winner pays the same. Bids that are never revealed lose
-//!    1% of their escrow to the creator and get the rest back.
+//!    1% of their escrow to the creator and get the rest back. Settlement opens
+//!    when the reveal window ends, or as soon as every bid has been opened:
+//!    no bid can be added or changed after that point, so waiting adds nothing.
 //! 2. **Curve.** After settlement the coin trades on Juno's 16-segment curve
 //!    (see `curve.rs`) in the quote token (USDC on testnet).
 //! 3. **Floor vault.** Half the auction proceeds, 20% on top of every curve
@@ -152,8 +154,11 @@ enum Key {
     Config,
     State,
     Factory,
-    Bid(u32),
-    BidOf(Address),
+    /// Who bid, in commit order (instance storage, so it moves with `State`).
+    Bidders,
+    /// Keyed by bidder, not by a counter: two bids simulated against the same
+    /// ledger touch different entries, so both land.
+    Bid(Address),
     Balance(Address),
     Allowance(Address, Address),
     AllowanceExp(Address, Address),
@@ -249,6 +254,25 @@ fn quote(env: &Env) -> token::Client<'_> {
 }
 fn now(env: &Env) -> u64 {
     env.ledger().timestamp()
+}
+fn bidders(env: &Env) -> Vec<Address> {
+    env.storage().instance().get(&Key::Bidders).unwrap_or(Vec::new(env))
+}
+fn bid_entry(env: &Env, who: &Address) -> Option<Bid> {
+    env.storage().persistent().get(&Key::Bid(who.clone()))
+}
+/// 0 commit, 1 reveal, 2 awaiting settle, 3 trading.
+fn phase_of(c: &Config, s: &State, t: u64) -> u32 {
+    let commit_ends = s.opened_at + c.commit_secs;
+    if s.settled {
+        3
+    } else if t < commit_ends {
+        0
+    } else if t < commit_ends + c.reveal_secs && s.revealed < s.bids {
+        1
+    } else {
+        2
+    }
 }
 
 /// The commitment a bidder posts: sha256(bidder XDR || amount u32 BE || max_price i128 BE || salt).
@@ -350,7 +374,7 @@ impl Coin {
         if now(&env) >= s.opened_at + c.commit_secs {
             panic_with_error!(&env, Error::CommitClosed);
         }
-        if env.storage().persistent().has(&Key::BidOf(bidder.clone())) {
+        if env.storage().persistent().has(&Key::Bid(bidder.clone())) {
             panic_with_error!(&env, Error::DuplicateBid);
         }
         if s.bids >= c.max_bids {
@@ -363,7 +387,7 @@ impl Coin {
         let index = s.bids;
         put_persist(
             &env,
-            &Key::Bid(index),
+            &Key::Bid(bidder.clone()),
             &Bid {
                 bidder: bidder.clone(),
                 commitment,
@@ -376,7 +400,9 @@ impl Coin {
                 claimed: false,
             },
         );
-        put_persist(&env, &Key::BidOf(bidder.clone()), &index);
+        let mut list = bidders(&env);
+        list.push_back(bidder.clone());
+        env.storage().instance().set(&Key::Bidders, &list);
         s.bids += 1;
         put_st(&env, &s);
         Committed { bidder, index, escrow }.publish(&env);
@@ -393,12 +419,7 @@ impl Coin {
         if t < s.opened_at + c.commit_secs || t >= s.opened_at + c.commit_secs + c.reveal_secs {
             panic_with_error!(&env, Error::RevealWindow);
         }
-        let index: u32 = env
-            .storage()
-            .persistent()
-            .get(&Key::BidOf(bidder.clone()))
-            .unwrap_or_else(|| panic_with_error!(&env, Error::NoBid));
-        let mut b: Bid = env.storage().persistent().get(&Key::Bid(index)).unwrap();
+        let mut b = bid_entry(&env, &bidder).unwrap_or_else(|| panic_with_error!(&env, Error::NoBid));
         if b.revealed {
             panic_with_error!(&env, Error::AlreadyRevealed);
         }
@@ -415,26 +436,25 @@ impl Coin {
         b.amount = amount;
         b.max_price = max_price;
         b.revealed = true;
-        put_persist(&env, &Key::Bid(index), &b);
+        put_persist(&env, &Key::Bid(bidder.clone()), &b);
         s.revealed += 1;
         put_st(&env, &s);
         Revealed { bidder, amount, max_price }.publish(&env);
     }
 
-    /// Clears the auction at one price. Anyone may call once reveals close.
+    /// Clears the auction at one price. Anyone may call, once reveals close or
+    /// every bid is open. One sealed bid is enough to keep the window running,
+    /// so nobody can be cut off before their time to reveal is up.
     pub fn settle(env: Env) -> i128 {
         let c = cfg(&env);
         let mut s = st(&env);
         if s.settled {
             panic_with_error!(&env, Error::AlreadySettled);
         }
-        if now(&env) < s.opened_at + c.commit_secs + c.reveal_secs {
+        if phase_of(&c, &s, now(&env)) < 2 {
             panic_with_error!(&env, Error::SettleWindow);
         }
-        let mut bids: Vec<Bid> = Vec::new(&env);
-        for i in 0..s.bids {
-            bids.push_back(env.storage().persistent().get(&Key::Bid(i)).unwrap());
-        }
+        let mut bids = Self::book(env.clone());
         // Order revealed bids by max price, highest first; earlier commits win ties.
         let mut order: Vec<u32> = Vec::new(&env);
         for i in 0..bids.len() {
@@ -489,7 +509,7 @@ impl Coin {
                 b.refund = b.escrow - penalty;
                 s.creator_earnings += penalty;
             }
-            put_persist(&env, &Key::Bid(i), &b);
+            put_persist(&env, &Key::Bid(b.bidder.clone()), &b);
         }
         s.floor_vault += proceeds / 2;
         s.creator_earnings += proceeds - proceeds / 2;
@@ -510,19 +530,14 @@ impl Coin {
         if !s.settled {
             panic_with_error!(&env, Error::NotSettled);
         }
-        let index: u32 = env
-            .storage()
-            .persistent()
-            .get(&Key::BidOf(bidder.clone()))
-            .unwrap_or_else(|| panic_with_error!(&env, Error::NoBid));
-        let mut b: Bid = env.storage().persistent().get(&Key::Bid(index)).unwrap();
+        let mut b = bid_entry(&env, &bidder).unwrap_or_else(|| panic_with_error!(&env, Error::NoBid));
         if b.claimed || b.refund == 0 {
             panic_with_error!(&env, Error::NothingToClaim);
         }
         let refund = b.refund;
         b.refund = 0;
         b.claimed = true;
-        put_persist(&env, &Key::Bid(index), &b);
+        put_persist(&env, &Key::Bid(bidder.clone()), &b);
         quote(&env).transfer(&env.current_contract_address(), &bidder, &refund);
         refund
     }
@@ -684,26 +699,22 @@ impl Coin {
         env.storage().instance().get(&Key::Meta).unwrap()
     }
     pub fn bid(env: Env, index: u32) -> Option<Bid> {
-        env.storage().persistent().get(&Key::Bid(index))
+        bidders(&env).get(index).and_then(|who| bid_entry(&env, &who))
     }
     pub fn bid_of(env: Env, bidder: Address) -> Option<Bid> {
-        let i: Option<u32> = env.storage().persistent().get(&Key::BidOf(bidder));
-        i.and_then(|i| env.storage().persistent().get(&Key::Bid(i)))
+        bid_entry(&env, &bidder)
+    }
+    /// Every bid in commit order. Sealed ones show amount 0 and max price 0.
+    pub fn book(env: Env) -> Vec<Bid> {
+        let mut out = Vec::new(&env);
+        for who in bidders(&env).iter() {
+            out.push_back(bid_entry(&env, &who).unwrap());
+        }
+        out
     }
     /// 0 commit, 1 reveal, 2 awaiting settle, 3 trading.
     pub fn phase(env: Env) -> u32 {
-        let c = cfg(&env);
-        let s = st(&env);
-        let t = now(&env);
-        if s.settled {
-            3
-        } else if t < s.opened_at + c.commit_secs {
-            0
-        } else if t < s.opened_at + c.commit_secs + c.reveal_secs {
-            1
-        } else {
-            2
-        }
+        phase_of(&cfg(&env), &st(&env), now(&env))
     }
     pub fn spot_price(env: Env) -> i128 {
         let c = cfg(&env);
