@@ -390,7 +390,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
     // Everything that only reads works without it, so a testnet that refuses writes doesn't stop the app.
     sponsorKey().then(
       (sp) => console.log(`juno api: fee sponsor ${sp.publicKey()} ready`),
-      (e) => console.error(`juno api: no fee sponsor yet, so gifts can't be claimed: ${(e as Error).message.slice(0, 200)}. It is tried again when one is.`),
+      (e) => console.error(`juno api: no fee sponsor yet, so gifts can't be claimed: ${(e as Error).message.slice(0, 200)} The next claim tries again.`),
     );
   });
 }
