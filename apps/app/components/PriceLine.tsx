@@ -29,9 +29,9 @@ export { withinSpan, type Span, type Tick } from "../lib/price-window";
  *
  * ## Colour
  *
- * From the move across the window, and never alone: the figure beside the
- * chart carries a sign, because Juno's up/down pair sits only just above the
- * colourblind separation floor.
+ * From the move across the window. The line's own slope says the same thing, so
+ * colour is never the only sign. There is no percentage: on a coin with a
+ * handful of trades it reads as hype.
  */
 
 export const SPANS: { id: Span; label: string }[] = [
@@ -174,15 +174,7 @@ export function PriceLine({
           {aside}
         </PriceRow>
         <Row>
-          {move === null ? (
-            <Caption>—</Caption>
-          ) : (
-            <Move $rising={rising}>
-              {move >= 0 ? "+" : ""}
-              {(move * 100).toFixed(2)}%
-            </Move>
-          )}
-          <Caption>{held !== null && shown ? new Date(shown.t).toLocaleString() : WINDOW_WORDS[span]}</Caption>
+          <Caption>{held !== null && shown ? new Date(shown.t).toLocaleString() : " "}</Caption>
         </Row>
       </Readout>
 
@@ -297,13 +289,6 @@ const Row = styled.View`
   flex-direction: row;
   align-items: center;
   gap: 8px;
-`;
-
-const Move = styled.Text<{ $rising: boolean }>`
-  font-size: ${(p) => p.theme.type.label.size}px;
-  font-weight: 700;
-  font-variant: tabular-nums;
-  color: ${(p) => (p.$rising ? p.theme.colors.pos : p.theme.colors.neg)};
 `;
 
 const Plot = styled.View`
