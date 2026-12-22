@@ -14,7 +14,8 @@
     "test:testnet": "pnpm --filter @juno/sdk run test:testnet",
     "typecheck": "pnpm -r run typecheck",
     "dev": "pnpm --parallel --filter @juno/api --filter @juno/web run dev",
-    "verify": "bash scripts/verify.sh"
+    "verify": "bash scripts/verify.sh",
+    "demo:opening": "pnpm --filter @juno/sdk exec tsx scripts/solo-opening.ts"
   },
   "devDependencies": {
     "@types/node": "^25.0.0",

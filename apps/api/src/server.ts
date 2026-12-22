@@ -17,6 +17,7 @@ import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CL
 import { market, startIndexer } from "./indexer.js";
 import { ask, askReady } from "./ask.js";
 import * as social from "./social.js";
+import { HouseBusy, houseInfo, inviteBidders, openPractice, prepareHouse, runOf } from "./house.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -238,6 +239,24 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     }
   }
 
+  // ---- the house: sample bidders for a solo opening -------------------------
+  if (req.method === "GET" && p === "/api/house") return send(res, 200, houseInfo());
+  if (req.method === "POST" && p === "/api/house/open") {
+    spend(req);
+    const b = await json<{ moment: string }>(req);
+    const mom = listMoments().find((x) => x.id === b.moment);
+    if (!mom) throw new HttpError(404, "no such moment");
+    return send(res, 200, await openPractice(mom, `${mom.title.slice(0, 40)} (practice opening)`));
+  }
+  if (req.method === "POST" && p === "/api/house/bid") {
+    spend(req);
+    const b = await json<{ coin: string }>(req);
+    if (!isAddr(b.coin) || !(await allowed(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
+    return send(res, 200, await inviteBidders(b.coin));
+  }
+  r = m(/^\/api\/house\/run\/(C[A-Z2-7]{55})$/);
+  if (req.method === "GET" && r) return send(res, 200, { run: runOf(r[1]) });
+
   // ---- ask Juno (Claude Haiku over live reads) -----------------------------
   if (req.method === "POST" && p === "/api/ask") {
     spend(req, 30);
@@ -346,8 +365,8 @@ export const server = createServer((req, res) => {
   res.setHeader("access-control-allow-methods", "GET, POST, PATCH, OPTIONS");
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
   route(req, res).catch((e) => {
-    const known = e instanceof HttpError || e instanceof social.SocialError;
-    const status = known ? (e as HttpError).status : 502;
+    const known = e instanceof HttpError || e instanceof social.SocialError || e instanceof HouseBusy;
+    const status = e instanceof HouseBusy ? 409 : known ? (e as HttpError).status : 502;
     const msg = (e as Error).message ?? String(e);
     if (!known) console.error(`${req.method} ${req.url}: ${msg.slice(0, 300)}`);
     const reason = e instanceof social.SocialError ? e.reason : undefined;
@@ -357,6 +376,11 @@ export const server = createServer((req, res) => {
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()!)) {
   startIndexer();
+  // Funds the sample bidders while you read the first page, so an opening starts at once.
+  prepareHouse().then(
+    () => console.log("juno api: sample bidders ready"),
+    (e) => console.error(`juno api: sample bidders not ready: ${(e as Error).message.slice(0, 200)}`),
+  );
   server.listen(PORT, async () => {
     const sp = await sponsorKey();
     console.log(`juno api on :${PORT} (testnet, sponsor ${sp.publicKey()}, haiku ${haikuReady() ? "SETUP REQUIRED" : "ready"})`);
