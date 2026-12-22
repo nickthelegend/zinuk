@@ -7,13 +7,13 @@ Counts from the runs on 2026-12-22. What is real, blocked or missing is in the R
 | Suite | Command | Tests | Result |
 |---|---|---|---|
 | Soroban contracts | `pnpm test:contracts` | **48** | 48 passed |
-| SDK unit | `pnpm --filter @juno/sdk test` | **28** | 28 passed |
-| People bidding at the same moment, one account doing two things at once, Horizon timing out (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **5** | 5 passed |
+| SDK unit | `pnpm --filter @juno/sdk test` | **35** | 35 passed |
+| People bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **6** | 6 passed, not all in one sitting |
 | MCP (real MCP client, live testnet reads) | `pnpm --filter @juno/mcp test` | **6** | 6 passed |
 | API (signed social writes, event index, media, sample bidders, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @juno/api test` | **21** | 21 passed |
 | Web app end to end (Chrome, live testnet) | `pnpm --filter @juno/web e2e` | **8** (4 tests × 390 and 1440) | 8 passed |
 | Phone app end to end (Playwright, Chrome, live testnet) | `pnpm --filter @juno/app e2e` | **8** (4 tests × 390 and 1440) | 8 passed (see below) |
-| **Total automated** | | **124** | 124 passed, not all in one sitting: see the phone app section |
+| **Total automated** | | **132** | 132 passed, not all in one sitting: see the phone app section |
 | Live testnet end-to-end runs | `pnpm test:testnet` (per flow) | 5 flows | all finished, txs in `deployments/e2e/` |
 | Phone app flows on testnet | Playwright, see below | 3 flows × 2 widths, in parallel | all finished, 52 txs in the final round, every one `successful` on Horizon |
 | Web app driven by hand on testnet | browser, see below | 2 flows | done, txs below |
@@ -28,6 +28,17 @@ Counts from the runs on 2026-12-22. What is real, blocked or missing is in the R
 | `juno-kol` | 8 | the real `@bsky.app` proof (PLC log, signed commit, MST path) passes every check in 12,159,259 instructions (3% of a transaction), tampering is caught, k256 and p256 identities bind and claim, a proof can't be redirected to another address, p256 needs the matching key, unclaimed tips refund after 30 days |
 | `juno-raise` | 5 | lottery on a real drand round against the **real Lathra beacon wasm**, then milestones, then launch; missed minimum refunds everyone plus the bonus; holder veto stops releases and refunds the rest; windows and allowlist enforced; bad raises refused |
 | `juno-account` | 3 | a passkey (secp256r1 WebAuthn) signature authorizes; wrong payload, unknown key or no user presence fails; keys can be added but never all removed |
+
+## When testnet storage got expensive (2026-12-22)
+
+Testnet's contract storage went past its 7.00 GB target that morning (UTC), and rent rose more than 20 times within hours. Whoever writes a new entry pays its rent up front, so a coin launch went from 1.5 XLM to 44.3 (`d0cd56f35e9225f552b2a8c1c569bdb5e8efbdb5ec0278736af03183a2bf8e79`). What changed:
+
+- Every contract call is simulated first and its network cost shown before the wallet signs: a sheet to approve from 1 XLM up, one line below that. On the phone app it is a row on the approval sheet every call already has.
+- Each call sets 20 XLM aside for rent that moves before the ledger. What isn't used comes back.
+- One retry, only when the network says the refundable fee ran out. `fee-retry.test.ts` makes that happen on testnet by setting too little aside: `b051ea4cf0c37e3ed94154c78b4f4af3f8cb8e1cdbfc1b96915123d18b41a8a7` was refused, and `c990cdf34b8a32f1b3ebd19318c0983210a4dc47c9700e7c0159a8769a384dcb` landed by itself.
+- A call that needs more than a transaction can pay (429.5 XLM) says so in one sentence, and nothing is sent.
+
+`pnpm --filter @juno/sdk exec tsx --conditions=source scripts/fees-testnet.ts` prints today's cost of each call. It only simulates.
 
 ## A whole opening, alone, on a fresh clone (2026-12-22)
 
