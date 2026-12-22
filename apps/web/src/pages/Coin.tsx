@@ -373,7 +373,7 @@ function Trading({ c, bal, onDone }: { c: CoinView; bal: bigint; onDone: () => v
         <div className="paywell">
           <span>{side === "buy" ? "Total" : "You get"}</span>
           <b>{shown !== null ? `${usd(shown, 4)} USDC` : qErr ? "—" : "…"}</b>
-          {side === "buy" ? <small>20% to floor, 1% fee</small> : viaFloor && <small>Paid from the floor.</small>}
+          {side === "buy" ? <small>20% floor, 1% fee</small> : viaFloor && <small>Paid from the floor.</small>}
         </div>
         {qErr && <ErrorBox error={qErr} />}
         <ErrorBox error={a.err} />

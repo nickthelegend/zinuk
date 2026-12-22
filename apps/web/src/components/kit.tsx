@@ -345,7 +345,7 @@ export function CurveChart({ base, supply, sold, fmt }: { base: number; supply: 
       </svg>
       <figcaption>
         <span className="mono">{fmt(base)}</span>
-        <span>{sold} / {supply} curve coins sold</span>
+        <span>{sold} / {supply} sold</span>
         <span className="mono">{fmt(maxY)}</span>
       </figcaption>
     </figure>
