@@ -385,8 +385,8 @@ function Trading({ c, bal, bid, onDone }: { c: CoinView; bal: bigint; bid: Bid |
           <span className="chip chip-pos">Trading</span>
         </div>
         <div className="floorbar" aria-label={`Floor is ${floorPct}% of the price`}>
-          <div style={{ width: `${Math.max(floorPct, 3)}%` }} />
-          <span>floor {price(c.floor)} USDC · any holder can redeem at this</span>
+          <i><div style={{ width: `${Math.max(floorPct, 3)}%` }} /></i>
+          <span>Floor {price(c.floor)} USDC · any holder can redeem at this</span>
         </div>
         <div className="stat-row">
           <div><b>{String(c.state.supply)}</b><span>coins out</span></div>

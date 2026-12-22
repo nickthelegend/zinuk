@@ -23,7 +23,8 @@ export default function Send() {
   const w = useWallet();
   const [params] = useSearchParams();
   const feed = useAsync(loadFeed, []);
-  const moments = useMemo(() => (feed.data ?? []).map((x) => x.moment).filter(Boolean) as Moment[], [feed.data]);
+  // A practice coin borrows its sample's clip, so one clip can stand behind several coins: list it once.
+  const moments = useMemo(() => [...new Map((feed.data ?? []).flatMap((x) => (x.moment ? [[x.moment.id, x.moment] as const] : []))).values()] as Moment[], [feed.data]);
   const [sel, setSel] = useState<string | null>(params.get("moment"));
   const [amount, setAmount] = useState("10");
   const [payWith, setPayWith] = useState<"usdc" | "xlm">("usdc");

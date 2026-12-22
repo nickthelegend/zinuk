@@ -28,6 +28,7 @@ export const ago = (iso: string | number) => {
 export const countdown = (secs: number) => {
   if (secs <= 0) return "0s";
   const m = Math.floor(secs / 60), s = secs % 60, h = Math.floor(m / 60);
+  if (h >= 48) return `${Math.floor(h / 24)} days`;
   return h ? `${h}h ${m % 60}m` : m ? `${m}m ${String(s).padStart(2, "0")}s` : `${s}s`;
 };
 export const NET = TESTNET;

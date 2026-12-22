@@ -45,7 +45,7 @@ function Row({ it, rank, index }: { it: FeedItem; rank: number; index: number })
         )}
         <span className="crow-name">
           <b className="ellipsis">{c.meta.title}</b>
-          <span className="ellipsis"><span className="mono">${c.meta.slug}</span> · {nameOf(c.state.creator)}{sampleAccount(c.state.creator) && <em className="sample">sample</em>}</span>
+          <span><span className="ellipsis"><span className="mono">${c.meta.slug}</span> · {nameOf(c.state.creator)}</span>{sampleAccount(c.state.creator) && <em className="sample">sample</em>}</span>
         </span>
         <span className="crow-curve">
           {c.state.settled ? (

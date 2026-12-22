@@ -44,6 +44,7 @@ test("every page loads with real data, no sideways scroll and no text under 13 p
   page.on("pageerror", (e) => errors.push(e.message));
   for (const path of ["/", "/app", "/app/trade", "/app/reels", "/app/post", "/app/send", "/app/kol", "/app/launch", "/app/me", "/claim/1", "/nope"]) {
     await page.goto(path);
+    await page.waitForTimeout(1500);
     await page.waitForFunction(() => !document.querySelector(".skeleton"), null, { timeout: 45_000 });
     expect(await wide(page), path).toBeLessThanOrEqual(0);
     const small = await page.evaluate(() => [...document.querySelectorAll("body *")]

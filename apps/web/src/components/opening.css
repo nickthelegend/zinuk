@@ -23,7 +23,7 @@
 .ocap span { position: absolute; top: -4px; left: 8px; font-size: 13px; font-weight: 700; color: rgba(243, 247, 238, 0.8); white-space: nowrap; }
 .ocap.end span { left: auto; right: 8px; }
 .oline { position: absolute; left: 0; right: 0; top: 0; height: 0; border-top: 3px solid var(--lime); box-shadow: 0 0 18px rgba(214, 255, 61, 0.65); will-change: transform; z-index: 2; }
-.oline span { position: absolute; right: 0; bottom: 8px; background: var(--ink); color: var(--lime); border: 2px solid var(--lime); border-radius: 999px; padding: 5px 13px; font-weight: 800; font-size: 15px; white-space: nowrap; }
+.oline span { position: absolute; left: 8px; bottom: 8px; background: var(--ink); color: var(--lime); border: 2px solid var(--lime); border-radius: 999px; padding: 5px 13px; font-weight: 800; font-size: 15px; white-space: nowrap; }
 .oline b { font-size: 16px; }
 .oreplay { position: absolute; right: 0; top: -58px; background: rgba(255, 255, 255, 0.1); color: var(--on-ink); min-height: 44px; }
 .ostage.compact .oreplay { top: -52px; }

@@ -77,11 +77,13 @@ export default function Raise() {
   const s = w.signer!;
 
   return (
-    <main className="page">
+    <main className="page wide">
       <div className="page-head">
         <button className="icon-btn" onClick={() => nav(-1)} aria-label="Back"><Icon d={I.back} /></button>
         <span className={`chip ${r.status === 4 ? "chip-pos" : r.status >= 2 ? "chip-neg" : "chip-ink"}`}>{RAISE_STATUS[r.status]}</span>
       </div>
+      <div className="duo act-early">
+        <div className="duo-main">
       <section className="card" style={{ display: "grid", gap: 12 }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <Art name="launch-rocket" size={72} />
@@ -116,6 +118,49 @@ export default function Raise() {
         ]}
       />
 
+      {r.milestones.length > 0 && (
+        <section className="card" style={{ display: "grid", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <UiArtImg name="veto-shield" size={52} float={false} />
+            <div><h2 className="sec-h">Milestones</h2><span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Holders with {p.veto_bps / 100}% of the SAFT can stop any release</span></div>
+          </div>
+          {r.milestones.map((m, i) => {
+            const spec = p.milestones[i];
+            const ends = Number(m.claimed_at) + Number(p.veto_secs);
+            const inWindow = m.claimed_at > 0n && !m.released && now < ends;
+            const vetoPct = r.saft_total > 0n ? Number((m.veto_weight * 10000n) / r.saft_total) / 100 : 0;
+            return (
+              <mm.div key={i} {...reveal(i)} className="well" style={{ display: "grid", gap: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <b className="art-line" style={{ gap: 8 }}><span className="ms-art"><UiArtImg name={m.released ? "milestone-unlock" : inWindow ? "hourglass" : "milestone-flag"} size={36} float={false} /></span>{i + 1}. {spec.title}</b>
+                  <span className="mono">{spec.bps / 100}% {r.status >= 1 && ` · ${usd((r.escrow * BigInt(spec.bps)) / 10000n)} USDC`}</span>
+                </div>
+                <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>
+                  {m.released ? "Released to the founder" : r.status === 0 ? "Locked until the sale closes" : m.claimed_at === 0n ? "Not claimed yet" : inWindow ? `Veto window: ${countdown(ends - now)} left · ${vetoPct}% of SAFT has vetoed (stops at ${p.veto_bps / 100}%)` : "Window over: anyone can release it"}
+                </span>
+                {m.evidence && <a className="txlink" href={m.evidence} target="_blank" rel="noreferrer">Founder's evidence</a>}
+                {r.status === 1 && isFounder && i === nextMilestone && m.claimed_at === 0n && (
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input className="input" placeholder="Link to evidence" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
+                    <button className="btn btn-ink" disabled={!!busy || !evidence.trim()} onClick={() => run("Claiming milestone…", () => claimMilestone(s, rid, i, evidence.trim()))}><span className="lime">Claim</span></button>
+                  </div>
+                )}
+                {r.status === 1 && inWindow && me && me.saft > 0n && (
+                  <button className="btn btn-line btn-sm" disabled={!!busy} onClick={() => run("Vetoing…", () => veto(s, rid, i))}>Veto with my {usd(me.saft)} SAFT</button>
+                )}
+                {r.status === 1 && m.claimed_at > 0n && !m.released && !inWindow && w.address && (
+                  <button className="btn btn-lime btn-sm" disabled={!!busy} onClick={() => run("Releasing…", () => release(s, rid, i))}>Release</button>
+                )}
+              </mm.div>
+            );
+          })}
+          {r.status === 1 && isFounder && nextMilestone === -1 && (
+            <button className="btn btn-lime btn-block" disabled={!!busy} onClick={() => run("Launching…", () => launchSaft(s, rid))}>Launch: unfreeze every holder</button>
+          )}
+        </section>
+      )}
+        </div>
+        <div className="duo-side">
       <section className="ink-panel" style={{ display: "grid", gap: 12 }}>
         {stage === 0 && (
           <>
@@ -206,51 +251,12 @@ export default function Raise() {
             )}
           </>
         )}
-        <ErrorBox error={err} />
+        {!w.address && r.status === 0 && (
+          <button className="btn btn-lime btn-block" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label="Making your wallet…" /> : "Make a wallet to take part"}</button>
+        )}
+        <ErrorBox error={err ?? w.error ?? null} />
         <Tx hash={tx} />
       </section>
-
-      {r.status >= 1 && r.milestones.length > 0 && (
-        <section className="card" style={{ display: "grid", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <UiArtImg name="veto-shield" size={52} float={false} />
-            <div><h2 className="sec-h">Milestones</h2><span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Holders with {p.veto_bps / 100}% of the SAFT can stop any release</span></div>
-          </div>
-          {r.milestones.map((m, i) => {
-            const spec = p.milestones[i];
-            const ends = Number(m.claimed_at) + Number(p.veto_secs);
-            const inWindow = m.claimed_at > 0n && !m.released && now < ends;
-            const vetoPct = r.saft_total > 0n ? Number((m.veto_weight * 10000n) / r.saft_total) / 100 : 0;
-            return (
-              <mm.div key={i} {...reveal(i)} className="well" style={{ display: "grid", gap: 8 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                  <b className="art-line" style={{ gap: 8 }}><span className="ms-art"><UiArtImg name={m.released ? "milestone-unlock" : inWindow ? "hourglass" : "milestone-flag"} size={36} float={false} /></span>{i + 1}. {spec.title}</b>
-                  <span className="mono">{spec.bps / 100}% · {usd((r.escrow * BigInt(spec.bps)) / 10000n)} USDC</span>
-                </div>
-                <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>
-                  {m.released ? "Released to the founder" : m.claimed_at === 0n ? "Not claimed yet" : inWindow ? `Veto window: ${countdown(ends - now)} left · ${vetoPct}% of SAFT has vetoed (stops at ${p.veto_bps / 100}%)` : "Window over: anyone can release it"}
-                </span>
-                {m.evidence && <a className="txlink" href={m.evidence} target="_blank" rel="noreferrer">Founder's evidence</a>}
-                {r.status === 1 && isFounder && i === nextMilestone && m.claimed_at === 0n && (
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <input className="input" placeholder="Link to evidence" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
-                    <button className="btn btn-ink" disabled={!!busy || !evidence.trim()} onClick={() => run("Claiming milestone…", () => claimMilestone(s, rid, i, evidence.trim()))}><span className="lime">Claim</span></button>
-                  </div>
-                )}
-                {r.status === 1 && inWindow && me && me.saft > 0n && (
-                  <button className="btn btn-line btn-sm" disabled={!!busy} onClick={() => run("Vetoing…", () => veto(s, rid, i))}>Veto with my {usd(me.saft)} SAFT</button>
-                )}
-                {r.status === 1 && m.claimed_at > 0n && !m.released && !inWindow && w.address && (
-                  <button className="btn btn-lime btn-sm" disabled={!!busy} onClick={() => run("Releasing…", () => release(s, rid, i))}>Release</button>
-                )}
-              </mm.div>
-            );
-          })}
-          {r.status === 1 && isFounder && nextMilestone === -1 && (
-            <button className="btn btn-lime btn-block" disabled={!!busy} onClick={() => run("Launching…", () => launchSaft(s, rid))}>Launch: unfreeze every holder</button>
-          )}
-        </section>
-      )}
 
       {me && (me.tickets > 0 || me.commitment || me.saft > 0n) && (
         <section className="card" style={{ display: "grid", gap: 8 }}>
@@ -262,6 +268,8 @@ export default function Raise() {
           </div>
         </section>
       )}
+        </div>
+      </div>
     </main>
   );
 }

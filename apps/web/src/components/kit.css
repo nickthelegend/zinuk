@@ -29,6 +29,8 @@
 .segbar-cells > span { border-radius: 4px; background: var(--surface-alt); box-shadow: inset 0 0 0 1px var(--line); }
 .segbar-cells > em { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--ink); transform: translateX(-1px); font-style: normal; }
 .segbar-cells > em span { position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -2px); font: 700 13px/1 var(--mono); background: var(--ink); color: var(--lime); padding: 3px 6px; border-radius: 99px; white-space: nowrap; }
+/* The mark's tag stands above the bar, so leave it a line of its own. */
+.segbar-cells:has(> em) { margin-top: 24px; }
 .segbar-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .segbar-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .segbar-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
@@ -180,7 +182,8 @@
 .crow-nothumb { display: grid; place-items: center; background: var(--lilac-soft); }
 .crow-name { display: grid; min-width: 0; }
 .crow-name b { font-size: 19px; letter-spacing: -0.02em; }
-.crow-name > span { font-size: 14px; color: var(--muted); font-weight: 600; }
+.crow-name > span { display: flex; align-items: center; min-width: 0; font-size: 14px; color: var(--muted); font-weight: 600; }
+.crow-name .sample { flex: none; }
 .crow-curve { display: flex; justify-content: center; }
 .crow-env { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 800; background: var(--ink); color: var(--lime); padding: 4px 9px; border-radius: 99px; }
 .crow-num { display: grid; text-align: right; }
@@ -188,7 +191,7 @@
 .crow-num span { font-size: 14px; color: var(--muted); font-weight: 500; }
 .crow-chip { justify-self: end; }
 @media (max-width: 899px) {
-  .crow { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "t n p" "t c ch"; row-gap: 4px; }
+  .crow { grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: "t n p" "t c ch"; row-gap: 4px; }
   .crow-rank, .crow-vol { display: none; }
   .crow-thumb { grid-area: t; }
   .crow-name { grid-area: n; }
@@ -313,14 +316,16 @@
 @media (min-width: 1100px) {
   .send-grid, .raise-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .rec-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-  .send-grid .pickrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
-  .send-grid .pick { width: auto; }
+  .send-grid .pickrow { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+  .send-grid .pick { width: auto; min-width: 0; }
+  .send-grid .pick video, .send-grid .pick > img { width: 100%; }
 }
 .rec-side { display: grid; gap: 14px; }
 .rec-samples { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rec-samples button { position: relative; aspect-ratio: 4 / 5; padding: 0; border: 0; border-radius: 20px; overflow: hidden; background: var(--ink); cursor: pointer; }
 .rec-samples img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rec-samples span { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 12px 11px; color: #fff; font-weight: 700; font-size: 15px; text-align: left; line-height: 1.2; background: linear-gradient(transparent, rgba(0, 0, 0, 0.75)); }
+.topup { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(214, 255, 61, 0.12); border-radius: var(--r-md); padding: 10px 10px 10px 14px; font-size: 15px; font-weight: 600; }
 .topup.on-paper { background: var(--lilac); color: var(--ink); }
 
 /* ---------- me, two columns ---------- */
@@ -329,3 +334,28 @@
   .page.me { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 24px; align-items: start; }
   .page.me > .page-head, .page.me > .me-forget { grid-column: 1 / -1; }
 }
+
+/* Two columns on a wide screen; on a phone the panel you act on follows the summary. */
+.duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.duo > div { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.duo > div > * { min-width: 0; }
+@media (min-width: 900px) {
+  .duo { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .duo > div { gap: 18px; }
+  .duo-side { position: sticky; top: 20px; }
+}
+@media (max-width: 899px) {
+  .duo.act-early > div { display: contents; }
+  .duo.act-early > .duo-main > :nth-child(n + 3) { order: 2; }
+  .duo.act-early > .duo-side > * { order: 1; }
+  .duo.act-early > .duo-side > :nth-child(n + 2) { order: 3; }
+}
+.bigprice { font-size: 40px; font-weight: 900; letter-spacing: -0.04em; line-height: 1.05; }
+.bigprice small { font-size: 16px; color: var(--muted); letter-spacing: 0; }
+.ink-panel .bigprice { color: var(--lime); }
+.ink-panel .bigprice small { color: rgba(243, 247, 238, 0.72); }
+.steps-num { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: 14px; }
+.steps-num li { counter-increment: s; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; font-size: 15px; font-weight: 500; }
+.steps-num li::before { content: counter(s); width: 34px; height: 34px; border-radius: 99px; display: grid; place-items: center; background: var(--ink); color: var(--lime); font-weight: 800; }
+.steps-num b { display: block; font-size: 16px; }
+.steps-num span { color: var(--muted); }

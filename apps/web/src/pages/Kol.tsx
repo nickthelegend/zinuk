@@ -4,13 +4,13 @@
  * verifies (PLC log, signed repo commit, Merkle path) on chain.
  */
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { atproto, tipBluesky, toUnits } from "@juno/sdk";
 const claimText = atproto.claimText;
 import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
 import { AmountWell, FeeChips, MoneyFrame, QuickChips, UiArtImg } from "../components/kit";
 import { api } from "../lib/api";
 import { usd, short } from "../lib/format";
+import { useAsync } from "../lib/data";
 import { useWallet } from "../lib/wallet";
 import { Landed } from "../components/motion";
 
@@ -29,13 +29,16 @@ export default function Kol() {
   const [claimed, setClaimed] = useState<Awaited<ReturnType<typeof api.kolClaim>> | null>(null);
   const [copied, setCopied] = useState(false);
 
-  async function lookup() {
+  /** A real account with tips waiting, so there is something to look at before you type a handle. */
+  const known = useAsync(() => api.kolProfile("bsky.app"), [], 60_000);
+
+  async function lookup(name = handle) {
     setErr(null);
     setProf(null);
     setTx(null);
     setBusy("Looking up…");
     try {
-      setProf(await api.kolProfile(handle.trim().replace(/^@/, "")));
+      setProf(await api.kolProfile(name.trim().replace(/^@/, "")));
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -73,7 +76,7 @@ export default function Kol() {
   const pendingTotal = prof ? prof.pending.reduce((s, t) => s + BigInt(t.amount), 0n) : 0n;
 
   return (
-    <main className="page">
+    <main className="page wide">
       <div className="page-head">
         <h1>Bluesky tips</h1>
         <Art name="bluesky-tip" size={64} />
@@ -82,8 +85,15 @@ export default function Kol() {
         <button aria-pressed={tab === "tip"} onClick={() => setTab("tip")}>Tip someone</button>
         <button aria-pressed={tab === "claim"} onClick={() => setTab("claim")}>Claim my tips</button>
       </div>
-      {!w.address && <div className="setup-box">You need a Juno wallet for both. <Link to="/app/me">Make one</Link>.</div>}
+      {!w.address && (
+        <div className="topup on-paper">
+          <span>You need a Juno wallet for both. It's a testnet account in this browser.</span>
+          <button className="btn btn-ink btn-sm" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label="Making it…" /> : <span className="lime">Make one</span>}</button>
+        </div>
+      )}
 
+      <div className="duo">
+        <div className="duo-main">
       {tab === "tip" ? (
         <MoneyFrame title="Tip a Bluesky account" right={<span className="chip chip-lilac"><Icon d={I.bsky} size={14} /> ATProto</span>}>
           <p className="muted" style={{ margin: 0 }}>Any Bluesky account, even one that has never heard of Juno. The tip waits for them on chain; if they don't claim it in 30 days, you can take it back.</p>
@@ -155,6 +165,26 @@ export default function Kol() {
           )}
         </section>
       )}
+        </div>
+        <div className="duo-side">
+          {known.data && (
+            <section className="ink-panel" style={{ display: "grid", gap: 12 }}>
+              <span className="muted-on-ink" style={{ fontSize: 15, fontWeight: 600 }}>Waiting on chain for @bsky.app right now</span>
+              <div className="bigprice">{usd(known.data.pending.reduce((n, t) => n + BigInt(t.amount), 0n))} <small>USDC</small></div>
+              <p style={{ margin: 0, fontSize: 15 }}>{known.data.pending.length} test tips from our runs. Bluesky's own account never signed up for Juno; only a post from it can claim them.</p>
+              <button className="btn btn-lime" disabled={!!busy} onClick={() => { setTab("tip"); setHandle("bsky.app"); void lookup("bsky.app"); }}>Tip @bsky.app</button>
+            </section>
+          )}
+          <section className="card" style={{ display: "grid", gap: 16 }}>
+            <h2 className="sec-h">How a tip reaches them</h2>
+            <ol className="steps-num">
+              <li><div><b>You tip a handle</b><span>The USDC waits in Juno's contract under that account's permanent ID.</span></div></li>
+              <li><div><b>They post one line</b><span>It names the Stellar address they want paid. No sign-up and no password.</span></div></li>
+              <li><div><b>The contract checks the post</b><span>It verifies Bluesky's own signatures on chain, then pays out. Juno can't redirect it.</span></div></li>
+            </ol>
+          </section>
+        </div>
+      </div>
     </main>
   );
 }
