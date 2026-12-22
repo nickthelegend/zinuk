@@ -135,7 +135,7 @@ export default function Launchpad() {
         <div>
           <h2>Launches holders can veto.</h2>
           {dear.data ? (
-            <button className="btn btn-huge btn-dear" disabled>Raises cost too much today</button>
+            <button className="btn btn-lime btn-huge" disabled>Raises cost too much today</button>
           ) : w.address ? (
             <button className="btn btn-lime btn-huge" onClick={() => setOpen(true)}>Start a raise</button>
           ) : (

@@ -267,8 +267,9 @@ export function Button({
   tall?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const fill = FILL[variant];
   const inactive = disabled || loading;
+  // Off is dark text on light grey, readable on paper and on ink. Busy keeps its colour.
+  const fill = disabled && !loading ? { bg: "#CBD4C5", fg: theme.colors.text } : FILL[variant];
 
   // A button that does not move under a thumb reads as a picture of a button.
   // There is no hover state on a phone to carry the difference, so the press
@@ -288,7 +289,7 @@ export function Button({
       disabled={inactive}
       aria-busy={loading}
       $bg={fill.bg}
-      $inactive={inactive}
+      $inactive={loading}
       $tall={tall}
       style={[{ transform: [{ scale }] }, style]}
     >

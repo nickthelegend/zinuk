@@ -65,8 +65,6 @@
 .route-side b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .route-arrow { width: 36px; height: 36px; border-radius: 99px; background: var(--lime); display: grid; place-items: center; }
 .btn-huge { min-height: 60px; font-size: 18px; border-radius: 999px; }
-/* "Costs too much today": off, but still easy to read on ink. */
-.btn-dear[disabled] { background: rgba(243, 247, 238, 0.14); color: #F3F7EE; opacity: 1; }
 
 .seg-wide { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .seg-wide button { height: 46px; font-size: 16px; }
