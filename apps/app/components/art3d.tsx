@@ -29,7 +29,6 @@ export const OBJECTS = {
   warning: "/art/3d/juno-3d-warning.webp",
   wallet: "/art/3d/juno-3d-wallet.webp",
   curve: "/art/3d/juno-3d-curve.webp",
-  mark: "/art/3d/juno-3d-mark.webp",
   // More objects in the same set (Dec 2026, prompts in docs/ART.md).
   lostCompass: "/art/3d/juno-3d-lost-compass.webp",
   setupPlug: "/art/3d/juno-3d-setup-plug.webp",

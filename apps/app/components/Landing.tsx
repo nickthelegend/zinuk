@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect } from "react";
 
-import type { Coin } from "../lib/api";
-import { asset, explorer, FACTORY, NETWORK_NAME } from "../lib/chain";
+import { juno } from "../lib/api";
+import { asset, explorer, FACTORY } from "../lib/chain";
 import { loadMarkets } from "../lib/markets";
 import { useApi } from "../lib/useApi";
 import { LANDING_CSS } from "./landing-css";
@@ -11,8 +11,7 @@ import { LANDING_CSS } from "./landing-css";
  * The web landing page, `/` on the web build.
  *
  * Plain DOM rather than React Native views: it is a marketing page, it needs
- * real headings, links, `clip-path` paper edges and a CSS grid that reflows at
- * 375px, and none of the app's screens are reused or restyled here. Native
+ * real headings, links and a CSS grid that reflows at 375px, and none of the app's screens are reused or restyled here. Native
  * builds never render it; `app/index.tsx` keeps the phone onboarding there.
  *
  * Every number on it is read from the Juno coin contracts on Stellar testnet through the
@@ -20,33 +19,7 @@ import { LANDING_CSS } from "./landing-css";
  * "Reading testnet", and a failed read says so in words.
  */
 
-const DEPLOY_TX = "41bf2ce1225aafeb11528fb2584851ade3528dbb83f5fd94fce59cefd1ae2547";
 const FONTS = "https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Urbanist:wght@400;500;600;700;800;900&display=swap";
-
-/** The seeded posts' own media; the stickers are those posts. */
-const ART = {
-  sprout: asset("/art/juno-feature-1.webp"),
-  pileIn: asset("/art/juno-feature-2.webp"),
-  capToss: asset("/art/juno-feature-3.webp"),
-  balloons: asset("/art/juno-social-square.webp"),
-  camera: asset("/art/juno-object-2.webp"),
-  coin: asset("/brand/flame-coin.webp"),
-};
-
-/** A deckled paper edge, the same for a given seed on every render. */
-function torn(seed: number, depth = 2.6, steps = 16): string {
-  let s = seed * 7919 + 104729;
-  const r = () => {
-    s = (s * 16807) % 2147483647;
-    return (s % 1000) / 1000;
-  };
-  const pts: string[] = [];
-  for (let i = 0; i < steps; i++) pts.push(`${((i / steps) * 100).toFixed(1)}% ${(r() * depth).toFixed(2)}%`);
-  for (let i = 0; i < steps; i++) pts.push(`${(100 - r() * depth).toFixed(2)}% ${((i / steps) * 100).toFixed(1)}%`);
-  for (let i = 0; i < steps; i++) pts.push(`${(100 - (i / steps) * 100).toFixed(1)}% ${(100 - r() * depth).toFixed(2)}%`);
-  for (let i = 0; i < steps; i++) pts.push(`${(r() * depth).toFixed(2)}% ${(100 - (i / steps) * 100).toFixed(1)}%`);
-  return `polygon(${pts.join(",")})`;
-}
 
 /** 0.05312 → "0.0531"; 0.0000636 → "0.0000636". Four significant figures, never rounded to zero. */
 function nearFigure(n: number | null | undefined): string {
@@ -56,58 +29,8 @@ function nearFigure(n: number | null | undefined): string {
   return Number(n.toPrecision(4)).toString();
 }
 
-function dayTag(iso: string | undefined): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${String(d.getUTCDate()).padStart(2, "0")} ${d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }).toUpperCase()} ${d.getUTCFullYear()}`;
-}
-
-function byArt(posts: Coin[] | null, src: string): Coin | undefined {
-  return posts?.find((c) => c.media.url.endsWith(src));
-}
-
-/** A post printed as a photo card: deckled paper, the post's own image, and its live ticker once the chain answers. */
-function PhotoCard({ src, coin, seed, className, tape }: { src: string; coin?: Coin; seed: number; className: string; tape?: boolean }) {
-  const clip = useMemo(() => torn(seed), [seed]);
-  return (
-    <div className={`jl-st ${className}`} aria-hidden="true">
-      <div className="jl-card">
-        <div className="jl-paper" style={{ clipPath: clip }}>
-          <img src={src} alt="" decoding="async" draggable={false} />
-          <span className="jl-cap">{coin ? <><b>${coin.symbol}</b><i>{nearFigure(coin.marketCapQuote ?? coin.marketCap)} USDC</i></> : <b className="jl-cap-wait">&nbsp;</b>}</span>
-        </div>
-      </div>
-      {tape ? <span className="jl-tape" /> : null}
-      {coin?.curve.graduated ? <span className="jl-stamp">Graduated</span> : null}
-    </div>
-  );
-}
-
-/** A die-cut sticker: transparent art with a white kiss-cut outline. */
-function DieCut({ src, className }: { src: string; className: string }) {
-  return (
-    <div className={`jl-st ${className}`} aria-hidden="true">
-      <img className="jl-die" src={src} alt="" decoding="async" draggable={false} />
-    </div>
-  );
-}
-
 function Mark({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M9 38.5C9 38.5 18 36.5 24 30C29 24.6 30.5 18.5 30.5 18.5" stroke="currentColor" strokeWidth={5} strokeLinecap="round" />
-      <circle cx={36.5} cy={10.5} r={4.8} fill="currentColor" />
-    </svg>
-  );
-}
-
-function Arrow() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <img src={asset("/art/juno-heart.webp")} width={size} height={size} alt="" decoding="async" draggable={false} />;
 }
 
 function External() {
@@ -142,227 +65,60 @@ export default function Landing() {
     router.push(path as never);
   };
 
-  const jump = (id: string) => (e: React.MouseEvent) => {
-    e.preventDefault();
-    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  };
-
   const failed = !!markets.error && !posts;
   // The figures come from Juno's API (an index of the factory's events): say which one is down.
   const down = failed && /^Juno's API is not reachable/.test(String(markets.error)) ? "Juno's API is offline" : "Testnet unreadable";
   const stat = (value: string | number | undefined) => (failed ? "—" : value === undefined ? "…" : String(value));
-  const holders = posts?.reduce((n, c) => n + (c.holders ?? 0), 0);
   const floors = posts?.reduce((n, c) => n + c.chain.floorVault, 0);
   const bids = posts?.reduce((n, c) => n + c.chain.sealedBids, 0);
-  const graduated = posts?.filter((c) => c.curve.graduated).length;
-  const settled = posts?.filter((c) => c.chain.clearingPrice > 0).sort((a, b) => b.chain.sealedBids - a.chain.sealedBids)[0];
-  const deepest = posts ? [...posts].sort((a, b) => b.chain.floorVault - a.chain.floorVault)[0] : undefined;
-  const sprout = byArt(posts, ART.sprout);
-  const tag = dayTag(posts?.[0]?.createdAt);
+  const top = posts ? [...posts].sort((a, b) => b.chain.floorVault - a.chain.floorVault).slice(0, 4) : null;
 
   return (
     <div className="jl" id="top">
       <style>{LANDING_CSS}</style>
 
       <header className="jl-nav">
-        <a href="/" className="jl-brand" aria-label="Juno home"><Mark size={26} /><span>juno</span></a>
-        <nav aria-label="Primary">
-          <a href="#how" onClick={jump("how")} className="jl-link">How it works</a>
-          <a href="#faq" onClick={jump("faq")} className="jl-link">FAQ</a>
-          <a href="/social" onClick={go("/(tabs)/social")} className="jl-pill jl-pill-white">Open app</a>
-        </nav>
+        <a href="/" className="jl-brand" aria-label="Juno home"><Mark size={38} /><span>juno</span></a>
+        <a href="/social" onClick={go("/(tabs)/social")} className="jl-pill jl-pill-white">Open app</a>
       </header>
 
       <main>
         <section className="jl-hero" aria-labelledby="jl-title">
-          <div className="jl-stickers">
-            <PhotoCard src={ART.sprout} coin={sprout} seed={3} className="st-sprout" tape />
-            <DieCut src={ART.coin} className="st-coin" />
-            <div className="jl-st st-cap-wrap" aria-hidden="true">
-              <PhotoCard src={ART.capToss} coin={byArt(posts, ART.capToss)} seed={7} className="st-cap" />
-              {tag ? <span className="jl-date">{tag}</span> : null}
-              <span className="jl-marktag"><Mark size={30} /></span>
-            </div>
-            <DieCut src={ART.camera} className="st-camera" />
-            <PhotoCard src={ART.balloons} coin={byArt(posts, ART.balloons)} seed={11} className="st-balloons" />
-            <div className="jl-torn" aria-hidden="true" />
-            <PhotoCard src={ART.pileIn} coin={byArt(posts, ART.pileIn)} seed={17} className="st-pile" tape />
+          <div className="jl-stickers" aria-hidden="true">
+            <img className="jl-st st-post" src={asset("/art/3d/juno-3d-postcoin.webp")} alt="" decoding="async" draggable={false} />
+            <img className="jl-st st-env" src={asset("/art/3d/juno-3d-envelope.webp")} alt="" decoding="async" draggable={false} />
+            <img className="jl-st st-heart" src={asset("/art/3d/juno-3d-heartcoin.webp")} alt="" decoding="async" draggable={false} />
           </div>
-
           <div className="jl-hero-copy">
             <h1 id="jl-title">Every post<br />is a coin<span className="jl-dot">.</span></h1>
             <a href="/social" onClick={go("/(tabs)/social")} className="jl-pill jl-pill-lime jl-pill-xl">Open Juno</a>
-            <p className="jl-sub">
-              {posts
-                ? <>Live on {NETWORK_NAME}. {posts.length} {posts.length === 1 ? "post" : "posts"} trading, each its own coin contract, with test USDC only.</>
-                : failed
-                  ? <>Live on {NETWORK_NAME}, with test USDC only.</>
-                  : <>A social feed on {NETWORK_NAME}, with test USDC only.</>}
-            </p>
+            <p className="jl-sub"><i className={`jl-pulse ${failed ? "is-off" : ""}`} />{failed ? down : "Stellar testnet, test money"}</p>
           </div>
         </section>
 
         <section className="jl-live" aria-labelledby="jl-live-title">
           <div className="jl-wrap">
-            <div className="jl-live-head">
-              <p className="jl-lbl"><i className={`jl-pulse ${failed ? "is-off" : ""}`} />{failed ? down : posts ? "Live from the factory" : "Reading testnet"}</p>
-              <h2 id="jl-live-title" className="jl-visually-hidden">Live figures</h2>
-              {FACTORY ? (
-                <a className="jl-acct" href={explorer("address", FACTORY)} target="_blank" rel="noreferrer">{FACTORY} <External /></a>
-              ) : (
-                <span className="jl-acct">Setup required: EXPO_PUBLIC_JUNO_FACTORY</span>
-              )}
-            </div>
+            <h2 id="jl-live-title" className="jl-visually-hidden">Live figures</h2>
             <dl className="jl-stats">
-              <div><dt>Posts</dt><dd>{stat(posts?.length)}</dd><span>{posts ? "each its own contract" : " "}</span></div>
-              <div><dt>Holders</dt><dd>{stat(holders)}</dd><span>summed across posts</span></div>
-              <div><dt>In floors</dt><dd>{stat(floors !== undefined ? nearFigure(floors) : undefined)}<small>USDC</small></dd><span>redeemable by holders</span></div>
+              <div><dt>Posts</dt><dd>{stat(posts?.length)}</dd></div>
+              <div><dt>Sealed bids</dt><dd>{stat(bids)}</dd></div>
+              <div><dt>USDC in floors</dt><dd>{stat(floors !== undefined ? nearFigure(floors) : undefined)}</dd></div>
             </dl>
             {failed ? (
-              <p className="jl-err" role="alert"><img className="jl-obj" src={asset("/art/3d/juno-3d-warning.webp")} width={64} height={64} alt="" aria-hidden="true" decoding="async" draggable={false} /><span>Could not read {FACTORY ?? "the factory"} on {NETWORK_NAME}: {markets.error}</span></p>
-            ) : (
-              <ul className="jl-tape-row" aria-label="Posts on the factory">
-                {(posts ?? []).map((c) => (
+              <p className="jl-err" role="alert"><img className="jl-obj" src={asset("/art/3d/juno-3d-warning.webp")} width={64} height={64} alt="" aria-hidden="true" decoding="async" draggable={false} /><span>{markets.error}</span></p>
+            ) : posts && posts.length === 0 ? null : (
+              <ul className="jl-tape-row" aria-label="Posts with the most in their floor">
+                {(top ?? []).map((c) => (
                   <li key={c.address}>
-                    <a href={`/coin/${c.address}`} onClick={go(`/coin/${c.address}`)} className="jl-chip">
-                      <img src={c.media.url} alt="" loading="lazy" decoding="async" />
-                      <span className="jl-chip-body">
-                        <b>${c.symbol}</b>
-                        <span>{c.curve.graduated ? "Graduated" : c.chain.phase === "curve" ? "On the curve" : c.chain.phase === "commit" ? "Sealed bids open" : c.chain.phase === "reveal" ? "Revealing" : "Settling"}</span>
-                        <span>{c.holders ?? 0} {c.holders === 1 ? "holder" : "holders"}</span>
-                      </span>
-                      <span className="jl-chip-fig"><b>{nearFigure(c.chain.floorVault)}</b><span>USDC floor</span></span>
+                    <a href={`/coin/${c.address}`} onClick={go(`/coin/${c.address}`)} className="jl-chip" aria-label={`${c.name}, ${nearFigure(c.chain.floorVault)} USDC in its floor`}>
+                      <img src={juno.still(c.media) ?? asset("/art/3d/juno-3d-postcoin.webp")} alt="" loading="lazy" decoding="async" />
+                      <span className="jl-chip-foot"><b>${c.symbol}</b><span>{nearFigure(c.chain.floorVault)} USDC</span></span>
                     </a>
                   </li>
                 ))}
                 {!posts ? [0, 1, 2, 3].map((i) => <li key={i}><span className="jl-chip jl-skel" /></li>) : null}
-                {posts && posts.length === 0 ? <li className="jl-empty"><img className="jl-obj" src={asset("/art/3d/juno-3d-empty.webp")} width={64} height={64} alt="" aria-hidden="true" decoding="async" draggable={false} /><span>No posts on the factory yet. The first photo posted opens here.</span></li> : null}
               </ul>
             )}
-          </div>
-        </section>
-
-        <section className="jl-sec" id="how" aria-labelledby="jl-how-title">
-          <div className="jl-wrap">
-            <header className="jl-head">
-              <p className="jl-lbl">How it works</p>
-              <h2 id="jl-how-title">Three beats, all on chain.</h2>
-            </header>
-            <ol className="jl-beats">
-              <li>
-                <div className="jl-beat-art"><PhotoCard src={ART.sprout} seed={21} className="beat-card" /></div>
-                <span className="jl-beat-n">01 · Post</span>
-                <h3>Post a photo. It becomes a coin.</h3>
-                <p>Posting calls <code>launch</code> on the factory, which deploys the post its own coin contract. That contract is the token, the auction and the vault.</p>
-                <p className="jl-fig">{sprout ? <><b>{sprout.address}</b><span>a live coin contract</span></> : <span>{failed ? down : "Reading testnet…"}</span>}</p>
-              </li>
-              <li>
-                <div className="jl-beat-art jl-seal" aria-hidden="true">
-                  <span className="jl-env e1" /><span className="jl-env e2" /><span className="jl-env e3"><i>sha256</i></span>
-                </div>
-                <span className="jl-beat-n">02 · Sealed opening</span>
-                <h3>Sealed bids. One price for all.</h3>
-                <p>Every bidder escrows USDC in whole lots and posts only a hash. After the reveal, every winner pays the same clearing price, so being first buys nothing.</p>
-                <p className="jl-fig">{settled ? <><b>{settled.chain.sealedBids} sealed bids · {nearFigure(settled.chain.clearingPrice)} USDC</b><span>${settled.symbol} cleared at one price</span></> : bids !== undefined ? <><b>{bids} sealed bids</b><span>across every post</span></> : <span>{failed ? down : "Reading testnet…"}</span>}</p>
-              </li>
-              <li>
-                <div className="jl-beat-art"><img className="jl-die beat-coin" src={ART.coin} alt="" aria-hidden="true" /></div>
-                <span className="jl-beat-n">03 · Floor</span>
-                <h3>A floor you can always redeem.</h3>
-                <p>20% of every curve buy and half the auction raise go into the post's vault. Any holder can burn coins and take their share of it, at any time.</p>
-                <p className="jl-fig">{deepest ? <><b>{nearFigure(deepest.chain.floorVault)} USDC</b><span>in ${deepest.symbol}'s floor vault</span></> : <span>{failed ? down : "Reading testnet…"}</span>}</p>
-              </li>
-            </ol>
-          </div>
-        </section>
-
-        <section className="jl-phone-sec" aria-labelledby="jl-phone-title">
-          <div className="jl-wrap jl-phone-grid">
-            <div className="jl-phone-copy">
-              <p className="jl-lbl jl-lbl-dark">The app</p>
-              <h2 id="jl-phone-title">A feed first. The market comes with it.</h2>
-              <p>Scroll, like, and tap Buy. Every card reads its post's contract on Stellar testnet: the price in USDC, who bought, how far along the curve, and the floor.</p>
-              <ul className="jl-points">
-                <li><b>Floor chip</b><span>the USDC each coin can redeem right now</span></li>
-                <li><b>Bought by</b><span>names from the contract's own trade events</span></li>
-                <li><b>Buy</b><span>the contract's own curve maths, with a max-cost guard</span></li>
-              </ul>
-              <a href="/social" onClick={go("/(tabs)/social")} className="jl-more">Scroll the feed <Arrow /></a>
-            </div>
-            <figure className="jl-phone-fig">
-              <div className="jl-phone">
-                <span className="jl-island" aria-hidden="true" />
-                <img src={asset("/landing/feed-390.webp")} width={390} height={844} alt="Juno's feed on Stellar testnet: a post with its price in USDC, who bought, how far along its curve and its floor in USDC" loading="lazy" decoding="async" />
-              </div>
-              <DieCut src={ART.coin} className="st-phone-coin" />
-              <figcaption>Screenshot of /social on Stellar testnet, 17 Dec 2026</figcaption>
-            </figure>
-          </div>
-        </section>
-
-        <section className="jl-sec" id="tech" aria-labelledby="jl-tech-title">
-          <div className="jl-wrap">
-            <header className="jl-head">
-              <p className="jl-lbl">The Stellar tech</p>
-              <h2 id="jl-tech-title">What runs where, plainly.</h2>
-            </header>
-            <div className="jl-tech">
-              <article>
-                <h3>A post is a contract</h3>
-                <p><code>launch</code> on the factory deploys the coin wasm with a salt from the slug and initialises it in the same transaction. No pool, no registry: the contract is the market.</p>
-              </article>
-              <article>
-                <h3>Commit, reveal, settle</h3>
-                <p>Bids are <code>sha256(bidder, amount, max price, salt)</code> with escrow in whole 0.1 USDC lots. Anyone can settle once the reveal window closes; a bid left hidden pays a small penalty.</p>
-              </article>
-              <article>
-                <h3>Curve and floor vault</h3>
-                <p>800 coins sell on a 16-segment curve priced in USDC stroops (7 decimals). <code>redeem</code> burns coins for 99% of the holder's pro-rata vault share.</p>
-              </article>
-              <article>
-                <h3>SEP-41 tokens</h3>
-                <p>Each post coin is a whole-unit SEP-41 token (<code>balance</code>, <code>transfer</code>, <code>approve</code>, <code>burn</code>), so wallets and explorers read it like any Soroban token.</p>
-              </article>
-              <article>
-                <h3>Your key, on this device</h3>
-                <p>Juno makes a Stellar keypair on your device and funds it from friendbot. Every call is simulated, shown on the approval sheet, signed here and confirmed on Horizon.</p>
-              </article>
-              <article>
-                <h3>Accounts</h3>
-                <p>
-                  Factory {FACTORY ? <a href={explorer("address", FACTORY)} target="_blank" rel="noreferrer">{FACTORY}</a> : "Setup required"}, deployed in{" "}
-                  <a href={explorer("tx", DEPLOY_TX)} target="_blank" rel="noreferrer">{DEPLOY_TX.slice(0, 6)}…{DEPLOY_TX.slice(-4)}</a>. Charts and holder lists come from the contracts' own events, kept by Juno's API because the RPC only holds a week of them.
-                </p>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        <section className="jl-sec" id="faq" aria-labelledby="jl-faq-title">
-          <div className="jl-wrap">
-            <header className="jl-head">
-              <p className="jl-lbl">Questions</p>
-              <h2 id="jl-faq-title">Before you post.</h2>
-            </header>
-            <div className="jl-faq">
-              <details open>
-                <summary>What happens when I post?</summary>
-                <p>Juno calls <code>launch</code> on the factory. Your photo becomes its own coin contract with 1,000 coins: 200 sold in a sealed-bid opening, 800 on a bonding curve priced in USDC. Posting costs only the network fee.</p>
-              </details>
-              <details>
-                <summary>Why a sealed-bid opening instead of a launch?</summary>
-                <p>On most launchpads the first transaction wins and bots snipe it. Here every bid is a hash with its USDC escrowed in whole lots, revealed after the bid window, and every winner pays one clearing price. Being first buys nothing.</p>
-              </details>
-              <details>
-                <summary>Can I always sell?</summary>
-                <p>Yes. Sell back to the curve, or redeem against the floor at any time. The floor is USDC held by the post's own contract: 20% of every curve buy and half the auction raise.</p>
-              </details>
-              <details>
-                <summary>Is this real money?</summary>
-                <p>No. Juno runs on Stellar testnet, so every figure is test USDC with no cash value. Contracts, accounts and transactions are real and public on stellar.expert.</p>
-              </details>
-            </div>
           </div>
         </section>
 
@@ -376,9 +132,8 @@ export default function Landing() {
 
       <footer className="jl-foot">
         <div className="jl-wrap jl-foot-row">
-          <a href="#top" onClick={jump("top")} className="jl-brand" aria-label="Back to top"><Mark size={22} /><span>juno</span></a>
-          <p>A social feed where every post is a coin, on Stellar testnet. MIT · © 2026 Nivesh Gajengi</p>
-          {FACTORY ? <a className="jl-foot-link" href={explorer("address", FACTORY)} target="_blank" rel="noreferrer">Factory on stellar.expert <External /></a> : null}
+          <a href="#top" className="jl-brand" aria-label="Back to top"><Mark size={34} /><span>juno</span></a>
+          {FACTORY ? <a className="jl-foot-link" href={explorer("address", FACTORY)} target="_blank" rel="noreferrer">On chain <External /></a> : <span className="jl-foot-link">Setup required: EXPO_PUBLIC_JUNO_FACTORY</span>}
         </div>
         <p className="jl-word" aria-hidden="true">juno</p>
       </footer>

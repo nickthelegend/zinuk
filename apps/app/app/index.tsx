@@ -5,11 +5,7 @@ import styled from "styled-components/native";
 
 import { OnboardingArt } from "../components/art";
 import { BrandImage } from "../components/brand";
-import { loadMarkets } from "../lib/markets";
-import { useApi } from "../lib/useApi";
-import { Body, Button, Display } from "../components/kit";
-import { NETWORK_NAME } from "../lib/chain";
-import { amountOf } from "../lib/format";
+import { Button, Display } from "../components/kit";
 import Landing from "../components/Landing";
 
 /**
@@ -27,15 +23,6 @@ export default function Index() {
 
 function Onboarding() {
   const router = useRouter();
-  const markets = useApi(() => loadMarkets(), []);
-  const posts = markets.data?.posts ?? null;
-  // Three live figures read from the coin contracts on Stellar testnet; dashes until they answer.
-  const stats: [string, string][] = [
-    [posts ? String(posts.length) : "—", "posts"],
-    [posts ? String(posts.reduce((n, c) => n + c.chain.sealedBids, 0)) : "—", "sealed bids"],
-    [posts ? amountOf(posts.reduce((n, c) => n + c.chain.floorVault, 0), "USDC") : "—", "in floors"],
-  ];
-
   return (
     <Page edges={["top", "bottom"]}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
@@ -60,30 +47,17 @@ function Onboarding() {
           </Art>
         )}
 
-        {/* What it is, in the first five seconds: one line, one subline, and
-            that a fork build is not real money. */}
+        {/* What it is, in one line, and that the money is test money. */}
         <Copy>
           <Network>
             <Dot />
-            <NetworkText>{`${NETWORK_NAME} · test USDC, no real money`}</NetworkText>
+            <NetworkText>Test money only</NetworkText>
           </Network>
           <Display>Every post{"\n"}is a market.</Display>
-          <Body muted>
-            Post a photo and it launches as its own coin contract with a sealed-bid opening, a bonding curve and a floor you can always redeem.
-          </Body>
         </Copy>
 
-        <Stats accessibilityLabel="Live figures from Stellar testnet">
-          {stats.map(([value, label], i) => (
-            <StatCell key={label} $first={i === 0}>
-              <StatValue numberOfLines={1} adjustsFontSizeToFit>{value}</StatValue>
-              <StatLabel>{label}</StatLabel>
-            </StatCell>
-          ))}
-        </Stats>
-
         <Cta>
-          <Button label="Get Started" tall onPress={() => router.replace("/(tabs)/social")} />
+          <Button label="Open Juno" tall onPress={() => router.replace("/(tabs)/social")} />
         </Cta>
       </ScrollView>
     </Page>
@@ -125,37 +99,8 @@ const Copy = styled.View`
   padding-bottom: ${(p) => p.theme.space(6)}px;
 `;
 
-const Stats = styled.View`
-  flex-direction: row;
-  background-color: ${(p) => p.theme.colors.surface};
-  border-radius: ${(p) => p.theme.radius.lg}px;
-  padding-vertical: ${(p) => p.theme.space(4)}px;
-  margin-bottom: ${(p) => p.theme.space(6)}px;
-`;
-
 const Cta = styled.View`
   margin-top: auto;
-`;
-
-const StatCell = styled.View<{ $first?: boolean }>`
-  flex: 1;
-  padding-horizontal: ${(p) => p.theme.space(3)}px;
-  gap: 2px;
-  border-left-width: ${(p) => (p.$first ? 0 : 1)}px;
-  border-left-color: ${(p) => p.theme.colors.line};
-`;
-
-const StatValue = styled.Text`
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  color: ${(p) => p.theme.colors.text};
-  font-variant: tabular-nums;
-`;
-
-const StatLabel = styled.Text`
-  font-size: ${(p) => p.theme.type.caption.size}px;
-  color: ${(p) => p.theme.colors.muted};
 `;
 
 const Network = styled.View`
