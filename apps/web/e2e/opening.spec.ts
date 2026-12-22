@@ -1,5 +1,6 @@
 /** One person with an empty browser runs a whole sealed-bid opening, on testnet. */
 import { expect, test, type Page } from "@playwright/test";
+import { approveCost } from "./cost";
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const wide = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -18,6 +19,7 @@ test("start an opening, bid, watch it settle at one price, collect the refund, s
   const seal = page.getByRole("button", { name: "Seal my bid" });
   await expect(seal).toBeEnabled();
   await seal.click();
+  await approveCost(page);
   await expect(page.getByText("Keep this page open")).toBeVisible();
   expect(await wide(page)).toBeLessThanOrEqual(0);
 

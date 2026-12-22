@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { approveCost } from "./cost";
 
 /** The first of the sample clips on offer; which four show depends on what was posted last. */
 const sample = (page: Page) => page.locator(".rec-samples button").first();
@@ -32,6 +33,7 @@ test("post a sample clip from a new wallet while Horizon times out, then invite 
   // An E2E ticker, so every copy of Juno files this coin under test coins.
   await page.getByLabel("Ticker").fill(`E2E${Date.now().toString(36).slice(-6)}`);
   await page.getByRole("button", { name: "Post and open bids" }).click();
+  await approveCost(page);
   await expect(page.getByText("Your moment is live")).toBeVisible({ timeout: 90_000 });
   expect(spoiled).toBeGreaterThan(1);
   await page.getByRole("button", { name: "Open the coin" }).click();
