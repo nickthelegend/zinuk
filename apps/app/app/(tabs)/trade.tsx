@@ -197,7 +197,7 @@ function KingCard({ coin, onOpen }: { coin: Coin; onOpen: () => void }) {
       <View style={styles.king}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={styles.kingPill}>
-            <Text style={styles.kingPillText}>Top post</Text>
+            <Text style={styles.kingPillText}>#1</Text>
           </View>
           <Text style={styles.kingMeta}>{coin.holders ?? "—"} holders</Text>
         </View>
