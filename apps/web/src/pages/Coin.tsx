@@ -125,7 +125,7 @@ export default function Coin() {
         {(step === 3 || !!run.data?.steps.length) && (
           <section className="card more-card">
             {step === 3 && (
-              <More label="Numbers">
+              <More label="Numbers" start={window.matchMedia("(min-width: 1200px)").matches}>
                 <CurveChart base={Number(c.state.curve_base) / 1e7} supply={c.config.curve_units} sold={c.state.curve_sold} fmt={(n) => n.toLocaleString("en-US", { maximumSignificantDigits: 3 })} />
                 <div className="stat-row four">
                   <div><b>{String(c.state.supply)}</b><span>coins out</span></div>

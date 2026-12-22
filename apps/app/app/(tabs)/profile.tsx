@@ -8,6 +8,7 @@ import styled from "styled-components/native";
 
 import { AreaChart, RANGES, withinRange, type Range } from "../../components/AreaChart";
 import { CoinArt, Identicon } from "../../components/art";
+import { Avatar } from "../../components/Avatar";
 import { Object3D } from "../../components/art3d";
 import { Tappable } from "../../components/Press";
 import { WalletCard } from "../../components/WalletCard";
@@ -149,7 +150,7 @@ export default function ProfileScreen() {
         {/* Identity: avatar, name, wallet, address. */}
         <View style={styles.identity}>
           <View style={styles.avatarRing}>
-            <Identicon seed={address} size={58} />
+            <Avatar wallet={address} size={58} />
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text style={styles.name} numberOfLines={1}>

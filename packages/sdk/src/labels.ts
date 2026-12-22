@@ -53,6 +53,16 @@ export function addSampleAccounts(list: SampleAccount[]) {
 }
 export const sampleAccount = (address?: string | null): SampleAccount | null => (address ? (known.get(address) ?? null) : null);
 
+const OTHERS: Animal[] = ["frog", "bear", "alien"];
+/** The default picture for an account: a sample's own animal. Everyone else gets one no sample uses, so nobody looks like a sample. */
+export function avatarOf(address: string): Animal {
+  const known = sampleAccount(address)?.animal;
+  if (known) return known;
+  let h = 0;
+  for (const ch of address || "juno") h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return OTHERS[h % OTHERS.length]!;
+}
+
 /** The data entry every sample account carries on chain. */
 export const SAMPLE_DATA_KEY = "juno.sample";
 export const SAMPLE_DATA_VALUE = "Sample account run by Juno, not a user";

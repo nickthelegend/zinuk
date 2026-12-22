@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path, Rect } from "react-native-svg";
 import styled from "styled-components/native";
 
-import { Identicon } from "../../components/art";
+import { Avatar } from "../../components/Avatar";
 import { AskRow, AskSheet } from "../../components/AskSheet";
 import { CommentsSheet } from "../../components/CommentsSheet";
 import { AlertSheet, PlanSheet, SaveCard, WatchToggle, type SavedState } from "../../components/Save";
@@ -255,7 +255,7 @@ export default function CoinScreen() {
               <Row gap={10} align="center" style={{ marginTop: 10 }}>
                 <Tappable onPress={() => router.push(`/trader/${coin.creator.wallet}` as never)} to={0.95} style={{ flexShrink: 1 }}>
                   <Row gap={8} align="center">
-                    <Identicon seed={coin.creator.wallet} size={30} />
+                    <Avatar wallet={coin.creator.wallet} size={30} />
                     <Label style={{ fontWeight: "700", flexShrink: 1 }} numberOfLines={1}>
                       <Handle wallet={coin.creator.wallet} />
                     </Label>
@@ -544,8 +544,8 @@ function ActivityTab({
         <Line key={row.id}>
           <Tappable onPress={() => onOpenTrader(row.wallet)} to={0.97}>
             <Row gap={8} align="center">
-              <Identicon seed={row.wallet} size={26} />
-              <Label numberOfLines={1} style={{ maxWidth: 96 }}>
+              <Avatar wallet={row.wallet} size={26} />
+              <Label numberOfLines={1} style={{ maxWidth: 124 }}>
                 <Handle wallet={row.wallet} />
               </Label>
             </Row>
@@ -597,8 +597,8 @@ function HoldersTab({
           <Rank>{row.rank}</Rank>
           <Tappable onPress={() => onOpenTrader(row.wallet)} to={0.97}>
             <Row gap={8} align="center">
-              <Identicon seed={row.wallet} size={26} />
-              <Label numberOfLines={1} style={{ maxWidth: 96 }}>
+              <Avatar wallet={row.wallet} size={26} />
+              <Label numberOfLines={1} style={{ maxWidth: 124 }}>
                 <Handle wallet={row.wallet} />
               </Label>
             </Row>

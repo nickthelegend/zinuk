@@ -19,7 +19,8 @@ import {
   Skeleton,
   Title,
 } from "../../components/kit";
-import { CoinArt, Identicon } from "../../components/art";
+import { CoinArt } from "../../components/art";
+import { Avatar } from "../../components/Avatar";
 import { phaseLabel } from "../../components/Floor";
 import { Handle } from "../../components/Handle";
 import { Tappable } from "../../components/Press";
@@ -205,7 +206,7 @@ function KingCard({ coin, onOpen }: { coin: Coin; onOpen: () => void }) {
           <CoinArt uri={juno.still(coin.media)} seed={coin.address} size={116} radius={24} />
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <Text style={styles.kingName} numberOfLines={2}>{coin.name}</Text>
-            <Text style={styles.kingMeta} numberOfLines={1}><Handle wallet={coin.creator.wallet} short /></Text>
+            <Text style={styles.kingMeta} numberOfLines={1}><Handle wallet={coin.creator.wallet} night /></Text>
             <Text style={styles.kingCap}>{money(coin.marketCapQuote ?? coin.marketCap, "USDC")}</Text>
           </View>
         </View>
@@ -264,7 +265,7 @@ function MarketCard({
               {coin.name}
             </Text>
             <Text style={styles.companySector} numberOfLines={1}>
-              <Handle wallet={coin.creator.wallet} short />
+              <Handle wallet={coin.creator.wallet} />
             </Text>
           </View>
           <Text style={styles.rank}>{rank}</Text>
@@ -473,8 +474,8 @@ function TraderBoard({
             return (
               <Tappable key={trader.wallet} onPress={() => onOpen(trader.wallet)} to={0.97} style={{ flex: 1 }}>
                 <View style={{ alignItems: "center", gap: 6 }}>
-                  <Identicon seed={trader.wallet} size={place === 1 ? 64 : 50} />
-                  <Text style={styles.podiumName} numberOfLines={1}><Handle wallet={trader.wallet} short /></Text>
+                  <Avatar wallet={trader.wallet} size={place === 1 ? 64 : 50} />
+                  <Text style={styles.podiumName} numberOfLines={1}><Handle wallet={trader.wallet} /></Text>
                   <Text style={[styles.podiumPnl, { color: pnl >= 0 ? theme.colors.pos : theme.colors.neg }]} numberOfLines={1}>{pnl >= 0 ? "+" : ""}{money(pnl, "USDC")}</Text>
                   <View style={[styles.podiumStep, { height: place === 1 ? 92 : place === 2 ? 66 : 48, backgroundColor: place === 1 ? theme.colors.ink : theme.colors.surface }]}>
                     <Text style={[styles.podiumPlace, { color: place === 1 ? theme.colors.lime : theme.colors.text }]}>{place}</Text>
@@ -491,11 +492,11 @@ function TraderBoard({
               <Entry $first={index === 0}>
                 <Row gap={12}>
                   <Rank>{index + 1}</Rank>
-                  <Identicon seed={trader.wallet} size={28} />
+                  <Avatar wallet={trader.wallet} size={28} />
                   <Col gap={2} style={{ flex: 1 }}>
                     <Row gap={6}>
                       <Label style={{ fontWeight: "700" }} numberOfLines={1}>
-                        <Handle wallet={trader.wallet} short />
+                        <Handle wallet={trader.wallet} />
                       </Label>
                       {trader.isCreator ? <Pill label="Creator" tone="lime" /> : null}
                     </Row>

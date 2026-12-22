@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
-import { Identicon } from "./art";
+import { Avatar } from "./Avatar";
 import { HeartBurst } from "./HeartBurst";
 import { Handle } from "./Handle";
 import { useHandle } from "../lib/names";
@@ -105,11 +105,11 @@ export function FeedCard({
       <View style={styles.head}>
         <Pressable onPress={onOpenCreator} hitSlop={6} style={styles.who} accessibilityRole="button">
           <View style={styles.avatar}>
-            <Identicon seed={coin.creator.wallet} size={38} />
+            <Avatar wallet={coin.creator.wallet} size={38} />
           </View>
           <View style={{ flexShrink: 1 }}>
             <Text style={styles.handle} numberOfLines={1}>
-              {handle}
+              <Handle wallet={coin.creator.wallet} />
             </Text>
             <Text style={styles.meta} numberOfLines={1}>
               {since(coin.createdAt)}
@@ -238,7 +238,7 @@ export function FeedCard({
             <View style={styles.stack}>
               {buyers.wallets.slice(0, 3).map((wallet, i) => (
                 <View key={wallet} style={[styles.stackItem, { marginLeft: i === 0 ? 0 : -8, zIndex: 3 - i }]}>
-                  <Identicon seed={wallet} size={20} />
+                  <Avatar wallet={wallet} size={20} />
                 </View>
               ))}
             </View>

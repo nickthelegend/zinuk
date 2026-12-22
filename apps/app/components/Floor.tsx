@@ -3,7 +3,7 @@ import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import * as SecureStore from "expo-secure-store";
 
-import { Identicon } from "./art";
+import { Avatar } from "./Avatar";
 import { Handle } from "./Handle";
 import { TransactionSheet, TransactionReceipt, TransactionProgress } from "./TradeSheet";
 import { buildLifecycle, lifecycleOptions, type LifecycleMethod } from "../lib/lifecycle";
@@ -325,7 +325,7 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
           <View style={{ gap: 8 }}>
             {winners.map((b) => (
               <View key={b.owner} style={f.winner}>
-                <Identicon seed={b.owner} size={24} />
+                <Avatar wallet={b.owner} size={24} />
                 <Text style={f.winnerName} numberOfLines={1}><Handle wallet={b.owner} /></Text>
                 <Text style={f.winnerFig}>{b.allocated} coins</Text>
               </View>
@@ -431,7 +431,7 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
           <View style={a.book}>
             {book.map((b) => (
               <View key={b.owner} style={a.bidder}>
-                <Identicon seed={b.owner} size={22} />
+                <Avatar wallet={b.owner} size={22} />
                 <Text style={a.bidderName} numberOfLines={1}><Handle wallet={b.owner} /></Text>
                 <Text style={[a.bidderState, b.revealed ? a.bidderOpen : null]}>{b.revealed ? "Revealed" : "Sealed"}</Text>
               </View>

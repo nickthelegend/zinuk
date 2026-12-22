@@ -17,12 +17,6 @@ export function shortAddress(wallet: string): string {
   return s ? `${s.name} (Juno sample)` : shortAccount(wallet);
 }
 
-/** For lists, where the name repeats: "Duck · sample". */
-export function listName(wallet: string): string {
-  const s = sampleAccount(wallet);
-  return s ? `${s.name} · sample` : shortAccount(wallet);
-}
-
 export function useName(wallet: string | null | undefined): string | null {
   return wallet ? shortAddress(wallet) : null;
 }

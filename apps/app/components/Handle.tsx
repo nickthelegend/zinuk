@@ -1,10 +1,24 @@
-import { listName, useHandle } from "../lib/names";
+import { sampleAccount } from "@juno/sdk";
+import { Text, View } from "react-native";
+
+import { useHandle } from "../lib/names";
+import { theme } from "../theme";
 
 /**
- * A person, as text: their chosen name, or their short address until one
- * exists. Renders a bare string so it can sit inside any styled Text.
+ * A person, as text: a short address, or a sample account's name with a small
+ * "sample" chip, so nobody takes it for a user. Sits inside any styled Text.
+ * `night` is for dark panels and video.
  */
-export function Handle({ wallet, short }: { wallet: string; short?: boolean }) {
-  const full = useHandle(wallet);
-  return <>{short ? listName(wallet) : full}</>;
+export function Handle({ wallet, night }: { wallet: string; night?: boolean }) {
+  const handle = useHandle(wallet);
+  const sample = sampleAccount(wallet);
+  if (!sample) return <>{handle}</>;
+  return (
+    <>
+      {sample.name}{" "}
+      <View style={{ backgroundColor: night ? "rgba(255,255,255,0.18)" : "#E4D9FF", borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
+        <Text style={{ color: night ? "#FFFFFF" : theme.colors.text, fontSize: 13, lineHeight: 17, fontWeight: "700", letterSpacing: 0 }}>sample</Text>
+      </View>
+    </>
+  );
 }

@@ -4,7 +4,7 @@ import styled from "styled-components/native";
 
 import { BottomSheet } from "./BottomSheet";
 import { Handle } from "./Handle";
-import { Identicon } from "./art";
+import { Avatar } from "./Avatar";
 import { Tappable } from "./Press";
 import { Body, Caption, Label, Row } from "./kit";
 import { Object3D } from "./art3d";
@@ -184,7 +184,7 @@ export function CommentsSheet({
       </List>
 
       <Composer style={{ paddingBottom: 16 + bottomInset }}>
-        <Identicon seed={wallet.address ?? "anon"} size={30} />
+        <Avatar wallet={wallet.address ?? "anon"} size={30} />
         <Field>
           <TextInput
             value={draft}
@@ -222,7 +222,7 @@ export function CommentsSheet({
 function CommentRow({ comment }: { comment: Row }) {
   return (
     <Entry>
-      <Identicon seed={comment.wallet} size={34} />
+      <Avatar wallet={comment.wallet} size={34} />
       <Body_>
         <Row gap={6}>
           <Label style={{ fontWeight: "700" }} numberOfLines={1}>

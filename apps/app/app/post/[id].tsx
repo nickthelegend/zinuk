@@ -6,7 +6,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import styled from "styled-components/native";
 
 import { Identicon } from "../../components/art";
-import { Body, Button, Caption, Card, ChevronLeft, Col, Delta, Heading, Label, Mono, Placeholder, Progress, Row, Skeleton } from "../../components/kit";
+import { Avatar } from "../../components/Avatar";
+import { Body, Button, Caption, Card, ChevronLeft, Col, Heading, Label, Mono, Placeholder, Progress, Row, Skeleton } from "../../components/kit";
 import { juno, type PostDetail } from "../../lib/api";
 import { money, since, useApi } from "../../lib/useApi";
 import { useWallet } from "../../lib/wallet";
@@ -100,7 +101,7 @@ export default function PostScreen() {
           >
             <Card>
               <Row gap={10}>
-                <Identicon seed={post.author.wallet} size={36} />
+                <Avatar wallet={post.author.wallet} size={36} />
                 <Col gap={1} style={{ flex: 1 }}>
                   <Label style={{ fontWeight: "700" }}><Handle wallet={post.author.wallet} /></Label>
                   <Caption>{since(post.timestamp)} ago</Caption>
@@ -123,7 +124,6 @@ export default function PostScreen() {
                     </Col>
                     <Col gap={3} style={{ alignItems: "flex-end" }}>
                       <Mono>{money(coin.marketCap, coin.currency)}</Mono>
-                      <Delta pct={coin.changePct} />
                     </Col>
                   </Row>
                   {!coin.graduated ? (
@@ -156,7 +156,7 @@ export default function PostScreen() {
           {/* The composer sits above the keyboard rather than scrolling away —
               a reply box you have to hunt for is a reply nobody writes. */}
           <Composer>
-            <Identicon seed={wallet.address ?? "guest"} size={30} />
+            <Avatar wallet={wallet.address ?? "guest"} size={30} />
             <Input
               value={draft}
               onChangeText={setDraft}
@@ -182,7 +182,7 @@ function Reply({ reply }: { reply: PostDetail }) {
   return (
     <Card>
       <Row gap={10}>
-        <Identicon seed={reply.author.wallet} size={26} />
+        <Avatar wallet={reply.author.wallet} size={26} />
         <Label style={{ fontWeight: "700" }}><Handle wallet={reply.author.wallet} /></Label>
         <Grow />
         <Caption>{since(reply.timestamp)}</Caption>

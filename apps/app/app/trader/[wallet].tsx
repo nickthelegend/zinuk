@@ -4,7 +4,8 @@ import { RefreshControl, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import styled from "styled-components/native";
 
-import { CoinArt, Identicon } from "../../components/art";
+import { CoinArt } from "../../components/art";
+import { Avatar } from "../../components/Avatar";
 import { Handle } from "../../components/Handle";
 import { Tappable } from "../../components/Press";
 import { QuickTrade } from "../../components/QuickTrade";
@@ -182,7 +183,7 @@ export default function TraderScreen() {
         }
       >
         <Identity>
-          <Identicon seed={target} size={76} />
+          <Avatar wallet={target} size={76} />
           <Title>
             <Handle wallet={target} />
           </Title>

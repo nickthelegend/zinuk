@@ -8,7 +8,7 @@
  */
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
-import { curve, sampleAccount } from "@juno/sdk";
+import { avatarOf, curve } from "@juno/sdk";
 import { NavLink } from "react-router-dom";
 import { ErrorBox, I, Icon, Spinner } from "./ui";
 import { AnimatePresence, CountUp, EASE_OUT, m, Pill } from "./motion";
@@ -66,20 +66,11 @@ export function UiArtImg({ name, size = 96, float = true, delay = 0 }: { name: U
 }
 
 /* ---------- avatars (kit defaults; nobody has a profile photo on chain) ---------- */
-const ANIMALS = ["bunny", "cat", "frog", "bear", "fox", "duck", "owl", "alien"] as const;
-/** The five sample accounts are the cat, fox, bunny, duck and owl. Everyone else gets one of the others, so nobody looks like a sample. */
-const OTHERS = ANIMALS.filter((a) => !["cat", "fox", "bunny", "duck", "owl"].includes(a));
-export function hashOf(s: string) {
-  let h = 0;
-  for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h;
-}
 /** A default animal avatar picked from the address, with Juno's ring. */
 export function KitAvatar({ address, size = 40, ring = false }: { address: string; size?: number; ring?: boolean }) {
-  const a = sampleAccount(address)?.animal ?? OTHERS[hashOf(address || "juno") % OTHERS.length];
   return (
     <img
-      src={`/art/kit/avatar-${a}.png`}
+      src={`/art/kit/avatar-${avatarOf(address)}.png`}
       width={size}
       height={size}
       alt=""
@@ -225,8 +216,8 @@ export function Slider({ value, onChange, min = 1, max, label }: { value: number
 
 /* ---------- a row that opens its detail in place ---------- */
 /** Closed by default. The detail is only on the page while it is open. */
-export function More({ label, children }: { label: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function More({ label, children, start = false }: { label: string; children: ReactNode; /** Open on first view. */ start?: boolean }) {
+  const [open, setOpen] = useState(start);
   const id = useId();
   const still = useReducedMotion();
   return (

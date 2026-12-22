@@ -21,7 +21,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
-import { CoinArt, Identicon } from "../../components/art";
+import { CoinArt } from "../../components/art";
+import { Avatar } from "../../components/Avatar";
 import { CommentsSheet } from "../../components/CommentsSheet";
 import { BrandImage } from "../../components/brand";
 import { HeartBurst } from "../../components/HeartBurst";
@@ -414,10 +415,10 @@ function Reel({
         <View style={styles.byline}>
           <Pressable onPress={onOpenCreator} hitSlop={6} style={styles.bylineWho}>
             <View style={styles.bylineAvatar}>
-              <Identicon seed={coin.creator.wallet} size={30} />
+              <Avatar wallet={coin.creator.wallet} size={30} />
             </View>
             <Text style={styles.handle} numberOfLines={1}>
-              <Handle wallet={coin.creator.wallet} />
+              <Handle wallet={coin.creator.wallet} night />
             </Text>
           </Pressable>
           <FollowChip wallet={coin.creator.wallet} />
@@ -664,7 +665,7 @@ function CreatorBadge({ wallet, onOpen }: { wallet: string; onOpen: () => void }
     <View style={styles.creator}>
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel="Open creator">
         <View style={styles.creatorRing}>
-          <Identicon seed={wallet} size={42} />
+          <Avatar wallet={wallet} size={42} />
         </View>
       </Pressable>
       {follow.self || follow.following === null ? null : (
