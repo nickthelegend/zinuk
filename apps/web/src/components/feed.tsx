@@ -4,7 +4,7 @@ import { phaseAt, sampleAccount, tip, toUnits, windows, type CoinView } from "@j
 import { isPhoto, mediaUrl, type Moment } from "../lib/api";
 import type { FeedItem } from "../lib/data";
 import { useWallet } from "../lib/wallet";
-import { ago, countdown, price, short, usd } from "../lib/format";
+import { ago, countdown, price, usd } from "../lib/format";
 import { ErrorBox, I, Icon, Sheet, Tx } from "./ui";
 import { KitAvatar } from "./kit";
 import { nameOf } from "./opening";
@@ -78,10 +78,10 @@ export function FeedCard({ item, onTip, index = 0 }: { item: FeedItem; onTip: (m
         <div style={{ minWidth: 0, flex: 1 }}>
           <b className="ellipsis" style={{ display: "block", fontSize: 17 }}>{nameOf(author)}{sampleAccount(author) && <em className="sample">Juno sample</em>}</b>
           <span className="muted" style={{ fontSize: 14, fontWeight: 600 }}>
-            {m ? ago(m.createdAt) : c ? ago(Number(c.state.opened_at)) : ""} ago{m?.dual ? " · both cameras" : m ? "" : " · coin only"}
+            {m ? ago(m.createdAt) : c ? ago(Number(c.state.opened_at)) : ""} ago
           </span>
         </div>
-        {ph && <span className={`chip chip-${ph.tone}`}>{ph.chip}</span>}
+        {ph && !c?.state.settled && <span className={`chip chip-${ph.tone}`}>{ph.chip}</span>}
       </header>
       {m ? (
         <Link to={href ?? "/app/reels"} className="fc-media" aria-label={`Open ${title}`}>
@@ -89,14 +89,14 @@ export function FeedCard({ item, onTip, index = 0 }: { item: FeedItem; onTip: (m
         </Link>
       ) : (
         <Link to={href!} className="fc-media fc-nomedia">
-          <span className="label">No clip stored for this coin</span>
+          <span className="label">No clip</span>
           <b>{c?.meta.title}</b>
         </Link>
       )}
       <div className="fc-actions">
         <div style={{ minWidth: 0 }}>
-          <b style={{ fontSize: 26, letterSpacing: "-0.03em", lineHeight: 1.1 }}>{c ? (c.state.settled ? `${price(c.spot)}` : `${c.config.auction_units}`) : "—"}</b>
-          <span className="muted" style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{c ? (c.state.settled ? "USDC per coin" : "coins in the opening") : "no coin yet"}</span>
+          <b className="fc-price">{c ? (c.state.settled ? `${price(c.spot)}` : `${c.config.auction_units}`) : "—"}</b>
+          <span className="muted" style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{c ? (c.state.settled ? "USDC" : "coins") : "no coin yet"}</span>
         </div>
         {m && (
           <button className="icon-btn" style={{ background: "transparent" }} onClick={() => onTip(m)} aria-label="Tip this moment">
@@ -110,16 +110,13 @@ export function FeedCard({ item, onTip, index = 0 }: { item: FeedItem; onTip: (m
         )}
         {href && (
           <Link to={href} className="btn btn-ink" style={{ marginLeft: "auto" }}>
-            {c?.state.settled ? <>Trade</> : <span className="lime">Place a sealed bid</span>}
+            <span className="lime">{c?.state.settled ? "Trade" : "Place a bid"}</span>
           </Link>
         )}
       </div>
       <div className="fc-body">
-        {ph && <p className="muted" style={{ margin: 0, fontWeight: 600, fontSize: 15 }}>{ph.line}</p>}
-        <p style={{ margin: "6px 0 0", fontWeight: 800, fontSize: 21, letterSpacing: "-0.02em" }}>
-          {title} <span style={{ color: "var(--pos)" }}>${c?.meta.slug ?? m?.ticker}</span>
-        </p>
-        {m && <p style={{ margin: "2px 0 0" }}>{m.caption}</p>}
+        <h3>{title}</h3>
+        {m && <p>{m.caption}</p>}
       </div>
     </mm.article>
   );
@@ -153,12 +150,12 @@ export function TipSheet({ moment, onClose }: { moment: Moment | null; onClose: 
     <Sheet open={!!moment} onClose={onClose} title="Tip this moment">
       {!w.address ? (
         <div style={{ display: "grid", gap: 10 }}>
-          <p className="muted" style={{ margin: 0 }}>Tips are USDC on Stellar testnet. Make a Juno wallet first.</p>
+          <p className="muted" style={{ margin: 0 }}>You need a testnet wallet first.</p>
           <Link to="/app/me" className="btn btn-lime">Make a wallet</Link>
         </div>
       ) : tx ? (
         <div style={{ display: "grid", gap: 10 }}>
-          <Landed className="ok-box">Sent {amt} USDC to {short(moment?.author, 5)}. It's counted on this moment.</Landed>
+          <Landed className="ok-box">Sent {amt} USDC to {nameOf(moment?.author ?? "")}.</Landed>
           <Tx hash={tx} />
           <button className="btn btn-ghost" onClick={onClose}>Done</button>
         </div>
@@ -171,9 +168,7 @@ export function TipSheet({ moment, onClose }: { moment: Moment | null; onClose: 
               </button>
             ))}
           </div>
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-            Goes straight to the creator. You have {w.balances?.usdc ? usd(toUnits(w.balances.usdc)) : "…"} USDC.
-          </p>
+          <p className="muted" style={{ margin: 0 }}>You have {w.balances?.usdc ? usd(toUnits(w.balances.usdc)) : "…"} USDC.</p>
           <ErrorBox error={err} />
           <button className="btn btn-lime btn-block" disabled={busy} onClick={go}>
             {busy ? "Sending…" : `Tip ${amt} USDC`}

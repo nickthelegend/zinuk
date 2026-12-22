@@ -6,9 +6,9 @@ import { KitAvatar, ReactionTray } from "../components/kit";
 import { nameOf } from "../components/opening";
 import { I, Icon, Spinner } from "../components/ui";
 import { useWallet } from "../lib/wallet";
-import { isPost, loadFeed, useAsync, type FeedItem } from "../lib/data";
+import { isPost, loadFeed, onePerClip, useAsync, type FeedItem } from "../lib/data";
 import { isPhoto, mediaUrl, type Moment } from "../lib/api";
-import { price, short, txUrl } from "../lib/format";
+import { price, txUrl } from "../lib/format";
 
 function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; setMuted: (m: boolean) => void; onTip: (m: Moment) => void }) {
   const m = it.moment!;
@@ -51,20 +51,10 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
           <KitAvatar address={m.author} size={36} />
           <b>{nameOf(m.author)}</b>
           {it.sample && <span className="chip reel-chip">Juno sample</span>}
-          {m.dual && <span className="chip reel-chip">both cameras</span>}
         </div>
-        <p style={{ fontWeight: 800, fontSize: 22, letterSpacing: "-0.02em" }}>{m.title}</p>
-        <p style={{ fontSize: 16, opacity: 0.94 }}>{m.caption}</p>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <span className="chip reel-chip lime">${c?.meta.slug ?? m.ticker}</span>
-          {ph && <span className="chip reel-chip">{ph.line}</span>}
-        </div>
+        <h2>{m.title}</h2>
       </div>
       <div className="reel-rail">
-        <button onClick={() => onTip(m)} aria-label="Tip">
-          <Icon d={I.heart} size={30} />
-          Tip
-        </button>
         <Link to={`/app/send?moment=${m.id}`} aria-label="Send money home with this moment">
           <Icon d={I.gift} size={30} />
           Send
@@ -86,21 +76,21 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
       </div>
       <div className="reel-react">
         {react.ok ? (
-          <a className="chip reel-chip lime" href={txUrl(react.ok.tx)} target="_blank" rel="noreferrer">{react.ok.label}: tipped {react.ok.usdc} USDC · {react.ok.tx.slice(0, 8)}</a>
+          <a className="chip reel-chip lime" href={txUrl(react.ok.tx)} target="_blank" rel="noreferrer">Tipped {react.ok.usdc} USDC</a>
         ) : react.err ? (
           <span className="chip reel-chip" role="alert" style={{ background: "rgba(217,45,32,0.85)" }}>{react.err.slice(0, 80)}</span>
         ) : react.busy ? (
-          <span className="chip reel-chip"><Spinner label={`Tipping (${react.busy})…`} /></span>
+          <span className="chip reel-chip"><Spinner label="Tipping…" /></span>
         ) : null}
         <ReactionTray dark busy={react.busy} onReact={onReact} />
       </div>
       <div className="reel-bar">
         <div style={{ minWidth: 0, flex: 1 }}>
-          <b style={{ fontSize: 18 }}>{c ? (c.state.settled ? `${price(c.spot)} USDC` : ph?.chip) : "No coin yet"}</b>
-          <span style={{ display: "block", fontSize: 14, opacity: 0.8, fontWeight: 600 }}>{c ? (c.state.settled ? `floor ${price(c.floor)} · ${c.state.trades} trades` : `${c.config.auction_units} coins in the opening`) : "The creator hasn't launched it"}</span>
+          <span>${c?.meta.slug ?? m.ticker}</span>
+          <b>{c ? (c.state.settled ? `${price(c.spot)} USDC` : ph?.chip) : "No coin yet"}</b>
         </div>
         {c && (
-          <Link to={`/app/coin/${c.id}`} className="btn btn-lime btn-sm">
+          <Link to={`/app/coin/${c.id}`} className="btn btn-lime">
             {c.state.settled ? "Buy" : "Bid"}
           </Link>
         )}
@@ -114,12 +104,11 @@ export default function Reels() {
   const feed = useAsync(loadFeed, [], 30_000);
   const [muted, setMuted] = useState(true);
   const [tipFor, setTipFor] = useState<Moment | null>(null);
-  const reels = (feed.data ?? []).filter((x) => x.moment && isPost(x));
+  const reels = onePerClip((feed.data ?? []).filter((x) => x.moment && isPost(x)));
   return (
     <main className="reels">
       <div className="reel-top" style={{ position: "fixed" }}>
         <h1>Reels</h1>
-        <span className="chip reel-chip"><span className="dot" /> every moment is a coin</span>
       </div>
       {feed.loading && !feed.data ? (
         <div style={{ height: "100%", display: "grid", placeItems: "center" }}><Spinner label="Loading moments…" /></div>
