@@ -57,6 +57,15 @@ describe("joining posts to coins", () => {
     ]);
   });
 
+  it("shows a sample once, however many people posted its clip from other copies of Juno", () => {
+    const elsewhere = coinOf("ELSEWHERE", "PAPERBOAB6W", a!.mediaHash, "GSOMEONE");
+    const mine = coinOf("MINE", "PAPERBOAN4P", a!.mediaHash, "GME");
+    const feed = joinFeed([{ ...a!, id: "mine", coin: "MINE", author: "GME" }, a!], [elsewhere, mine, coinOf(a!.coin, a!.ticker, a!.mediaHash, a!.author)]);
+    expect(feed.map((x) => [x.coin!.id, x.kind])).toEqual([["ELSEWHERE", "copy"], ["MINE", "moment"], [a!.coin, "moment"]]);
+    const cards = feed.filter((x) => x.kind === "moment").map((x) => x.moment!.id);
+    expect(new Set(cards).size).toBe(cards.length);
+  });
+
   it("takes on the sample bidders a local API runs", () => {
     expect(sampleAccount("GHOUSE")).toBeNull();
     addSampleAccounts([{ address: "GHOUSE", name: "Owl", animal: "owl" }]);

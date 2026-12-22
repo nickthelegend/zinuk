@@ -12,7 +12,8 @@
  */
 import { SAMPLES } from "./samples.js";
 
-export type CoinKind = "moment" | "practice" | "test";
+/** `copy`: someone posted one of our sample clips through another copy of Juno, so this one has the clip but not their post. */
+export type CoinKind = "moment" | "practice" | "test" | "copy";
 
 /** sha256 of the three TEST FILE media files our end-to-end runs posted. */
 const TEST_MEDIA = new Set([

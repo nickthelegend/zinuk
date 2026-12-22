@@ -116,7 +116,7 @@ export default function Trade() {
       {feed.data && (
         <div className="also" role="group" aria-label="Also show">
           <span>Also show</span>
-          {([["practice", "practice openings"], ["test", "test coins"]] as const).map(([k, l]) => (
+          {([["practice", "practice openings"], ["copy", "posts of our sample clips"], ["test", "test coins"]] as const).filter(([k]) => k !== "copy" || count(k) > 0).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={also.includes(k)} onClick={() => setAlso(also.includes(k) ? also.filter((x) => x !== k) : [...also, k])}>{count(k)} {l}</button>
           ))}
         </div>

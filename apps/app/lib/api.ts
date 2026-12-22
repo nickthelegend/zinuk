@@ -7,6 +7,8 @@ import {
   coin as coinHandle,
   addSampleAccounts,
   coinKind,
+  kindOf,
+  type CoinKind,
   coinNow,
   coinViews,
   commitBid,
@@ -244,6 +246,8 @@ export type ChainState = {
 };
 
 export type Coin = {
+  /** A post here, or a practice, test or copied one kept behind a switch. */
+  kind: CoinKind;
   /** The coin's contract id (C…). */
   address: string;
   format: "post" | "reel";
@@ -605,6 +609,7 @@ function toCoin(raw: Raw): Coin {
   const poster = raw.moment?.poster ? mediaFrom(raw.moment.poster) : undefined;
 
   return {
+    kind: kindOf(v, raw.moment),
     address: raw.id,
     format: video ? "reel" : "post",
     name: v.meta.title || titleCase(v.meta.slug),

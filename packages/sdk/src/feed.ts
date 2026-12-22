@@ -16,6 +16,12 @@ export function momentFor<M extends StoredMoment>(list: M[], coin: string, media
   return list.find((m) => m.coin === coin) ?? list.find((m) => m.mediaHash === mediaHash) ?? null;
 }
 
+/** What a coin is on this copy of Juno. A moment that belongs to another coin was only borrowed for its clip. */
+export function kindOf(coin: Pick<CoinView, "id" | "meta">, moment: StoredMoment | null): CoinKind {
+  const kind = coinKind(coin.meta);
+  return kind === "moment" && moment?.coin && moment.coin !== coin.id ? "copy" : kind;
+}
+
 export interface FeedEntry<M> {
   moment: M | null;
   coin: CoinView | null;
@@ -30,7 +36,7 @@ export function joinFeed<M extends StoredMoment>(moments: M[], coins: CoinView[]
   const out: FeedEntry<M>[] = coins.map((coin) => {
     const moment = momentFor(moments, coin.id, bytesToHex(coin.meta.media_hash));
     if (moment) shown.add(moment.id);
-    return { moment, coin, kind: coinKind(coin.meta), sample: !!sampleAccount(coin.state.creator) };
+    return { moment, coin, kind: kindOf(coin, moment), sample: !!sampleAccount(coin.state.creator) };
   });
   for (const moment of moments) {
     if (shown.has(moment.id) || moment.coin) continue;
