@@ -7,16 +7,17 @@
  * its coin on Stellar.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Buffer } from "buffer";
 import { factory, launchMoment, practiceSlug, sampleAccount } from "@juno/sdk";
 import { Recorder, framesOf, type Clip } from "../components/recorder";
 import { ErrorBox, Spinner, Tx } from "../components/ui";
-import { PhaseStrip, StickyDock, UiArtImg } from "../components/kit";
+import { More, PhaseStrip, StickyDock, UiArtImg } from "../components/kit";
 import { api, isPhoto, mediaUrl, type Moment } from "../lib/api";
 import { useAsync } from "../lib/data";
 import { useWallet } from "../lib/wallet";
 import { price } from "../lib/format";
+import "./coin.css";
 
 const WINDOWS: [number, string][] = [
   [60, "1 min"],
@@ -133,22 +134,21 @@ export default function Post() {
     <main className="page post">
       <div className="page-head">
         <h1>New moment</h1>
-        <span className="chip chip-ink">launches its own coin</span>
       </div>
       <PhaseStrip
         label="Steps"
         now={step - 1}
         cells={[
-          { label: "Record", sub: clip ? `${clip.dual ? "2 cams" : "1 cam"} · ${clip.seconds ? clip.seconds.toFixed(0) + "s" : "…"}` : "both cameras" },
-          { label: "Words", sub: !words ? "Claude Haiku" : writing === "idle" ? "drafted" : "ready" },
-          { label: "Opening", sub: WINDOWS.find((x) => x[0] === win)?.[1] },
-          { label: "Live", sub: done ? "on Stellar" : "its own coin" },
+          { label: "Record" },
+          { label: "Words" },
+          { label: "Opening" },
+          { label: "Live" },
         ]}
       />
 
       {!w.address && (
         <div className="topup on-paper">
-          <span>You need a Juno wallet to launch a coin. It's a testnet account in this browser.</span>
+          <span>A post needs a testnet wallet.</span>
           <button className="btn btn-ink btn-sm" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label="Making it…" /> : <span className="lime">Make one</span>}</button>
         </div>
       )}
@@ -158,19 +158,17 @@ export default function Post() {
           <div className="rec-grid">
             <Recorder onClip={(c) => { fallback.current = null; void take(c); }} />
             <section className="card rec-side">
-              <h2 className="sec-h">No camera here?</h2>
-              <p className="muted" style={{ margin: 0 }}>Post one of our sample clips from your own wallet. Its coin and its opening are real, on testnet.</p>
+              <h2 className="sec-h">Or use a sample clip</h2>
               {samples.data?.length ? (
                 <div className="rec-samples">
                   {samples.data.map((m) => (
-                    <button key={m.id} type="button" disabled={!!busy} onClick={() => void takeSample(m)}>
+                    <button key={m.id} type="button" disabled={!!busy} aria-label={m.title} onClick={() => void takeSample(m)}>
                       <img src={m.poster} alt="" loading="lazy" />
-                      <span>{m.title}</span>
                     </button>
                   ))}
                 </div>
               ) : samples.error ? <ErrorBox error={samples.error} /> : <div className="skeleton" style={{ height: 180 }} />}
-              <button className="btn btn-line" disabled={!!busy} onClick={() => fileRef.current?.click()}>Upload your own clip</button>
+              <button className="btn btn-line" disabled={!!busy} onClick={() => fileRef.current?.click()}>Upload a clip</button>
               {busy && <Spinner label={busy} />}
             </section>
           </div>
@@ -188,22 +186,22 @@ export default function Post() {
           <ErrorBox error={err} />
         </>
       ) : done ? (
-        <div className="card" style={{ display: "grid", gap: 12, justifyItems: "center", textAlign: "center" }}>
-          <UiArtImg name="coin-face" size={130} />
-          <h2 style={{ margin: 0, fontSize: 26, fontWeight: 900, letterSpacing: "-0.03em" }}>Your moment is live</h2>
-          <p className="muted" style={{ margin: 0 }}>
-            Sealed bids are open for {WINDOWS.find((x) => x[0] === win)?.[1]}. Nobody can see a bid until the reveal. Posting alone? Invite Juno's sample bidders from the coin page.
-          </p>
-          <Tx hash={done.tx} label="Launch transaction" />
-          <button className="btn btn-lime btn-block" onClick={() => nav(`/app/coin/${done.coin}`)}>Open the coin</button>
-        </div>
+        <section className="card sent-card">
+          <video className="sent-clip" src={preview ?? undefined} autoPlay muted loop playsInline aria-label="Your clip" />
+          <div>
+            <h2>Your moment is live</h2>
+            <p className="muted">Bids stay sealed for {WINDOWS.find((x) => x[0] === win)?.[1]}.</p>
+            <button className="btn btn-lime btn-huge btn-block" onClick={() => nav(`/app/coin/${done.coin}`)}>Open the coin</button>
+            <Tx hash={done.tx} label="On chain" />
+          </div>
+        </section>
       ) : (
         <div className="post-grid">
           <div className="post-clip">
             <video src={preview ?? undefined} autoPlay muted loop playsInline aria-label="Your recorded clip" />
             <div className="post-clip-meta">
-              <span className="chip reel-chip">{clip.dual ? "Both cameras" : "One camera"} · {clip.seconds ? `${clip.seconds.toFixed(0)}s` : "…"}</span>
-              <span className="chip reel-chip">{busy && !upload ? "Uploading…" : upload ? `Stored · ${(upload.bytes / 1e6).toFixed(1)} MB` : ""}</span>
+              <span className="chip reel-chip">{clip.dual ? "Both cameras" : "One camera"}{clip.seconds ? `, ${clip.seconds.toFixed(0)}s` : ""}</span>
+              {busy && !upload && <span className="chip reel-chip">Uploading…</span>}
             </div>
             <button className="btn btn-sm post-retake" onClick={() => { setClip(null); setFrames([]); setWords(null); setUpload(null); setDone(null); setWriting("idle"); }}>
               Retake
@@ -213,15 +211,11 @@ export default function Post() {
           <div className="post-side">
           <section className="card" style={{ display: "grid", gap: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, letterSpacing: "-0.02em" }}>Words</h2>
+              <h2 className="sec-h">Words</h2>
               <span className="chip chip-lilac">{writing === "busy" ? "Claude Haiku is writing" : writing === "idle" && words ? "drafted by Claude Haiku" : fallback.current ? "from the sample clip" : "your own words"}</span>
             </div>
-            <label className="field">
-              <span>Anything Haiku should know? <em className="faint" style={{ fontStyle: "normal" }}>optional</em></span>
-              <input className="input" value={note} maxLength={300} placeholder="Grandma's 80th, Lagos" onChange={(e) => setNote(e.target.value)} />
-            </label>
-            {writing === "busy" && <div className="art-line"><UiArtImg name="pencil-sparkle" size={56} /><Spinner label="Haiku is looking at three frames…" /></div>}
-            {writing === "setup" && <div className="setup-box art-line"><UiArtImg name="setup-plug" size={52} float={false} /><span>{writeErr} {fallback.current ? "The words below came with the sample clip. Change them as you like." : "Write them yourself below."}</span></div>}
+            {writing === "busy" && <div className="art-line"><UiArtImg name="pencil-sparkle" size={56} /><Spinner label="Looking at three frames…" /></div>}
+            {writing === "setup" && <div className="setup-box art-line"><UiArtImg name="setup-plug" size={52} float={false} /><span>{writeErr}{fallback.current ? "" : " Write your own below."}</span></div>}
             {writing === "error" && <ErrorBox error={writeErr} />}
             {words && (
               <>
@@ -240,37 +234,30 @@ export default function Post() {
                     <input className="input mono" style={{ paddingLeft: 30, textTransform: "uppercase" }} value={words.ticker} maxLength={12} onChange={(e) => setWords({ ...words, ticker: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} />
                   </div>
                 </label>
-                {words.summary && <p className="muted" style={{ margin: 0, fontSize: 15 }}>Alt text: {words.summary}</p>}
               </>
             )}
-            <button className="btn btn-ghost btn-sm" style={{ justifySelf: "start" }} onClick={draft} disabled={writing === "busy" || frames.length === 0}>
-              Ask Haiku again
-            </button>
+            <div className="post-more">
+              {words?.summary && <More label="Alt text"><p className="muted" style={{ margin: 0 }}>{words.summary}</p></More>}
+              <More label="Ask Haiku again">
+                <div style={{ display: "grid", gap: 10 }}>
+                  <input className="input" value={note} maxLength={300} placeholder="Grandma's 80th, Lagos" aria-label="Anything Haiku should know" onChange={(e) => setNote(e.target.value)} />
+                  <button className="btn btn-ink" onClick={draft} disabled={writing === "busy" || frames.length === 0}>Write it again</button>
+                </div>
+              </More>
+            </div>
           </section>
 
           <section className="card" style={{ display: "grid", gap: 14 }}>
-            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, letterSpacing: "-0.02em" }}>Opening</h2>
-            <p className="muted" style={{ margin: 0 }}>Bids stay sealed for this long, then everyone has the same time to open theirs. All winners pay one price.</p>
-            <div className="seg" role="group" aria-label="Sealed-bid window" style={{ flexWrap: "wrap" }}>
+            <h2 className="sec-h">Bids stay sealed for</h2>
+            <div className="seg seg-wide" role="group" aria-label="Sealed-bid window">
               {WINDOWS.map(([v, l]) => (
                 <button key={v} aria-pressed={win === v} onClick={() => setWin(v)}>{l}</button>
               ))}
             </div>
-            <PhaseStrip
-              label="What happens after you post"
-              now={-1}
-              cells={[
-                { label: "Sealed bids", sub: WINDOWS.find((x) => x[0] === win)?.[1] },
-                { label: "Reveal", sub: WINDOWS.find((x) => x[0] === win)?.[1] },
-                { label: "One price", sub: "anyone settles" },
-                { label: "Curve", sub: "+ floor vault" },
-              ]}
-            />
             {s ? (
-              <div className="stat-row">
-                <div><b>{s.auction_units}</b><span>coins in the opening</span></div>
-                <div><b>{price(s.base_price)}</b><span>USDC lowest bid</span></div>
-                <div><b>{s.curve_units}</b><span>more on the curve</span></div>
+              <div className="stat-row two">
+                <div><b>{s.auction_units}</b><span>coins</span></div>
+                <div><b>{price(s.base_price)}</b><span>lowest bid</span></div>
               </div>
             ) : (
               <div className="skeleton" style={{ height: 70 }} />

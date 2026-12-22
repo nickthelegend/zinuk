@@ -63,13 +63,7 @@ export async function drawCard(canvas: HTMLCanvasElement, v: CoinView, bids: Bid
   x.fillStyle = fade;
   x.fillRect(0, top - 330, W, 331);
 
-  if (mark) {
-    x.save();
-    round(x, P, 48, 64, 64, 18);
-    x.clip();
-    x.drawImage(mark, P, 48, 64, 64);
-    x.restore();
-  }
+  if (mark) x.drawImage(mark, P - 4, 42, 76, 76);
   x.fillStyle = "#fff";
   x.shadowColor = "rgba(0,0,0,0.5)";
   x.shadowBlur = 14;
@@ -88,10 +82,10 @@ export async function drawCard(canvas: HTMLCanvasElement, v: CoinView, bids: Bid
   if (sampleAccount(v.state.creator)) {
     x.font = '800 28px "Urbanist Variable", Urbanist, sans-serif';
     x.fillStyle = LILAC;
-    round(x, P + tw + 14, top - 118, 186, 60, 30);
+    round(x, P + tw + 14, top - 118, x.measureText("Juno sample").width + 44, 60, 30);
     x.fill();
     x.fillStyle = "#2f1b78";
-    x.fillText("Juno sample", P + tw + 34, top - 78);
+    x.fillText("Juno sample", P + tw + 36, top - 78);
   }
   x.fillStyle = "#fff";
   line(x, v.meta.title.replace(/ \(practice opening\)$/, ""), [P, top + 28], W - 2 * P, 68, 900);

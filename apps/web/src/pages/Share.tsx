@@ -34,7 +34,7 @@ export default function Share() {
     a.download = f.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    return "Saved to your downloads.";
+    return "Saved.";
   });
   const copy = act(async () => (await navigator.clipboard.writeText(link), "Link copied."));
   const send = act(async () => {
@@ -59,7 +59,6 @@ export default function Share() {
           </div>
           <div className="share-side">
             <h1>Share <span>${d?.view.meta.slug ?? "…"}</span></h1>
-            <p className="muted">The price, the bids and the coins on this card are read from the coin's contract on Stellar testnet when you open the page.</p>
             <ErrorBox error={err} />
             <button className="btn btn-lime btn-huge" disabled={!ready} onClick={save}>Save the picture</button>
             <div className="share-row">
@@ -68,7 +67,7 @@ export default function Share() {
             </div>
             {note && <div className="ok-box" role="status">{note}</div>}
             <Link className="btn btn-line" to={`/app/coin/${id}`}>See the coin</Link>
-            <a className="muted share-proof" href={acctUrl(id)} target="_blank" rel="noreferrer">Check it on stellar.expert <Icon d={I.ext} size={14} /></a>
+            <a className="muted share-proof" href={acctUrl(id)} target="_blank" rel="noreferrer">On chain <Icon d={I.ext} size={14} /></a>
           </div>
         </div>
       )}

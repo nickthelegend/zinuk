@@ -85,7 +85,7 @@ export function Recorder({ onClip }: { onClip: (c: Clip) => void }) {
         setNote(null);
       } else {
         setDual(false);
-        setNote("One camera here: this device or browser won't run two at once, so the clip uses one.");
+        setNote("This device runs one camera at a time.");
       }
       const ctx = canvas.current!.getContext("2d")!;
       const loop = () => {
@@ -117,7 +117,7 @@ export function Recorder({ onClip }: { onClip: (c: Clip) => void }) {
       stopAll();
       setStatus("idle");
       const name = (e as Error).name;
-      setErr(name === "NotAllowedError" ? "Camera permission was refused. Allow it in the browser, or upload a clip instead." : name === "NotFoundError" ? "No camera found on this device. Upload a clip instead." : (e as Error).message);
+      setErr(name === "NotAllowedError" ? "Camera access was refused. Allow it, or upload a clip." : name === "NotFoundError" ? "No camera found. Upload a clip instead." : (e as Error).message);
     }
   }
 
@@ -158,11 +158,10 @@ export function Recorder({ onClip }: { onClip: (c: Clip) => void }) {
       <video ref={front} muted playsInline hidden />
       {status === "idle" && (
         <div className="rec-idle">
-          <img src="/art/new/dual-cam.png" width={150} height={150} alt="A camera next to a mirror showing its other side" className="float" />
-          <h2>Record a moment</h2>
-          <p>Both cameras at once where your phone allows it. Up to {MAX_SECS} seconds.</p>
+          <img src="/art/new/dual-cam.png" width={260} height={260} alt="A camera next to a mirror showing its other side" className="float" />
+          <h2>Up to {MAX_SECS} seconds</h2>
           {err && <div className="error-box" role="alert" style={{ textAlign: "left" }}>{err}</div>}
-          <button className="btn btn-lime" onClick={start}>
+          <button className="btn btn-lime btn-huge" onClick={start}>
             <Icon d={I.cam} size={20} /> Open camera
           </button>
         </div>
