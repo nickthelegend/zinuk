@@ -2,14 +2,17 @@
  * Juno's event index: every coin the factory launched and every auction,
  * trade, transfer and burn those coins emitted, read from Soroban RPC
  * getEvents and kept on disk so history outlives the RPC's 7-day window.
+ * A clone made later starts from fixtures/api-seed/events.json, the same index
+ * as this repo recorded it, and any coin missing from both is listed from the
+ * factory's own storage (without a launch transaction, which only an event has).
  * Each row carries the ledger, close time and transaction hash it came from.
  * Nothing is computed or invented here: a failed read is an error.
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
-import { TESTNET } from "@juno/sdk";
-import { DATA } from "./env.js";
+import { TESTNET, allCoins, coinViews, factory } from "@juno/sdk";
+import { DATA, SEED } from "./env.js";
 
 export type EventKind = "launch" | "commit" | "reveal" | "settle" | "auction" | "buy" | "sell" | "redeem" | "transfer" | "burn";
 
@@ -41,12 +44,13 @@ export interface IndexedCoin {
   slug: string;
   creator: string;
   index: number;
-  launchTx: string;
+  /** Null when only the factory's storage knows the coin. */
+  launchTx: string | null;
   launchedAt: string;
   ledger: number;
 }
 
-interface IndexFile {
+export interface IndexFile {
   cursor: number;
   coins: IndexedCoin[];
   events: IndexedEvent[];
@@ -65,9 +69,20 @@ let running: Promise<void> | null = null;
 
 function load(): IndexFile {
   if (state) return state;
-  const f = FILE();
-  state = existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as IndexFile) : { cursor: 0, coins: [], events: [] };
+  const read = (f: string): IndexFile => (existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as IndexFile) : { cursor: 0, coins: [], events: [] });
+  state = merge(read(FILE()), read(join(SEED, "events.json")));
   return state;
+}
+
+/** Joins two indexes. Events are chain facts keyed by id, so the union is safe. */
+export function merge(a: IndexFile, b: IndexFile): IndexFile {
+  const coins = new Map([...b.coins, ...a.coins].map((c) => [c.id, c]));
+  const events = new Map([...b.events, ...a.events].map((e) => [e.id, e]));
+  return {
+    cursor: Math.max(a.cursor, b.cursor),
+    coins: [...coins.values()].sort((x, y) => x.index - y.index),
+    events: [...events.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)),
+  };
 }
 
 function persist() {
@@ -153,7 +168,18 @@ async function syncOnce() {
     st.coins.push({ id, slug: String(v.slug), creator: sym(e.topic[2]), index: Number(v.index), launchTx: e.txHash, launchedAt: new Date(e.ledgerClosedAt).toISOString(), ledger: e.ledger });
     st.events.push({ id: e.id, coin: id, kind: "launch", who: sym(e.topic[2]), ledger: e.ledger, at: new Date(e.ledgerClosedAt).toISOString(), txHash: e.txHash });
   }
-  // 2. Every coin's own events: 5 ids per filter, 5 filters per request.
+  // 2. Coins whose launch is older than the RPC keeps and in no index file.
+  if ((await (await factory()).read<number>("count")) > st.coins.length) {
+    const known = new Set(st.coins.map((c) => c.id));
+    const list = await allCoins();
+    const missing = list.map((c, i) => ({ ...c, index: list.length - 1 - i })).filter((c) => !known.has(c.coin));
+    const views = await coinViews(missing.map((c) => c.coin));
+    for (const c of missing) {
+      const v = views.get(c.coin);
+      if (v) st.coins.push({ id: c.coin, slug: c.slug, creator: v.state.creator, index: c.index, launchTx: null, launchedAt: new Date(Number(v.state.opened_at) * 1000).toISOString(), ledger: 0 });
+    }
+  }
+  // 3. Every coin's own events: 5 ids per filter, 5 filters per request.
   const ids = st.coins.map((c) => c.id);
   const seen = new Set(st.events.map((e) => e.id));
   for (let i = 0; i < ids.length; i += 25) {

@@ -17,12 +17,13 @@ export const DATA = process.env.JUNO_DATA ?? join(ROOT, "apps/api/data");
 /**
  * A clean clone has no apps/api/data (gitignored), so the coins the e2e runs
  * launched would point at media this API never stored. fixtures/api-seed holds
- * that run's off-chain half as it was recorded: the TEST FILE photo and clip
- * (named by the sha256 each coin stores on chain), their captions, comments and
- * threads (each signed by the wallet that wrote it). Copied once, only into the
+ * the off-chain half: Juno's own labelled sample clips with their posters and
+ * captions, and what the end-to-end runs recorded (a TEST FILE photo and clip,
+ * comments and threads, each signed by the wallet that wrote it). Media files
+ * are named by the sha256 each coin stores on chain. Copied once, only into the
  * default data dir, only when it has no index yet.
  */
-const SEED = join(ROOT, "fixtures/api-seed");
+export const SEED = join(ROOT, "fixtures/api-seed");
 if (!process.env.JUNO_DATA && !existsSync(join(DATA, "moments.json")) && existsSync(SEED)) {
   cpSync(SEED, DATA, { recursive: true });
 }

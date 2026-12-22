@@ -174,7 +174,7 @@ export type IndexedEvent = {
   at: string;
   txHash: string;
 };
-type IndexedCoin = { id: string; slug: string; creator: string; index: number; launchTx: string; launchedAt: string };
+type IndexedCoin = { id: string; slug: string; creator: string; index: number; launchTx: string | null; launchedAt: string };
 type MarketIndex = { syncedLedger: number; latestLedger: number; coins: IndexedCoin[]; events: IndexedEvent[] };
 
 export type Moment = {
