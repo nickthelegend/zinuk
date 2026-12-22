@@ -149,7 +149,7 @@ export default function Post() {
       />
 
       {dear.data && !done && <ErrorBox error="Posting costs too much today." />}
-      {!w.address && (
+      {!w.address && !dear.data && (
         <div className="topup on-paper">
           <span>A post needs a testnet wallet.</span>
           <button className="btn btn-ink btn-sm" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label="Making it…" /> : <span className="lime">Make one</span>}</button>
