@@ -23,9 +23,11 @@ export default function Send() {
   const w = useWallet();
   const [params] = useSearchParams();
   const feed = useAsync(loadFeed, []);
+  const asked = params.get("moment");
+  const [sel, setSel] = useState<string | null>(asked);
   // A practice coin borrows its sample's clip, so one clip can stand behind several coins: list it once.
-  const moments = useMemo(() => [...new Map((feed.data ?? []).flatMap((x) => (x.moment ? [[x.moment.id, x.moment] as const] : []))).values()] as Moment[], [feed.data]);
-  const [sel, setSel] = useState<string | null>(params.get("moment"));
+  // Clips from our test runs stay out, unless a link asked for one.
+  const moments = useMemo(() => [...new Map((feed.data ?? []).flatMap((x) => (x.moment && (x.kind !== "test" || x.moment.id === asked) ? [[x.moment.id, x.moment] as const] : []))).values()] as Moment[], [feed.data, asked]);
   const [amount, setAmount] = useState("10");
   const [payWith, setPayWith] = useState<"usdc" | "xlm">("usdc");
   const [days, setDays] = useState(7);

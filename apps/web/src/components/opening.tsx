@@ -92,6 +92,14 @@ export function OpeningStage({ view, bids, me, compact = false }: { view: Pick<C
   const env = Math.max(34, Math.min(compact ? 84 : 128, W / Math.max(1, n) - 8));
   const lined = settled && beat >= 2;
   const rowOf = (index: number) => l.rows.find((r) => r.index === index);
+  // The tag on the line stands at the end where it covers fewer of the prices people wrote (right when it's a draw).
+  const TAG = 158;
+  const covers = (from: number, to: number) => l.rows.filter((r) => {
+    const over = yOf(Number(r.maxPrice)) - yOf(Number(l.price));
+    const mid = ((r.from + r.to) / 2) * px;
+    return over >= 28 && over < 68 && (r.to - r.from) * px > 50 && mid + 24 > from && mid - 24 < to;
+  }).length;
+  const tagLeft = covers(0, TAG) < covers(W - TAG, W);
   const lineY = H - FOOT - yOf(Number(beat >= 3 ? l.price : BigInt(Math.round(top))));
 
   return (
@@ -106,7 +114,11 @@ export function OpeningStage({ view, bids, me, compact = false }: { view: Pick<C
           // The price a bidder wrote sits above the line when there is room for it, and under the line otherwise.
           const over = yOf(Number(r.maxPrice)) - yOf(Number(l.price));
           const tuck = r.won > 0 && over < 28;
-          const inLime = tuck && w * (r.won / r.amount) > 50;
+          const filled = r.won / r.amount;
+          const inLime = tuck && w * filled > 50;
+          // Under the line, a price stays on the paid part or on the unpaid part, never across the edge between them.
+          const inRest = tuck && !inLime && w * (1 - filled) > 50;
+          const fits = tuck ? inLime || inRest : w > 46;
           return (
             <m.div
               key={r.bidder}
@@ -123,7 +135,7 @@ export function OpeningStage({ view, bids, me, compact = false }: { view: Pick<C
                 animate={{ opacity: on ? 1 : 0 }}
                 transition={{ duration: still ? 0 : 0.24, delay: on && !still ? i * 0.06 : 0 }}
               />
-              {w > 46 && <span className={`mono${inLime && on ? " on-lime" : ""}`} style={{ ...(tuck ? { top: over + 9 } : {}), ...(inLime ? { right: `${100 - (r.won / r.amount) * 100}%` } : {}) }}>{price(r.maxPrice)}</span>}
+              {fits && <span className={`mono${inLime && on ? " on-lime" : ""}`} style={{ ...(tuck ? { top: over + 9 } : {}), ...(inLime ? { right: `${100 - filled * 100}%` } : inRest ? { left: `${filled * 100}%` } : {}) }}>{price(r.maxPrice)}</span>}
             </m.div>
           );
         })}
@@ -138,7 +150,7 @@ export function OpeningStage({ view, bids, me, compact = false }: { view: Pick<C
         {/* the one price */}
         {W > 0 && settled && l.sold > 0 && (
           <m.div className="oline" initial={false} animate={{ y: lineY, opacity: beat >= 3 ? 1 : 0 }} transition={{ y: { duration: still || beat < 3 ? 0 : 0.7, ease: [0.2, 0.9, 0.25, 1] }, opacity: { duration: 0.12 } }}>
-            <m.span initial={false} animate={{ opacity: beat >= 4 ? 1 : 0, scale: beat >= 4 || still ? 1 : 0.92 }} transition={{ duration: 0.22, ease: EASE_OUT }}>
+            <m.span className={tagLeft ? "left" : undefined} initial={false} animate={{ opacity: beat >= 4 ? 1 : 0, scale: beat >= 4 || still ? 1 : 0.92 }} transition={{ duration: 0.22, ease: EASE_OUT }}>
               one price <b className="mono">{price(l.price)}</b>
             </m.span>
           </m.div>
