@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * Posting without a camera: a fresh wallet takes a sample clip, launches its
+ * coin and invites the sample bidders. Everything lands on Stellar testnet.
+ * The first answer to the wallet's own purchase is a 504, as the public Horizon
+ * sometimes gives, so this also covers a wallet still being set up.
+ */
+test("post a sample clip from a new wallet while Horizon times out, then invite the sample bidders", async ({ page }) => {
+  let spoiled = 0;
+  await page.route("https://horizon-testnet.stellar.org/transactions", async (route) => {
+    if (route.request().method() !== "POST" || spoiled++) return route.fallback();
+    return route.fulfill({ status: 504, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ title: "Timeout", status: 504 }) });
+  });
+
+  await page.goto("/app/post");
+  await page.getByRole("button", { name: "Make one" }).click();
+  await page.getByRole("button", { name: /Paper boat race/ }).click();
+
+  // Without a Claude key the page says so, and doesn't credit Claude for the words.
+  const setup = page.getByText("Setup required: ANTHROPIC_API_KEY");
+  const drafted = page.getByText("drafted by Claude Haiku");
+  await expect(setup.or(drafted)).toBeVisible({ timeout: 60_000 });
+  if (await setup.isVisible()) {
+    await expect(drafted).toHaveCount(0);
+    await expect(page.getByText("from the sample clip", { exact: true })).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: "Post and open bids" }).click();
+  await expect(page.getByText("Your moment is live")).toBeVisible({ timeout: 90_000 });
+  expect(spoiled).toBeGreaterThan(1);
+  await page.getByRole("button", { name: "Open the coin" }).click();
+  await page.getByRole("button", { name: "Invite Juno's sample bidders" }).click();
+  await expect(page.getByRole("heading", { name: /^4 sealed bids/ })).toBeVisible({ timeout: 60_000 });
+  // The purchase went through on the second try, so there is money to bid with.
+  await expect(page.getByRole("button", { name: "Seal my bid" })).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("when a launch fails, the reason is on screen next to the button", async ({ page }) => {
+  await page.goto("/app/post");
+  await page.getByRole("button", { name: "Make one" }).click();
+  await page.getByRole("button", { name: /Paper boat race/ }).click();
+  const go = page.getByRole("button", { name: "Post and open bids" });
+  await expect(go).toBeEnabled({ timeout: 60_000 });
+  await page.getByLabel("Title").fill("");
+  await go.click();
+  const why = page.getByRole("alert");
+  await expect(why).toHaveText("A moment needs a title and a caption.");
+  await expect(why).toBeInViewport({ ratio: 1 });
+});
