@@ -8,49 +8,36 @@ import { CountUp, MLink, Pill, reveal as enter, tap } from "../components/motion
 import { Link } from "react-router-dom";
 import { coinBalances, toUnits, windows } from "@juno/sdk";
 import { useNow } from "../components/feed";
-import { KitAvatar, ProfileHeader, UiArtImg } from "../components/kit";
+import { ProfileHeader, UiArtImg } from "../components/kit";
 import { CashOut } from "../components/cashout";
-import { Art, ErrorBox, I, Icon, Sheet, Skeleton, Spinner, State } from "../components/ui";
+import { Art, ErrorBox, I, Icon, Sheet, Skeleton, Spinner } from "../components/ui";
 import { loadFeed, savedBids, useAsync } from "../lib/data";
 import { isPhoto, mediaUrl } from "../lib/api";
-import { acctUrl, price, short, usd } from "../lib/format";
+import { acctUrl, price, usd } from "../lib/format";
 import { loadPasskey } from "../lib/passkey";
 import { useWallet } from "../lib/wallet";
 
 function Onboard() {
   const w = useWallet();
   return (
-    <main className="page">
+    <main className="page wide">
       <div className="page-head"><h1>Me</h1></div>
-      <section className="card" style={{ display: "grid", gap: 14, justifyItems: "center", textAlign: "center", padding: "30px 22px" }}>
-        <UiArtImg name="empty-wallet" size={150} />
-        <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900, letterSpacing: "-0.03em" }}>Make your Juno wallet</h2>
-        <p className="muted" style={{ margin: 0, maxWidth: 36 + "ch" }}>
-          A Stellar testnet account whose key stays in this browser. Juno asks friendbot for test XLM, then buys test USDC with some of it on the DEX. No real money.
-        </p>
-        <ErrorBox error={w.error} />
-        <button className="btn btn-lime btn-block" style={{ minHeight: 56 }} disabled={!!w.creating} onClick={() => void w.create()}>
-          {w.creating ? <Spinner label={w.creating} /> : "Make my wallet"}
-        </button>
+      <section className="scene scene-lilac scene-tall">
+        <img className="scene-obj" src="/art/3d/juno-3d-wallet.webp" alt="" aria-hidden="true" />
+        <div>
+          <h2>Your wallet, one tap away.</h2>
+          <button className="btn btn-ink btn-huge" disabled={!!w.creating} onClick={() => void w.create()}>
+            {w.creating ? <Spinner label={w.creating} /> : <span className="lime">Make my wallet</span>}
+          </button>
+          <p>Test money only. The key stays here.</p>
+          <ErrorBox error={w.error} />
+        </div>
       </section>
-      <HumanCard />
     </main>
   );
 }
 
-function HumanCard() {
-  return (
-    <section className="card" style={{ display: "flex", gap: 14, alignItems: "center" }}>
-      <Art name="human-badge" size={64} float={false} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <b style={{ fontSize: 17 }}>Verified human</b>
-        <p className="muted" style={{ margin: "2px 0 0", fontSize: 14 }}>
-          Setup required: no proof-of-personhood credential can be checked by a Soroban contract on testnet yet, so Juno shows no badge instead of a fake one.
-        </p>
-      </div>
-    </section>
-  );
-}
+type Tab = "moments" | "coins" | "bids";
 
 export default function Me() {
   const w = useWallet();
@@ -63,7 +50,7 @@ export default function Me() {
     return coins.map((x) => ({ it: x, bal: bals.get(x.coin!.id) ?? 0n })).filter((x) => x.bal > 0n);
   }, [w.address, feed.data]);
   const [sheet, setSheet] = useState<"cash" | "address" | null>(null);
-  const [tab, setTab] = useState<"moments" | "coins" | "bids">("moments");
+  const [picked, setPicked] = useState<Tab | null>(null);
   const pk = loadPasskey();
   if (!w.address) return <Onboard />;
 
@@ -77,6 +64,9 @@ export default function Me() {
 
   const sentCount = (() => { try { return (JSON.parse(localStorage.getItem("juno.sent.v1") ?? "[]") as unknown[]).length; } catch { return 0; } })();
   const held = holdings.data ?? [];
+  // Only what this wallet really has gets a tab.
+  const tabs = ([["moments", mine.length], ["coins", held.length], ["bids", toOpen.length]] as [Tab, number][]).filter(([, n]) => n > 0).map(([k, n]) => [k, `${k[0].toUpperCase()}${k.slice(1)} ${n}`] as const);
+  const tab = tabs.some(([k]) => k === picked) ? picked : (tabs[0]?.[0] ?? null);
   const badges = [
     mine.length > 0 && { k: "first-post", t: "Posted a moment" },
     sentCount > 0 && { k: "first-tip", t: "Sent money home" },
@@ -88,37 +78,36 @@ export default function Me() {
     <main className="page wide me">
       <div className="page-head">
         <h1>Me</h1>
-        <button className="chip" style={{ border: 0, cursor: "pointer", height: 44 }} onClick={() => setSheet("address")} aria-label="Show my address">
-          <KitAvatar address={w.address} size={24} /> <span className="mono">{short(w.address, 4)}</span>
+        <button className="btn btn-ghost btn-sm" onClick={() => confirm("Remove this wallet's key from this browser? Its testnet funds stay on chain but you lose access.") && w.forget()}>
+          Remove wallet
         </button>
       </div>
 
       <div className="me-left">
       <ProfileHeader
         address={w.address}
+        onAddress={() => setSheet("address")}
         stats={[
           { v: mine.length, l: "moments" },
-          { v: holdings.loading && !holdings.data ? "…" : held.length, l: "coins held" },
-          { v: toOpen.length, l: "sealed bids" },
+          { v: holdings.loading && !holdings.data ? "…" : held.length, l: "coins" },
+          { v: toOpen.length, l: "bids" },
         ]}
         actions={
-          badges.length > 0 ? (
+          badges.length > 0 && (
             <ul className="badges" aria-label="Badges earned">
               {badges.map((b) => <li key={b.k} title={b.t}><img src={`/art/kit/badge-${b.k}.png`} width={40} height={40} alt="" /><span>{b.t}</span></li>)}
             </ul>
-          ) : (
-            <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Badges show up as you post, send and hold. None are given away.</span>
           )
         }
       />
 
       <section className="money">
-        <span className="label" style={{ color: "rgba(243,247,238,0.6)" }}>Juno balance · Stellar testnet</span>
+        <span className="money-head"><span className="label">Balance</span><span className="chip chip-ink"><span className="dot" /> testnet</span></span>
         <div className="money-amt">
           {usdc === null ? (w.balances ? "0.00" : <span className="skeleton" style={{ display: "inline-block", width: 160, height: 48 }} />) : <CountUp value={Number(toUnits(usdc))} format={(n) => usd(Math.round(n))} />}
           <small>USDC</small>
         </div>
-        <span className="money-sub mono">{w.balances ? `${Number(w.balances.xlm).toLocaleString("en-US", { maximumFractionDigits: 2 })} XLM for fees` : "…"}{worth > 0n ? ` · coins worth ${usd(worth)} USDC` : ""}</span>
+        <span className="money-sub">{w.balances ? `${Number(w.balances.xlm).toLocaleString("en-US", { maximumFractionDigits: 0 })} XLM` : "…"}{worth > 0n ? `, ${usd(worth)} USDC in coins` : ""}</span>
         <div className="money-actions">
           <Link to="/app/send" className="btn btn-lime"><Icon d={I.gift} size={18} /> Send home</Link>
           <Link to="/app/kol" className="btn money-ghost"><Icon d={I.bsky} size={18} /> Tip</Link>
@@ -133,26 +122,34 @@ export default function Me() {
           <Art name="gift-piece" size={56} float={false} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <b>Passkey account</b>
-            <a className="txlink ellipsis" style={{ display: "block" }} href={acctUrl(pk.accountId)} target="_blank" rel="noreferrer">{pk.accountId}</a>
+            <a className="txlink ellipsis" style={{ display: "block" }} href={acctUrl(pk.accountId)} target="_blank" rel="noreferrer">On chain</a>
           </div>
         </section>
       )}
-
-      <HumanCard />
       </div>
 
       <div className="me-right">
-
-      <div className="seg me-tabs has-pill" role="tablist" aria-label="Your things">
-        {([["moments", `Moments ${mine.length}`], ["coins", `Coins ${held.length}`], ["bids", `Bids ${toOpen.length}`]] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{tab === k && <Pill id="me-seg" />}{l}</button>
-        ))}
-      </div>
-
-      {tab === "moments" && (
-        mine.length === 0 ? (
-          <div className="card"><State media={<UiArtImg name="empty-stage" size={120} />} title="Nothing posted yet" body="Record with both cameras; Haiku writes the words; the moment opens with sealed bids."><Link to="/app/post" className="btn btn-lime">Post a moment</Link></State></div>
+        {tabs.length === 0 ? (
+          feed.data ? (
+            <section className="scene scene-ink scene-stack">
+              <img className="scene-obj" src="/art/new/dual-cam.png" alt="" aria-hidden="true" />
+              <div>
+                <h2>Post your first moment.</h2>
+                <Link to="/app/post" className="btn btn-lime btn-huge">Open camera</Link>
+              </div>
+            </section>
+          ) : <Skeleton h={420} />
+        ) : tabs.length === 1 ? (
+          <h2 className="sec-h me-one">{tabs[0]![1]}</h2>
         ) : (
+          <div className="seg me-tabs has-pill" role="tablist" aria-label="Your things">
+            {tabs.map(([k, l]) => (
+              <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setPicked(k)}>{tab === k && <Pill id="me-seg" />}{l}</button>
+            ))}
+          </div>
+        )}
+
+        {tab === "moments" && (
           <div className="grid3">
             {mine.map((x, i) => (
               <MLink {...enter(i)} {...tap} key={x.moment!.id} to={x.coin ? `/app/coin/${x.coin.id}` : "/app/reels"} className="tile" aria-label={x.moment!.title}>
@@ -162,53 +159,49 @@ export default function Me() {
             ))}
             <Link to="/app/post" className="tile tile-new" aria-label="Post a moment"><Icon d={I.plus} size={28} stroke={2.8} /></Link>
           </div>
-        )
-      )}
+        )}
 
-      {tab === "coins" && (
-        <section className="card" style={{ display: "grid", gap: 4 }}>
-          {holdings.loading && !holdings.data ? (
-            <Skeleton h={60} />
-          ) : held.length === 0 ? (
-            <State media={<UiArtImg name="coin-stack" size={120} />} title="No coins yet" body="Bid in an opening or buy on a curve."><Link to="/app/trade" className="btn btn-lime">Find a coin</Link></State>
-          ) : (
-            held.map(({ it, bal }, i) => (
-              <MLink {...enter(i)} {...tap} key={it.coin!.id} to={`/app/coin/${it.coin!.id}`} className="holding">
-                <b>${it.coin!.meta.slug}</b>
-                <span className="muted ellipsis">{it.coin!.meta.title}</span>
-                <span className="mono" style={{ textAlign: "right" }}>{String(bal)} · {usd(it.coin!.spot * bal)} USDC</span>
+        {tab === "coins" && (
+          <section className="card me-coins">
+            {held.map(({ it, bal }, i) => (
+              <MLink {...enter(i)} {...tap} key={it.coin!.id} to={`/app/coin/${it.coin!.id}`} className="holding me-coin">
+                {it.moment && (isPhoto(it.moment) ? <img src={mediaUrl(it.moment)} alt="" /> : <video src={`${mediaUrl(it.moment)}#t=0.5`} poster={it.moment.poster} muted playsInline preload="metadata" aria-hidden="true" />)}
+                <span className="ellipsis"><b>${it.coin!.meta.slug}</b><em>{String(bal)} coins</em></span>
+                <span><b>{usd(it.coin!.spot * bal)}</b><em>USDC</em></span>
               </MLink>
-            ))
-          )}
-        </section>
-      )}
+            ))}
+          </section>
+        )}
 
-      {tab === "bids" && (
-        <section className="card" style={{ display: "grid", gap: 10 }}>
-          {toOpen.length === 0 ? (
-            <State media={<UiArtImg name="sealed-envelope" size={120} />} title="No sealed bids" body="When you seal a bid in an opening, it waits here until you open it."></State>
-          ) : toOpen.map(({ b, c }) => {
-            const win = windows(c!, now);
-            const reveal = win.commitLeft <= 0 && win.revealLeft > 0;
-            return (
-              <Link key={b.coin} to={`/app/coin/${b.coin}`} className="well" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
-                <Icon d={I.lock} size={20} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <b className="ellipsis" style={{ display: "block" }}>${c!.meta.slug} · {b.amount} coins up to {price(b.maxPrice)}</b>
-                  <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>{reveal ? "Open it now, before the reveal closes" : win.commitLeft > 0 ? "Sealed. Reveal starts when bids close." : "Waiting for someone to settle"}</span>
-                </div>
-                {reveal && <span className="chip chip-lime">Open</span>}
-              </Link>
-            );
-          })}
-        </section>
-      )}
+        {tab === "bids" && (
+          <section className="card" style={{ display: "grid", gap: 10 }}>
+            {toOpen.map(({ b, c }) => {
+              const win = windows(c!, now);
+              const reveal = win.commitLeft <= 0 && win.revealLeft > 0;
+              return (
+                <Link key={b.coin} to={`/app/coin/${b.coin}`} className="well me-bid">
+                  <Icon d={I.lock} size={20} />
+                  <div>
+                    <b className="ellipsis">${c!.meta.slug}, {b.amount} coins</b>
+                    <span className="muted">up to {price(b.maxPrice)} USDC</span>
+                  </div>
+                  <span className={`chip ${reveal ? "chip-lime" : "chip-ink"}`}>{reveal ? "Open it now" : win.commitLeft > 0 ? "Sealed" : "Settling"}</span>
+                </Link>
+              );
+            })}
+          </section>
+        )}
 
+        {tabs.length > 0 && mine.length === 0 && (
+          <section className="scene scene-ink me-first">
+            <img src="/art/new/dual-cam.png" alt="" aria-hidden="true" />
+            <div>
+              <h2>Post your first moment.</h2>
+              <Link to="/app/post" className="btn btn-lime">Open camera</Link>
+            </div>
+          </section>
+        )}
       </div>
-
-      <button className="btn btn-ghost btn-sm me-forget" style={{ justifySelf: "center" }} onClick={() => confirm("Remove this wallet's key from this browser? Its testnet funds stay on chain but you lose access.") && w.forget()}>
-        Remove wallet from this browser
-      </button>
 
       <Sheet open={sheet === "cash"} onClose={() => setSheet(null)} title="Cash out">
         {w.keypair && <CashOut who={{ kind: "classic", keypair: w.keypair }} max={Number(usdc ?? 0)} />}
@@ -217,8 +210,8 @@ export default function Me() {
         <div style={{ display: "grid", gap: 12 }}>
           <div className="well mono" style={{ overflowWrap: "anywhere", fontSize: 14 }}>{w.address}</div>
           <button className="btn btn-lime" onClick={() => navigator.clipboard?.writeText(w.address!)}><Icon d={I.copy} size={18} /> Copy</button>
-          <a className="btn btn-ghost" href={acctUrl(w.address)} target="_blank" rel="noreferrer">Open on stellar.expert</a>
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>Stellar testnet. The key is stored in this browser only.</p>
+          <a className="btn btn-ghost" href={acctUrl(w.address)} target="_blank" rel="noreferrer">On chain</a>
+          <p className="muted" style={{ margin: 0 }}>Its key lives only in this browser.</p>
         </div>
       </Sheet>
     </main>

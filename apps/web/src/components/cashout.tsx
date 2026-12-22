@@ -113,15 +113,14 @@ export function CashOut({ who, max }: { who: Who; max: number }) {
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <p className="muted art-line" style={{ margin: 0, fontSize: 14 }}>
-        <UiArtImg name="anchor-bank" size={60} float={false} />
-        <span>Through SDF's test anchor (testanchor.stellar.org). It runs the same SEP-24 flow as a real cash-out partner but pays out no real money.
-        {limits && ` It takes ${limits.minAmount} to ${limits.maxAmount} USDC at a time.`}</span>
-      </p>
+      <div className="art-line cash-head">
+        <UiArtImg name="anchor-bank" size={84} float={false} />
+        <span>Stellar's test anchor. It pays no real money.</span>
+      </div>
       {phase === "idle" && (
         <>
           <label className="field">
-            <span>Amount <em className="mono faint" style={{ fontStyle: "normal" }}>USDC</em></span>
+            <span>USDC {limits && <em className="faint" style={{ fontStyle: "normal" }}>{limits.minAmount} to {limits.maxAmount}</em>}</span>
             <input className="input mono" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
           </label>
           <button className="btn btn-lime btn-block" disabled={!Number(amount) || Number(amount) > max || (limits ? Number(amount) < limits.minAmount || Number(amount) > limits.maxAmount : true)} onClick={start}>
@@ -129,10 +128,10 @@ export function CashOut({ who, max }: { who: Who; max: number }) {
           </button>
         </>
       )}
-      {phase === "auth" && <Spinner label={who.kind === "passkey" ? "Sign in to the anchor with your passkey…" : "Signing in to the anchor…"} />}
-      {phase === "form" && <div className="setup-box">Finish the anchor's form in the window that opened. Juno pays it as soon as the anchor is ready. {status && <span className="mono">({status})</span>}</div>}
+      {phase === "auth" && <Spinner label={who.kind === "passkey" ? "Use your passkey to sign in…" : "Signing in to the anchor…"} />}
+      {phase === "form" && <div className="setup-box">Finish the form in the new window. {status && <span className="mono">({status})</span>}</div>}
       {phase === "paying" && <Spinner label="Sending the USDC to the anchor…" />}
-      {(phase === "sent" || phase === "done") && <Landed className="ok-box">{phase === "done" ? "The anchor marked the withdrawal completed." : `Sent. The anchor's status: ${status}.`}</Landed>}
+      {(phase === "sent" || phase === "done") && <Landed className="ok-box">{phase === "done" ? "The anchor paid out." : `Sent. The anchor's status: ${status}.`}</Landed>}
       <Tx hash={tx} label="Payment to the anchor" />
       <ErrorBox error={err} />
     </div>
