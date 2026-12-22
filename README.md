@@ -72,7 +72,7 @@ A web app (`apps/web`) and Juno's phone app (`apps/app`, Expo) share the same co
 | **Verified human** | **Setup required.** We found no proof-of-personhood credential a Soroban contract can verify on testnet today, so Juno shows no badge rather than a fake one. | — |
 
 <p>
-<img src="docs/screens/home.jpg" width="49%" alt="Juno's home: start an opening, and the latest one with its price line">
+<img src="docs/screens/home.jpg" width="49%" alt="Juno's home: start an opening, and a finished one with its price line">
 <img src="docs/screens/trade.jpg" width="49%" alt="Trade: start an opening, and sample coins with their curve, price and volume">
 </p>
 <p>

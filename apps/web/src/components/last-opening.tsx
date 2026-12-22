@@ -1,4 +1,4 @@
-/** The newest settled moment opening, replayed from its bid book. Home shows it beside the feed; the landing shows it large. */
+/** A settled opening, replayed from its bid book: the newest of Juno's named sample coins, or any other post when there are none. Home shows it beside the feed; the landing shows it large. */
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { bidBook } from "@juno/sdk";
@@ -6,7 +6,8 @@ import { isPost, loadFeed, useAsync, type FeedItem } from "../lib/data";
 import { OpeningStage } from "./opening";
 
 export function LastOpening({ items, compact = false }: { items?: FeedItem[]; compact?: boolean }) {
-  const it = items?.find((x) => x.coin?.state.settled && x.coin.state.revealed >= 3);
+  const done = items?.filter((x) => x.coin?.state.settled && x.coin.state.revealed >= 3);
+  const it = done?.find((x) => x.sample && x.kind === "moment") ?? done?.[0];
   const c = it?.coin;
   const bids = useAsync(async () => (c ? bidBook(c) : null), [c?.id]);
   if (!c || !bids.data) return null;
