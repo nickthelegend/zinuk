@@ -191,9 +191,9 @@ export default function RaiseScreen() {
           </>
         ) : stage === 2 ? (
           <>
-            <Kicker night>Public sale closes in</Kicker>
+            <Kicker night>Closes in</Kicker>
             <BigFigure night>{clock(Number(p.public_end) - now)}</BigFigure>
-            <BodyText night>Too many tickets? A public lottery decides.</BodyText>
+            <BodyText night>Oversold? A lottery picks.</BodyText>
             {me && me.tickets > 0 ? (
               <BodyText night strong>
                 {me.tickets} {me.tickets === 1 ? "ticket" : "tickets"} in, {usdcOf(me.public_paid)} USDC held
@@ -240,6 +240,25 @@ export default function RaiseScreen() {
         <SenderStatus sender={sender} night />
         </Enter>
       </InkPanel>
+
+      {r.status === 0 && p.milestones.length > 0 ? (
+        <Card>
+          <View style={s.milestoneTop}>
+            <Kicker>Milestones</Kicker>
+            <Kicker>{`${p.veto_bps / 100}% can veto`}</Kicker>
+          </View>
+          {p.milestones.map((spec, i) => (
+            <View key={i} style={s.planned}>
+              <Object3D art="milestoneFlag" alt="" size={36} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.milestoneTitle}>{spec.title}</Text>
+                <Text style={s.meta}>{spec.bps / 100}%</Text>
+              </View>
+              <Text style={s.locked}>Locked</Text>
+            </View>
+          ))}
+        </Card>
+      ) : null}
 
       {r.status >= 1 && r.milestones.length > 0 ? (
         <Card>
@@ -323,6 +342,8 @@ const s = StyleSheet.create({
   stripText: { color: theme.colors.text, fontSize: theme.type.caption.size, fontWeight: "800" },
   stripSub: { color: theme.colors.muted, fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
   milestone: { backgroundColor: theme.colors.surfaceAlt, borderRadius: theme.radius.md, padding: 12, gap: 8 },
+  planned: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: theme.colors.surfaceAlt, borderRadius: theme.radius.md, padding: 12 },
+  locked: { color: theme.colors.muted, fontSize: theme.type.caption.size, fontWeight: "700" },
   milestoneTop: { flexDirection: "row", justifyContent: "space-between", gap: 8, flexWrap: "wrap" },
   milestoneTitle: { color: theme.colors.text, fontSize: theme.type.body.size, fontWeight: "700" },
   milestoneFig: { color: theme.colors.text, fontSize: theme.type.label.size, fontWeight: "700", fontVariant: ["tabular-nums"] },
