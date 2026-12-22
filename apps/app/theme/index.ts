@@ -37,7 +37,7 @@ export const theme = {
 
     text: "#12150E",
     muted: "#5C6655",
-    faint: "#8B9683",
+    faint: "#657060",
     onInk: "#F3F7EE",
 
     line: "#E2EADC",
@@ -50,8 +50,8 @@ export const theme = {
     onLime: "#12150E",
 
     /** Direction. */
-    pos: "#0E9F6E",
-    neg: "#D92D20",
+    pos: "#0A6B4B",
+    neg: "#A8231A",
     posSoft: "rgba(14,159,110,0.12)",
     negSoft: "rgba(217,45,32,0.10)",
 
