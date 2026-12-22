@@ -1,29 +1,64 @@
 # Juno on Stellar
 
-**Post a moment. It becomes a coin.** Juno is a candid video app where money lives inside the moment: every clip can open as a coin through a sealed-bid auction, you can send money home with a video, tip anyone on Bluesky, and startups can raise through a launchpad their holders can veto. Everything runs on Stellar testnet with Soroban contracts, and every claim below links to a transaction. It comes as a web app (`apps/web`) and as Juno's phone app (`apps/app`, Expo: iOS, Android and web), both on the same contracts.
+**Post a moment and it becomes a coin that opens with sealed bids: everyone bids in secret, the envelopes open together, and every winner pays the same price.**
 
-> Stellar Hacks: Full Orbit entry. Testnet only: no real money moves anywhere.
+<img src="docs/screens/opening.jpg" width="100%" alt="A finished opening on Juno: five bids drawn as bars, one lime price line across them, and the coins each winner got">
 
-<p>
-<img src="docs/screens/landing.jpg" width="100%" alt="Juno's landing page: the juno wordmark on a lilac frame with clay illustrations">
-</p>
-<p>
-<img src="docs/screens/app_me-wallet.jpg" width="19%" alt="Profile with ring avatar, counts and the USDC money card">
-<img src="docs/screens/app_coin.jpg" width="19%" alt="A moment coin trading on its curve">
-<img src="docs/screens/app_send.jpg" width="19%" alt="Send money home: the framed money card">
-<img src="docs/screens/claim_1.jpg" width="19%" alt="The page a gift link opens">
-<img src="docs/screens/app_launch_2.jpg" width="19%" alt="A launchpad raise that missed its minimum and refunded">
-</p>
-<p>
-<img src="docs/screens/phone_feed.jpg" width="16%" alt="Phone app: the feed, a TEST FILE post on the curve">
-<img src="docs/screens/phone_coin-auction-commit.jpg" width="16%" alt="Phone app: placing a sealed bid in a coin's opening">
-<img src="docs/screens/phone_coin-curve.jpg" width="16%" alt="Phone app: a coin after its opening cleared at one price">
-<img src="docs/screens/phone_creators-tip.jpg" width="16%" alt="Phone app: tipping @bsky.app">
-<img src="docs/screens/phone_send-link.jpg" width="16%" alt="Phone app: money home sent, with its claim link">
-<img src="docs/screens/phone_raise-lottery.jpg" width="16%" alt="Phone app: a raise waiting on its drand round">
-</p>
+## Try it: about two minutes after the install
+
+You need Node 22 or newer and pnpm. No keys, no wallet extension, no account.
+
+```bash
+pnpm install
+pnpm start        # prints the address to open; Ctrl-C stops everything
+```
+
+1. Open the printed `/app` address and press **Start an opening**. Juno makes you a Stellar testnet wallet with free test USDC and opens a practice coin.
+2. Press **Seal my bid**. Four sample bidders, run by Juno and labelled "Juno sample", bid beside you. Only a hash of each bid goes on chain.
+3. Bidding closes after a minute. The envelopes open, one price line drops, and you see who won what and paid what.
+4. Press **Collect** for your coins and your refund, then trade the coin or save its share card.
+
+Every step is a real testnet transaction. On a fresh clone it was running 4 seconds after `pnpm start`, and an opening took 90 to 110 seconds from the first press to the refund (Dec 22, 2026).
+
+## Proof
+
+| Claim | On testnet | In the code |
+|---|---|---|
+| One person with a fresh clone can finish a whole opening | [b842c3ab…ba85](https://stellar.expert/explorer/testnet/tx/b842c3abf2e06acf9175a537f6df556c350832a69ea1d157ab8ea685130eba85) bid → [d0e35be6…694d](https://stellar.expert/explorer/testnet/tx/d0e35be6145ffa19daafbe953e06d8ef7bce45fb81c740ab010990c4f9aa694d) opened → [e73d1fc4…31c7](https://stellar.expert/explorer/testnet/tx/e73d1fc43e460f33eb48c85e97f9aaf6b51957e4e482a81b7ead8c521a6631c7) settled → [e38a349c…b918](https://stellar.expert/explorer/testnet/tx/e38a349cf18acd378cc98b442f00584150e949eb9d0a28de23991d185facb918) collected | [`apps/api/src/house.ts:137`](apps/api/src/house.ts#L137) |
+| Every winner pays one price | [e73d1fc4…31c7](https://stellar.expert/explorer/testnet/tx/e73d1fc43e460f33eb48c85e97f9aaf6b51957e4e482a81b7ead8c521a6631c7): three winners, all at 0.0041 USDC | [`contracts/coin/src/lib.rs:448`](contracts/coin/src/lib.rs#L448) |
+| Bids are secret until bidding closes | the bid above carries only a hash | [`contracts/coin/src/lib.rs:370`](contracts/coin/src/lib.rs#L370), [`contracts/coin/src/lib.rs:415`](contracts/coin/src/lib.rs#L415) |
+| People who bid at the same moment all get in | [b842c3ab…ba85](https://stellar.expert/explorer/testnet/tx/b842c3abf2e06acf9175a537f6df556c350832a69ea1d157ab8ea685130eba85) and [1d01619b…530c](https://stellar.expert/explorer/testnet/tx/1d01619b1b161a12f6a4c1315c5989aad710f7af3cd607fa19d01fb0a166530c) landed in one ledger, 6375499 | [`packages/sdk/src/chain.ts:202`](packages/sdk/src/chain.ts#L202), [test](packages/sdk/test/testnet/same-ledger.test.ts) |
+| A coin settles as soon as every bid is open (coin v2) | [5ffb3fad…c1bc](https://stellar.expert/explorer/testnet/tx/5ffb3fad91dc3c607ee6cf54ec2134a1a4d004bccfe7a69ac1c94457cd81c1bc) factory switched to v2 | [`contracts/coin/src/lib.rs:265`](contracts/coin/src/lib.rs#L265) |
+| Any holder can redeem at the floor | [03a7b12c…596e](https://stellar.expert/explorer/testnet/tx/03a7b12cf99074fd2bf8bb06ff562a3812966f724bf3f6d855c5d3e99bee596e) | [`contracts/coin/src/lib.rs:644`](contracts/coin/src/lib.rs#L644) |
+| Money home is claimed into a passkey account, with no wallet and no fee | [644fb26e…d9aa](https://stellar.expert/explorer/testnet/tx/644fb26edf1ca797f399a12d28cfc95230bc27359059c245ad90ee8895d4d9aa) | [`contracts/gifts/src/lib.rs:192`](contracts/gifts/src/lib.rs#L192), [`contracts/account/src/lib.rs:111`](contracts/account/src/lib.rs#L111) |
+| A Bluesky post is checked by the contract itself (our own test identity) | [e982623b…3552](https://stellar.expert/explorer/testnet/tx/e982623b948486e0db551ab5af7cb183e7780d62a2e7445ad087dde5c8c93552) | [`contracts/kol/src/lib.rs:174`](contracts/kol/src/lib.rs#L174), [`contracts/kol/src/proof.rs`](contracts/kol/src/proof.rs) |
+| A raise's lottery uses public randomness | [b8476213…8e27](https://stellar.expert/explorer/testnet/tx/b847621345f43dcd8a38bd3b8f821e87b2f1a43020f9cea116427da8f32e8e27) | [`contracts/raise/src/lib.rs:417`](contracts/raise/src/lib.rs#L417) |
+| Raise money waits out a holder veto window | [bd880f07…f028](https://stellar.expert/explorer/testnet/tx/bd880f0731f256c548ec1205d085bb8dc0a4d0eb58b5f4ac979019511fb4f028) released after the window; a veto that stops one is covered by a contract test, not a testnet run | [`contracts/raise/src/lib.rs:590`](contracts/raise/src/lib.rs#L590), [`contracts/raise/src/lib.rs:559`](contracts/raise/src/lib.rs#L559) |
+| An AI agent can tip a creator | [134759df…eb1a](https://stellar.expert/explorer/testnet/tx/134759df3b7c6eca658aa96e3804802fa9c580e80dad095b913353c35085eb1a) | [`packages/mcp/src/server.ts`](packages/mcp/src/server.ts) |
+
+`bash scripts/verify.sh` checks every transaction linked in these docs on Horizon.
+
+## What's real and what's not
+
+| | |
+|---|---|
+| **Real** | The contracts, every transaction, every price and balance. All on Stellar testnet with Circle's test USDC. Nothing here is real money. |
+| **Ours, labelled "Juno sample"** | The accounts Cat, Fox, Bunny, Duck and Owl. They posted the eight sample moments, bid on them and traded them. They are not users. Each carries a `juno.sample` entry on chain, and every step is in [`deployments/samples.json`](deployments/samples.json). |
+| **Made by us** | The eight sample clips: three drawn in code, five animated from stills made with ChatGPT's image model. Two sample raises: #14 is open for tickets, #15 ran to launch on demo timings. |
+| **Run by your own copy** | The sample bidders in your opening. `pnpm start` makes their testnet accounts on your machine, and they bid random amounts. |
+| **Hidden behind a switch** | Coins and raises left by our automated tests. |
+| **Blocked** | A clip recorded on a real camera: it needs a person to record one. The upload path runs with generated clips. |
+| **Blocked** | A real creator claiming Bluesky tips: it needs the owner of a Bluesky account to post `juno:<address>`. The real `@bsky.app` proof passes every signature and hash check and stops at `NoClaimText`, because that post names no address. |
+| **Setup required** | Claude Haiku drafting captions needs `ANTHROPIC_API_KEY`. Without it you write the words yourself. |
+| **Setup required** | Verified human: Human ID is mainnet-only, and World ID and Rarimo verify on EVM. We found no credential a Soroban contract can check on testnet, so there is no badge. |
+| **Not finished** | Cashing out reaches SDF's test anchor and its form (SEP-45, SEP-24). Filling in that form is the user's to do. |
+| **Not built** | Paid video calls. Native iOS and Android builds are configured but were not built or run; the phone app is tested as a web export. A clip posted from a native build would have no poster frame until it plays. |
+| **Not tried** | `Dockerfile`, `compose.yml` and `vercel.json` are included, but the image was never built and nothing is deployed. The single-server mode the image uses was run without Docker. |
+| **No audit** | See [SECURITY.md](SECURITY.md). |
 
 ## What it does
+
+A web app (`apps/web`) and Juno's phone app (`apps/app`, Expo) share the same contracts and the same SDK.
 
 | | What happens | Where it's checked |
 |---|---|---|
@@ -35,6 +70,22 @@
 | **Agents** | An MCP server lets an AI agent read coins, raises and a Bluesky account's waiting tips, and pay a creator on Bluesky in USDC. | `packages/mcp` |
 | **Verified human** | **Setup required.** We found no proof-of-personhood credential a Soroban contract can verify on testnet today, so Juno shows no badge rather than a fake one. | — |
 
+<p>
+<img src="docs/screens/home.jpg" width="49%" alt="Juno's home: start an opening, and the latest one with its price line">
+<img src="docs/screens/trade.jpg" width="49%" alt="Trade: sample coins with price, volume and where each sits on its curve">
+</p>
+<p>
+<img src="docs/screens/launchpad.jpg" width="49%" alt="Launchpad: two sample raises with their minimums">
+<img src="docs/screens/share.jpg" width="49%" alt="A coin's share card with its opening price and bids">
+</p>
+<p>
+<img src="docs/screens/phone-feed.jpg" width="19%" alt="Phone app: the feed">
+<img src="docs/screens/phone-board.jpg" width="19%" alt="Phone app: the leaderboard">
+<img src="docs/screens/phone-reels.jpg" width="19%" alt="Phone app: reels">
+<img src="docs/screens/phone-coin.jpg" width="19%" alt="Phone app: a coin">
+<img src="docs/screens/phone-raises.jpg" width="19%" alt="Phone app: raises">
+</p>
+
 ## Live on Stellar testnet
 
 | Contract | Address | Deploy tx |
@@ -43,14 +94,15 @@
 | Gifts + tips | [`CBIS7Q4T…KUH7`](https://stellar.expert/explorer/testnet/contract/CBIS7Q4TXMSGRFYZS5TD56KOAZN3XXD7ONHPLLNUFSFB65RYQ2ZIKUH7) | [1069c947…d3a3](https://stellar.expert/explorer/testnet/tx/1069c9475c91ce5696279fd491b87a1c4b29960c6b7e9711121fb9db9ecad3a3) |
 | Kol (Bluesky) | [`CC2VJ44D…SM26`](https://stellar.expert/explorer/testnet/contract/CC2VJ44DOGSX7CLKQJ6TN3X52XUACQYQUUF2YUPZG2D36W25HQZASM26) | [06ac3419…92e1](https://stellar.expert/explorer/testnet/tx/06ac3419d276aa632e3193c347881ba5823421a10cde0732a41b390539d192e1) |
 | Launchpad | [`CAXHNY6G…TNVGO`](https://stellar.expert/explorer/testnet/contract/CAXHNY6GTSDOGQJJEHS6DNI425PQSO5CN4LIJHXYDMFA5GV2NABTNVGO) | [894e1a5b…1158](https://stellar.expert/explorer/testnet/tx/894e1a5bde194fc24e8515004d142887b0a9cc9999fc5c9883113778c05a1158) |
-| Coin wasm (one contract per coin) | hash `19c6fd87…5306` | [upload cdd2e29e…b932](https://stellar.expert/explorer/testnet/tx/cdd2e29e6e6b444690f73d3d673def8bd94641410572f69dba5e3b1bb8bcb932) |
+| Coin wasm v2, used for new coins | hash `9a2c889e…8abd` | upload [2d4ac2b4…36ad](https://stellar.expert/explorer/testnet/tx/2d4ac2b4863fe2e07d160efeab5bccb1cbf64da800bc7a6bb92341c91cdc36ad), set on the factory [5ffb3fad…c1bc](https://stellar.expert/explorer/testnet/tx/5ffb3fad91dc3c607ee6cf54ec2134a1a4d004bccfe7a69ac1c94457cd81c1bc) |
+| Coin wasm v1, still running the coins launched before Dec 22 | hash `19c6fd87…5306` | [upload cdd2e29e…b932](https://stellar.expert/explorer/testnet/tx/cdd2e29e6e6b444690f73d3d673def8bd94641410572f69dba5e3b1bb8bcb932) |
 | Passkey account wasm | hash `ae84d2fe…7624` | [upload 934c612b…e900](https://stellar.expert/explorer/testnet/tx/934c612b5e9cf1d9f0c9b649f3d08dd1014407ece0fb6e9486eeca320af8e900) |
 | drand quicknet beacon (Lathra, reused) | [`CDZBPWVZ…3ZD7`](https://stellar.expert/explorer/testnet/contract/CDZBPWVZRELKP7FWRLJAD7G7XQXWTVUVPYEFRIFI4RSJWWXUSOOU3ZD7) | deployed by Lathra |
 | USDC (testnet SAC) | [`CBIELTK6…DAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) | Circle's testnet USDC |
 
 All addresses and wasm hashes are in [`deployments/testnet.json`](deployments/testnet.json). Each end-to-end run writes its full transaction list to [`deployments/e2e/`](deployments/e2e/).
 
-## Proof: one transaction per claim
+## Every flow, step by step
 
 Every hash below was checked as `successful` on Horizon testnet by `node scripts/check-txs.mjs README.md TESTING.md` (part of `bash scripts/verify.sh`).
 
@@ -175,31 +227,30 @@ Start a raise and run it to launch (DEMO timings, labelled in the app):
 | Release milestone 2 after the 60 s veto window | [90a2dbd5…90da](https://stellar.expert/explorer/testnet/tx/90a2dbd5f48128c0b700689390dd78e04a5b8482d5100f30df7515f6f72590da) |
 | Launch: unfreeze every SAFT holder | [a8f24b1a…0b1c](https://stellar.expert/explorer/testnet/tx/a8f24b1a4cc7218b4b721e823cd57e32aebed30df4a3649bf222a4a3be760b1c) |
 
-## Not done, said plainly
+### Sample raises (run `seed-raises`, 2026-12-22)
 
-- **Verified human: Setup required.** Human ID's SBTs are mainnet-only; World ID and Rarimo verify on EVM. No credential a Soroban contract can check on testnet, so no badge.
-- **A real creator's Bluesky claim** needs the creator to post `juno:<address>` (see above).
-- **SEP-24 cash-out** reaches the anchor's interactive page; completing it is the user's KYC to fill.
-- **Paid video calls with a creator** (spec item, through Daka) are not built.
-- **A clip recorded on a real camera: BLOCKED, needs Nick to record one.** The upload path is run end to end with a generated 3-second clip labelled TEST FILE (stored by sha256, coin launched, money sent home with it; table above). No real person's video is in any run.
-- **Native clip posts have no poster frame yet** (the frame is cut in the browser); they fall back to the coin's own art until played.
-- **Native iOS and Android builds** are configured (`apps/app/app.json`, `scripts/build-ios-sim.sh`) but were not built or run in this window; they need `EXPO_PUBLIC_JUNO_API` pointed at a hosted API (not deployed yet). The web export is what was tested.
-- **Claiming Bluesky tips from the phone app** needs a real account to post its `juno:<address>` line (same as above); the Claim tab is built and shows the line, the run only tips.
-- Testnet only. No audit.
+| Step | Transaction |
+|---|---|
+| Raise #14, "Lantern Night, a short film": opened with a 72-hour veto window | [7d4bfb3b…c5d9](https://stellar.expert/explorer/testnet/tx/7d4bfb3b120a05c3be64930029394dabd81b8ee0133639d384967b1f2503c5d9) |
+| Fox enters with 3 tickets | [a697198b…04a2](https://stellar.expert/explorer/testnet/tx/a697198b466770f2f2e8362efe5f6d630e686baee3277f9149bf0f8c4e4904a2) |
+| Bunny enters with 4 tickets | [a4206c31…967c](https://stellar.expert/explorer/testnet/tx/a4206c31d3ffb0973f29a46928a9911d1c8a228cd756a512976b8f3f7a12967c) |
 
-## Run it
+Raise #15, "Paper Boats, the game", went from a sealed private ticket to launch on demo timings. Its steps are in [`deployments/samples.json`](deployments/samples.json).
+
+## Other commands
 
 ```bash
-pnpm install
-pnpm test                      # SDK unit tests + MCP tests (the MCP tests read testnet)
-pnpm test:contracts            # 44 Soroban contract tests
+pnpm test                      # SDK unit tests and MCP tests (the MCP tests read testnet)
+pnpm test:contracts            # 48 Soroban contract tests
 bash scripts/verify.sh         # everything judges need, see JUDGES.md
-pnpm dev                       # API on :8787 and the web app on :5190 (JUNO_API_PORT / JUNO_WEB_PORT move them)
-pnpm --filter @juno/app export:web   # the phone app's web build, served at :5190/mobile
-pnpm --filter @juno/app e2e          # Playwright in Chrome against /mobile (real testnet txs)
+pnpm demo:opening              # a whole opening from the terminal, against a running API
+JUNO_WEB_URL=<address> pnpm --filter @juno/web e2e   # the web app in Chrome, real testnet transactions
+JUNO_WEB_URL=<address> pnpm --filter @juno/app e2e   # the phone app in Chrome, real testnet transactions
 ```
 
-The API reads `ANTHROPIC_API_KEY` from the environment (or `~/.config/grokbot/anthropic.env`); without it the post screen says **Setup required** and lets you write the words yourself. It creates a friendbot-funded fee sponsor in `.secrets/` (gitignored) on first start, and copies `fixtures/api-seed/` (the e2e runs' TEST FILE photo and clip, named by the sha256 their coins store on chain, plus their signed captions and comments) into `apps/api/data/` so a clean clone shows the posts the README links. Everything else is public testnet.
+`pnpm start` uses ports 8790 and 5190, or the next free ones. It builds the phone app's web export in the background and serves it at `/mobile/`. `JUNO_NO_PHONE=1` skips that build.
+
+The API reads `ANTHROPIC_API_KEY` from the environment (or a file named in `JUNO_ANTHROPIC_ENV`); without it the post screen says **Setup required** and lets you write the words yourself. It creates a friendbot-funded fee sponsor in `.secrets/` (gitignored) on first start, and copies `fixtures/api-seed/` (the sample clips and captions, the files our automated runs posted, and the coin history that testnet's RPC drops after a week) into `apps/api/data/`. Everything else is public testnet.
 
 MCP for agents:
 
@@ -213,7 +264,7 @@ MCP for agents:
 contracts/   coin · factory · gifts · kol · raise · account (Soroban, soroban-sdk 30)
 packages/sdk     @juno/sdk: every contract call, drand, ATProto proofs, anchors (SEP-10/24/45), path payments
 packages/mcp     @juno/mcp: 4 tools for agents
-apps/api         clip storage, Haiku captions, fee-sponsored passkey accounts, Kol proof fetcher
+apps/api         clip storage, Haiku captions, sample bidders, fee-sponsored passkey accounts, Kol proof fetcher
 apps/web         the web app (Vite + React); serves the phone app's web export at /mobile
 apps/app         Juno's phone app (Expo Router: iOS, Android, web), e2e in apps/app/e2e
 deployments/     testnet addresses and every e2e run's transactions
@@ -235,7 +286,7 @@ Prior art we learned from, credited: Zama's encrypted ICO, Boundless (Stellar mi
 
 ## Credits
 
-Art generated with ChatGPT's image model (the illustrations, and the 2D kit of avatars, reactions, stickers and badges) and with the Codex image tool (the eight clay UI pieces in `apps/web/public/art/ui/`, plus 24 more glossy lilac-and-lime objects for empty, error, setup and milestone states on the web and phone apps; prompts in [docs/ART.md](docs/ART.md)). Fonts: Urbanist and Space Mono (OFL).
+Art generated with ChatGPT's image model (the illustrations, the scenes on Home, Send home and Launchpad, the stills behind five of the sample clips, and the 2D kit of avatars, reactions, stickers and badges) and with the Codex image tool (the eight clay UI pieces in `apps/web/public/art/ui/`, plus 24 more glossy lilac-and-lime objects for empty, error, setup and milestone states on the web and phone apps; prompts in [docs/ART.md](docs/ART.md)). Fonts: Urbanist and Space Mono (OFL).
 
 ## License
 

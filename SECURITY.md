@@ -12,6 +12,7 @@ Report a problem by opening an issue on the repository. Please don't post a work
 | Passkey | the device's authenticator | The smart account (`contracts/account`) only accepts a WebAuthn assertion with user presence for a registered P-256 key. Keys can be added, never all removed. |
 | Gift link key | after `#k=` in the link | The fragment never reaches a server. The key signs `(gift id, recipient account)`, so a copied claim can't be redirected to another account; the key is single-use. Anyone who has the link can claim first, which the send screen says. |
 | Fee sponsor | `.secrets/sponsor.json` (gitignored, mode 600) or `JUNO_SPONSOR_SECRET` | A friendbot-funded testnet account the API uses to pay fees for passkey accounts. |
+| Sample bidders | `.secrets/house.json` (gitignored, mode 600), made on first start | Five testnet accounts your copy of the API runs so one person can finish an opening. Your bid's amount, price and salt stay in your browser until you open it, so neither they nor the API can read it early. |
 | Anthropic key | `ANTHROPIC_API_KEY` or `~/.config/grokbot/anthropic.env` | Read by the API only; never logged or returned. Missing key → "Setup required". |
 | MCP agent key | `JUNO_AGENT_SECRET` in the MCP server's environment | Never returned or logged. A test checks that a malformed value isn't echoed back. Missing key → "Setup required", nothing sent. |
 
@@ -22,6 +23,7 @@ Report a problem by opening an issue on the repository. Please don't post a work
 - Escrow is posted in fixed lots, so the deposit doesn't give the bid away.
 - Commits after the window, early reveals and curve buys before settlement are refused (snipe tests in `contracts/coin/src/test.rs`).
 - Unrevealed bids lose 1% to the creator, so bidders can't spam commits for free.
+- A coin settles before the reveal window ends only when every bid is open, so nobody can cut a bidder out by settling early.
 - Curve buys round up and sells round down, so a buy/sell round trip can't profit. A sell never pays below the floor.
 - A test checks that floor arbitrage after a rich auction doesn't pay.
 
@@ -49,6 +51,7 @@ Report a problem by opening an issue on the repository. Please don't post a work
 
 - Sponsored calls may only touch Juno's own contracts, USDC and coins launched by Juno's factory.
 - Each IP gets 40 sponsored transactions an hour.
+- Sample bidders only join coins launched by Juno's factory, and only a few openings run at once.
 - Clips are size-capped and stored by sha256. A moment can only be linked to a coin whose on-chain `media_hash` matches its clip.
 
 ## Known gaps

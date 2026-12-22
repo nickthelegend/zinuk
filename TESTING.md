@@ -1,17 +1,19 @@
 # Testing
 
-Real counts from the runs on 2026-12-17; contracts, SDK, MCP and API suites re-run from a clean clone on 2026-12-19 with the same counts (see [JUDGE-FRESH-CLONE.md](JUDGE-FRESH-CLONE.md)). Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
+Counts from the runs on 2026-12-22. What is real, blocked or missing is in the README under [What's real and what's not](README.md#whats-real-and-whats-not). CI runs every suite except the two in Chrome on each push. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
 
 ## Summary
 
 | Suite | Command | Tests | Result |
 |---|---|---|---|
-| Soroban contracts | `pnpm test:contracts` | **44** | 44 passed |
-| SDK unit | `pnpm --filter @juno/sdk test` | **13** | 13 passed |
+| Soroban contracts | `pnpm test:contracts` | **48** | 48 passed |
+| SDK unit | `pnpm --filter @juno/sdk test` | **27** | 27 passed |
+| People bidding at the same moment (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **2** | 2 passed |
 | MCP (real MCP client, live testnet reads) | `pnpm --filter @juno/mcp test` | **6** | 6 passed |
-| API (signed social writes, event index, media; live testnet) | `pnpm --filter @juno/api test` | **14** | 14 passed |
+| API (signed social writes, event index, media, sample bidders, hosting; live testnet) | `pnpm --filter @juno/api test` | **18** | 18 passed |
+| Web app end to end (Chrome, live testnet) | `pnpm --filter @juno/web e2e` | **4** (2 tests × 390 and 1440) | 4 passed, on a fresh clone |
 | Phone app end to end (Playwright, Chrome, live testnet) | `pnpm --filter @juno/app e2e` | **8** (4 tests × 390 and 1440) | 8 passed (see below) |
-| **Total automated** | | **85** | **85 passed** |
+| **Total automated** | | **113** | 113 passed |
 | Live testnet end-to-end runs | `pnpm test:testnet` (per flow) | 5 flows | all finished, txs in `deployments/e2e/` |
 | Phone app flows on testnet | Playwright, see below | 3 flows × 2 widths, in parallel | all finished, 52 txs in the final round, every one `successful` on Horizon |
 | Web app driven by hand on testnet | browser, see below | 2 flows | done, txs below |
@@ -20,12 +22,29 @@ Real counts from the runs on 2026-12-17; contracts, SDK, MCP and API suites re-r
 
 | Crate | Tests | What they cover |
 |---|---|---|
-| `juno-coin` | 20 | one clearing price and refunds, undersubscribed auction, snipe attacks (late commit, early reveal, early curve buy) refused, late reveal refused and unrevealed bids pay 1%, copied commitments can't be revealed by someone else, reveal must fit escrow and hash, double claim / claim before settle refused, curve buy/sell and floor, a round trip never profits, pro-rata floor redeem, earnings only to the creator, SEP-41 transfer/approve and holder perks, bad config refused, floor arbitrage after a rich auction unprofitable, and 3 curve tests (same numbers as the NEAR edition, sells never pay more than buys cost, whole-curve cost) |
+| `juno-coin` | 24 | one clearing price and refunds, undersubscribed auction, snipe attacks (late commit, early reveal, early curve buy) refused, late reveal refused and unrevealed bids pay 1%, copied commitments can't be revealed by someone else, reveal must fit escrow and hash, double claim / claim before settle refused, curve buy/sell and floor, a round trip never profits, pro-rata floor redeem, earnings only to the creator, SEP-41 transfer/approve and holder perks, bad config refused, floor arbitrage after a rich auction unprofitable, settling as soon as every bid is open and never before, and 3 curve tests (same numbers as the NEAR edition, sells never pay more than buys cost, whole-curve cost) |
 | `juno-factory` | 2 | launch deploys a working coin; slugs unique and windows bounded |
 | `juno-gifts` | 6 | send and claim with the link key, a copied claim can't be redirected, double claim refused, expiry refunds the sender and blocks late claims, claim keys single-use, tips move money and count per moment |
 | `juno-kol` | 8 | the real `@bsky.app` proof (PLC log, signed commit, MST path) passes every check in 12,159,259 instructions (3% of a transaction), tampering is caught, k256 and p256 identities bind and claim, a proof can't be redirected to another address, p256 needs the matching key, unclaimed tips refund after 30 days |
 | `juno-raise` | 5 | lottery on a real drand round against the **real Lathra beacon wasm**, then milestones, then launch; missed minimum refunds everyone plus the bonus; holder veto stops releases and refunds the rest; windows and allowlist enforced; bad raises refused |
 | `juno-account` | 3 | a passkey (secp256r1 WebAuthn) signature authorizes; wrong payload, unknown key or no user presence fails; keys can be added but never all removed |
+
+## A whole opening, alone, on a fresh clone (2026-12-22)
+
+`git clone`, `pnpm install`, `pnpm start`, then Chrome with an empty profile and no keys. Times are from the press on **Start an opening**.
+
+| Run | Bid sealed | Settled | Refund collected | Coin |
+|---|---|---|---|---|
+| 1440 × 900 | 36.9 s | 96.4 s | 107.6 s | `CAIYPWIYMAMX4L6HU5JU6JVNURX3FW45HFTWY5VZSSNJQ5B6MH4FQUSD` |
+| 390 × 844 | 15.0 s | 78.6 s | 88.4 s | `CA5S3J3FBJN33S3YLPT6VW3FL5Y6BUCS46NSOMJLBIXMAGXXL6OMGSAU` |
+
+`apps/web/e2e/opening.spec.ts` repeats it at both widths, checks the refund on Horizon and saves the share picture.
+
+What testing on fresh clones found, and what changed:
+
+- **A bid could fail when others bid in the same ledger.** Every bid makes the coin's bidder list 44 bytes longer, and a transaction declares how much it will write. Bids simulated together failed with `resource_limit_exceeded` for everyone but the first to land; on one run the visitor's bid never got in. Bids now declare room for 64 more entries, for wallets and for passkey accounts. Six fresh accounts bidding at once now all land on the first try, and the same test fails without the change.
+- **`pnpm install` failed on every machine but one.** A committed `.npmrc` pointed pnpm at a folder on one Mac's disk. It is gone, and CI installs from the lockfile on Linux.
+- **Selling coins won in an opening was refused.** The curve only buys back coins it sold. The Sell tab now offers the floor for the rest.
 
 ## Live testnet runs
 
@@ -48,7 +67,11 @@ Key transactions (all in the README tables too):
 - drand round verified, lottery drawn: [b8476213…8e27](https://stellar.expert/explorer/testnet/tx/b847621345f43dcd8a38bd3b8f821e87b2f1a43020f9cea116427da8f32e8e27)
 - MCP agent tip: [134759df…eb1a](https://stellar.expert/explorer/testnet/tx/134759df3b7c6eca658aa96e3804802fa9c580e80dad095b913353c35085eb1a)
 
-## Phone app end to end (Playwright, 2026-12-17)
+## Phone app end to end (Playwright)
+
+**2026-12-22, on the current code: all 8 pass.** The first round passed 5 and failed 3. Two looked for a button by a name the app doesn't use. The third needed a post with a reply thread in the feed, where test coins no longer appear; the sample captions are signed posts now, so there is one. Those three passed when run again. New transaction files: `2026-12-22T01-*-app-post.json`, `-app-money.json` and `-app-raise.json` in `deployments/e2e/`.
+
+### First full run (2026-12-17)
 
 `apps/app/e2e/`, run with Chrome (`channel: "chrome"`) against the app's web export at `/mobile` (served by `apps/web`, which proxies `/api` and `/media` to `apps/api`). Projects: **phone** 390 × 844 and **desktop** 1440 × 900. No route is mocked. Each flow makes its own wallet with friendbot, approves every transaction on the app's own approval sheet, waits for the app to confirm a hash it has not seen before (an error the app shows fails the test with its text), checks the posted photo actually loads on the coin page, and re-checks every hash `successful` on Horizon before writing its file. The six flow runs go at the same time (`--workers=6`), then the screens test.
 
@@ -91,9 +114,9 @@ Screens from these runs: `shots/stellar-ui-redo/juno-stellar/app/` in the worksp
 
 Without a key the endpoint answers 503 "Setup required" and the post screen lets you write the words yourself.
 
-## UI checks (2026-12-17)
+## UI checks (2026-12-22)
 
-13 routes shot at 1440 px and 390 px from the production build with the API running: horizontal overflow 0 on every one, no page errors. Shots: `shots/stellar-ui-redo/juno-stellar/after/` in the workspace (not in this repo); a few are in `docs/screens/`.
+19 routes at 1440 px and 390 px, signed out, and 5 more signed in: no sideways scroll, no text under 13 px, no console errors. The web end-to-end suite repeats the first two checks on 11 routes.
 
 ## Not covered
 
