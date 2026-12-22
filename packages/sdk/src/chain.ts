@@ -4,6 +4,7 @@
  */
 import { Keypair, SorobanDataBuilder, contract, rpc, type xdr, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { explain, JunoError } from "./errors.js";
+import { FEE_MARGIN, INCLUSION_FEE, feeRanOutTwice, feeRefusal, overLimit, refundableFeeRanOut, withMargin, type NetworkFee, type OnFee } from "./fees.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 import { inTurn } from "./submit.js";
 
@@ -11,6 +12,8 @@ export interface Signer {
   publicKey: string;
   signTransaction: contract.SignTransaction;
   signAuthEntry?: contract.SignAuthEntry;
+  /** Shown the network cost before every signature. Throwing stops the call with nothing sent. */
+  onFee?: OnFee;
 }
 
 export function keypairSigner(kp: Keypair, passphrase = TESTNET.passphrase): Signer {
@@ -34,6 +37,7 @@ export class ContractHandle {
     readonly contractId: string,
     readonly client: contract.Client,
     private readonly errors: Record<number, string>,
+    private readonly onFee?: OnFee,
   ) {}
 
   static async connect(contractId: string, errors: Record<number, string>, signer?: Signer, net: JunoNetwork = TESTNET) {
@@ -52,7 +56,7 @@ export class ContractHandle {
       client = await contract.Client.from(opts);
       specCache.set(contractId, client);
     }
-    return new ContractHandle(net, contractId, client, errors);
+    return new ContractHandle(net, contractId, client, errors, signer?.onFee);
   }
 
   private method(name: string) {
@@ -107,6 +111,8 @@ export class ContractHandle {
     if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
       const code = sent.errorResult?.result.type ?? sent.status;
       if (/bad_?seq/i.test(String(code))) throw new StaleSequence();
+      const refused = feeRefusal(String(code));
+      if (refused) throw refused;
       throw new JunoError("NotAccepted", `Stellar testnet did not accept the transaction (${code}). Try again.`);
     }
     const until = Date.now() + LAND_MS;
@@ -117,6 +123,15 @@ export class ContractHandle {
       if (resp && resp.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) return { txHash: sent.hash, resp };
       if (Date.now() > until) throw new JunoError("StillPending", `Transaction ${sent.hash} was sent but isn't in a ledger after a minute. It may still land: check it on the explorer before trying again.`);
     }
+  }
+
+  /** What the network would charge for a call right now, from simulation. Nothing is signed or sent. */
+  async networkFee(name: string, args?: object): Promise<NetworkFee> {
+    const tx = await this.method(name)(args, { simulate: true });
+    const err = this.simError(tx);
+    if (err) throw err;
+    const simulated = BigInt((tx.simulation as rpc.Api.SimulateTransactionSuccessResponse).minResourceFee);
+    return { call: name, simulated, most: withMargin(simulated) + INCLUSION_FEE };
   }
 
   /** CPU instructions a call would use (from simulation). */
@@ -148,32 +163,57 @@ export class ContractHandle {
    * entering the same raise at once. A failed call changes nothing on chain,
    * so sending it again is safe.
    *
+   * Apart from those, a call is sent once more, with twice the usual margin,
+   * only when the network says its refundable fee ran out: rent went up between
+   * the simulation and the ledger.
+   *
    * `grow`: bytes that other people's calls may add to the shared entry between
    * the simulation and the ledger. A transaction declares how much it will write,
    * so a bid simulated against a list of 2 bidders fails with
    * `resource_limit_exceeded` if a third got in first. See LIST_ROOM.
    */
-  write<T>(name: string, args?: object, opts?: { force?: boolean; retries?: number; grow?: number }): Promise<Sent<T>> {
+  write<T>(name: string, args?: object, opts?: WriteOptions): Promise<Sent<T>> {
     return inTurn(this.client.options.publicKey ?? this.contractId, () => this.send<T>(name, args, opts));
   }
 
-  private async send<T>(name: string, args?: object, opts?: { force?: boolean; retries?: number; grow?: number }): Promise<Sent<T>> {
+  private async send<T>(name: string, args?: object, opts?: WriteOptions): Promise<Sent<T>> {
     let stale = 0;
+    let feeRetried = false;
+    let shown = -1n;
     for (let attempt = 0; ; attempt++) {
       let tx: contract.AssembledTransaction<unknown>;
+      let fee: NetworkFee;
       try {
         tx = await this.method(name)(args);
         const err = this.simError(tx);
         if (err) throw err;
         this.unwrap<T>(tx.result);
-        addMargin(tx, opts?.grow);
+        fee = setFee(tx, name, feeRetried ? 2n * FEE_MARGIN : (opts?.margin ?? FEE_MARGIN), opts?.grow);
       } catch (e) {
         if (e instanceof JunoError) throw e;
-        throw explain(e, this.errors);
+        throw overLimit(e) ?? explain(e, this.errors);
+      }
+      // A resend that costs no more than what was already shown isn't asked about twice.
+      if (fee.simulated > shown) {
+        shown = fee.simulated;
+        const asked = Date.now();
+        await this.onFee?.(fee);
+        // Prices move while someone decides, and a transaction only lives 5 minutes: look again before signing.
+        if (Date.now() - asked > DECIDE_MS) {
+          attempt--;
+          continue;
+        }
       }
       try {
         await tx.sign({ force: opts?.force ?? false });
         const { txHash, resp } = await this.deliver(tx.signed!);
+        if (refundableFeeRanOut(resp)) {
+          if (feeRetried) throw feeRanOutTwice(txHash);
+          feeRetried = true;
+          attempt--;
+          await pause(500);
+          continue;
+        }
         if (resp.status === rpc.Api.GetTransactionStatus.FAILED) {
           if (attempt < (opts?.retries ?? 0)) {
             // The failed attempt is in a ledger this RPC has seen, so a new simulation sees the change.
@@ -201,6 +241,14 @@ export class ContractHandle {
   }
 }
 
+export interface WriteOptions {
+  force?: boolean;
+  retries?: number;
+  grow?: number;
+  /** Stroops set aside on top of the simulated fee on the first try, instead of FEE_MARGIN. */
+  margin?: bigint;
+}
+
 class StaleSequence extends JunoError {
   constructor() {
     super("NotAccepted", "Stellar testnet did not accept the transaction (another one from this account is still settling). Try again.");
@@ -209,6 +257,9 @@ class StaleSequence extends JunoError {
 
 /** How long a sent transaction may take to land: its own time bound is 5 minutes, the wait here is shorter. */
 const LAND_MS = 60_000;
+
+/** After this long on the cost, the call is simulated again. It is only shown again if it got dearer. */
+const DECIDE_MS = 45_000;
 
 /** Room for 64 more addresses (44 bytes each) in a list several people are joining at once. */
 export const LIST_ROOM = 64 * 44;
@@ -226,14 +277,16 @@ export function makeRoom(data: xdr.SorobanTransactionData, fee: bigint, grow: nu
   return b;
 }
 
-/** Adds 25% to the resource fee so TTL rent drift can't fail the tx (unused fee is refunded), and room to write `grow` more bytes. */
-function addMargin(tx: contract.AssembledTransaction<unknown>, grow = 0) {
+/** Declares the simulated fee plus a flat margin (what isn't used is refunded), and room to write `grow` more bytes. */
+function setFee(tx: contract.AssembledTransaction<unknown>, call: string, margin: bigint, grow = 0): NetworkFee {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const t = tx as any;
   const data = t.simulationData?.transactionData;
-  if (!data) return;
-  const fee = BigInt(data.resourceFee ?? data.resourceFee?.());
-  t.simulationTransactionData = makeRoom(data, fee + fee / 4n, grow).build();
+  if (!data) return { call, simulated: 0n, most: INCLUSION_FEE };
+  const simulated = BigInt(data.resourceFee);
+  const built = makeRoom(data, withMargin(simulated, margin), grow).build();
+  t.simulationTransactionData = built;
+  return { call, simulated, most: BigInt(built.resourceFee) + INCLUSION_FEE };
 }
 
 export async function friendbot(address: string, net: JunoNetwork = TESTNET): Promise<void> {

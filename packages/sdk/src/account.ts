@@ -9,6 +9,7 @@ import { Buffer } from "buffer";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { LIST_ROOM, SHARED_LIST_CALLS, makeRoom } from "./chain.js";
+import { landSoroban } from "./fees.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 import { b64url, concat, randomBytes } from "./bytes.js";
 import { sorobanCall } from "./raise.js";
@@ -126,25 +127,16 @@ export async function finishAccountCall(
       accountId,
     );
   }
-  const server = new rpc.Server(net.rpcUrl);
   const args = p.args.map((a) => xdr.ScVal.fromXDR(a, "base64"));
   const op = Operation.invokeContractFunction({ contract: p.contract, function: p.fn, args, auth: entries });
-  const src = await server.getAccount(sponsor.publicKey());
-  const tx = new TransactionBuilder(src, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(120).build();
-  const sim = await server.simulateTransaction(tx);
-  if (rpc.Api.isSimulationError(sim)) throw new Error(`simulation failed: ${sim.error}`);
-  const ok = sim as rpc.Api.SimulateTransactionSuccessResponse;
-  // A passkey bid can land behind other bids just like any other: leave the same room.
-  const fee = (BigInt(ok.minResourceFee) * 5n) / 4n;
-  ok.transactionData = makeRoom(ok.transactionData.build(), fee, SHARED_LIST_CALLS.has(p.fn) ? LIST_ROOM : 0);
-  ok.minResourceFee = String(ok.transactionData.build().resourceFee);
-  const prepared = rpc.assembleTransaction(tx, ok).build();
-  prepared.sign(sponsor);
-  const sent = await server.sendTransaction(prepared);
-  if (sent.status === "ERROR") throw new Error(`send failed: ${sent.errorResult?.toXDR("base64")}`);
-  const res = await server.pollTransaction(sent.hash, { attempts: 30 });
-  if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`tx ${sent.hash} ${res.status}`);
-  return { txHash: sent.hash, returnValue: (res as rpc.Api.GetSuccessfulTransactionResponse).returnValue };
+  const { hash: txHash, returnValue } = await landSoroban(net, {
+    source: sponsor.publicKey(),
+    op,
+    sign: (tx) => tx.sign(sponsor),
+    // A passkey bid can land behind other bids just like any other: leave the same room.
+    room: (data, fee) => makeRoom(data, fee, SHARED_LIST_CALLS.has(p.fn) ? LIST_ROOM : 0),
+  });
+  return { txHash, returnValue };
 }
 
 /** Both steps in one go, for scripts that hold the passkey themselves. */

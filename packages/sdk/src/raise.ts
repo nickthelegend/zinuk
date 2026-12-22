@@ -7,12 +7,13 @@
  * issuer's master key set to weight 0, so nobody (the founder included) can
  * ever mint SAFT outside the launchpad's rules.
  */
-import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, rpc, nativeToScVal } from "@stellar/stellar-sdk";
+import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
 import { horizonFor, inTurn, submitClassic } from "./submit.js";
 import { RAISE_ERRORS } from "./errors.js";
+import { landSoroban, simulatedFee, type NetworkFee, type OnFee } from "./fees.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 import { concat, i128be, randomBytes } from "./bytes.js";
 import { addressXdr } from "./coin.js";
@@ -98,30 +99,17 @@ async function classic(net: JunoNetwork, source: Keypair, build: (b: Transaction
   });
 }
 
-/** One Soroban host-function op from a keypair: simulate, sign, send, wait. */
-export async function sorobanOp(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET): Promise<string> {
-  return (await sorobanCall(kp, op, net)).hash;
+/** One Soroban host-function op from a keypair: simulate, show the cost, sign, send, wait. */
+export async function sorobanOp(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET, margin?: bigint): Promise<string> {
+  return (await sorobanCall(kp, op, net, margin)).hash;
 }
 
-export async function sorobanCall(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET) {
-  return inTurn(kp.publicKey(), async () => {
-    const server = new rpc.Server(net.rpcUrl);
-    const acc = await server.getAccount(kp.publicKey());
-    const tx = new TransactionBuilder(acc, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(60).build();
-    const prepared = await server.prepareTransaction(tx);
-    prepared.sign(kp);
-    let sent = await server.sendTransaction(prepared);
-    // A busy RPC node answers TRY_AGAIN_LATER without taking the transaction.
-    for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 4; i++) {
-      await new Promise((r) => setTimeout(r, 2000));
-      sent = await server.sendTransaction(prepared);
-    }
-    if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") throw new Error(`send failed (${sent.status}): ${sent.errorResult?.toXDR("base64") ?? "no result"}`);
-    const res = await server.pollTransaction(sent.hash, { attempts: 30 });
-    if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`tx ${sent.hash} ${res.status}`);
-    return { hash: sent.hash, returnValue: (res as rpc.Api.GetSuccessfulTransactionResponse).returnValue };
-  });
+export async function sorobanCall(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET, margin?: bigint) {
+  return inTurn(kp.publicKey(), () => landSoroban(net, { source: kp.publicKey(), op, margin, sign: (tx) => tx.sign(kp) }));
 }
+
+/** The issuer account is made with 4 XLM and only rewrites its own entry, so it sets less aside (1 XLM). */
+const ISSUER_MARGIN = 10_000_000n;
 
 export interface Saft {
   code: string;
@@ -130,8 +118,16 @@ export interface Saft {
   txs: { issuer: string; sac: string; admin: string; lock: string };
 }
 
-export async function issueSaft(founder: Keypair, code: string, net: JunoNetwork = TESTNET, launchpadId = TESTNET.launchpad): Promise<Saft> {
+/** What issuing a SAFT costs in network fees: its asset contract is the one new entry that pays rent. */
+export async function saftFee(founder: string, code: string, net: JunoNetwork = TESTNET): Promise<NetworkFee> {
+  // Any unused asset of the same code costs the same; the real issuer doesn't exist yet.
+  return simulatedFee(net, founder, Operation.createStellarAssetContract({ asset: new Asset(code, founder) }), "issue");
+}
+
+/** `onFee` is shown the cost once, before the first of the four signatures. */
+export async function issueSaft(founder: Keypair, code: string, net: JunoNetwork = TESTNET, launchpadId = TESTNET.launchpad, onFee?: OnFee): Promise<Saft> {
   if (!/^[A-Z0-9]{1,12}$/.test(code)) throw new Error("SAFT code: 1-12 capital letters or digits");
+  if (onFee) await onFee(await saftFee(founder.publicKey(), code, net));
   const issuer = Keypair.random();
   const asset = new Asset(code, issuer.publicKey());
   // Each of the four transactions names itself if it fails, so a failure
@@ -155,7 +151,7 @@ export async function issueSaft(founder: Keypair, code: string, net: JunoNetwork
   const t2 = await step("asset contract", () => sorobanOp(founder, Operation.createStellarAssetContract({ asset }), net));
   const sac = asset.contractId(net.passphrase);
   const t3 = await step("launchpad as admin", () =>
-    sorobanOp(issuer, Operation.invokeContractFunction({ contract: sac, function: "set_admin", args: [nativeToScVal(Address.fromString(launchpadId))] }), net),
+    sorobanOp(issuer, Operation.invokeContractFunction({ contract: sac, function: "set_admin", args: [nativeToScVal(Address.fromString(launchpadId))] }), net, ISSUER_MARGIN),
   );
   // Lock the issuer: from now on only the launchpad (as SAC admin) can mint.
   const t4 = await step("issuer lock", () => classic(net, issuer, (b) => b.addOperation(Operation.setOptions({ masterWeight: 0 })), [issuer]));
