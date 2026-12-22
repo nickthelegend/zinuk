@@ -5,10 +5,8 @@ import { defineConfig } from "@playwright/test";
  * exported web build served at /mobile by apps/web (which proxies /api and
  * /media to apps/api). Start both first:
  *
- *   pnpm --filter @juno/app export:web
- *   pnpm --filter @juno/api start            # :8787
- *   pnpm --filter @juno/web dev              # :5190, serves /mobile
- *   pnpm --filter @juno/app e2e
+ *   pnpm start                               # wait for "Phone app ready"
+ *   pnpm --filter @juno/app e2e              # JUNO_WEB_URL if it isn't on :5190
  *
  * Nothing is mocked: every test makes its own fresh wallet (friendbot), and
  * every transaction is approved on the app's own sheet and checked
