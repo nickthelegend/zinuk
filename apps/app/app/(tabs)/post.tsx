@@ -16,8 +16,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
+import { Object3D } from "../../components/art3d";
 import { Handle } from "../../components/Handle";
-import { CheckGlyph } from "../../components/icons";
 import { Button, Card } from "../../components/kit";
 import { APP_URL, juno } from "../../lib/api";
 import { describeTxError, explorer, FACTORY, NETWORK_NAME } from "../../lib/chain";
@@ -48,7 +48,6 @@ const ART = [
   "/art/juno-feature-2.webp",
   "/art/juno-feature-3.webp",
   "/art/juno-social-square.webp",
-  "/art/juno-mark.webp",
   "/art/juno-object-2.webp",
   "/art/juno-mobile-hero.webp",
   "/art/juno-onboard-1.webp",
@@ -56,8 +55,8 @@ const ART = [
 ];
 
 const KINDS = [
-  { id: "plain", label: "1-minute opening", blurb: "A minute of sealed bids, a minute of reveals, then the curve. Holders can always redeem against the floor.", commit: 60, reveal: 60 },
-  { id: "long", label: "10-minute opening", blurb: "Ten minutes of sealed bids and five of reveals, so more people can get a bid in before the curve opens.", commit: 600, reveal: 300 },
+  { id: "plain", label: "1 minute", commit: 60, reveal: 60 },
+  { id: "long", label: "10 minutes", commit: 600, reveal: 300 },
 ] as const;
 
 export default function PostScreen() {
@@ -111,11 +110,11 @@ export default function PostScreen() {
   const missing = !FACTORY
     ? "Setup required: the Juno factory address"
     : !chosen
-      ? "Choose a photo or clip, pick art or paste an https image URL"
+      ? "Add a photo or clip"
       : !slugOk
-        ? "Name it: 2–12 lowercase letters, digits or dashes"
+        ? "Give it a name"
         : taken === slug
-          ? "A post with that name already exists. Pick another name."
+          ? "That name is taken"
         : !captionOk
           ? "Caption is too long"
           : !caption.trim()
@@ -206,12 +205,6 @@ export default function PostScreen() {
 
   // The coin's symbol is its name in capitals, dashes included.
   const ticker = slug.toUpperCase();
-  const steps = [
-    { label: "Photo", done: !!chosen },
-    { label: "Details", done: slugOk && taken !== slug && captionOk },
-    { label: "Launch", done: status === "Live" },
-  ];
-
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
@@ -224,20 +217,8 @@ export default function PostScreen() {
           <View style={styles.header}>
             <Text style={styles.title}>New post</Text>
             <View style={styles.headerChip}>
-              <Text style={styles.headerChipText}>Launches its own coin</Text>
+              <Text style={styles.headerChipText}>Testnet</Text>
             </View>
-          </View>
-
-          {/* Where you are: photo, details, launch. */}
-          <View style={styles.steps}>
-            {steps.map((step, i) => (
-              <View key={step.label} style={styles.step}>
-                <View style={[styles.stepDot, step.done ? styles.stepDotDone : null]}>
-                  {step.done ? <CheckGlyph size={11} color={theme.colors.onLime} /> : <Text style={styles.stepNum}>{i + 1}</Text>}
-                </View>
-                <Text style={[styles.stepLabel, step.done ? { color: theme.colors.text } : null]}>{step.label}</Text>
-              </View>
-            ))}
           </View>
 
           <MediaPicker
@@ -276,7 +257,7 @@ export default function PostScreen() {
             <Field
               label="Name"
               hint={name.length > 0 && !slugOk ? "2–32 lowercase letters, digits or dashes" : undefined}
-              note={!slugOk ? undefined : taken === slug ? { text: "That name is taken. Pick another.", tone: "neg" } : { text: "Available · names are unique on Juno", tone: "pos" }}
+              note={!slugOk ? undefined : taken === slug ? { text: "That name is taken.", tone: "neg" } : { text: "Available", tone: "pos" }}
             >
               <View style={styles.nameRow}>
                 <TextInput
@@ -308,7 +289,7 @@ export default function PostScreen() {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Launch settings</Text>
+            <Text style={styles.cardTitle}>Bids stay sealed for</Text>
             <View style={styles.kinds}>
               {KINDS.map((option) => {
                 const on = kind === option.id;
@@ -319,17 +300,9 @@ export default function PostScreen() {
                 );
               })}
             </View>
-            <Text style={styles.kindBlurb}>{KINDS.find((option) => option.id === kind)!.blurb}</Text>
-
-            {/* What happens after Launch, in the order it happens. */}
-            <View style={styles.plan}>
-              <PlanRow at="0:00" title="Sealed bids open" detail={`${kind === "long" ? "10 minutes" : "1 minute"} · 200 coins · escrow in 0.1 USDC lots`} now />
-              <PlanRow at={kind === "long" ? "10:00" : "1:00"} title="Bidders reveal" detail={`${kind === "long" ? "5 minutes" : "1 minute"} · unrevealed bids refunded minus a small penalty`} />
-              <PlanRow at={kind === "long" ? "15:00" : "2:00"} title="Settle at one price, then the curve" detail="Every winner pays the same price · then 800 coins on a USDC curve, 20% of every buy into the floor" last />
-            </View>
             <View style={styles.cost}>
               <Text style={styles.costLabel}>You pay</Text>
-              <Text style={styles.costValue}>Only the network fee, in test XLM</Text>
+              <Text style={styles.costValue}>Network fee only</Text>
             </View>
           </View>
 
@@ -350,9 +323,6 @@ export default function PostScreen() {
           />
           {!busy && missing ? <Text style={styles.missing}>{missing}</Text> : null}
           {busy && status ? <Text style={styles.missing}>{status}</Text> : null}
-          <Text style={styles.footnote}>
-            One approval. The factory deploys this post&apos;s own coin contract; it holds every bid, buy and floor from then on. Stellar testnet, test USDC, no real money.
-          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -363,22 +333,6 @@ const MAX_CAPTION = 400;
 
 function titleOf(slug: string): string {
   return slug.replace(/-/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
-}
-
-function PlanRow({ at, title, detail, now, last }: { at: string; title: string; detail: string; now?: boolean; last?: boolean }) {
-  return (
-    <View style={styles.planRow}>
-      <View style={styles.planRail}>
-        <View style={[styles.planDot, now ? styles.planDotNow : null]} />
-        {last ? null : <View style={styles.planLine} />}
-      </View>
-      <Text style={styles.planAt}>{at}</Text>
-      <View style={{ flex: 1, minWidth: 0, gap: 1, paddingBottom: last ? 0 : 12 }}>
-        <Text style={styles.planTitle}>{title}</Text>
-        <Text style={styles.planDetail}>{detail}</Text>
-      </View>
-    </View>
-  );
 }
 
 function CameraGlyph({ size = 28, color = theme.colors.onLime }: { size?: number; color?: string }) {
@@ -453,11 +407,8 @@ function MediaPicker({
   if (!media) {
     return (
       <View style={styles.drop}>
-        <View style={styles.dropDisc}>
-          <CameraGlyph size={30} />
-        </View>
+        <Object3D art="postCoin" alt="" size={148} eager />
         <Text style={styles.dropTitle}>Add your photo or clip</Text>
-        <Text style={styles.dropBlurb}>Stored under its sha256; the coin records the same hash.</Text>
         <View style={styles.photoRow}>
           <Pressable onPress={() => void choose("camera")} disabled={disabled || !!picking} style={[styles.source, styles.sourceInk]} accessibilityRole="button" accessibilityLabel="Take photo">
             <CameraGlyph size={20} color={theme.colors.lime} />
@@ -474,7 +425,7 @@ function MediaPicker({
         </Pressable>
         <View style={styles.orRow}>
           <View style={styles.orRule} />
-          <Text style={styles.orText}>or use Juno&apos;s art</Text>
+          <Text style={styles.orText}>or use our art</Text>
           <View style={styles.orRule} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.artStrip}>
@@ -507,7 +458,7 @@ function MediaPicker({
       </Svg>
       <View style={styles.previewTop}>
         <View style={styles.photoTag}>
-          <Text style={styles.changeText}>{photo ? `${Math.round(photo.size / 1000)} kB ${photo.mime.startsWith("video/") ? "clip" : "photo"} · stored by hash at launch` : "Preview · how the feed shows it"}</Text>
+          <Text style={styles.changeText}>{photo ? `${Math.round(photo.size / 1000)} kB ${photo.mime.startsWith("video/") ? "clip" : "photo"}` : "Preview"}</Text>
         </View>
         <Pressable onPress={() => onPick(null)} disabled={disabled} style={styles.change} accessibilityRole="button">
           <Text style={styles.changeText}>Change</Text>
@@ -525,9 +476,6 @@ function MediaPicker({
         <Text style={styles.previewCaption} numberOfLines={2}>
           {caption || "Your caption shows here."}
         </Text>
-        <View style={styles.previewChip}>
-          <Text style={styles.previewChipText}>Sealed-bid opening</Text>
-        </View>
         {creator ? <Text style={styles.previewBy}>by <Handle wallet={creator} /></Text> : null}
       </View>
     </View>
@@ -595,16 +543,10 @@ const styles = StyleSheet.create({
   title: { fontSize: theme.type.screen.size, lineHeight: theme.type.screen.height, letterSpacing: theme.type.screen.tracking, fontWeight: "800", color: c.ink },
   headerChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: c.ink },
   headerChipText: { fontSize: theme.type.caption.size, fontWeight: "700", color: c.lime },
-  steps: { flexDirection: "row", gap: 8 },
-  step: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 999, backgroundColor: "rgba(18,21,14,0.06)" },
-  stepDot: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: c.surface },
-  stepDotDone: { backgroundColor: c.lime },
-  stepNum: { fontSize: theme.type.micro.size, fontWeight: "800", color: c.muted },
-  stepLabel: { fontSize: theme.type.caption.size, fontWeight: "700", color: c.muted },
   card: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 14, ...theme.shadow.card },
   cardTitle: { fontSize: theme.type.title.size, fontWeight: "800", color: c.text, letterSpacing: -0.4 },
   fieldLabel: { fontSize: theme.type.label.size, fontWeight: "600", color: c.muted },
-  fieldCounter: { fontSize: theme.type.micro.size, fontWeight: "600", color: c.faint, fontVariant: ["tabular-nums"] },
+  fieldCounter: { fontSize: theme.type.caption.size, fontWeight: "600", color: c.muted, fontVariant: ["tabular-nums"] },
   fieldHint: { fontSize: theme.type.micro.size, fontWeight: "500", color: c.neg },
   fieldNote: { fontSize: theme.type.caption.size, fontWeight: "700" },
   input: {
@@ -622,20 +564,10 @@ const styles = StyleSheet.create({
   tickerText: { fontSize: theme.type.caption.size, fontWeight: "800", color: c.text },
   caption: { height: 88, paddingTop: 12, textAlignVertical: "top" },
   kinds: { flexDirection: "row", padding: 4, borderRadius: 999, backgroundColor: c.surfaceAlt, gap: 4 },
-  kind: { flex: 1, height: 40, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  kind: { flex: 1, height: 46, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   kindOn: { backgroundColor: c.ink },
   kindText: { fontSize: theme.type.label.size, fontWeight: "700", color: c.muted },
   kindTextOn: { color: c.lime },
-  kindBlurb: { fontSize: theme.type.label.size, fontWeight: "500", color: c.muted, lineHeight: 19, marginTop: -4 },
-  plan: { padding: 14, borderRadius: theme.radius.md, backgroundColor: c.surfaceAlt },
-  planRow: { flexDirection: "row", gap: 10 },
-  planRail: { width: 12, alignItems: "center" },
-  planDot: { width: 10, height: 10, borderRadius: 5, marginTop: 4, backgroundColor: c.lineStrong },
-  planDotNow: { backgroundColor: c.lime, borderWidth: 2, borderColor: c.ink },
-  planLine: { flex: 1, width: 2, marginTop: 2, backgroundColor: c.lineStrong },
-  planAt: { width: 38, fontSize: theme.type.caption.size, fontWeight: "800", color: c.text, marginTop: 1, fontVariant: ["tabular-nums"] },
-  planTitle: { fontSize: theme.type.label.size, fontWeight: "800", color: c.text },
-  planDetail: { fontSize: theme.type.caption.size, fontWeight: "500", color: c.muted, lineHeight: 16 },
   cost: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 2 },
   costLabel: { fontSize: theme.type.label.size, fontWeight: "600", color: c.muted },
   costValue: { fontSize: theme.type.label.size, fontWeight: "800", color: c.text },
@@ -656,13 +588,11 @@ const styles = StyleSheet.create({
     borderColor: c.lineStrong,
     backgroundColor: c.surface,
     alignItems: "center",
-    paddingTop: 26,
+    paddingTop: 14,
     paddingBottom: 16,
     gap: 8,
   },
-  dropDisc: { width: 68, height: 68, borderRadius: 34, alignItems: "center", justifyContent: "center", backgroundColor: c.lime, marginBottom: 4 },
   dropTitle: { fontSize: theme.type.title.size, fontWeight: "800", color: c.text, letterSpacing: -0.4 },
-  dropBlurb: { fontSize: theme.type.label.size, color: c.muted },
   photoRow: { flexDirection: "row", gap: 10, alignSelf: "stretch", paddingHorizontal: 16, marginTop: 10 },
   source: { flex: 1, height: 54, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   sourceInk: { backgroundColor: c.ink },
@@ -684,8 +614,5 @@ const styles = StyleSheet.create({
   previewTicker: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: c.lime },
   previewTickerText: { fontSize: theme.type.caption.size, fontWeight: "800", color: c.onLime },
   previewCaption: { fontSize: theme.type.label.size, lineHeight: 19, color: "rgba(255,255,255,0.86)" },
-  previewChip: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: "rgba(214,255,61,0.18)", marginTop: 2 },
-  previewChipText: { fontSize: theme.type.caption.size, fontWeight: "800", color: c.lime },
   previewBy: { fontSize: theme.type.caption.size, fontWeight: "600", color: "rgba(255,255,255,0.72)" },
-  footnote: { fontSize: theme.type.micro.size, fontWeight: "500", color: c.faint, lineHeight: 16, marginTop: 4, textAlign: "center" },
 });

@@ -1,9 +1,7 @@
-import { Image as ExpoImage } from "expo-image";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import styled from "styled-components/native";
 
 import {
@@ -22,13 +20,13 @@ import {
   Title,
 } from "../../components/kit";
 import { CoinArt, Identicon } from "../../components/art";
-import { FloorChip, phaseLabel } from "../../components/Floor";
+import { phaseLabel } from "../../components/Floor";
 import { Handle } from "../../components/Handle";
 import { Tappable } from "../../components/Press";
 import { QuickTrade } from "../../components/QuickTrade";
 import { juno, type Coin, type Trader } from "../../lib/api";
 import { useLinkedState } from "../../lib/linked";
-import { count, inQuote, invalidateMarkets, loadMarkets, progressLabel } from "../../lib/markets";
+import { count, invalidateMarkets, loadMarkets, progressLabel } from "../../lib/markets";
 import { money, useApi } from "../../lib/useApi";
 import { useViewerOnce } from "../../lib/social";
 import { useFeedRevision } from "../../lib/refresh";
@@ -87,14 +85,6 @@ export default function TradeScreen() {
     />
   );
 
-  const loadingCards = (
-    <Loading>
-      {[0, 1].map((i) => (
-        <Skeleton key={i} h={220} round={theme.radius.lg} />
-      ))}
-    </Loading>
-  );
-
   return (
     <Page edges={["top"]}>
       <Header>
@@ -145,12 +135,11 @@ export default function TradeScreen() {
         >
           {(markets.data?.missing ?? 0) > 0 ? (
             <Footnote>
-              {markets.data!.missing} more {markets.data!.missing === 1 ? "market is" : "markets are"}{" "}
-              listed but could not be priced just now. Pull to retry.
+              {markets.data!.missing} {markets.data!.missing === 1 ? "market" : "markets"} did not load. Pull to retry.
             </Footnote>
           ) : null}
           {listed.length === 0 ? (
-            <Placeholder art title="No posts yet" detail="Post something with +." />
+            <Placeholder art title="No posts yet" detail="Tap + to make the first." />
           ) : (
             <View style={{ gap: 14 }}>
               {(() => {
@@ -180,7 +169,7 @@ export default function TradeScreen() {
           )}
           {(markets.data?.others.length ?? 0) > 0 ? (
             <View style={{ marginTop: 18, alignItems: "center" }}>
-              <Button label={others ? "Hide test and practice coins" : `Show ${markets.data!.others.length} test and practice coins`} variant="quiet" onPress={() => setOthers(!others)} />
+              <Button label={others ? "Hide test coins" : `Show ${markets.data!.others.length} test coins`} variant="quiet" onPress={() => setOthers(!others)} />
             </View>
           ) : null}
         </ScrollView>
@@ -210,25 +199,19 @@ function KingCard({ coin, onOpen }: { coin: Coin; onOpen: () => void }) {
       <View style={styles.king}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={styles.kingPill}>
-            <Text style={styles.kingPillText}>#1 · King of the hill</Text>
+            <Text style={styles.kingPillText}>King of the hill</Text>
           </View>
-          <Text style={styles.kingMeta}>{coin.curve.graduated ? "Graduated" : coin.chain.phase === "curve" ? "On the curve" : "Opening auction"}</Text>
+          <Text style={styles.kingMeta}>{coin.holders ?? "—"} holders</Text>
         </View>
         <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-          <CoinArt uri={juno.still(coin.media)} seed={coin.address} size={88} radius={20} />
+          <CoinArt uri={juno.still(coin.media)} seed={coin.address} size={116} radius={24} />
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <Text style={styles.kingName} numberOfLines={1}>{coin.name}</Text>
             <Text style={styles.kingMeta} numberOfLines={1}>${coin.symbol} · by <Handle wallet={coin.creator.wallet} /></Text>
             <Text style={styles.kingCap}>{money(coin.marketCapQuote ?? coin.marketCap, "USDC")}</Text>
           </View>
         </View>
-        <View style={{ gap: 6 }}>
-          <View style={styles.kingTrack}><View style={[styles.kingFill, { width: `${Math.max(2, pct)}%` }]} /></View>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", columnGap: 10 }}>
-            <Text style={styles.kingMeta}>{coin.chain.curveSold} of 800 curve tokens sold</Text>
-            <Text style={styles.kingMeta}>{coin.holders ?? "—"} holders · floor {money(coin.chain.floorPerToken, "USDC")}</Text>
-          </View>
-        </View>
+        <View style={styles.kingTrack} accessibilityLabel={`${coin.chain.curveSold} of 800 curve coins sold`}><View style={[styles.kingFill, { width: `${Math.max(2, pct)}%` }]} /></View>
       </View>
     </Tappable>
   );
@@ -249,37 +232,6 @@ const RankTagText = styled.Text`
   font-size: ${theme.type.caption.size}px;
   font-weight: 800;
 `;
-
-/** What this list is, once, in the app's one dark panel. */
-function Intro({
-  pill = "Stellar testnet",
-  title = "Every post is a market.",
-  body = "",
-}: {
-  pill?: string;
-  title?: string;
-  body?: string;
-}) {
-  return (
-    <View style={styles.intro}>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-        <Defs>
-          <LinearGradient id="introGlow" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={theme.colors.lime} stopOpacity={0.22} />
-            <Stop offset="0.6" stopColor={theme.colors.lime} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#introGlow)" />
-      </Svg>
-      <View style={styles.introPill}>
-        <View style={styles.introDot} />
-        <Text style={styles.introPillText}>{pill}</Text>
-      </View>
-      <Text style={styles.introTitle}>{title}</Text>
-      <Text style={styles.introBody}>{body}</Text>
-    </View>
-  );
-}
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "pos" | "neg" }) {
   // Three figures share a card row; on the narrowest phones a price like
@@ -328,12 +280,7 @@ function MarketCard({
               {coin.name}
             </Text>
             <Text style={styles.companySector} numberOfLines={1}>
-              by <Handle wallet={coin.creator.wallet} /> · {coin.format === "reel" ? "reel" : "post"}
-            </Text>
-          </View>
-          <View style={[styles.preBadge, styles.badgeHeart]}>
-            <Text style={[styles.preBadgeText, styles.badgeHeartText]}>
-              {coin.chain.phase === "curve" ? "CURVE" : coin.chain.phase === "graduated" ? "GRAD" : "AUCTION"}
+              by <Handle wallet={coin.creator.wallet} />
             </Text>
           </View>
         </View>
@@ -349,7 +296,7 @@ function MarketCard({
         <View style={styles.market}>
           <View style={{ flex: 1, gap: 6 }}>
             <Text style={styles.marketName} numberOfLines={1}>
-              ${coin.symbol} <Text style={styles.marketPreset}>{coin.chain.sealedBids} sealed {coin.chain.sealedBids === 1 ? "bid" : "bids"}</Text>
+              ${coin.symbol}
             </Text>
             <View style={styles.rowCurve}>
               <View style={styles.rowTrack}>
@@ -400,28 +347,6 @@ const styles = StyleSheet.create({
   kingMeta: { color: "#A9B3A2", fontSize: theme.type.caption.size, fontWeight: "600" },
   kingTrack: { height: 8, borderRadius: 4, backgroundColor: "rgba(243,247,238,0.14)", overflow: "hidden" },
   kingFill: { height: 8, borderRadius: 4, backgroundColor: theme.colors.lime },
-  intro: {
-    borderRadius: theme.radius.lg,
-    padding: 18,
-    gap: 8,
-    backgroundColor: theme.colors.ink,
-    overflow: "hidden",
-  },
-  introPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "rgba(214,255,61,0.14)",
-  },
-  introDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.lime },
-  introPillText: { fontSize: 13, fontWeight: "700", color: theme.colors.lime },
-  introTitle: { fontSize: 24, lineHeight: 28, fontWeight: "900", letterSpacing: -0.8, color: theme.colors.onInk },
-  introBody: { fontSize: 14, lineHeight: 20, color: "rgba(243,247,238,0.72)" },
-
   company: {
     borderRadius: theme.radius.lg,
     backgroundColor: theme.colors.surface,
@@ -431,22 +356,7 @@ const styles = StyleSheet.create({
   },
   companyHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   companyName: { fontSize: 20, fontWeight: "900", letterSpacing: -0.5, color: theme.colors.text },
-  companySector: { fontSize: 13, color: theme.colors.muted },
-  preBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: theme.colors.limeSoft,
-  },
-  preBadgeText: { fontSize: 13, fontWeight: "900", letterSpacing: 0.6, color: theme.colors.onLime },
-  badgeInk: { backgroundColor: theme.colors.ink },
-  badgeInkText: { color: theme.colors.lime },
-  badgeHeart: { backgroundColor: "rgba(255,45,111,0.12)" },
-  badgeClosed: { backgroundColor: theme.colors.surfaceAlt },
-  badgeClosedText: { color: theme.colors.neg },
-  closed: { fontSize: 13, lineHeight: 17, fontWeight: "600", color: theme.colors.neg },
-  badgeHeartText: { color: theme.colors.heart },
-
+  companySector: { fontSize: 14, color: theme.colors.muted },
   stats: {
     flexDirection: "row",
     alignItems: "center",
@@ -456,13 +366,11 @@ const styles = StyleSheet.create({
   },
   statRule: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: theme.colors.lineStrong, marginHorizontal: 10 },
   statValue: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3, color: theme.colors.text, fontVariant: ["tabular-nums"] },
-  statLabel: { fontSize: 13, fontWeight: "600", color: theme.colors.muted },
+  statLabel: { fontSize: 14, fontWeight: "600", color: theme.colors.muted },
 
   market: { flexDirection: "row", alignItems: "center", gap: 12 },
   marketName: { fontSize: 15, fontWeight: "800", color: theme.colors.text },
-  marketPreset: { fontSize: 13, fontWeight: "600", color: theme.colors.muted },
-  marketMeta: { fontSize: 13, color: theme.colors.muted, fontVariant: ["tabular-nums"] },
-  noMarket: { fontSize: 13, color: theme.colors.muted },
+  marketMeta: { fontSize: 14, color: theme.colors.muted, fontVariant: ["tabular-nums"] },
 
   tradeButton: {
     height: 44,
@@ -472,28 +380,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: theme.colors.lime,
   },
-  tradeText: { fontSize: 14, fontWeight: "800", color: theme.colors.onLime },
-
-  tickerTile: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    padding: 4,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.ink,
-  },
-  logoTile: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.line,
-  },
-  tickerTileText: { fontSize: 13, fontWeight: "900", color: theme.colors.lime, letterSpacing: -0.2 },
+  tradeText: { fontSize: 15, fontWeight: "800", color: theme.colors.onLime },
 
   rowCurve: { flexDirection: "row", alignItems: "center", gap: 10 },
   rowTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: theme.colors.line, overflow: "hidden" },
@@ -576,9 +463,7 @@ function TraderBoard({
           is the difference between a board and a claim. */}
       {board.data?.partial ? (
         <Footnote>
-          Ranked from {board.data.poolsRead}{" "}
-          {board.data.poolsRead === 1 ? "curve" : "curves"} — some histories would not
-          load, so this is not every trade there is. Pull to retry.
+          Some trades did not load. Pull to retry.
         </Footnote>
       ) : null}
 
@@ -588,8 +473,8 @@ function TraderBoard({
           title={board.data?.partial ? "Could not read the trades" : "Nobody has traded yet"}
           detail={
             board.data?.partial
-              ? "No trade history could be read just now. Pull to retry."
-              : "The board fills in as soon as the first trade lands."
+              ? "Pull to retry."
+              : undefined
           }
         />
       ) : (
@@ -629,11 +514,7 @@ function TraderBoard({
                       {trader.isCreator ? <Pill label="Creator" tone="lime" /> : null}
                     </Row>
                     <Caption>
-                      {trader.trades} {trader.trades === 1 ? "fill" : "fills"} ·{" "}
-                      {trader.coins} {trader.coins === 1 ? "coin" : "coins"}
-                      {trader.followers > 0
-                        ? ` · ${trader.followers} ${trader.followers === 1 ? "follower" : "followers"}`
-                        : ""}
+                      {trader.trades} {trader.trades === 1 ? "trade" : "trades"}
                     </Caption>
                   </Col>
                   <Col gap={2} style={{ alignItems: "flex-end" }}>
@@ -646,28 +527,10 @@ function TraderBoard({
                         </Mono>
                       );
                     })()}
-                    <Caption>P&amp;L · {money(trader.realised, "USDC")} taken</Caption>
+                    <Caption>Profit</Caption>
                   </Col>
                 </Row>
 
-                <Row gap={16} style={{ marginTop: 12 }}>
-                  <Col gap={2} style={{ flex: 1 }}>
-                    <Mono muted>
-                      {trader.unrealised === null ? "—" : money(trader.unrealised, "USDC")}
-                    </Mono>
-                    <Caption>Open</Caption>
-                  </Col>
-                  <Col gap={2} style={{ flex: 1 }}>
-                    <Mono muted>{money(trader.holding, "USDC")}</Mono>
-                    <Caption>Holding</Caption>
-                  </Col>
-                  <Col gap={2} style={{ flex: 1 }}>
-                    <Mono muted>
-                      {trader.winRate === null ? "—" : `${Math.round(trader.winRate * 100)}%`}
-                    </Mono>
-                    <Caption>Win rate</Caption>
-                  </Col>
-                </Row>
               </Entry>
             </Tappable>
             </Enter>

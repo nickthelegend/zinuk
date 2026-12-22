@@ -28,7 +28,7 @@ import {
   Stat,
   Title,
 } from "../../components/kit";
-import { juno, type Coin, type Position, type Trader } from "../../lib/api";
+import { juno, type Coin, type Position } from "../../lib/api";
 import { money, tokens, useApi } from "../../lib/useApi";
 import { sameAddress, validAddress } from "../../lib/chain";
 import { useWallet } from "../../lib/wallet";
@@ -151,7 +151,7 @@ export default function TraderScreen() {
         <Placeholder
           art="magnifier"
           title="No such wallet"
-          detail="That is not a wallet address. The link may be cut short."
+          detail="The link may be cut short."
           action={<Button label="Back to the feed" onPress={() => router.replace("/(tabs)/social" as never)} />}
         />
       </Page>
@@ -261,9 +261,7 @@ export default function TraderScreen() {
 
             {board.data?.partial ? (
               <Caption style={{ marginTop: 12 }}>
-                Read from {board.data.poolsRead}{" "}
-                {board.data.poolsRead === 1 ? "pool" : "pools"} — some histories would not
-                load, so this is a floor rather than a total.
+                Some trades did not load.
               </Caption>
             ) : null}
           </Card>
@@ -278,8 +276,8 @@ export default function TraderScreen() {
                 would invent a fact. */}
             <Body muted>
               {board.data?.partial
-                ? "Their record could not be read — the pool histories came back short."
-                : "No fills from this wallet on any Juno pool yet."}
+                ? "Their trades did not load."
+                : "No trades yet"}
             </Body>
           </Card>
         )}
@@ -308,8 +306,8 @@ export default function TraderScreen() {
           <Card>
             <Body muted>
               {portfolio.data?.partial
-                ? "Some pools could not be read, so what they hold is unknown."
-                : "This wallet holds none of the coins on Juno."}
+                ? "Holdings did not load."
+                : "Holds no Juno coins"}
             </Body>
           </Card>
         ) : (
@@ -327,7 +325,7 @@ export default function TraderScreen() {
             </Ledger>
             {portfolio.data?.partial ? (
               <Caption style={{ marginTop: 10 }}>
-                Some pools would not load — this list may be short.
+                Some holdings did not load.
               </Caption>
             ) : null}
           </>

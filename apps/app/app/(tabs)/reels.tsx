@@ -38,7 +38,7 @@ import {
 import { Tappable } from "../../components/Press";
 import { QuickTrade } from "../../components/QuickTrade";
 import { juno, type Coin } from "../../lib/api";
-import { count, invalidateMarkets, loadMarkets, progressLabel } from "../../lib/markets";
+import { count, invalidateMarkets, loadMarkets, onePerClip, progressLabel } from "../../lib/markets";
 import { useReducedMotion, nativeDriver } from "../../lib/motion";
 import { shareCoin, useFollow, useLike, useViewerOnce } from "../../lib/social";
 import { money, useApi } from "../../lib/useApi";
@@ -92,8 +92,8 @@ export default function ReelsScreen() {
     if (!once.ready) return null;
     const { posts } = await loadMarkets(once.viewer());
     // Juno posts are photos or clips, so every post plays here full-bleed; a clip plays as a video.
-    return [...posts].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  }, [once.ready]);
+    return onePerClip([...posts].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)), once.viewer(), start);
+  }, [once.ready, start]);
 
   const list = useMemo(() => reels.data ?? [], [reels.data]);
   const startIndex = Math.max(0, start ? list.findIndex((coin) => coin.address === start) : 0);
@@ -160,7 +160,7 @@ export default function ReelsScreen() {
         <NightState
           art
           title="No posts yet"
-          detail="Every post is its own market on Stellar. Post one and it lands here."
+          detail="Post the first one."
           action={{ label: "Post a photo", onPress: () => router.push("/(tabs)/post" as never) }}
         />
       ) : (
@@ -461,10 +461,10 @@ function Reel({
             </Text>
             <Text style={styles.dockMuted} numberOfLines={1}>
               {coin.curve.graduated
-                ? "Graduated · redeem against the floor"
+                ? "Graduated"
                 : coin.chain.phase !== "curve"
-                  ? `Sealed-bid opening · ${coin.chain.sealedBids} ${coin.chain.sealedBids === 1 ? "bid" : "bids"}`
-                  : `${progressLabel(pct)} of the curve sold`}
+                  ? `${coin.chain.sealedBids} sealed ${coin.chain.sealedBids === 1 ? "bid" : "bids"}`
+                  : `${progressLabel(pct)} sold`}
             </Text>
           </View>
         </Pressable>

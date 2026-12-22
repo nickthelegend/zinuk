@@ -70,7 +70,7 @@ export default function PostScreen() {
         <Placeholder
           art="magnifier"
           title="No such post"
-          detail="It may have been removed, or the link is wrong."
+          detail="The link may be wrong."
           action={<Button label="Back to the feed" onPress={() => router.replace("/(tabs)/social" as never)} />}
         />
       ) : detail.error || !post ? (

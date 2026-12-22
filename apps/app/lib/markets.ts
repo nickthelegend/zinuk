@@ -1,4 +1,5 @@
 import { invalidateReads, juno, type Coin } from "./api";
+import { sampleAccount } from "@juno/sdk";
 import { money } from "./format";
 
 /** Juno has one product here: posts. Every coin is a post. */
@@ -75,6 +76,21 @@ async function readMarkets(viewer?: string | null) {
   // The feed and the board show moments. Test-run, practice and copied coins stay on chain and sit behind a switch.
   const posts = coins.filter((c) => c.kind === "moment");
   return { posts, others: coins.filter((c) => !posts.includes(c)), stocks: [] as Coin[], missing };
+}
+
+/**
+ * One post per clip for the feed and the reels, so a sample clip that several
+ * wallets posted shows once: a post named in `keep` (yours, or the one just
+ * opened) first, then Juno's own. The board still lists every coin.
+ */
+export function onePerClip(posts: Coin[], ...keep: (string | null | undefined)[]): Coin[] {
+  const rank = (c: Coin) => (keep.includes(c.address) || keep.includes(c.creator.wallet) ? 2 : sampleAccount(c.creator.wallet) ? 1 : 0);
+  const best = new Map<string, Coin>();
+  for (const c of posts) {
+    const held = best.get(c.media.url);
+    if (!held || rank(c) > rank(held)) best.set(c.media.url, c);
+  }
+  return posts.filter((c) => !c.media.url || best.get(c.media.url) === c);
 }
 
 /**

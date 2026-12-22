@@ -16,7 +16,7 @@ import { Button, Chevron, Delta, ExternalGlyph, Placeholder, Pill, Segmented, Sk
 import { juno, type Coin } from "../../lib/api";
 import { useLinkedState } from "../../lib/linked";
 import { money, since, tokens, useApi } from "../../lib/useApi";
-import { displayAddress, explorer, EXPLORER_NAME, NETWORK_LABEL, NETWORK_NAME, sameAddress } from "../../lib/chain";
+import { displayAddress, explorer, EXPLORER_NAME, sameAddress } from "../../lib/chain";
 import { useWallet } from "../../lib/wallet";
 import { useFeedRevision } from "../../lib/refresh";
 import { theme } from "../../theme";
@@ -115,13 +115,9 @@ export default function ProfileScreen() {
       <Page edges={["top"]}>
         <Placeholder
           art="wallet"
-          title="Not signed in"
-          detail={
-            wallet.offer === "Test wallet"
-              ? `One tap signs in with Juno's test wallet. It shows every transaction before it signs. ${NETWORK_LABEL}.`
-              : `One tap makes you a Stellar account, with no seed phrase to write down; the key stays on this device. ${NETWORK_LABEL}.`
-          }
-          action={<Button label="Sign in" onPress={() => void wallet.connect().catch(() => undefined)} />}
+          title="Your wallet, one tap away."
+          detail="Test money only."
+          action={<Button label="Sign in" tall onPress={() => void wallet.connect().catch(() => undefined)} style={{ minWidth: 220 }} />}
         />
       </Page>
     );
@@ -159,9 +155,6 @@ export default function ProfileScreen() {
             <Text style={styles.name} numberOfLines={1}>
               <Handle wallet={address} />
             </Text>
-            <Text style={styles.sub} numberOfLines={1}>
-              {wallet.walletName ?? "Juno wallet"} · {NETWORK_NAME}
-            </Text>
             <Tappable onPress={() => void copy()} to={0.96} accessibilityRole="button" accessibilityLabel="Copy account">
               <View style={styles.addressChip}>
                 <Text style={styles.addressText} numberOfLines={1}>{copied ? "Copied" : displayAddress(address)}</Text>
@@ -190,12 +183,10 @@ export default function ProfileScreen() {
         <View style={styles.list}>
           {MORE.map((row, i) => (
             <Tappable key={row.href} onPress={() => router.push(row.href as never)} to={0.98} accessibilityRole="link" accessibilityLabel={row.title}>
-              <View style={[styles.holding, { paddingBottom: 12 }, i > 0 ? styles.ruled : null]}>
+              <View style={[styles.holding, { paddingTop: 8, paddingBottom: 8 }, i > 0 ? styles.ruled : null]}>
+                <Object3D art={row.art} alt="" size={44} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.rowTitle}>{row.title}</Text>
-                  <Text style={styles.rowSub} numberOfLines={2}>
-                    {row.sub}
-                  </Text>
                 </View>
                 <Chevron />
               </View>
@@ -205,7 +196,7 @@ export default function ProfileScreen() {
 
         {data?.partial ? (
           <Pill
-            label={data.positions.length === 0 ? "Some pools could not be read — holdings unknown" : "Some pools could not be read — this may not be everything"}
+            label={data.positions.length === 0 ? "Holdings could not be read" : "Some holdings did not load"}
             tone="neg"
           />
         ) : null}
@@ -213,10 +204,7 @@ export default function ProfileScreen() {
         {/* How the coins' value has moved, trade by trade. */}
         <View style={styles.card}>
           <View style={styles.cardHead}>
-            <View style={{ gap: 2 }}>
-              <Text style={styles.cardTitle}>Portfolio</Text>
-              <Text style={styles.cardSub}>Your post coins, priced at each trade</Text>
-            </View>
+            <Text style={styles.cardTitle}>Portfolio</Text>
           </View>
           <View style={{ alignItems: "center", marginVertical: 8 }}>
             <Segmented items={RANGES} value={range} onChange={setRange} />
@@ -230,10 +218,10 @@ export default function ProfileScreen() {
               format={(v) => money(v, currency, { compact: true })}
               emptyLabel={
                 data?.partial
-                  ? "Some pools would not load — history unknown."
+                  ? "History did not load."
                   : data?.positions.length && data.history.length === 0
-                    ? "Historical values are unavailable for transferred records."
-                    : "Your first buy starts this chart."
+                    ? "No history for these coins."
+                    : "Your first buy starts this."
               }
             />
           )}
@@ -266,7 +254,7 @@ export default function ProfileScreen() {
               <Text style={styles.body}>Holdings could not be read.</Text>
             </View>
           ) : held.length === 0 ? (
-            <Empty art={data.partial ? "warning" : "heartCoin"} text={data.partial ? "Some pools would not load, so whether this wallet holds anything is unknown. Pull to retry." : "Nothing held yet. Bid in an opening or buy on the curve and it shows up here."} />
+            <Empty art={data.partial ? "warning" : "heartCoin"} text={data.partial ? "Holdings did not load. Pull to retry." : "Nothing held yet."} />
           ) : (
             <View style={styles.list}>
               {held.map((position, i) => {
@@ -290,10 +278,6 @@ export default function ProfileScreen() {
                         <Delta pct={position.unrealisedPnlPct} />
                       </View>
                     </View>
-                    <Text style={styles.rowFoot} numberOfLines={1}>
-                      {position.averageCost === null ? "No recorded cost" : `Avg cost ${money(position.averageCost, position.currency, { compact: false })}`}
-                      {` · floor redeems ${money(position.floorValue, position.currency, { compact: false })}`}
-                    </Text>
                   </Tappable>
                 );
               })}
@@ -310,7 +294,7 @@ export default function ProfileScreen() {
               <Text style={[styles.body, { color: c.neg }]}>{posts.error}</Text>
             </View>
           ) : (posts.data ?? []).length === 0 ? (
-            <Empty art="postCoin" text="No posts yet. Post a photo and it launches its own coin, opening with a sealed-bid auction." action={<Button label="Post a photo" onPress={() => router.push("/(tabs)/post" as never)} />} />
+            <Empty art="postCoin" text="No posts yet." action={<Button label="Post a photo" onPress={() => router.push("/(tabs)/post" as never)} />} />
           ) : (
             <View style={styles.grid} onLayout={(e) => setTileW(Math.floor((e.nativeEvent.layout.width - 10) / 2))}>
               {(posts.data ?? []).map((coin) => (
@@ -319,7 +303,7 @@ export default function ProfileScreen() {
             </View>
           )
         ) : trades.length === 0 ? (
-          <Empty art={portfolio.loading ? "hourglass" : "curve"} text={portfolio.loading ? "Reading your trades from Stellar testnet…" : "No trades yet."} />
+          <Empty art={portfolio.loading ? "hourglass" : "curve"} text={portfolio.loading ? "Reading your trades…" : "No trades yet."} />
         ) : (
           <View style={styles.list}>
             {trades.map((trade, i) => (
@@ -343,9 +327,6 @@ export default function ProfileScreen() {
 
         {/* The account itself, last. */}
         <View style={styles.footer}>
-          <Text style={styles.body}>
-            {`A Stellar account on ${NETWORK_NAME}. Its key was generated on this device and stays here; every call shows on the approval sheet first, and the account pays its own network fees in test XLM. Juno never sees the key.`}
-          </Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <Button label={EXPLORER_NAME} variant="quiet" onPress={() => void Linking.openURL(explorer("address", address))} style={{ flex: 1 }} />
             <Button label="Sign out" variant="quiet" onPress={() => void wallet.disconnect()} style={{ flex: 1 }} />
@@ -408,17 +389,16 @@ const Page = styled(SafeAreaView)`
 const tabular = { fontVariant: ["tabular-nums" as const] };
 
 const MORE = [
-  { href: "/raises", title: "Launchpad", sub: "Raises with a sealed private round, a drand lottery and holder vetoes" },
-  { href: "/creators", title: "Creators", sub: "Tip any Bluesky account, or claim the tips sent to yours" },
-  { href: "/send", title: "Send money home", sub: "USDC with a post, claimed by link with a passkey" },
-  { href: "/burns", title: "Redemptions", sub: "Every coin burned against a floor, with its transaction" },
+  { href: "/raises", title: "Launchpad", art: "rocketRest" },
+  { href: "/creators", title: "Bluesky tips", art: "tipJar" },
+  { href: "/send", title: "Send home", art: "envelope" },
+  { href: "/burns", title: "Redemptions", art: "vault" },
 ] as const;
 
 const styles = StyleSheet.create({
   identity: { flexDirection: "row", alignItems: "center", gap: 14, paddingTop: 10 },
   avatarRing: { padding: 3, borderRadius: 40, backgroundColor: c.lime },
   name: { fontSize: theme.type.heading.size, lineHeight: theme.type.heading.height, letterSpacing: theme.type.heading.tracking, fontWeight: "800", color: c.text },
-  sub: { fontSize: theme.type.caption.size, fontWeight: "600", color: c.muted },
   addressChip: { alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: c.surface },
   addressText: { fontSize: theme.type.caption.size, fontWeight: "700", color: c.text, ...tabular },
   iconButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" },
@@ -429,24 +409,22 @@ const styles = StyleSheet.create({
   card: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 10, ...theme.shadow.card },
   cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   cardTitle: { fontSize: theme.type.title.size, fontWeight: "800", color: c.text, letterSpacing: -0.4 },
-  cardSub: { fontSize: theme.type.caption.size, fontWeight: "500", color: c.muted },
   tabs: { flexDirection: "row", padding: 4, borderRadius: 999, backgroundColor: "rgba(18,21,14,0.06)", gap: 4 },
-  tab: { flex: 1, height: 40, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  tab: { flex: 1, height: 44, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   tabOn: { backgroundColor: c.ink },
   tabText: { fontSize: theme.type.label.size, fontWeight: "700", color: c.muted },
   tabTextOn: { color: c.lime },
   list: { backgroundColor: c.surface, borderRadius: theme.radius.lg, paddingHorizontal: 14, paddingVertical: 4, ...theme.shadow.card },
-  holding: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12, paddingBottom: 6 },
+  holding: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   ruled: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.lineStrong },
   thumb: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceAlt },
   thumbArt: { width: 44, height: 44, borderRadius: 12, overflow: "hidden", backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
   rowTitle: { fontSize: theme.type.label.size + 1, fontWeight: "800", color: c.text, letterSpacing: -0.2 },
   rowSub: { fontSize: theme.type.caption.size, fontWeight: "600", color: c.muted, ...tabular },
   rowValue: { fontSize: theme.type.label.size + 1, fontWeight: "800", color: c.text, ...tabular },
-  rowFoot: { fontSize: theme.type.micro.size, fontWeight: "600", color: c.faint, paddingLeft: 56, paddingBottom: 10, ...tabular },
   side: { width: 44, height: 30, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   sideText: { fontSize: theme.type.caption.size, fontWeight: "800" },
-  when: { fontSize: theme.type.caption.size, fontWeight: "600", color: c.faint, ...tabular, paddingBottom: 6 },
+  when: { fontSize: theme.type.caption.size, fontWeight: "600", color: c.faint, ...tabular },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "space-between" },
   tile: { width: 160, borderRadius: theme.radius.lg, overflow: "hidden", backgroundColor: c.surface, ...theme.shadow.card },
   tileMedia: { height: 160, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },

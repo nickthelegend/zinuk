@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 
@@ -12,7 +12,7 @@ import { JunoMark } from "../../components/logo";
 import { Tappable } from "../../components/Press";
 import { QuickTrade } from "../../components/QuickTrade";
 import { juno, type Coin } from "../../lib/api";
-import { invalidateMarkets, loadMarkets } from "../../lib/markets";
+import { invalidateMarkets, loadMarkets, onePerClip } from "../../lib/markets";
 import { useFeedRevision } from "../../lib/refresh";
 import { shareCoin, useViewerOnce } from "../../lib/social";
 import { useApi } from "../../lib/useApi";
@@ -89,14 +89,14 @@ export default function SocialScreen() {
     const all = [...(markets.data?.posts ?? [])].sort(
       (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
     );
-    if (scope !== "following") return all;
+    if (scope !== "following") return onePerClip(all, wallet.address);
     const set = follows.data;
     return set ? all.filter((coin) => set.has(coin.creator.wallet)) : [];
-  }, [markets.data?.posts, scope, follows.data]);
+  }, [markets.data?.posts, scope, follows.data, wallet.address]);
 
   const reels = useMemo(
-    () => (markets.data?.posts ?? []).filter((coin) => coin.format === "reel" && coin.media.kind === "video"),
-    [markets.data?.posts],
+    () => onePerClip((markets.data?.posts ?? []).filter((coin) => coin.format === "reel" && coin.media.kind === "video"), wallet.address),
+    [markets.data?.posts, wallet.address],
   );
 
   /** Buyers per coin, newest first, one entry per wallet. */
@@ -137,7 +137,7 @@ export default function SocialScreen() {
   return (
     <SafeAreaView edges={["top"]} style={styles.page}>
       <View style={styles.header}>
-        <JunoMark size={28} color={theme.colors.text} />
+        <JunoMark size={34} />
         <Text style={styles.wordmark}>juno</Text>
         <View style={{ flex: 1 }} />
         {/* Whose posts, not what kind. Absent without a wallet, because there
@@ -235,8 +235,7 @@ export default function SocialScreen() {
 
           {(markets.data?.missing ?? 0) > 0 ? (
             <Text style={styles.footnote}>
-              {markets.data!.missing} more {markets.data!.missing === 1 ? "post is" : "posts are"}{" "}
-              on the factory but could not be read just now. Pull to retry.
+              {markets.data!.missing} {markets.data!.missing === 1 ? "post" : "posts"} did not load. Pull to retry.
             </Text>
           ) : null}
 
@@ -244,12 +243,7 @@ export default function SocialScreen() {
             scope === "following" ? (
               <Placeholder
                 art={follows.loading ? false : "binoculars"}
-                title={follows.loading ? "Reading who you follow" : "Nothing from people you follow"}
-                detail={
-                  follows.loading
-                    ? undefined
-                    : "Follow a creator from any post and their launches land here."
-                }
+                title={follows.loading ? "Reading who you follow" : "Nobody you follow has posted"}
                 busy={follows.loading}
                 action={
                   follows.loading ? undefined : (
@@ -261,7 +255,7 @@ export default function SocialScreen() {
               <Placeholder
                 art
                 title="No posts yet"
-                detail="Every post here is a market on Stellar testnet. Tap + to launch the first one."
+                detail="Tap + to make the first."
               />
             )
           ) : (

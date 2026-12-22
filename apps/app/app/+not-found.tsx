@@ -18,8 +18,7 @@ export default function NotFound() {
       <Placeholder
         art="lostCompass"
         title="Nothing here"
-        detail="This page does not exist. The feed does."
-        action={<Button label="Go to the feed" onPress={() => router.replace("/(tabs)/social" as never)} />}
+        action={<Button label="Go home" onPress={() => router.replace("/(tabs)/social" as never)} />}
       />
     </SafeAreaView>
   );
