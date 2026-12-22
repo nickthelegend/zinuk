@@ -1,0 +1,1088 @@
+{
+  "note": "Sample accounts and coins run by Juno on Stellar testnet. They are not users.",
+  "accounts": [
+    {
+      "address": "GAGWOEZSZVQ4L6B7ITPIHNBO4XX2YT5GXAXEHLMDS37AZV6GCS47XGS6",
+      "name": "Cat",
+      "animal": "cat"
+    },
+    {
+      "address": "GAGFN62BUIHWCBHXJT6JY5XYXGH4GJFXNIPM5AWRYQX75O7TBLC7XU7T",
+      "name": "Fox",
+      "animal": "fox"
+    },
+    {
+      "address": "GDNC75LPC7PFANJXH5EIQWIY2JQKSWOA777GZMCCWFPDHANZ4E7Z7QZG",
+      "name": "Bunny",
+      "animal": "bunny"
+    },
+    {
+      "address": "GCJJSNAR4FQHHEBF6NLQ4PZISY4OGPXY2J77DKTKJ6RG4RFQEHGYB5U2",
+      "name": "Duck",
+      "animal": "duck"
+    },
+    {
+      "address": "GDBVHPR34Q7DKI3TUV5NVWULKWO2CCB5ZNNHVILMO4WX36VQYXBEZUGU",
+      "name": "Owl",
+      "animal": "owl"
+    }
+  ],
+  "coins": [
+    {
+      "slug": "DAWNSWIM",
+      "coin": "CDR45MSONSFPKPDAJQZ5DZQA4XDHARVZ77YR7ZC3PT2D5GLDJWAL52KQ",
+      "title": "First swim of the day",
+      "author": "GDBVHPR34Q7DKI3TUV5NVWULKWO2CCB5ZNNHVILMO4WX36VQYXBEZUGU",
+      "mediaHash": "b93116945fce88c55e3de688fa01a59d03dc427ddd0a8a3b4421103a8386f320",
+      "clearingPrice": "19000",
+      "steps": [
+        {
+          "at": "2026-12-22T00:27:38.723Z",
+          "who": "Owl",
+          "did": "launched the coin",
+          "tx": "f0212eee9debeb77be9427948b38970eee810a0d60475d2001bc336d033edc8f"
+        },
+        {
+          "at": "2026-12-22T00:27:47.763Z",
+          "who": "Duck",
+          "did": "sealed a bid",
+          "tx": "1cd09c9cd341c1ffbefb8d4015184afeef471e15787788c2f972b4a8338e6297"
+        },
+        {
+          "at": "2026-12-22T00:27:59.006Z",
+          "who": "Cat",
+          "did": "sealed a bid",
+          "tx": "099d7cebcc23ac558e34e447712c171a1916daff82ae7ca628cc7e3105bed35d"
+        },
+        {
+          "at": "2026-12-22T00:28:07.755Z",
+          "who": "Bunny",
+          "did": "sealed a bid",
+          "tx": "165dee9c82fd2b672cc25972a44fdf46c64e0e2e723f815c490d853bef096a97"
+        },
+        {
+          "at": "2026-12-22T00:28:18.420Z",
+          "who": "Fox",
+          "did": "sealed a bid",
+          "tx": "270cfced525ecaae1b09070c0ebe062eb01f1ffe063029d3ee89399f0bc31c5a"
+        },
+        {
+          "at": "2026-12-22T00:29:12.705Z",
+          "who": "Fox",
+          "did": "opened: 70 coins, up to 0.0019 USDC each",
+          "tx": "0b513be6ca1f238f79cb6cff456e544e393f5acdd4cdab019f5de62b69aa35e4"
+        },
+        {
+          "at": "2026-12-22T00:29:13.220Z",
+          "who": "Duck",
+          "did": "opened: 75 coins, up to 0.0033 USDC each",
+          "tx": "42158c9c2aa337866f5f35d1101690b7b9ab5b443e78b367fbedf5e3e37e8d7a"
+        },
+        {
+          "at": "2026-12-22T00:29:14.006Z",
+          "who": "Cat",
+          "did": "opened: 60 coins, up to 0.0017 USDC each",
+          "tx": "4c0cdef5f9e90af8b6c094a653d89c39c86f6318bff5429ee9c21d1cdd19dab6"
+        },
+        {
+          "at": "2026-12-22T00:29:17.653Z",
+          "who": "Bunny",
+          "did": "opened: 85 coins, up to 0.0060 USDC each",
+          "tx": "8983876a2b4ae5ed0a0287fc687286b7f0bc614ced64159788c90619425b2029"
+        },
+        {
+          "at": "2026-12-22T00:29:24.716Z",
+          "who": "Owl",
+          "did": "settled at 0.0019 USDC",
+          "tx": "1fab72394a497b645049afefea6f1ba7f10feadc81e6e8fe8ac33384d33903a0"
+        },
+        {
+          "at": "2026-12-22T00:29:33.203Z",
+          "who": "Fox",
+          "did": "took its refund",
+          "tx": "541a58c85ae28def9f1813c374398ffac32d6088eb8bd1dff2a4b6830178e5e6"
+        },
+        {
+          "at": "2026-12-22T00:29:33.465Z",
+          "who": "Bunny",
+          "did": "took its refund",
+          "tx": "527d0cc274a7545fd9fc010aa7901bb6bf863384c2aa48d497cdd27e0017ad6e"
+        },
+        {
+          "at": "2026-12-22T00:29:34.002Z",
+          "who": "Duck",
+          "did": "took its refund",
+          "tx": "9d1a6a1a4933273d040cecc114c29450ba94851b1e916199068e6ab9b1575bdd"
+        },
+        {
+          "at": "2026-12-22T00:29:48.656Z",
+          "who": "Cat",
+          "did": "took its refund",
+          "tx": "ea57ef0828068264590c13cadfceeaedafe7a02693ed1c2640c4fffb4b1dcd99"
+        },
+        {
+          "at": "2026-12-22T00:29:58.405Z",
+          "who": "Owl",
+          "did": "bought 20",
+          "tx": "c2f45e99f266f362f36d5766582ff04d4030f2b64a6c03bc4d1fafa432a91904"
+        },
+        {
+          "at": "2026-12-22T00:30:08.461Z",
+          "who": "Cat",
+          "did": "bought 55",
+          "tx": "b824142af456361fec32c3b71eaa2fe48ae9f52f408db4331859bf2e02607b5d"
+        },
+        {
+          "at": "2026-12-22T00:30:14.130Z",
+          "who": "Fox",
+          "did": "sold 15",
+          "tx": "7268345779a74fee8d62b6a79220fb18c75223020b289b72089c27e81dc4e580"
+        },
+        {
+          "at": "2026-12-22T00:30:18.547Z",
+          "who": "Cat",
+          "did": "sold 15",
+          "tx": "5b7563b41cb9d5c9a774bd7cea6210e1c9be5b14378745bd8f4c6041c218f1b6"
+        }
+      ]
+    },
+    {
+      "slug": "MOONRISE",
+      "coin": "CC3AXXDBELUFD2B7VMTHQVUWP2RXDFFMXBKY4J5WHNGMYXZYVH5ZFLSH",
+      "title": "Moon over the tin roofs",
+      "author": "GDNC75LPC7PFANJXH5EIQWIY2JQKSWOA777GZMCCWFPDHANZ4E7Z7QZG",
+      "mediaHash": "93a6762508816dc3ef9cb9084d2c33efcbdf163b2d63b570c786c2ad492f247d",
+      "clearingPrice": "51000",
+      "steps": [
+        {
+          "at": "2026-12-22T00:27:27.750Z",
+          "who": "Bunny",
+          "did": "launched the coin",
+          "tx": "5310a8805fe459dc5dfb192dc419535f861ce6e22f3b08058ce6b7c45183a2eb"
+        },
+        {
+          "at": "2026-12-22T00:27:32.943Z",
+          "who": "Duck",
+          "did": "sealed a bid",
+          "tx": "10c61897593fce8e6149d6592c4638ef6d22a05e1fe434f465fc026b6e219b19"
+        },
+        {
+          "at": "2026-12-22T00:27:42.588Z",
+          "who": "Cat",
+          "did": "sealed a bid",
+          "tx": "3de428b13eae33a528b33dbe3d8062c9a33dd5e2f89ac754fe45583f5a6dd0af"
+        },
+        {
+          "at": "2026-12-22T00:27:53.229Z",
+          "who": "Fox",
+          "did": "sealed a bid",
+          "tx": "97ced4fc1449a1905ea47ca7ad1350fec44740376631efc27341e7461525bf1d"
+        },
+        {
+          "at": "2026-12-22T00:27:57.935Z",
+          "who": "Owl",
+          "did": "sealed a bid",
+          "tx": "9262895818b0708f8e0b1174a2ed6b0ec93aea9e81417c2036865b0b1169cdb1"
+        },
+        {
+          "at": "2026-12-22T00:29:02.730Z",
+          "who": "Duck",
+          "did": "opened: 85 coins, up to 0.0056 USDC each",
+          "tx": "f6d061c48250a8f222013bcc9d136747630a1812fae928f7146568eca4091449"
+        },
+        {
+          "at": "2026-12-22T00:29:02.969Z",
+          "who": "Cat",
+          "did": "opened: 80 coins, up to 0.0051 USDC each",
+          "tx": "e70968e41e7f7504760a2c7e222ebfe4b3f278ae85989178584d0234e0c5a995"
+        },
+        {
+          "at": "2026-12-22T00:29:03.458Z",
+          "who": "Owl",
+          "did": "opened: 40 coins, up to 0.0015 USDC each",
+          "tx": "492095ae04554159f2f5036be9940537e5b3cf9c1d19447ddef58f4a3c68d82f"
+        },
+        {
+          "at": "2026-12-22T00:29:03.719Z",
+          "who": "Fox",
+          "did": "opened: 85 coins, up to 0.0061 USDC each",
+          "tx": "0d6d859007069d8aa4c23c91aef515037a7cb1903c8df54022450e54bdb93f38"
+        },
+        {
+          "at": "2026-12-22T00:29:11.943Z",
+          "who": "Bunny",
+          "did": "settled at 0.0051 USDC",
+          "tx": "30f235cf3813ca84f499c220f5668f02d2bad222adb6a5b76ea4431c916a510e"
+        },
+        {
+          "at": "2026-12-22T00:29:17.918Z",
+          "who": "Duck",
+          "did": "took its refund",
+          "tx": "548e13af6a8a4211eab98964d5cfa9b9d019898804c48493af6e68d0effcc205"
+        },
+        {
+          "at": "2026-12-22T00:29:18.175Z",
+          "who": "Owl",
+          "did": "took its refund",
+          "tx": "fb309e62d2bbcf6b47b0898daea06234827bbbcfd41e5b0cd11b876f00e23ff5"
+        },
+        {
+          "at": "2026-12-22T00:29:19.464Z",
+          "who": "Fox",
+          "did": "took its refund",
+          "tx": "f9ae83e88e1f51cefce49894e991e94519d6a456599a1810d636c1fea5c43689"
+        },
+        {
+          "at": "2026-12-22T00:29:23.891Z",
+          "who": "Cat",
+          "did": "took its refund",
+          "tx": "0262ba2a2c7758d5b6b8b0a1261065f9b3fe8984bf722efbf7471d5353654b0d"
+        },
+        {
+          "at": "2026-12-22T00:29:38.913Z",
+          "who": "Cat",
+          "did": "bought 45",
+          "tx": "5ec4b5ff9b8c60d9318f0e8ea834f8b20375f1778ae0c89962c7b70f97e7d27c"
+        },
+        {
+          "at": "2026-12-22T00:29:53.590Z",
+          "who": "Bunny",
+          "did": "bought 30",
+          "tx": "ef39d479fd9d94dbb7f6eea4a3980662e155dd62ee9704681978ba688b5dd536"
+        },
+        {
+          "at": "2026-12-22T00:30:08.191Z",
+          "who": "Owl",
+          "did": "bought 50",
+          "tx": "fc253ba199ea9db815ea3389ab26e0e35d214d20af034809604d86913fff7b5a"
+        }
+      ]
+    },
+    {
+      "slug": "BUSWINDOW",
+      "coin": "CDB63CDMLOK6IJINX3LB4XKGZERNALBDKQPVLJYZOVKOLIJSIE5RSROP",
+      "title": "Rain on the last bus home",
+      "author": "GAGFN62BUIHWCBHXJT6JY5XYXGH4GJFXNIPM5AWRYQX75O7TBLC7XU7T",
+      "mediaHash": "b70a17dcf3519a37852aaf217728ce289eaf16319a81112330d62490a9d8a040",
+      "clearingPrice": "21000",
+      "steps": [
+        {
+          "at": "2026-12-22T00:27:47.000Z",
+          "who": "Fox",
+          "did": "launched the coin",
+          "tx": "959d05fcfb3769ca97b74aed120e312b80f4ef2a24ea0b0ebd4816a517d23a4a"
+        },
+        {
+          "at": "2026-12-22T00:27:52.000Z",
+          "who": "Duck",
+          "did": "sealed a bid",
+          "tx": "c33df3bf913e4b6623970cd2b9255de554dbcb10cd2b04ccea47587066751fa7"
+        },
+        {
+          "at": "2026-12-22T00:28:02.000Z",
+          "who": "Owl",
+          "did": "sealed a bid",
+          "tx": "5b13ad8b0ca902c1d13f7f9cd186a50994fc0da70fbea95d22f411d68237287a"
+        },
+        {
+          "at": "2026-12-22T00:28:12.000Z",
+          "who": "Cat",
+          "did": "sealed a bid",
+          "tx": "44867e84a21d1f1dc12aa24f51d098a61ce2bcc66bc36c91e111fd5cae744561"
+        },
+        {
+          "at": "2026-12-22T00:28:22.000Z",
+          "who": "Bunny",
+          "did": "sealed a bid",
+          "tx": "dcc8582607a697032bedc87b5c559a7b16838cb44c4500836353a10812ca74f5"
+        },
+        {
+          "at": "2026-12-22T00:29:22.000Z",
+          "who": "Duck",
+          "did": "opened its bid",
+          "tx": "08153901b3f019cdc4dd3c4c860d9f95dfd2b06bc5544a8b346e7d7ceeb26793"
+        },
+        {
+          "at": "2026-12-22T00:29:22.000Z",
+          "who": "Bunny",
+          "did": "opened its bid",
+          "tx": "b036a44ab8156743ed8d2eef68aa10cda8331b5991d4c47f09bcae41f5b3cba2"
+        },
+        {
+          "at": "2026-12-22T00:29:27.000Z",
+          "who": "Owl",
+          "did": "opened its bid",
+          "tx": "804a6cb056c75bde70d83233d4d6596ccfc2555fe486abf36a30b8a1c49c340b"
+        },
+        {
+          "at": "2026-12-22T00:29:32.000Z",
+          "who": "Cat",
+          "did": "opened its bid",
+          "tx": "c3e28792dbe4fa7bc2b3f8c95f0aae9ad0947424cd8a208c47355b629eee15e4"
+        },
+        {
+          "at": "2026-12-22T00:29:37.000Z",
+          "who": "Fox",
+          "did": "settled at 0.0021 USDC",
+          "tx": "68c8ffa7b0e61dd4662a610a0194759519fc66f451c6b08cf8c4de8fa169656b"
+        }
+      ]
+    },
+    {
+      "slug": "PAPERBOATS",
+      "coin": "CCWIW4NLYQWIMYZMU4K2MPIFKVBKFTKI5VJ24K3OUIENJVYPK5O76DGW",
+      "title": "Paper boat race",
+      "author": "GCJJSNAR4FQHHEBF6NLQ4PZISY4OGPXY2J77DKTKJ6RG4RFQEHGYB5U2",
+      "mediaHash": "1c5a43183db3db7a4c87364c5d81a318c784f644ad2f7e069f406f26fabb7cdf",
+      "clearingPrice": "28000",
+      "steps": [
+        {
+          "at": "2026-12-22T00:30:43.816Z",
+          "who": "Duck",
+          "did": "launched the coin",
+          "tx": "f76948d3b47cdfbbd243114db31677689515e692d2688e70d5d8ce579faeb517"
+        },
+        {
+          "at": "2026-12-22T00:30:53.535Z",
+          "who": "Fox",
+          "did": "sealed a bid",
+          "tx": "fbb6b2f41e20445465191845a4e6ed99b92e7771aa41a1bfda7e3e49860e0d07"
+        },
+        {
+          "at": "2026-12-22T00:31:03.691Z",
+          "who": "Bunny",
+          "did": "sealed a bid",
+          "tx": "6a46b86dec54a85fdc10f8f02fad1a6a8f0c6ced00d2ca7720fa80ec4bd8346c"
+        },
+        {
+          "at": "2026-12-22T00:31:08.017Z",
+          "who": "Cat",
+          "did": "sealed a bid",
+          "tx": "cf1a6b1b75f56414bd0f106231c18fc2fff589d42806f7605f1df1dad01d33ef"
+        },
+        {
+          "at": "2026-12-22T00:31:13.824Z",
+          "who": "Owl",
+          "did": "sealed a bid",
+          "tx": "619edcc9294d1834469386c292f1b021e866c8129c64508f5c23a8fbb587640e"
+        },
+        {
+          "at": "2026-12-22T00:32:17.843Z",
+          "who": "Cat",
+          "did": "opened: 40 coins, up to 0.0028 USDC each",
+          "tx": "bee96b537e35d094c2b0e61faae0f654ee35f57f99ef7cee88552eade64ceafb"
+        },
+        {
+          "at": "2026-12-22T00:32:23.034Z",
+          "who": "Bunny",
+          "did": "opened: 85 coins, up to 0.0030 USDC each",
+          "tx": "a1a57a335f9bcba030904a4aadadf529d7e51922833e23a546f22dd4eb66a4fb"
+        },
+        {
+          "at": "2026-12-22T00:32:28.496Z",
+          "who": "Fox",
+          "did": "opened: 45 coins, up to 0.0023 USDC each",
+          "tx": "333e436f52fc6fd68057e60fd874412d10fa26f0157d93d764604d8182af505a"
+        },
+        {
+          "at": "2026-12-22T00:32:29.293Z",
+          "who": "Owl",
+          "did": "opened: 95 coins, up to 0.0054 USDC each",
+          "tx": "dc5c9baab4beb8e8b77c97f996732fa50e3383798298baf106ea7eaaf86b72db"
+        },
+        {
+          "at": "2026-12-22T00:32:39.380Z",
+          "who": "Duck",
+          "did": "settled at 0.0028 USDC",
+          "tx": "9cc872bddf7711ef9dcec22ae4c1b1b56ad08c3a9c2eca52a73be17a795eb761"
+        },
+        {
+          "at": "2026-12-22T00:32:47.974Z",
+          "who": "Bunny",
+          "did": "took its refund",
+          "tx": "3c2952b4eeac0827287ba1b4126ff11c16c67d269cc3d6ce05401bef6cc60040"
+        },
+        {
+          "at": "2026-12-22T00:32:48.234Z",
+          "who": "Cat",
+          "did": "took its refund",
+          "tx": "a064ca8bfe5ea456a6d0680b45aae1a996fccbd4e3dddbb8b913d189ed26075a"
+        },
+        {
+          "at": "2026-12-22T00:32:48.493Z",
+          "who": "Owl",
+          "did": "took its refund",
+          "tx": "0117e8e12a00c1a7560b329c332c204081300c3af6c9bb72034254b9669614d4"
+        },
+        {
+          "at": "2026-12-22T00:32:49.011Z",
+          "who": "Fox",
+          "did": "took its refund",
+          "tx": "45b45785b0ee68b6d4046ad69879410e49ebc13f893983e1e09f7f5e0d6006fa"
+        },
+        {
+          "at": "2026-12-22T00:32:58.061Z",
+          "who": "Duck",
+          "did": "bought 15",
+          "tx": "b0fdf353731f677fd2d61351fe4363d41d0c7d413b738b3a4dbc927089dd5aea"
+        },
+        {
+          "at": "2026-12-22T00:33:08.784Z",
+          "who": "Cat",
+          "did": "bought 40",
+          "tx": "62f2988b3c711bd3aece498fdfe175cfccb61975c99074e6b62a5726efa29cb6"
+        },
+        {
+          "at": "2026-12-22T00:33:18.712Z",
+          "who": "Fox",
+          "did": "bought 40",
+          "tx": "8be0b6dc9b50fa2ccf8db89199a82afefc5821857927984058dae7c3fedc25e0"
+        },
+        {
+          "at": "2026-12-22T00:33:28.658Z",
+          "who": "Owl",
+          "did": "bought 10",
+          "tx": "bf556b31d488d9dbf943c6217975a47d7540034246ca512a780eaca9ae6f1481"
+        },
+        {
+          "at": "2026-12-22T00:33:38.636Z",
+          "who": "Fox",
+          "did": "bought 15",
+          "tx": "42908019860a525a1c5c75071cae0ca44d1a727f51f52f4acd45efd2fc721473"
+        }
+      ]
+    },
+    {
+      "slug": "LANTERNS",
+      "coin": "CA2M372QADQPTKEJSYVTV6FWNRKMJZ2ZIW5VH3FDYIK5TXGK4HT4AOUW",
+      "title": "Lantern night on the river",
+      "author": "GAGWOEZSZVQ4L6B7ITPIHNBO4XX2YT5GXAXEHLMDS37AZV6GCS47XGS6",
+      "mediaHash": "2f9e93a31decb7ea67b3e497d59b6a44a5833be8c99e841a3254b337a3f4927a",
+      "clearingPrice": "36000",
+      "steps": [
+        {
+          "at": "2026-12-22T00:30:23.241Z",
+          "who": "Cat",
+          "did": "launched the coin",
+          "tx": "c4b6407233d079bb17c6ad584e0225dbfcd633e991359709d1563ca88eeaaac8"
+        },
+        {
+          "at": "2026-12-22T00:30:29.299Z",
+          "who": "Bunny",
+          "did": "sealed a bid",
+          "tx": "85e3b26c25a1541029b43fcedf07ca59bdc062cd5943c71ed8a67bf74b60ee29"
+        },
+        {
+          "at": "2026-12-22T00:30:43.035Z",
+          "who": "Fox",
+          "did": "sealed a bid",
+          "tx": "bf7255c8084970f22f048494fb4808bd11998ed07ea84717d47cfb9624894741"
+        },
+        {
+          "at": "2026-12-22T00:30:47.759Z",
+          "who": "Duck",
+          "did": "sealed a bid",
+          "tx": "e70f291e98068fc06c65282e27fa2e1c04148f9c934f75a32be155736a5265de"
+        },
+        {
+          "at": "2026-12-22T00:30:53.284Z",
+          "who": "Owl",
+          "did": "sealed a bid",
+          "tx": "4e8e1c837f5c82124fcf1edfaba0d9c5a3e1112a749cda492ccc8fe52bd4273f"
+        },
+        {
+          "at": "2026-12-22T00:31:57.697Z",
+          "who": "Bunny",
+          "did": "opened: 40 coins, up to 0.0036 USDC each",
+          "tx": "c65216e59d960fac9c95431ff0dcdfa7e6a0d7176467c1d9a3f1f9da9d5ee4cd"
+        },
+        {
+          "at": "2026-12-22T00:31:57.948Z",
+          "who": "Fox",
+          "did": "opened: 75 coins, up to 0.0052 USDC each",
+          "tx": "15a9585a27f96aa68133a711e0530c170e16956ee078b5dfa956b5874b9e4779"
+        },
+        {
+          "at": "2026-12-22T00:31:58.435Z",
+          "who": "Duck",
+          "did": "opened: 90 coins, up to 0.0017 USDC each",
+          "tx": "7cf981dd9fdc1815e6c53373bfb6ea8be34e530a5f6f7ecd84fbb18c556c4b0a"
+        },
+        {
+          "at": "2026-12-22T00:31:58.701Z",
+          "who": "Owl",
+          "did": "opened: 95 coins, up to 0.0052 USDC each",
+          "tx": "759c34cc2473afec71170c2028220233367f066580cbb27ea99b360916cdee07"
+        },
+        {
+          "at": "2026-12-22T00:32:06.918Z",
+          "who": "Cat",
+          "did": "settled at 0.0036 USDC",
+          "tx": "766549cfa57e881cf44e8cf6611de698dcf19a47f6cfba9e95bda932f855aaaf"
+        },
+        {
+          "at": "2026-12-22T00:32:13.182Z",
+          "who": "Fox",
+          "did": "took its refund",
+          "tx": "37899cfd00c6181c42858a820ad282181f9b20e9f4b7d0b921484b4fbfa28e0e"
+        },
+        {
+          "at": "2026-12-22T00:32:14.223Z",
+          "who": "Duck",
+          "did": "took its refund",
+          "tx": "3737d84e61e64c34e69941eaa98c029f3991e4bc0d6aa3c70bc19fbfc10d51a9"
+        },
+        {
+          "at": "2026-12-22T00:32:18.095Z",
+          "who": "Bunny",
+          "did": "took its refund",
+          "tx": "31b2ffae83bd67efe9462e53fde0010c5e10a481cbc953c08ad641e739f20749"
+        },
+        {
+          "at": "2026-12-22T00:32:18.854Z",
+          "who": "Owl",
+          "did": "took its refund",
+          "tx": "202a087abdc51cd20bae7752d23f283ed1848adf14a593b9165475486ae27def"
+        },
+        {
+          "at": "2026-12-22T00:32:27.731Z",
+          "who": "Duck",
+          "did": "bought 60",
+          "tx": "8dbdfa213e248f82ee8ec7c8da3f6e227e6197613d58d90c128db85fb18029c7"
+        },
+        {
+          "at": "2026-12-22T00:32:38.601Z",
+          "who": "Bunny",
+          "did": "bought 20",
+          "tx": "aaac8f3b497484177c12bc825bca95aad17ccb4bc6aa98c7142ba6a56eda2dac"
+        },
+        {
+          "at": "2026-12-22T00:32:47.682Z",
+          "who": "Duck",
+          "did": "bought 60",
+          "tx": "a31769cbb304fdfb8e3b22f829fe24073004981652bd33c659a33b1c9c7b254a"
+        },
+        {
+          "at": "2026-12-22T00:32:57.806Z",
+          "who": "Owl",
+          "did": "bought 50",
+          "tx": "378ab4aab0c192db93019cae4a1f5538682ef643a95b6673b40afaab05f89060"
+        },
+        {
+          "at": "2026-12-22T00:33:02.881Z",
+          "who": "Cat",
+          "did": "bought 45",
+          "tx": "899113112e5cbea42a4bb980378ddd99be86b0e00f64fa6212ec8d8ff5be4440"
+        },
+        {
+          "at": "2026-12-22T00:33:07.799Z",
+          "who": "Owl",
+          "did": "sold 20",
+          "tx": "7c5ca09d648013422416a51564cdace2a28391dab78de5283cb8fe0e4ae3d76e"
+        }
+      ]
+    },
+    {
+      "slug": "PUDDLEDOG",
+      "coin": "CAMW4CXF7AEATIQITUHPELTOHDD5JYXGVECC26GXQDTSNUUPIA37LFGS",
+      "title": "He waited until I was close",
+      "author": "GAGFN62BUIHWCBHXJT6JY5XYXGH4GJFXNIPM5AWRYQX75O7TBLC7XU7T",
+      "mediaHash": "54948fbaf49f8af9b1b27c02120a24329610280eab52cd6a539ec0245160cdd7",
+      "clearingPrice": "45000",
+      "steps": [
+        {
+          "at": "2026-12-22T00:30:33.911Z",
+          "who": "Fox",
+          "did": "launched the coin",
+          "tx": "ce4cce59facf3ea078dc98d533970eb0f5f54873ea2d8c8da34920187d0f0282"
+        },
+        {
+          "at": "2026-12-22T00:30:43.293Z",
+          "who": "Bunny",
+          "did": "sealed a bid",
+          "tx": "75f8c2f6f8005ab0fbaf119faad650418cd2417f3b1f296df3cfae5a70ed6e61"
+        },
+        {
+          "at": "2026-12-22T00:30:52.754Z",
+          "who": "Duck",
+          "did": "sealed a bid",
+          "tx": "7510a926b54d7283a8a154c5cd2f46bf6a3e8245d3b3ab5690ea035df623704e"
+        },
+        {
+          "at": "2026-12-22T00:30:58.534Z",
+          "who": "Owl",
+          "did": "sealed a bid",
+          "tx": "33c7e676067051d80de0710bc3bc59cbaa89425eb692ef005dbf1b25968d41ef"
+        },
+        {
+          "at": "2026-12-22T00:31:03.180Z",
+          "who": "Cat",
+          "did": "sealed a bid",
+          "tx": "ca4f75b733c78a0a02083ae1dbb4851d35fc8bfc2224550aee7f6d7c63ad13d7"
+        },
+        {
+          "at": "2026-12-22T00:32:07.690Z",
+          "who": "Duck",
+          "did": "opened: 80 coins, up to 0.0051 USDC each",
+          "tx": "9a7b6bf33c13039cb7e5feac7378c7271ca969b248bffed5b029c91cb0a8cf80"
+        },
+        {
+          "at": "2026-12-22T00:32:08.209Z",
+          "who": "Owl",
+          "did": "opened: 45 coins, up to 0.0061 USDC each",
+          "tx": "c7c6212458d5559052eb391d3c1905e63f7499bca6d4a3fa2a40e3cc1d1a903a"
+        },
+        {
+          "at": "2026-12-22T00:32:09.000Z",
+          "who": "Bunny",
+          "did": "opened: 70 coins, up to 0.0060 USDC each",
+          "tx": "dfcc970f705bc58dc372e63b90ab638673c2a3f698b75fe6579bc2ca4a7066d3"
+        },
+        {
+          "at": "2026-12-22T00:32:12.666Z",
+          "who": "Cat",
+          "did": "opened: 80 coins, up to 0.0045 USDC each",
+          "tx": "a4dd01c471f19c26406314acfb7cd7db7493a7e1371838326a9afad69b35adda"
+        },
+        {
+          "at": "2026-12-22T00:32:21.756Z",
+          "who": "Fox",
+          "did": "settled at 0.0045 USDC",
+          "tx": "b740bfe2785d372894c8df3af271ae7baf258f77c9f56a60f60c3c625a7669a9"
+        },
+        {
+          "at": "2026-12-22T00:32:27.994Z",
+          "who": "Cat",
+          "did": "took its refund",
+          "tx": "6a48c849254fbd9337a7a7c137a7ffe6b74ee1bea79621d4ea69722bd43e3abd"
+        },
+        {
+          "at": "2026-12-22T00:32:28.763Z",
+          "who": "Bunny",
+          "did": "took its refund",
+          "tx": "483d1893cdbfe76f1d1d5a258d27a64c0f6712374e37d79213994676f0847c11"
+        },
+        {
+          "at": "2026-12-22T00:32:32.931Z",
+          "who": "Duck",
+          "did": "took its refund",
+          "tx": "f8377ef5640621dee9dd7aececca21ea38005b3b0f5482de100af9e34d763b57"
+        },
+        {
+          "at": "2026-12-22T00:32:33.718Z",
+          "who": "Owl",
+          "did": "took its refund",
+          "tx": "010b4ef68108f6ec1ab36976974e48d9e8fc50552b56cde5dd8a4aa0497bc9ad"
+        },
+        {
+          "at": "2026-12-22T00:32:43.549Z",
+          "who": "Owl",
+          "did": "bought 50",
+          "tx": "bf580d2c8cf51c1333805f4268301b995f28b6ce5027410a595dbecf084a54c8"
+        },
+        {
+          "at": "2026-12-22T00:32:58.540Z",
+          "who": "Cat",
+          "did": "bought 25",
+          "tx": "08dc782446ceb0c9459b492711519b1c4d91cf9ab6194417816610013456b879"
+        },
+        {
+          "at": "2026-12-22T00:33:18.460Z",
+          "who": "Cat",
+          "did": "sold 20",
+          "tx": "42ddd613e3d96274388a84b74a434fd8f7bacaf0366451120786d8fa2b523349"
+        },
+        {
+          "at": "2026-12-22T00:33:28.397Z",
+          "who": "Cat",
+          "did": "bought 15",
+          "tx": "8078241603c4f5afbb73410fea31b8a4de09728868eaa244ae63c985e6a54892"
+        },
+        {
+          "at": "2026-12-22T00:33:38.382Z",
+          "who": "Bunny",
+          "did": "sold 10",
+          "tx": "2c08f04472da9e1b1a5939ac7922b7a68e1fdb76e908e90ba271fcdc088ac808"
+        },
+        {
+          "at": "2026-12-22T00:33:42.985Z",
+          "who": "Owl",
+          "did": "bought 15",
+          "tx": "1df96423e8ed1a9337e7eb2f2aade91c65fb3d91c80e4f8e6912a2aadbd92af8"
+        }
+      ]
+    },
+    {
+      "slug": "WOKFIRE",
+      "coin": "CCHX7GEN4JUI7DBQVW2S54ITWMBGOV6OPFIWP64XPDA723J7V3UKPG7F",
+      "title": "Night market wok toss",
+      "author": "GCJJSNAR4FQHHEBF6NLQ4PZISY4OGPXY2J77DKTKJ6RG4RFQEHGYB5U2",
+      "mediaHash": "93bdbfdfea1929eb2bcd1ef42d9ffd49b7d9c4dca5dba508882150e9d021a852",
+      "clearingPrice": "36000",
+      "steps": [
+        {
+          "at": "2026-12-22T00:33:58.257Z",
+          "who": "Duck",
+          "did": "launched the coin",
+          "tx": "32cd2b45a4b346433ca7551091852f04c5a50de1ae4b28fdb32bd4cfaf001ed7"
+        },
+        {
+          "at": "2026-12-22T00:34:09.067Z",
+          "who": "Bunny",
+          "did": "sealed a bid",
+          "tx": "9459cc6d242cfe5360428bb279fd226c22a2ab869cd8bce8f6e55ebf66914e3f"
+        },
+        {
+          "at": "2026-12-22T00:34:13.271Z",
+          "who": "Owl",
+          "did": "sealed a bid",
+          "tx": "d15462a99f36dd95cb86acfd4f1be5970ecb8c8c83533d2e36b758f7f7b916e4"
+        },
+        {
+          "at": "2026-12-22T00:34:17.834Z",
+          "who": "Cat",
+          "did": "sealed a bid",
+          "tx": "d943acb9eacdb13ad08e0e0c6b91bff12f5dd3ad31da7344b9eaefa794e709d2"
+        },
+        {
+          "at": "2026-12-22T00:34:22.974Z",
+          "who": "Fox",
+          "did": "sealed a bid",
+          "tx": "346fda391b142fb3fab22a298c7ae6a99b8dcaa4d895afd1f787b954e688754f"
+        },
+        {
+          "at": "2026-12-22T00:35:32.703Z",
+          "who": "Bunny",
+          "did": "opened: 85 coins, up to 0.0036 USDC each",
+          "tx": "0bb239b46792f9bfc86a0158a0ff535fb99a424fa7ad714fb8d267dce0fc8378"
+        },
+        {
+          "at": "2026-12-22T00:35:33.222Z",
+          "who": "Owl",
+          "did": "opened: 65 coins, up to 0.0057 USDC each",
+          "tx": "22811227497e7df7ce96c7248b44df05d56fbf5df74c53e16604c78a9a720bc0"
+        },
+        {
+          "at": "2026-12-22T00:35:34.011Z",
+          "who": "Fox",
+          "did": "opened: 85 coins, up to 0.0040 USDC each",
+          "tx": "c18c21f11144065dae921afd84b93c65e72c69612e678c74e3a380dd06e930ce"
+        },
+        {
+          "at": "2026-12-22T00:35:37.620Z",
+          "who": "Cat",
+          "did": "opened: 55 coins, up to 0.0027 USDC each",
+          "tx": "625cf12b177f2ece76ea6a078dac8721095fdab64bce9c2bc1a11c070a02ee55"
+        },
+        {
+          "at": "2026-12-22T00:35:45.012Z",
+          "who": "Duck",
+          "did": "settled at 0.0036 USDC",
+          "tx": "d62db17d712d74251cd49ebc5e1eaa827b880634c742f665c3c2851876d253d7"
+        },
+        {
+          "at": "2026-12-22T00:35:52.535Z",
+          "who": "Fox",
+          "did": "took its refund",
+          "tx": "c6e4e338e7c998d61c0a022c75e271e8a3a0ab7fb5d51ec61f820f08b939a47d"
+        },
+        {
+          "at": "2026-12-22T00:35:52.785Z",
+          "who": "Bunny",
+          "did": "took its refund",
+          "tx": "baa1bccb3b0b8ff3bdf9d8a0b2dbb69e036c7378a3d22cc025cb30b3f3f29d91"
+        },
+        {
+          "at": "2026-12-22T00:35:53.047Z",
+          "who": "Owl",
+          "did": "took its refund",
+          "tx": "bc52f3d91c5e87a83b5a659be8a30594fbb3814b7a09eb6afafbc209b89959f3"
+        },
+        {
+          "at": "2026-12-22T00:35:53.300Z",
+          "who": "Cat",
+          "did": "took its refund",
+          "tx": "0e0b5bd17ab02b8cf9ecb9f814310e57784bfca4a2e07140f59e1611eb71bb33"
+        },
+        {
+          "at": "2026-12-22T00:36:03.277Z",
+          "who": "Cat",
+          "did": "bought 15",
+          "tx": "7dc6cf8a4a0ae3e8123a4f9397bcab974d61bfce65de43d9cead7ff84e2630a9"
+        },
+        {
+          "at": "2026-12-22T00:36:08.012Z",
+          "who": "Bunny",
+          "did": "bought 50",
+          "tx": "0803b441dabe9bd3879b8a3a87a28c9acc0b91beb3df43978bfa807f07446238"
+        },
+        {
+          "at": "2026-12-22T00:36:12.914Z",
+          "who": "Bunny",
+          "did": "bought 60",
+          "tx": "10b198bdf2993205316204752f2f4a0d12442859e3712111155ce46b865e64ff"
+        }
+      ]
+    },
+    {
+      "slug": "TOASTCAT",
+      "coin": "CB7Q6C6URQ2T32HDCGZVRVWRJCIJM7UUF7C4T26H5HZYHOAKA5Q3CZG4",
+      "title": "The cat stole my toast",
+      "author": "GAGWOEZSZVQ4L6B7ITPIHNBO4XX2YT5GXAXEHLMDS37AZV6GCS47XGS6",
+      "mediaHash": "6926a3bc4cc72415ee525754948bfd3ff02b02ecd94af9d1ffc36b01f3e4e0db",
+      "clearingPrice": "20000",
+      "steps": [
+        {
+          "at": "2026-12-22T00:33:48.359Z",
+          "who": "Cat",
+          "did": "launched the coin",
+          "tx": "c0981b4f57c909801bc8ffadb1a684f23f3faff5ff8d4c24a1b5bc6fadb6f3a9"
+        },
+        {
+          "at": "2026-12-22T00:33:58.518Z",
+          "who": "Bunny",
+          "did": "sealed a bid",
+          "tx": "309da6f795bc2db62fa65aba34da6e4679e0dfe824049d47cf6c11d5d92dbbde"
+        },
+        {
+          "at": "2026-12-22T00:34:02.895Z",
+          "who": "Duck",
+          "did": "sealed a bid",
+          "tx": "caad20ee4c20f37b3da149757c51a9340681c33008a68bd37878525397d975c7"
+        },
+        {
+          "at": "2026-12-22T00:34:08.017Z",
+          "who": "Owl",
+          "did": "sealed a bid",
+          "tx": "a4509d1f755a86a06b30f1084b1e76dacba0c7fca1d3d65c06f8c24d295d5869"
+        },
+        {
+          "at": "2026-12-22T00:34:18.376Z",
+          "who": "Fox",
+          "did": "sealed a bid",
+          "tx": "58ba8e55e8b1cdad117bc2c3946309c50b00fb0569f61f0c9c3eda79a74b252c"
+        },
+        {
+          "at": "2026-12-22T00:35:22.680Z",
+          "who": "Bunny",
+          "did": "opened: 70 coins, up to 0.0020 USDC each",
+          "tx": "ff5ce5e37027237e6f27a62367359f253ffea2c046a45fd065a96110927ae824"
+        },
+        {
+          "at": "2026-12-22T00:35:22.928Z",
+          "who": "Owl",
+          "did": "opened: 80 coins, up to 0.0064 USDC each",
+          "tx": "54c1e9ab2069273af164abf014a47d229f568577d3cf33465cb3577a8b6689f1"
+        },
+        {
+          "at": "2026-12-22T00:35:23.433Z",
+          "who": "Fox",
+          "did": "opened: 60 coins, up to 0.0048 USDC each",
+          "tx": "f9e29eeebedc7cf4ecda184cd401ab97592888cb9c4e8e6797ab8accae0a9302"
+        },
+        {
+          "at": "2026-12-22T00:35:23.686Z",
+          "who": "Duck",
+          "did": "opened: 45 coins, up to 0.0041 USDC each",
+          "tx": "1d861cd07e35b07f831a937db52b42f1e1fdcd5e76724e4a17455f815cc435cd"
+        },
+        {
+          "at": "2026-12-22T00:35:31.920Z",
+          "who": "Cat",
+          "did": "settled at 0.0020 USDC",
+          "tx": "f4c714c5e97ebf08a3d62f5fe225a2b577f63d62614e971e9043ad9c6974e661"
+        },
+        {
+          "at": "2026-12-22T00:35:38.137Z",
+          "who": "Duck",
+          "did": "took its refund",
+          "tx": "a4c4ee548894add8fe7c5585dfd7a33037f7599f08b2212d55500fae00561ba8"
+        },
+        {
+          "at": "2026-12-22T00:35:38.895Z",
+          "who": "Bunny",
+          "did": "took its refund",
+          "tx": "ef0265051a39679963e2d2e52c172cd3e8aa18aaba00651e92dc24847ed69fb6"
+        },
+        {
+          "at": "2026-12-22T00:35:43.201Z",
+          "who": "Owl",
+          "did": "took its refund",
+          "tx": "27bcbe5f5899319fb6ad90e56eab3baad2d7a6f960da9306d262459d7c285a1a"
+        },
+        {
+          "at": "2026-12-22T00:35:43.712Z",
+          "who": "Fox",
+          "did": "took its refund",
+          "tx": "27ccc6c179ce47d95b7293271d8da2b285614d469d6f1bb556d4e0be1f46bce1"
+        },
+        {
+          "at": "2026-12-22T00:35:53.555Z",
+          "who": "Duck",
+          "did": "bought 30",
+          "tx": "b5433f92b0ca0c58a1421780103a465de07794450810cdda0bd051337d1da283"
+        },
+        {
+          "at": "2026-12-22T00:36:03.805Z",
+          "who": "Fox",
+          "did": "bought 60",
+          "tx": "e157e0a9614423ff9ae2f704d46b4c5df439990635ad6fceedaadf69f112f9ea"
+        },
+        {
+          "at": "2026-12-22T00:36:12.653Z",
+          "who": "Fox",
+          "did": "bought 30",
+          "tx": "c251fc49a204adf136889cb80d816dcaac64d3c24ca9ad4bc0e33a0142b15f4f"
+        },
+        {
+          "at": "2026-12-22T00:36:18.567Z",
+          "who": "Fox",
+          "did": "sold 20",
+          "tx": "cfe144cf1c01e6061e81c773359a0bd8d842560942b466d2eaa5214ecde508d1"
+        }
+      ]
+    }
+  ],
+  "raises": [
+    {
+      "id": 14,
+      "name": "Lantern Night, a short film (Juno sample)",
+      "code": "LNTRN",
+      "steps": [
+        {
+          "at": "2026-12-22T00:39:12Z",
+          "who": "Owl",
+          "did": "opened raise #14",
+          "tx": "7d4bfb3b120a05c3be64930029394dabd81b8ee0133639d384967b1f2503c5d9"
+        },
+        {
+          "at": "2026-12-22T00:40:58.769Z",
+          "who": "Fox",
+          "did": "bought 3 lottery tickets",
+          "tx": "a697198b466770f2f2e8362efe5f6d630e686baee3277f9149bf0f8c4e4904a2"
+        },
+        {
+          "at": "2026-12-22T00:41:02.601Z",
+          "who": "Bunny",
+          "did": "bought 4 lottery tickets",
+          "tx": "a4206c31d3ffb0973f29a46928a9911d1c8a228cd756a512976b8f3f7a12967c"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "Paper Boats, the game (Juno sample)",
+      "code": "PBOAT",
+      "steps": [
+        {
+          "at": "2026-12-22T00:41:28.034Z",
+          "who": "Duck",
+          "did": "issued the frozen SAFT PBOAT",
+          "tx": "24c12ea9c2b79bb0105b3af9744123e8042cde0e165394ee495551d26e3deecb"
+        },
+        {
+          "at": "2026-12-22T00:41:28.034Z",
+          "who": "Duck",
+          "did": "gave its admin to the launchpad",
+          "tx": "314ed00a587c96c228215d4d9a484fa2792366552759d70428fcc9e7f99ad46f"
+        },
+        {
+          "at": "2026-12-22T00:41:28.034Z",
+          "who": "Duck",
+          "did": "locked the issuer for good",
+          "tx": "f33d8450bd6d1eaadff100ad8f8d9f694d7516832669dccbf4c05d67c8178406"
+        },
+        {
+          "at": "2026-12-22T00:41:38.354Z",
+          "who": "Duck",
+          "did": "opened raise #15",
+          "tx": "b2c202ec9f76c86286461a690f1ea63f042d1e08a682370216af99898693e401"
+        },
+        {
+          "at": "2026-12-22T00:41:42.898Z",
+          "who": "Cat",
+          "did": "sealed a private ticket",
+          "tx": "938dc464796c6ed69339ad90b62d7d7cd266c022e3e71ed5f5722bf890693b84"
+        },
+        {
+          "at": "2026-12-22T00:43:13.553Z",
+          "who": "Cat",
+          "did": "opened the private ticket: 6 USDC",
+          "tx": "69ebc4c9b942413d75fb80411ff5bede606d4b1f52b0bd1b1f000299b64e6ec6"
+        },
+        {
+          "at": "2026-12-22T00:43:28.573Z",
+          "who": "Fox",
+          "did": "bought 5 lottery tickets",
+          "tx": "704454d3f9d6ad45c42aa485229cb9f8e1fb08f8a6a0fc4605ed7df7015a44ea"
+        },
+        {
+          "at": "2026-12-22T00:43:33.139Z",
+          "who": "Bunny",
+          "did": "bought 4 lottery tickets",
+          "tx": "5caedb8d954e6a91b463b8d2526b51a523ca16c3dbad491f73a09a89fa8809d3"
+        },
+        {
+          "at": "2026-12-22T00:45:18.206Z",
+          "who": "Duck",
+          "did": "put drand round 35032313 on chain",
+          "tx": "7f3895ef795e3369509cf97bdcba86bbbe877d28389d32a3b34dd81e2f10f489"
+        },
+        {
+          "at": "2026-12-22T00:45:22.758Z",
+          "who": "Duck",
+          "did": "drew the lottery",
+          "tx": "067df133052eab3c8a802ae28d7de2cf486153b467c61798571b2999f989b16f"
+        },
+        {
+          "at": "2026-12-22T00:45:28.599Z",
+          "who": "Cat",
+          "did": "collected the frozen SAFT and any refund",
+          "tx": "05b8a2bddc636545f0dda2da7fb84e1c6190e7e2388d34379fdbe3bffaa2808f"
+        },
+        {
+          "at": "2026-12-22T00:45:33.188Z",
+          "who": "Fox",
+          "did": "collected the frozen SAFT and any refund",
+          "tx": "2c2f201c8837005e637dbaa42c203c3561a9ef749c70681fcf5ca2d7ec78b854"
+        },
+        {
+          "at": "2026-12-22T00:45:37.773Z",
+          "who": "Bunny",
+          "did": "collected the frozen SAFT and any refund",
+          "tx": "9f375915043cd364623eedd00c37d027dddff78ad703646d8921a27ab3a16c67"
+        },
+        {
+          "at": "2026-12-22T00:45:43.584Z",
+          "who": "Duck",
+          "did": "claimed milestone 1",
+          "tx": "b6e5c3e6baef433bb13e66adf4579c9b6ea9a3103096acdadf9a2e8bbbe9e0e8"
+        },
+        {
+          "at": "2026-12-22T00:46:58.689Z",
+          "who": "Duck",
+          "did": "milestone 1 paid, nobody vetoed",
+          "tx": "0568cb21fe4bfbebaf861063988624559bad87e41476f798426cbfca4e6dc7a4"
+        },
+        {
+          "at": "2026-12-22T00:47:03.238Z",
+          "who": "Duck",
+          "did": "claimed milestone 2",
+          "tx": "283a527f035fda001ace5ad6ddc576f524c262c54badbaeef1b478d93b12b74c"
+        },
+        {
+          "at": "2026-12-22T00:48:18.369Z",
+          "who": "Duck",
+          "did": "milestone 2 paid, nobody vetoed",
+          "tx": "e81a8b817cca7cee25d7b20732f3b3d5a615a22c6e4820a7693bb71583e8fdef"
+        },
+        {
+          "at": "2026-12-22T00:48:22.945Z",
+          "who": "Duck",
+          "did": "launched: every SAFT unfroze in one call",
+          "tx": "fea6dca21532422b1ce26467e5b6459f17b09744f18497efabb514466fa51fdf"
+        }
+      ]
+    }
+  ]
+}
