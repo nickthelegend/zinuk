@@ -121,6 +121,8 @@
 /* sticky CTA dock */
 .dock { position: sticky; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 8px); z-index: 30; background: var(--surface); border-radius: 999px; padding: 6px; display: flex; gap: 6px; box-shadow: 0 10px 30px rgba(18, 21, 14, 0.16); }
 .dock > * { flex: 1; }
+.dock:has(.error-box) { flex-direction: column; border-radius: 30px; }
+.dock:has(.error-box) > * { flex: none; }
 @media (min-width: 900px) { .dock { bottom: 16px; } }
 
 /* curve chart */

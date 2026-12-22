@@ -4,7 +4,7 @@
  * USDC with XLM on the testnet DEX (a real path payment). It holds no real
  * money and the UI says so wherever it shows the wallet.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
 import { balances as readBalances, buyUsdc, friendbot, keypairSigner, type Balances, type Signer } from "@juno/sdk";
 
@@ -41,12 +41,18 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [creating, setCreating] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** The last failed balance read. The next good one clears it, and only it. */
+  const readError = useRef<string | null>(null);
   const refresh = useCallback(async () => {
     if (!kp) return;
     try {
       setBal(await readBalances(kp.publicKey()));
+      setError((now) => (now === readError.current ? null : now));
+      readError.current = null;
     } catch (e) {
-      setError((e as Error).message);
+      const m = `Could not read your balance: ${(e as Error).message}. Trying again.`;
+      readError.current = m;
+      setError((now) => now ?? m);
     }
   }, [kp]);
 

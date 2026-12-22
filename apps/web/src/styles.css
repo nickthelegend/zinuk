@@ -150,6 +150,8 @@ button { font: inherit; color: inherit; }
 .state h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
 .state p { margin: 0; color: var(--muted); max-width: 34ch; }
 .error-box { background: var(--neg-soft); color: #8e1b12; border-radius: var(--r-md); padding: 12px 14px; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.ink-panel .error-box { background: rgba(255, 120, 105, 0.16); color: #ffc2ba; }
+.dock .error-box { background: #fdeceb; border-radius: 24px; padding: 14px 18px; }
 .ok-box { background: var(--pos-soft); color: #0a6b4b; border-radius: var(--r-md); padding: 12px 14px; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .setup-box { background: var(--lilac-soft); color: var(--lilac-ink); border-radius: var(--r-md); padding: 12px 14px; font-weight: 600; font-size: 14px; }
 .skeleton { background: linear-gradient(90deg, var(--surface-alt), #eef3ea, var(--surface-alt)); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; border-radius: var(--r-md); }

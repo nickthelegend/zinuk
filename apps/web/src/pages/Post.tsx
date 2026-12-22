@@ -140,7 +140,7 @@ export default function Post() {
         now={step - 1}
         cells={[
           { label: "Record", sub: clip ? `${clip.dual ? "2 cams" : "1 cam"} · ${clip.seconds ? clip.seconds.toFixed(0) + "s" : "…"}` : "both cameras" },
-          { label: "Words", sub: words ? "drafted" : "Claude Haiku" },
+          { label: "Words", sub: !words ? "Claude Haiku" : writing === "idle" ? "drafted" : "ready" },
           { label: "Opening", sub: WINDOWS.find((x) => x[0] === win)?.[1] },
           { label: "Live", sub: done ? "on Stellar" : "its own coin" },
         ]}
@@ -214,7 +214,7 @@ export default function Post() {
           <section className="card" style={{ display: "grid", gap: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, letterSpacing: "-0.02em" }}>Words</h2>
-              <span className="chip chip-lilac">drafted by Claude Haiku</span>
+              <span className="chip chip-lilac">{writing === "busy" ? "Claude Haiku is writing" : writing === "idle" && words ? "drafted by Claude Haiku" : fallback.current ? "from the sample clip" : "your own words"}</span>
             </div>
             <label className="field">
               <span>Anything Haiku should know? <em className="faint" style={{ fontStyle: "normal" }}>optional</em></span>
@@ -275,9 +275,9 @@ export default function Post() {
             ) : (
               <div className="skeleton" style={{ height: 70 }} />
             )}
-            <ErrorBox error={err} />
           </section>
           <StickyDock>
+            <ErrorBox error={err} />
             <button className="btn btn-ink btn-huge" disabled={!!busy || !upload || !words || !w.signer} onClick={launch}>
               {busy ? <Spinner label={busy} /> : <span className="lime">Post and open bids</span>}
             </button>
