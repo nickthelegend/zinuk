@@ -11,7 +11,7 @@ import {
   TESTNET, keypairSigner, deployAccount, prepareAccountCall, finishAccountCall, claimGift, getGift, coinView, factory,
   bindBluesky, claimBluesky, boundTo, pendingTips, atproto, type PreparedAccountCall, type WebAuthnAssertion,
 } from "@juno/sdk";
-import { PORT, sponsorKey } from "./env.js";
+import { PORT, sponsorKey, sponsorNow } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
 import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CLIP, MEDIA_TYPES, type Moment } from "./store.js";
 import { market, startIndexer } from "./indexer.js";
@@ -99,8 +99,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const m = (re: RegExp) => re.exec(p);
 
   if (req.method === "GET" && p === "/api/health") {
-    const sp = await sponsorKey();
-    return send(res, 200, { network: "testnet", sponsor: sp.publicKey(), haiku: haikuReady() ?? "ready", contracts: TESTNET });
+    return send(res, 200, { network: "testnet", sponsor: sponsorNow()?.publicKey() ?? null, haiku: haikuReady() ?? "ready", contracts: TESTNET });
   }
 
   // ---- media + moments -------------------------------------------------
@@ -386,8 +385,12 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
     () => console.log("juno api: sample bidders ready"),
     (e) => console.error(`juno api: sample bidders not ready: ${(e as Error).message.slice(0, 200)}`),
   );
-  server.listen(PORT, async () => {
-    const sp = await sponsorKey();
-    console.log(`juno api on :${PORT} (testnet, sponsor ${sp.publicKey()}, Claude Haiku captions ${haikuReady() ? "need ANTHROPIC_API_KEY" : "ready"})`);
+  server.listen(PORT, () => {
+    console.log(`juno api on :${PORT} (testnet, Claude Haiku captions ${haikuReady() ? "need ANTHROPIC_API_KEY" : "ready"})`);
+    // Everything that only reads works without it, so a testnet that refuses writes doesn't stop the app.
+    sponsorKey().then(
+      (sp) => console.log(`juno api: fee sponsor ${sp.publicKey()} ready`),
+      (e) => console.error(`juno api: no fee sponsor yet, so gifts can't be claimed: ${(e as Error).message.slice(0, 200)}. It is tried again when one is.`),
+    );
   });
 }

@@ -44,8 +44,18 @@ export function anthropicKey(): string | null {
 }
 
 let sponsor: Keypair | null = null;
-export async function sponsorKey(): Promise<Keypair> {
-  if (sponsor) return sponsor;
+let making: Promise<Keypair> | null = null;
+/** The sponsor if there is one yet. Never waits on testnet. */
+export const sponsorNow = () => sponsor;
+/** The sponsor account, made on first use. If Friendbot is down this fails, and the next call tries again. */
+export function sponsorKey(): Promise<Keypair> {
+  making ??= makeSponsor().catch((e) => {
+    making = null;
+    throw e;
+  });
+  return making;
+}
+async function makeSponsor(): Promise<Keypair> {
   const file = join(ROOT, ".secrets/sponsor.json");
   if (process.env.JUNO_SPONSOR_SECRET) {
     sponsor = Keypair.fromSecret(process.env.JUNO_SPONSOR_SECRET);
