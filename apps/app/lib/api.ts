@@ -13,6 +13,7 @@ import {
   escrowFor,
   factory,
   launchMoment,
+  momentFor,
   redeem as redeemCoin,
   revealBid,
   sealBid,
@@ -706,14 +707,11 @@ function view(id: string, fresh = false): Promise<CoinView> {
   return value;
 }
 
-function momentFor(list: Moment[], id: string, v: CoinView): Moment | null {
-  const hash = Buffer.from(v.meta.media_hash).toString("hex");
-  return list.find((m) => m.coin === id) ?? list.find((m) => m.mediaHash === hash) ?? null;
-}
+const mediaHash = (v: CoinView) => Buffer.from(v.meta.media_hash).toString("hex");
 
 async function readOne(id: string, fresh = false): Promise<Raw> {
   const [idx, v, list] = await Promise.all([market(fresh), guard(view(id, fresh)), moments().catch(() => [] as Moment[])]);
-  return { id, view: v, events: idx.events.filter((e) => e.coin === id), launch: idx.coins.find((c) => c.id === id) ?? null, moment: momentFor(list, id, v) };
+  return { id, view: v, events: idx.events.filter((e) => e.coin === id), launch: idx.coins.find((c) => c.id === id) ?? null, moment: momentFor(list, id, mediaHash(v)) };
 }
 
 let allShared: { at: number; value: Promise<{ raws: Raw[]; missing: number }> } | null = null;
@@ -727,7 +725,7 @@ async function readAll(fresh = false): Promise<{ raws: Raw[]; missing: number }>
     for (const [id, v] of now) views.set(id, { at, value: Promise.resolve(v) });
     const read = idx.coins.map((c): Raw | null => {
       const v = now.get(c.id);
-      return v ? { id: c.id, view: v, events: idx.events.filter((e) => e.coin === c.id), launch: c, moment: momentFor(list, c.id, v) } : null;
+      return v ? { id: c.id, view: v, events: idx.events.filter((e) => e.coin === c.id), launch: c, moment: momentFor(list, c.id, mediaHash(v)) } : null;
     });
     const raws = read.filter((r): r is Raw => r !== null).sort((a, b) => Date.parse(b.launch!.launchedAt) - Date.parse(a.launch!.launchedAt));
     return { raws, missing: read.length - raws.length };

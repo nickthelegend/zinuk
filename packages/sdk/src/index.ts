@@ -8,6 +8,7 @@ export * as curve from "./curve.js";
 export * from "./views.js";
 export * from "./opening.js";
 export * from "./labels.js";
+export * from "./feed.js";
 export * from "./samples.js";
 export * from "./gifts.js";
 export * from "./kol.js";
