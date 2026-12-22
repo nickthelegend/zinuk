@@ -54,6 +54,7 @@ Every step is a real testnet transaction. On a fresh clone it was running 4 seco
 | **Not finished** | Cashing out reaches SDF's test anchor and its form (SEP-45, SEP-24). Filling in that form is the user's to do. |
 | **Not built** | Paid video calls. Native iOS and Android builds are configured but were not built or run; the phone app is tested as a web export. A clip posted from a native build would have no poster frame until it plays. |
 | **Not tried** | `Dockerfile`, `compose.yml` and `vercel.json` are included, but the image was never built and nothing is deployed. The single-server mode the image uses was run without Docker. |
+| **Storage paid ahead** | On Dec 22 2026 testnet storage rent rose more than 20 times. We paid 5,509 test XLM from a throwaway account so the factory, the coin code and the eight sample coins next renew on Jan 31 2027 ([29 transactions](deployments/storage.jsonl)). If rent is still high then, `pnpm extend:storage --send` pays again. |
 | **No audit** | See [SECURITY.md](SECURITY.md). |
 
 ## What it does

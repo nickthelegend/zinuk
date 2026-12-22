@@ -17,7 +17,8 @@
     "typecheck": "pnpm -r run typecheck",
     "dev": "pnpm --parallel --filter @juno/api --filter @juno/web run dev",
     "verify": "bash scripts/verify.sh",
-    "demo:opening": "pnpm --filter @juno/sdk exec tsx scripts/solo-opening.ts"
+    "demo:opening": "pnpm --filter @juno/sdk exec tsx scripts/solo-opening.ts",
+    "extend:storage": "pnpm --filter @juno/sdk exec tsx --conditions=source scripts/extend-storage.ts"
   },
   "devDependencies": {
     "@types/node": "^25.0.0",
