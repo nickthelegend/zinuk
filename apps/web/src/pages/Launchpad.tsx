@@ -4,8 +4,8 @@
  * to the launchpad and locks the issuer, then opens the raise.
  */
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { createRaise, getRaise, issueSaft, raiseCount, roundAt, isTestRaise, toUnits, TESTNET, RAISE_STATUS, type Raise } from "@juno/sdk";
+import { useNavigate } from "react-router-dom";
+import { createRaise, getRaise, issueSaft, raiseCount, roundAt, isTestRaise, toUnits, TESTNET, type Raise } from "@juno/sdk";
 import { Art, ErrorBox, Sheet, Skeleton, Spinner, State } from "../components/ui";
 import { SegmentBar, UiArtImg, type Seg } from "../components/kit";
 import { useAsync } from "../lib/data";
@@ -30,33 +30,35 @@ export function RaiseBar({ r, count = 40 }: { r: Raise; count?: number }) {
         { value: n(r.private_accepted), tone: "lilac", label: `Private ${n(r.private_accepted).toLocaleString("en-US")}` },
         { value: n(r.public_accepted), tone: "ink", label: `Public ${n(r.public_accepted).toLocaleString("en-US")}` },
       ]
-    : [{ value: n(r.public_demand), tone: "ink", label: `Public tickets ${n(r.public_demand).toLocaleString("en-US")}` }];
+    : [{ value: n(r.public_demand), tone: "ink", label: `Public ${n(r.public_demand).toLocaleString("en-US")}` }];
   return (
-    <>
-      <SegmentBar count={count} total={n(r.params.hard_cap)} parts={parts} marks={[{ at: n(r.params.soft_cap), label: "min" }]} />
-      {!accepted && r.status === 0 && <span className="muted" style={{ fontSize: 13, fontWeight: 700 }}>Private bids: hidden until close</span>}
-    </>
+    <SegmentBar count={count} total={n(r.params.hard_cap)} parts={parts} marks={[{ at: n(r.params.soft_cap), label: `min ${n(r.params.soft_cap).toLocaleString("en-US")}` }]} />
   );
 }
+
+export const STATUS = ["Open", "Funded", "Refunding", "Vetoed", "Launched"];
+/** Our own example raises carry their label in the name, so the card shows it as a chip instead. */
+const SAMPLE = / ?\(Juno sample\)$/i;
+export const raiseName = (name: string) => name.replace(SAMPLE, "");
+export const isSampleRaise = (name: string) => SAMPLE.test(name);
 
 export function RaiseCard({ r, index = 0 }: { r: Raise; index?: number }) {
   const total = raised(r) || r.private_committed + r.public_demand;
   return (
-    <MLink {...reveal(index)} {...tap} to={`/app/launch/${r.id}`} className="card coinrow">
+    <MLink {...reveal(index)} {...tap} to={`/app/launch/${r.id}`} className="card raise-card">
       <div className="coinrow-top">
-        <Art name="launch-rocket" size={56} float={false} />
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <b className="ellipsis" style={{ display: "block", fontSize: 20 }}>{r.params.name}</b>
-          <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>Raise #{r.id}, {r.params.demo ? "demo timings" : "72-hour veto window"}</span>
+        <Art name="launch-rocket" size={64} float={false} />
+        <div className="raise-name">
+          <b>{raiseName(r.params.name)}</b>
+          {(isSampleRaise(r.params.name) || r.params.demo) && <span className="chip chip-lilac">{isSampleRaise(r.params.name) ? "sample" : "demo"}</span>}
         </div>
-        <span className={`chip ${r.status === 4 ? "chip-pos" : r.status === 3 || r.status === 2 ? "chip-neg" : r.status === 1 ? "chip-lime" : "chip-ink"}`}>{["Open", "Funded", "Refunding", "Vetoed", "Launched"][r.status]}</span>
+        <span className={`chip ${r.status === 4 ? "chip-pos" : r.status === 3 || r.status === 2 ? "chip-neg" : r.status === 1 ? "chip-lime" : "chip-ink"}`}>{STATUS[r.status]}</span>
+      </div>
+      <div className="raise-nums">
+        <div><b><CountUp value={Number(total)} format={(n) => usd(Math.round(n))} /></b><span>USDC {r.status === 2 || r.status === 3 ? "refunded" : raised(r) ? "raised" : "escrowed"}</span></div>
+        <div><b>{r.investors}</b><span>{r.investors === 1 ? "investor" : "investors"}</span></div>
       </div>
       <RaiseBar r={r} count={32} />
-      <div className="stat-row">
-        <div><b><CountUp value={Number(total)} format={(n) => usd(Math.round(n))} /></b><span>{r.status === 2 || r.status === 3 ? "refunded · USDC" : raised(r) ? "raised · USDC" : "escrowed · USDC"}</span></div>
-        <div><b>{usd(r.params.soft_cap)}</b><span>minimum</span></div>
-        <div><b>{r.investors}</b><span>investors</span></div>
-      </div>
     </MLink>
   );
 }
@@ -73,8 +75,8 @@ function NewRaise({ onDone }: { onDone: (id: number) => void }) {
     setErr(null);
     try {
       const list = allow.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
-      if (list.some((a) => !/^G[A-Z2-7]{55}$/.test(a))) throw new Error("Private-round list: Stellar G... addresses only.");
-      setBusy("Issuing the SAFT asset and handing it to the launchpad (4 transactions)…");
+      if (list.some((a) => !/^G[A-Z2-7]{55}$/.test(a))) throw new Error("Use Stellar addresses that start with G.");
+      setBusy("Issuing your token (4 transactions)…");
       const saft = await issueSaft(w.keypair, code);
       setBusy("Opening the raise…");
       const now = Math.floor(Date.now() / 1000);
@@ -96,20 +98,18 @@ function NewRaise({ onDone }: { onDone: (id: number) => void }) {
   }
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <div className="setup-box">
-        DEMO config: private round 4 min, public sale 5 min, a 3-minute holder veto window per milestone. Production raises use a 72-hour veto window; the contract refuses anything shorter unless the raise is marked demo, and the raise page says so.
-      </div>
+      <span className="chip chip-lilac" style={{ justifySelf: "start" }}>Demo raise: minutes, not days</span>
       <label className="field"><span>Project name</span><input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></label>
-      <label className="field"><span>SAFT code <em className="faint" style={{ fontStyle: "normal" }}>1-12 letters</em></span><input className="input mono" value={code} maxLength={12} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></label>
-      <label className="field"><span>Private round <em className="faint" style={{ fontStyle: "normal" }}>addresses, besides you</em></span><textarea className="textarea mono" style={{ fontSize: 13 }} value={allow} onChange={(e) => setAllow(e.target.value)} placeholder="G…" /></label>
+      <label className="field"><span>Token code</span><input className="input mono" value={code} maxLength={12} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></label>
+      <label className="field"><span>Who can join privately</span><textarea className="textarea mono" style={{ fontSize: 14 }} value={allow} onChange={(e) => setAllow(e.target.value)} placeholder="G… addresses" /></label>
       <div className="stat-row">
-        <div><b>0.01</b><span>USDC per SAFT</span></div>
-        <div><b>20–40</b><span>USDC min–max</span></div>
+        <div><b>0.01</b><span>USDC each</span></div>
+        <div><b>20–40</b><span>USDC goal</span></div>
         <div><b>2</b><span>USDC refund bonus</span></div>
       </div>
       <ErrorBox error={err} />
       <button className="btn btn-lime btn-block" disabled={!!busy || !name.trim() || !code || !w.keypair} onClick={go}>
-        {busy ? <Spinner label={busy} /> : "Issue SAFT and open the raise"}
+        {busy ? <Spinner label={busy} /> : "Open the raise"}
       </button>
     </div>
   );
@@ -128,19 +128,14 @@ export default function Launchpad() {
       <div className="page-head">
         <h1>Launchpad</h1>
       </div>
-      <section className="scene scene-ink">
+      <section className="scene scene-ink launch-scene">
         <img src="/art/scenes/launch-scene.webp" alt="" aria-hidden="true" />
         <div>
           <h2>Launches holders can veto.</h2>
-          <ul className="bullets">
-            <li>Early tokens are a Stellar asset that stays frozen until launch</li>
-            <li>Public randomness (drand) picks who gets in, so nobody can queue-jump</li>
-            <li>Money unlocks one milestone at a time, and holders can stop each one</li>
-          </ul>
           {w.address ? (
             <button className="btn btn-lime btn-huge" onClick={() => setOpen(true)}>Start a raise</button>
           ) : (
-            <button className="btn btn-lime btn-huge" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : "Make a wallet to take part"}</button>
+            <button className="btn btn-lime btn-huge" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : "Make a wallet"}</button>
           )}
           <ErrorBox error={w.error} />
         </div>
@@ -149,14 +144,13 @@ export default function Launchpad() {
       {raises.loading && !raises.data ? (
         <Skeleton h={180} />
       ) : raises.data && shown.length === 0 ? (
-        <div className="card"><State media={<UiArtImg name="coin-stack" size={120} />} title="No raises yet" body="Start one: it takes a SAFT code and a name." /></div>
+        <div className="card"><State media={<UiArtImg name="coin-stack" size={120} />} title="No raises yet" /></div>
       ) : (
         <div className="raise-grid">{shown.map((r, i) => <RaiseCard key={r.id} r={r} index={i} />)}</div>
       )}
       {hidden > 0 && (
         <div className="also">
-          <span>Also show</span>
-          <button type="button" aria-pressed={tests} onClick={() => setTests(!tests)}>{hidden} raises from our test runs</button>
+          <button type="button" aria-pressed={tests} onClick={() => setTests(!tests)}>{tests ? "Hide test runs" : `Show ${hidden} test runs`}</button>
         </div>
       )}
       <Sheet open={open} onClose={() => setOpen(false)} title="Start a raise" art={<UiArtImg name="rocket-rest" size={52} float={false} />}>
