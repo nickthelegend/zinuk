@@ -317,7 +317,7 @@ test("swap, post a clip, tip a Bluesky account and send money home", async ({ pa
   await page.goto("/mobile/creators");
   await page.getByTestId("kol-handle").fill("bsky.app");
   await button(page, "Find").click();
-  await waitForText(page, /did:plc:/, 60_000);
+  await waitForText(page, /^@bsky\.app$/, 60_000);
   await shot(page, "creators-tip");
   await button(page, /^Tip @bsky\.app/).click();
   await approve(page, rec, "tip @bsky.app 1 USDC (waits under its DID in the kol contract)");
@@ -328,7 +328,7 @@ test("swap, post a clip, tip a Bluesky account and send money home", async ({ pa
   // Money home with the clip post.
   await page.goto("/mobile/send");
   await expect(page.getByRole("radio").first()).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("radio").filter({ hasText: slug.replace(/^./, (c) => c.toUpperCase()) }).first().click().catch(() => undefined);
+  await page.getByRole("radio", { name: slug.replace(/^./, (c) => c.toUpperCase()) }).first().click().catch(() => undefined);
   await shot(page, "send");
   await button(page, /^Send 1 USDC with this post/).click();
   await approve(page, rec, "send 1 USDC home with the clip post (gift with a one-time claim key)");

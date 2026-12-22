@@ -27,7 +27,7 @@ test("every screen and sheet renders live data without sideways scroll", async (
   page.on("pageerror", (e) => errors.push(e.message));
 
   await page.goto("/mobile/");
-  await expect(page.getByText(/sealed-bid/i).first()).toBeVisible();
+  await expect(page.getByText(/sealed bids/i).first()).toBeVisible();
   await snap(page, "landing");
 
   await page.goto("/mobile/profile");
