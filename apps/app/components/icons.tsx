@@ -122,17 +122,6 @@ export function TriangleGlyph({ size = 10, color, up }: { size?: number; color: 
   );
 }
 
-/** Reel badge on a feed card: this post moves. */
-export function ReelBadgeGlyph({ size = 14, color = "#FFFFFF" }: Glyph) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect x={3} y={3} width={18} height={18} rx={5} stroke={color} strokeWidth={2} />
-      <Path d="M3 8.5h18M8 3l3 5.5M14 3l3 5.5" stroke={color} strokeWidth={2} />
-      <Path d="m10 12 5 3-5 3z" fill={color} />
-    </Svg>
-  );
-}
-
 export function SparkGlyph({ size = 14, color = "#12150E" }: Glyph) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

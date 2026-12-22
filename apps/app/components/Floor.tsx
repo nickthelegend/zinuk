@@ -10,7 +10,6 @@ import { TransactionSheet, TransactionReceipt, TransactionProgress } from "./Tra
 import { buildLifecycle, lifecycleOptions, type LifecycleMethod } from "../lib/lifecycle";
 import type { LifecycleRead } from "../lib/useLifecycle";
 import type { SendProgress } from "../lib/wallet";
-import { BrandImage } from "./brand";
 import { Object3D } from "./art3d";
 import { Button, Skeleton } from "./kit";
 import { Tappable } from "./Press";
@@ -214,7 +213,7 @@ export function FloorPanel() {
           <Text style={s.figureUnit}> USDC</Text>
         </Text>
         <View style={s.coin}>
-          <BrandImage art="postCard" alt="" size={132} eager />
+          <Object3D art="vault" alt="" size={132} eager />
         </View>
       </View>
       <View style={s.split}>
@@ -602,20 +601,6 @@ export function AuctionBar({ coin }: { coin: Coin }) {
       <LiveDot />
       <Text style={{ color: c.onInk, fontSize: theme.type.body.size, fontWeight: "700" }}>{text}</Text>
       {left !== null && n.phase !== "settle" ? <Text style={{ color: c.lime, fontSize: theme.type.body.size, fontWeight: "800", ...tabular }}>{clock(left)}</Text> : null}
-    </View>
-  );
-}
-
-/** Over a post's photo: where its market is right now, ticking during the auction. */
-export function PhaseChip({ coin }: { coin: Coin }) {
-  const n = coin.chain;
-  const left = useCountdown(n.phase === "commit" ? n.commitEndMs : n.phase === "reveal" ? n.revealEndMs : null);
-  const live = n.phase === "commit" || n.phase === "reveal" || n.phase === "settle";
-  const text = n.phase === "graduated" ? "Graduated" : n.phase === "curve" ? `On the curve · ${Math.floor((n.curveSold / Math.max(1, n.curveUnits)) * 100)}%` : phaseLabel(coin, left);
-  return (
-    <View pointerEvents="none" style={{ position: "absolute", left: 12, top: 12, flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: n.phase === "graduated" ? c.lime : "rgba(18,21,14,0.82)" }}>
-      {live ? <LiveDot /> : null}
-      <Text style={{ color: n.phase === "graduated" ? c.ink : live ? c.lime : c.onInk, fontSize: theme.type.caption.size, fontWeight: "800", ...tabular }}>{text}</Text>
     </View>
   );
 }

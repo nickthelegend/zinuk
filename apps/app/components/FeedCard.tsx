@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { Identicon } from "./art";
 import { HeartBurst } from "./HeartBurst";
 import { Handle } from "./Handle";
 import { useHandle } from "../lib/names";
-import { HeartGlyph, PlayGlyph, ReelBadgeGlyph, ReplyBubble, ShareGlyph, TriangleGlyph } from "./icons";
+import { HeartGlyph, PlayGlyph, ReplyBubble, ShareGlyph, TriangleGlyph } from "./icons";
 import { Tappable } from "./Press";
 import { juno, type Coin } from "../lib/api";
 import { FloorChip, phaseLabel, useCountdown } from "./Floor";
@@ -67,6 +67,7 @@ export function FeedCard({
   const lastTap = useRef(0);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const { height } = useWindowDimensions();
   const reel = coin.format === "reel" && coin.media.kind === "video";
   const art = juno.still(coin.media);
   const change = coin.marketCapChangePct;
@@ -134,7 +135,7 @@ export function FeedCard({
 
       {/* The post */}
       <Pressable onPress={onMediaPress} accessibilityRole="imagebutton" accessibilityLabel={coin.name}>
-        <View style={[styles.media, { aspectRatio: reel ? 4 / 5 : 1 }]}>
+        <View style={[styles.media, { aspectRatio: reel ? 4 / 5 : 1, maxHeight: Math.max(320, height - 408) }]}>
           {art ? (
             <Image source={{ uri: art }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
@@ -142,10 +143,6 @@ export function FeedCard({
           )}
           {reel ? (
             <>
-              <View style={styles.reelBadge}>
-                <ReelBadgeGlyph size={13} />
-                <Text style={styles.reelBadgeText}>Reel</Text>
-              </View>
               <View pointerEvents="none" style={styles.playWrap}>
                 <View style={styles.play}>
                   <PlayGlyph size={26} />
@@ -393,19 +390,6 @@ const styles = StyleSheet.create({
   followTextOn: { color: theme.colors.muted },
 
   media: { width: "100%", backgroundColor: theme.colors.surfaceAlt, overflow: "hidden" },
-  reelBadge: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: "rgba(0,0,0,0.5)",
-  },
-  reelBadgeText: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
   playWrap: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
   play: {
     width: 64,

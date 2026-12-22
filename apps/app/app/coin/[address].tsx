@@ -10,7 +10,7 @@ import { Identicon } from "../../components/art";
 import { AskRow, AskSheet } from "../../components/AskSheet";
 import { CommentsSheet } from "../../components/CommentsSheet";
 import { AlertSheet, PlanSheet, SaveCard, WatchToggle, type SavedState } from "../../components/Save";
-import { AuctionCard, FloorChip, FloorGlyph, GraduationMoment, PhaseChip, AuctionBar } from "../../components/Floor";
+import { AuctionCard, FloorChip, FloorGlyph, GraduationMoment, AuctionBar } from "../../components/Floor";
 import { DepthChart } from "../../components/DepthChart";
 import { Handle } from "../../components/Handle";
 import { PriceLine } from "../../components/PriceLine";
@@ -221,7 +221,6 @@ export default function CoinScreen() {
                           : 1,
                     }}
                   />
-                  <PhaseChip coin={coin} />
                   {coin.media.kind === "video" ? (
                     <PlayOver pointerEvents="none">
                       <PlayDisc>
