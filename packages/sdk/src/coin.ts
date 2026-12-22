@@ -2,7 +2,7 @@
 import { Address } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { ContractHandle, type Signer } from "./chain.js";
+import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
 import { COIN_ERRORS, FACTORY_ERRORS, JunoError } from "./errors.js";
 import { TESTNET } from "./network.js";
 import { concat, i128be, randomBytes, u32be } from "./bytes.js";
@@ -145,7 +145,7 @@ export async function whenOpen<T>(codes: string[], call: () => Promise<T>, ms = 
 
 /** Retries matter for coins on the first wasm: two bids simulated in the same ledger both take the next bid number there. */
 export async function commitBid(signer: Signer, id: string, commitment: Uint8Array, escrow: bigint) {
-  return (await coin(id, signer)).write<number>("commit", { bidder: signer.publicKey, commitment: Buffer.from(commitment), escrow }, { retries: 2 });
+  return (await coin(id, signer)).write<number>("commit", { bidder: signer.publicKey, commitment: Buffer.from(commitment), escrow }, { retries: 2, grow: LIST_ROOM });
 }
 export async function revealBid(signer: Signer, id: string, bidder: string, amount: number, maxPrice: bigint, salt: Uint8Array, waitMs = 0) {
   const c = await coin(id, signer);

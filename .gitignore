@@ -14,3 +14,6 @@ apps/api/data/
 .secrets/
 test_snapshots/
 e2e/.results/
+
+# Per-machine pnpm settings (a store path only exists on one computer).
+/.npmrc

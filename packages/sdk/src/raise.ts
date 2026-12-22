@@ -10,7 +10,7 @@
 import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, Horizon, rpc, nativeToScVal } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { ContractHandle, type Signer } from "./chain.js";
+import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
 import { RAISE_ERRORS } from "./errors.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 import { concat, i128be, randomBytes } from "./bytes.js";
@@ -175,25 +175,25 @@ export async function createRaise(signer: Signer, p: RaiseParams, allowlist: str
   return (await launchpad(signer)).write<number>("create", { founder: signer.publicKey, p, allowlist }, { retries: 2 });
 }
 export async function commitPrivate(signer: Signer, id: number, commitment: Uint8Array, escrow: bigint) {
-  return (await launchpad(signer)).write<void>("commit_private", { id, investor: signer.publicKey, commitment: Buffer.from(commitment), escrow }, { retries: 3 });
+  return (await launchpad(signer)).write<void>("commit_private", { id, investor: signer.publicKey, commitment: Buffer.from(commitment), escrow }, { retries: 3, grow: LIST_ROOM });
 }
 export async function revealPrivate(signer: Signer, id: number, investor: string, amount: bigint, salt: Uint8Array) {
-  return (await launchpad(signer)).write<void>("reveal_private", { id, investor, amount, salt: Buffer.from(salt) }, { retries: 3 });
+  return (await launchpad(signer)).write<void>("reveal_private", { id, investor, amount, salt: Buffer.from(salt) }, { retries: 3, grow: LIST_ROOM });
 }
 export async function enterSale(signer: Signer, id: number, tickets: number) {
-  return (await launchpad(signer)).write<void>("enter", { id, investor: signer.publicKey, tickets }, { retries: 3 });
+  return (await launchpad(signer)).write<void>("enter", { id, investor: signer.publicKey, tickets }, { retries: 3, grow: LIST_ROOM });
 }
 export async function draw(signer: Signer, id: number) {
   return (await launchpad(signer)).write<boolean>("draw", { id });
 }
 export async function claimRaise(signer: Signer, id: number, investor: string) {
-  return (await launchpad(signer)).write<bigint>("claim", { id, investor }, { retries: 3 });
+  return (await launchpad(signer)).write<bigint>("claim", { id, investor }, { retries: 3, grow: LIST_ROOM });
 }
 export async function claimMilestone(signer: Signer, id: number, index: number, evidence: string) {
   return (await launchpad(signer)).write<void>("claim_milestone", { id, index, evidence });
 }
 export async function veto(signer: Signer, id: number, index: number) {
-  return (await launchpad(signer)).write<boolean>("veto", { id, index, holder: signer.publicKey }, { retries: 3 });
+  return (await launchpad(signer)).write<boolean>("veto", { id, index, holder: signer.publicKey }, { retries: 3, grow: LIST_ROOM });
 }
 export async function release(signer: Signer, id: number, index: number) {
   return (await launchpad(signer)).write<bigint>("release", { id, index });

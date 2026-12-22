@@ -145,8 +145,13 @@ export class ContractHandle {
    * It also happens to calls that share one entry, such as two people
    * entering the same raise at once. A failed call changes nothing on chain,
    * so sending it again is safe.
+   *
+   * `grow`: bytes that other people's calls may add to the shared entry between
+   * the simulation and the ledger. A transaction declares how much it will write,
+   * so a bid simulated against a list of 2 bidders fails with
+   * `resource_limit_exceeded` if a third got in first. See LIST_ROOM.
    */
-  async write<T>(name: string, args?: object, opts?: { force?: boolean; retries?: number }): Promise<Sent<T>> {
+  async write<T>(name: string, args?: object, opts?: { force?: boolean; retries?: number; grow?: number }): Promise<Sent<T>> {
     for (let attempt = 0; ; attempt++) {
       let tx: contract.AssembledTransaction<unknown>;
       try {
@@ -154,7 +159,7 @@ export class ContractHandle {
         const err = this.simError(tx);
         if (err) throw err;
         this.unwrap<T>(tx.result);
-        addFeeMargin(tx);
+        addMargin(tx, opts?.grow);
       } catch (e) {
         if (e instanceof JunoError) throw e;
         throw explain(e, this.errors);
@@ -164,7 +169,8 @@ export class ContractHandle {
         const { txHash, resp } = await this.deliver(tx.signed!);
         if (resp.status === rpc.Api.GetTransactionStatus.FAILED) {
           if (attempt < (opts?.retries ?? 0)) {
-            await pause(5000);
+            // The failed attempt is in a ledger this RPC has seen, so a new simulation sees the change.
+            await pause(500);
             continue;
           }
           throw new JunoError(
@@ -185,14 +191,25 @@ export class ContractHandle {
 /** How long a sent transaction may take to land: its own time bound is 5 minutes, the wait here is shorter. */
 const LAND_MS = 60_000;
 
-/** Adds 25% to the resource fee so TTL rent drift can't fail the tx (unused fee is refunded). */
-function addFeeMargin(tx: contract.AssembledTransaction<unknown>) {
+/** Room for 64 more addresses (44 bytes each) in a list several people are joining at once. */
+export const LIST_ROOM = 64 * 44;
+/** Stroops set aside per extra KB declared, about three times testnet's write fee. What isn't used is refunded. */
+const FEE_PER_KB = 12_000n;
+
+/** Adds 25% to the resource fee so TTL rent drift can't fail the tx (unused fee is refunded), and room to write `grow` more bytes. */
+function addMargin(tx: contract.AssembledTransaction<unknown>, grow = 0) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const t = tx as any;
   const data = t.simulationData?.transactionData;
   if (!data) return;
   const fee = BigInt(data.resourceFee ?? data.resourceFee?.());
-  t.simulationTransactionData = new SorobanDataBuilder(data).setResourceFee(fee + fee / 4n).build();
+  const b = new SorobanDataBuilder(data).setResourceFee(fee + fee / 4n + (BigInt(grow) * FEE_PER_KB) / 1024n);
+  if (grow) {
+    const r = data.resources;
+    // Reading and rewriting a longer list also takes a little more CPU.
+    b.setResources(Math.ceil(Number(r.instructions) * 1.2), Number(r.diskReadBytes), Number(r.writeBytes) + grow);
+  }
+  t.simulationTransactionData = b.build();
 }
 
 export async function friendbot(address: string, net: JunoNetwork = TESTNET): Promise<void> {
