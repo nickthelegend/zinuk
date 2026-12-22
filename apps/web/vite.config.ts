@@ -28,7 +28,7 @@ const TYPES: Record<string, string> = {
 
 const WAIT = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="5"><title>Juno's phone app is being built</title>
 <body style="margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;text-align:center;padding:24px;background:#dce7d5;color:#12150e;font:500 18px/1.5 system-ui,sans-serif">
-<h1 style="margin:0;font-size:34px;letter-spacing:-.03em">Building the phone app</h1><p style="margin:0 auto;max-width:36ch">This happens once and takes a few minutes. The page opens by itself when it's done.</p>
+<h1 style="margin:0;font-size:34px;letter-spacing:-.03em">Building the phone app</h1><p style="margin:0 auto;max-width:36ch">This happens once and usually takes under a minute. The page opens by itself when it's done.</p>
 <p style="margin:12px 0 0"><a href="/app" style="color:inherit;font-weight:700">Run an opening on the web app meanwhile</a></p></body>`;
 
 function mobileApp(): Plugin {

@@ -86,7 +86,7 @@ say(`
 
     Run an opening   ${web}/app
     Landing page     ${web}
-    Phone app        ${web}/mobile/${buildPhone ? "   (building now, a few minutes)" : ""}
+    Phone app        ${web}/mobile/${buildPhone ? "   (building now, usually under a minute)" : ""}
 
   Ctrl-C stops it.
 `);
