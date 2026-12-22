@@ -9,10 +9,10 @@
  */
 import { Keypair } from "@stellar/stellar-sdk";
 import {
-  bidBook, bidOf, buyUsdc, claimRefund, coinBalance, coinNow, commitBid, escrowFor, explorer, friendbot, fromUnits, keypairSigner, ladder, revealBid, sealBid, windows,
+  bidBook, bidOf, buyUsdc, claimRefund, coinBalance, coinNow, commitBid, escrowFor, explorer, friendbot, fromUnits, keypairSigner, ladder, revealBid, sealBid, windows, SAMPLES,
 } from "../src/index.js";
 
-const API = process.env.JUNO_API ?? `http://localhost:${process.env.JUNO_API_PORT ?? 8787}`;
+const API = process.env.JUNO_API ?? `http://localhost:${process.env.JUNO_API_PORT ?? 8790}`;
 const t0 = Date.now();
 const say = (text: string, tx?: string | null) => console.log(`${String(Math.round((Date.now() - t0) / 1000)).padStart(4)}s  ${text}${tx ? `\n       ${explorer.tx(tx)}` : ""}`);
 async function call<T>(path: string, body?: unknown): Promise<T> {
@@ -29,8 +29,10 @@ await friendbot(kp.publicKey());
 const usdc = await buyUsdc(kp, "25");
 say(`wallet ${kp.publicKey().slice(0, 6)}… has ${usdc.usdc} test USDC`, usdc.txHash);
 
-const { moments } = await call<{ moments: { id: string; title: string; mime: string }[] }>("/api/moments");
-const open = await call<{ coin: string; slug: string; txHash: string }>("/api/house/open", { moment: moments[0]!.id });
+const { moments } = await call<{ moments: { id: string; coin: string | null }[] }>("/api/moments");
+const samples = moments.filter((m) => SAMPLES.coins.some((c) => c.coin === m.coin));
+if (!samples.length) throw new Error(`The API at ${API} lists none of Juno's sample moments, so there is no clip to open.`);
+const open = await call<{ coin: string; slug: string; txHash: string }>("/api/house/open", { moment: samples[Math.floor(Math.random() * samples.length)]!.id });
 say(`$${open.slug} launched: 200 coins, sealed bids for 60 seconds`, open.txHash);
 
 let v = await coinNow(open.coin);
