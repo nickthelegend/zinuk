@@ -230,3 +230,12 @@ describe("hosting the built web app", () => {
     }
   });
 });
+
+it("finds a real Bluesky account, and answers a mistyped handle in plain words", async () => {
+  const real = await fetch(`${base}/api/kol/profile?handle=bsky.app`);
+  expect(real.status).toBe(200);
+  expect(((await real.json()) as { did: string }).did).toBe("did:plc:z72i7hdynmk6r22z27h6tvur");
+  const typo = await fetch(`${base}/api/kol/profile?handle=nobody-here-98127.bsky.social`);
+  expect(typo.status).toBe(404);
+  expect(((await typo.json()) as { error: string }).error).toBe("Bluesky can't find @nobody-here-98127.bsky.social. Check the spelling, including the part after the dot.");
+});

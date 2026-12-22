@@ -369,8 +369,9 @@ export const server = createServer((req, res) => {
   res.setHeader("access-control-allow-methods", "GET, POST, PATCH, OPTIONS");
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
   route(req, res).catch((e) => {
-    const known = e instanceof HttpError || e instanceof social.SocialError || e instanceof HouseBusy;
-    const status = e instanceof HouseBusy ? 409 : known ? (e as HttpError).status : 502;
+    const noHandle = e instanceof atproto.HandleError;
+    const known = e instanceof HttpError || e instanceof social.SocialError || e instanceof HouseBusy || noHandle;
+    const status = e instanceof HouseBusy ? 409 : noHandle ? (e.unknown ? 404 : 502) : known ? (e as HttpError).status : 502;
     const msg = (e as Error).message ?? String(e);
     if (!known) console.error(`${req.method} ${req.url}: ${msg.slice(0, 300)}`);
     const reason = e instanceof social.SocialError ? e.reason : undefined;

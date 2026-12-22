@@ -64,9 +64,23 @@ async function getJson(url: string): Promise<any> {
 export async function resolveHandle(handle: string): Promise<string> {
   const h = handle.replace(/^@/, "").trim().toLowerCase();
   if (h.startsWith("did:")) return h;
-  const r = await getJson(`${PUBLIC_APPVIEW}/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(h)}`);
-  if (typeof r.did !== "string") throw new Error(`could not resolve @${h}`);
-  return r.did;
+  // Both of Bluesky's public servers answer this. Either one can fail for a moment, even for a real account.
+  let answered = false;
+  for (const host of [PUBLIC_APPVIEW, "https://bsky.social"]) {
+    const res = await fetch(`${host}/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(h)}`).catch(() => null);
+    const r = await res?.json().catch(() => null);
+    if (res?.ok && typeof r?.did === "string") return r.did;
+    if (res?.status === 400) answered = true;
+  }
+  throw new HandleError(answered ? `Bluesky can't find @${h}. Check the spelling, including the part after the dot.` : "Bluesky isn't answering right now. Try again in a moment.", answered);
+}
+
+/** `unknown`: Bluesky answered and has no such account, rather than not answering. */
+export class HandleError extends Error {
+  constructor(message: string, readonly unknown: boolean) {
+    super(message);
+    this.name = "HandleError";
+  }
 }
 
 export interface Profile {
