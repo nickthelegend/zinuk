@@ -10,7 +10,7 @@
 import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
+import { ContractHandle, LIST_ROOM, READ_ACCOUNT, type Signer } from "./chain.js";
 import { horizonFor, inTurn, submitClassic } from "./submit.js";
 import { RAISE_ERRORS } from "./errors.js";
 import { landSoroban, simulatedFee, type NetworkFee, type OnFee } from "./fees.js";
@@ -168,6 +168,23 @@ export function sealTicket(investor: string, amount: bigint) {
 
 export async function createRaise(signer: Signer, p: RaiseParams, allowlist: string[]) {
   return (await launchpad(signer)).write<number>("create", { founder: signer.publicKey, p, allowlist }, { retries: 2 });
+}
+/**
+ * What opening a raise costs in network fees right now, from simulation. The
+ * newest raise's SAFT stands in for the one not issued yet: the contract only
+ * takes a SAFT it already administers.
+ */
+export async function raiseFee(): Promise<NetworkFee> {
+  const pad = await launchpad();
+  const last = await getRaise(await raiseCount());
+  if (!last) throw new Error("No raise to price against yet.");
+  const t = Math.floor(Date.now() / 1000);
+  const p: RaiseParams = {
+    ...last.params,
+    private_end: BigInt(t + 300), public_start: BigInt(t + 600), public_end: BigInt(t + 900), lottery_round: BigInt(roundAt(t + 900) + 10),
+    refund_bonus: 0n, demo: true,
+  };
+  return pad.networkFee("create", { founder: READ_ACCOUNT, p, allowlist: [READ_ACCOUNT] });
 }
 export async function commitPrivate(signer: Signer, id: number, commitment: Uint8Array, escrow: bigint) {
   return (await launchpad(signer)).write<void>("commit_private", { id, investor: signer.publicKey, commitment: Buffer.from(commitment), escrow }, { retries: 3, grow: LIST_ROOM });

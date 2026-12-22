@@ -2,8 +2,9 @@
 import { Address } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
+import { ContractHandle, LIST_ROOM, READ_ACCOUNT, type Signer } from "./chain.js";
 import { COIN_ERRORS, FACTORY_ERRORS, JunoError } from "./errors.js";
+import type { NetworkFee } from "./fees.js";
 import { TESTNET } from "./network.js";
 import { concat, i128be, randomBytes, u32be } from "./bytes.js";
 
@@ -87,6 +88,13 @@ export const coin = (id: string, signer?: Signer) => ContractHandle.connect(id, 
 export async function launchMoment(signer: Signer, meta: CoinMeta, commitSecs: number, revealSecs: number) {
   const f = await factory(signer);
   return f.write<string>("launch", { creator: signer.publicKey, meta, commit_secs: BigInt(commitSecs), reveal_secs: BigInt(revealSecs) }, { retries: 2 });
+}
+
+/** What launching a coin costs in network fees right now, from simulation. */
+export async function launchFee(): Promise<NetworkFee> {
+  const slug = `FEE${Date.now().toString(36).toUpperCase()}`;
+  const meta: CoinMeta = { slug, title: "What a launch costs today", media: `https://juno.example/media/${"0".repeat(64)}.mp4`, media_hash: Buffer.alloc(32), kind: 0 };
+  return (await factory()).networkFee("launch", { creator: READ_ACCOUNT, meta, commit_secs: 60n, reveal_secs: 60n });
 }
 
 export async function recentCoins(limit = 30): Promise<Launched[]> {

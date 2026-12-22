@@ -127,7 +127,9 @@ export class ContractHandle {
 
   /** What the network would charge for a call right now, from simulation. Nothing is signed or sent. */
   async networkFee(name: string, args?: object): Promise<NetworkFee> {
-    const tx = await this.method(name)(args, { simulate: true });
+    const tx = await this.method(name)(args, { simulate: true }).catch((e) => {
+      throw overLimit(e) ?? e;
+    });
     const err = this.simError(tx);
     if (err) throw err;
     const simulated = BigInt((tx.simulation as rpc.Api.SimulateTransactionSuccessResponse).minResourceFee);

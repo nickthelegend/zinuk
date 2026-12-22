@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Account, Keypair, Networks, Operation, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { FEE_MARGIN, FeeOverLimit, INCLUSION_FEE, MAX_FEE, feeRanOutIn, feeRefusal, feeText, overLimit, withMargin } from "../../src/fees.js";
+import { FEE_MARGIN, FeeOverLimit, INCLUSION_FEE, MAX_FEE, feeRanOutIn, feeRefusal, feeText, overLimit, tooDear, withMargin } from "../../src/fees.js";
 
 const XLM = 10_000_000n;
 /** A real result as the network encodes it: one failed Soroban operation. */
@@ -54,5 +54,14 @@ describe("network fees", () => {
     expect(feeText(481_300_000n)).toBe("48.1 XLM");
     expect(feeText(41_780_000n)).toBe("4.18 XLM");
     expect(feeText(12_345n)).toBe("under 0.01 XLM");
+  });
+});
+
+describe("saying it before the form", () => {
+  it("is too dear only when no transaction could pay for it", async () => {
+    const fee = async (simulated: bigint) => ({ call: "create", simulated, most: withMargin(simulated) });
+    expect(await tooDear(() => fee(1_206_000_000n))).toBe(false);
+    expect(await tooDear(() => fee(MAX_FEE + 1n))).toBe(true);
+    await expect(tooDear(async () => { throw new Error("socket hang up"); })).rejects.toThrow("socket hang up");
   });
 });

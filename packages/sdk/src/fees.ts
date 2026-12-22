@@ -54,6 +54,17 @@ export class FeeOverLimit extends JunoError {
   }
 }
 
+/** True when no transaction could pay for the call today, so a form can say so before anyone fills it in. */
+export async function tooDear(fee: () => Promise<NetworkFee>): Promise<boolean> {
+  try {
+    await fee();
+    return false;
+  } catch (e) {
+    if (e instanceof FeeOverLimit) return true;
+    throw e;
+  }
+}
+
 /** The resource fee to declare for a simulated one. Refuses a call the network could not take at all. */
 export function withMargin(simulated: bigint, margin = FEE_MARGIN): bigint {
   const room = MAX_FEE - 2n * INCLUSION_FEE;
