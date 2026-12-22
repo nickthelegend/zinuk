@@ -2,7 +2,7 @@
 
 Juno's art is one family: glossy pastel lilac (`#c9b6ff`) and lime (`#d7ff4a`) objects with polished chrome accents and a tiny friendly face.
 Earlier pieces and their prompts: `apps/web/public/art/new/PROMPTS.md` (ChatGPT image model) and the clay UI set in `apps/web/public/art/ui/`.
-Post media in the feed is user content; nothing here stands in for a post or a person.
+The eight sample moments in the feed use pictures and clips we made ourselves. Each one carries a "Juno sample" label, and none stands in for a real person's post.
 
 ## More objects (Dec 18, 2026)
 
@@ -42,3 +42,29 @@ The script wraps each prompt in: *Use your built-in image generation tool… Rul
 | `setup-plug` | Post: "Setup required" when the API has no Haiku key | floor and burns panels, Ask sheet: "Setup required" | A cute lilac power plug with chrome prongs, unplugged and hovering a small gap away from a rounded lime wall socket block; a short curly lilac cable. The friendly face sits on the plug, patient and calm. Means "setup required". |
 | `swap-coins` | Send home: "You pay" when paying with XLM | – | Two cute coins chasing each other around a circular pair of chrome arrows: one lilac coin with a four-point star emboss and one lime coin. The friendly face on the lime coin. Means "pay in one currency, they get another". |
 | `tip-jar` | Kol: "Claim my tips" tab | creators: claim my tips | A cute glass jar with a lilac lid, half full of glossy lime coins, a small chrome butterfly perched on the lid. The friendly face on the jar front. Means "tips waiting to be claimed". |
+
+## Scenes and sample stills (Dec 22, 2026)
+
+Eight pictures made with ChatGPT's image model.
+
+### Scenes, `apps/web/public/art/scenes/`
+
+Style line sent with each: *Same set as Juno's existing icons: cute objects rendered as glossy pastel lilac (#c9b6ff) and lime (#d6ff3d) 3D with small polished chrome accents, rounded candy-gloss surfaces, soft studio light from the top left. Each main object has Juno's tiny friendly face: two soft rounded dark eye marks, a small smile and rosy pink cheeks. Playful premium consumer app. No other strong colours (no gold, blue, green or red). No text, letters, numbers, logos, brands or people. The LEFT 45% of the picture is calm and nearly empty (a headline sits there) and all four edges end in the flat background colour given for the image, so it can bleed into a card.*
+
+| File | Where | Prompt |
+|---|---|---|
+| `opening-hero` | Home: Start an opening | Background: very dark olive-black #12150e at all edges with a soft lilac glow behind the subject. On the right 55%: five fat glossy lilac envelopes, each sealed with a round lime wax seal with a tiny padlock, float in a loose fan at different heights above ONE long perfectly level polished chrome bar that crosses the right side. The two highest envelopes are popping open and blank lime cards jump out of them towards the bar. Excited, a little theatrical. The main banner on the home screen for the sealed-bid opening. |
+| `send-scene` | Send home header | Background: soft lilac #e4d9ff at all edges. On the right 55%: a small glossy lilac house with a lime roof on a rounded lilac hill, one window glowing, and a heart-sealed lime envelope with little chrome wings flying down a curved dotted path of lime beads towards its door from the upper middle. Warm, homely. Header band of the "Send money home" page. |
+| `launch-scene` | Launchpad header | Background: very dark olive-black #12150e at all edges with a soft lime glow behind the subject. On the right 55%: a glossy lilac rocket with lime fins standing beside a chrome staircase of four rounded lilac steps; a lime flag is planted on the first two steps and the top two steps are still locked with small chrome padlocks. Header band of the Launchpad page (money unlocks step by step). |
+
+### Stills behind five sample clips
+
+Each still was animated into a short clip on our own machine. Style line sent with each: *Photoreal candid phone photo, the kind a friend posts without thinking: real available light, slightly imperfect framing, natural colours, fine sensor grain, shallow phone depth of field, believable textures. Portrait 2:3. Subject inside the middle 70% of the frame; the top 12% and the bottom 22% are quieter (app buttons and a caption sit there). No people, no hands, no faces of people, no text, letters, numbers, signs, logos, brands or watermarks.*
+
+| Still | Sample coin | Prompt |
+|---|---|---|
+| `post-toast` | $TOASTCAT | A ginger cat standing with its front paws on a sunlit wooden kitchen table, caught in the act with a whole slice of toast in its mouth, eyes wide and staring straight into the camera. A plate with crumbs, a mug, morning light through a window behind. |
+| `post-wok` | $WOKFIRE | A night-market noodle stall with nobody in frame: a blackened wok on a roaring burner with a tall orange flame licking up its side, noodles and greens mid-toss above it, thick steam rising, strings of warm bulbs out of focus behind, wet ground reflecting the light. |
+| `post-puddle` | $PUDDLEDOG | A scruffy brown-and-white street dog shaking itself dry on a rain-wet pavement, ears flying, hundreds of water drops frozen in the air around it and lit by low golden sun from behind, a big puddle under its feet. |
+| `post-boats` | $PAPERBOATS | Three folded paper boats (one red, one white, one yellow) racing down a fast little rain stream along a stone kerb after a storm, seen from very low, water splashing round the first boat, golden evening light, fallen leaves. |
+| `post-roofs` | $MOONRISE | An enormous orange full moon rising behind a hillside of tin-roofed houses with a few warm lit windows, potted plants and a line of washing on the balcony in the foreground, deep blue dusk sky with thin clouds. Quiet, homesick feeling. |
