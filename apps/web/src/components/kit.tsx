@@ -2,16 +2,18 @@
  * Juno's signature components, taken from the UI redo references
  * (design-references/picks/juno-stellar.md): Zora's coin list and coin page,
  * a time strip with the live cell inverted, a segmented progress bar, a framed
- * money card with an amount well, a live transaction marquee, a numbered
- * object row, a reaction tray, a profile header and a sticky CTA dock.
+ * money card with an amount well, a slider, rows that open in place, a
+ * reaction tray, a profile header and a sticky CTA dock.
  * Every number they show is passed in from chain reads; nothing here invents data.
  */
-import type { ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useReducedMotion } from "motion/react";
 import { curve, sampleAccount } from "@juno/sdk";
 import { NavLink } from "react-router-dom";
-import { I, Icon } from "./ui";
-import { CountUp, Pill } from "./motion";
-import { short, txUrl } from "../lib/format";
+import { ErrorBox, I, Icon, Spinner } from "./ui";
+import { AnimatePresence, CountUp, EASE_OUT, m, Pill } from "./motion";
+import { short } from "../lib/format";
+import { useWallet } from "../lib/wallet";
 
 /* ---------- art ---------- */
 export type UiArt = "coin-face" | "sealed-envelope" | "coin-stack" | "randomness-orb" | "veto-shield" | "empty-stage" | "empty-wallet" | "split-ticket"
@@ -99,7 +101,7 @@ export interface StripCell { label: string; sub?: string }
 /** Cells for each phase; past ones lime, the live one inverted ink, the rest quiet. */
 export function PhaseStrip({ cells, now, label }: { cells: StripCell[]; now: number; label: string }) {
   return (
-    <ol className="strip" aria-label={label} style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+    <ol className="strip" aria-label={label} style={{ "--n": cells.length } as CSSProperties}>
       {cells.map((c, i) => (
         <li key={c.label} className={i < now ? "past" : i === now ? "now" : ""} aria-current={i === now ? "step" : undefined}>
           <i aria-hidden="true">{i < now ? <Icon d={I.check} size={14} stroke={3} /> : i + 1}</i>
@@ -108,6 +110,20 @@ export function PhaseStrip({ cells, now, label }: { cells: StripCell[]; now: num
         </li>
       ))}
     </ol>
+  );
+}
+
+/* ---------- the way on when the wallet is short ---------- */
+/** Takes the place of the pay button while the wallet holds less than the amount: a dead button would leave no next step. */
+export function GetUsdc({ tone = "ink" }: { tone?: "ink" | "lime" }) {
+  const w = useWallet();
+  return (
+    <>
+      <ErrorBox error={w.error} />
+      <button type="button" className={`btn btn-${tone} btn-huge btn-block`} disabled={!!w.creating} onClick={() => void w.topUp()}>
+        {w.creating ? <Spinner label={w.creating} /> : <span className={tone === "ink" ? "lime" : undefined}>Get test USDC</span>}
+      </button>
+    </>
   );
 }
 
@@ -176,9 +192,6 @@ export function RouteRow({ from, to }: { from: { label: string; value: ReactNode
     </div>
   );
 }
-export function FeeChips({ items }: { items: string[] }) {
-  return <div className="feechips">{items.map((t) => <span key={t}>{t}</span>)}</div>;
-}
 
 /* ---------- chips that set an amount (Zora's +$2 +$20) ---------- */
 export function QuickChips<T extends string | number>({ options, value, onPick, fmt }: { options: T[]; value: T; onPick: (v: T) => void; fmt: (v: T) => string }) {
@@ -191,38 +204,53 @@ export function QuickChips<T extends string | number>({ options, value, onPick, 
   );
 }
 
-/* ---------- live tx marquee (slush) ---------- */
-export function TxMarquee({ items }: { items: { label: string; tx: string }[] }) {
-  if (!items.length) return null;
-  const row = items.map((t, i) => (
-    <a key={`${t.tx}-${i}`} href={txUrl(t.tx)} target="_blank" rel="noreferrer">
-      <span className="dot" /> {t.label} <span className="mono">{t.tx.slice(0, 8)}</span>
-    </a>
-  ));
+/* ---------- the slider ---------- */
+/** A native range input with Juno's look, so arrow keys, Home and End work as they do everywhere. */
+export function Slider({ value, onChange, min = 1, max, label }: { value: number; onChange: (n: number) => void; min?: number; max: number; label: string }) {
+  const at = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
   return (
-    <div className="txm" aria-label="Recent testnet transactions">
-      <div className="txm-track">{row}<span aria-hidden="true" className="txm-dup">{row}</span></div>
-    </div>
+    <input
+      type="range"
+      className="slider"
+      min={min}
+      max={max}
+      value={value}
+      disabled={max <= min}
+      onChange={(e) => onChange(Number(e.target.value))}
+      aria-label={label}
+      style={{ "--at": at } as CSSProperties}
+    />
   );
 }
 
-/* ---------- numbered object row (xoox) ---------- */
-export function ObjectRow({ items }: { items: { art: ReactNode; title: string; line: string; href?: string }[] }) {
+/* ---------- a row that opens its detail in place ---------- */
+/** Closed by default. The detail is only on the page while it is open. */
+export function More({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const still = useReducedMotion();
   return (
-    <ol className="orow">
-      {items.map((it, i) => (
-        <li key={it.title}>
-          <div className="orow-art">{it.art}</div>
-          <div className="orow-txt">
-            <span className="mono">{String(i + 1).padStart(2, "0")}</span>
-            <div>
-              {it.href ? <a href={it.href}><b>{it.title}</b></a> : <b>{it.title}</b>}
-              <p>{it.line}</p>
-            </div>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <div className="more">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <span>{label}</span>
+        <i aria-hidden="true"><Icon d={open ? "M5 12h14" : I.plus} size={18} stroke={2.6} /></i>
+      </button>
+      <div id={id}>
+        <AnimatePresence initial={false}>
+          {open && (
+            <m.div
+              className="more-in"
+              initial={{ height: still ? "auto" : 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: still ? "auto" : 0, opacity: 0 }}
+              transition={{ duration: still ? 0 : 0.26, ease: EASE_OUT }}
+            >
+              <div>{children}</div>
+            </m.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
   );
 }
 
@@ -247,11 +275,11 @@ export function ReactionTray({ onReact, busy, dark = false }: { onReact: (usdc: 
 }
 
 /* ---------- profile header (m62) ---------- */
-export function ProfileHeader({ address, stats, actions }: { address: string; stats: { v: ReactNode; l: string }[]; actions?: ReactNode }) {
+export function ProfileHeader({ address, stats, actions, onAddress }: { address: string; stats: { v: ReactNode; l: string }[]; actions?: ReactNode; onAddress: () => void }) {
   return (
     <header className="phead">
       <KitAvatar address={address} size={88} ring />
-      <b className="mono phead-addr">{short(address, 6)}</b>
+      <button type="button" className="mono phead-addr" onClick={onAddress} aria-label="Show my address">{short(address, 4)} <Icon d={I.copy} size={16} /></button>
       <div className="phead-stats">
         {stats.map((s) => <div key={s.l}><b>{s.v}</b><span>{s.l}</span></div>)}
       </div>
@@ -278,7 +306,7 @@ export function Rail() {
   ];
   return (
     <nav className="rail has-pill" aria-label="Juno">
-      <NavLink to="/" className="rail-logo" aria-label="Juno home page"><img src="/art/juno-mark.webp" width={36} height={36} alt="" /></NavLink>
+      <NavLink to="/" className="rail-logo" aria-label="Juno home page"><img src="/art/juno-mark.webp" width={48} height={48} alt="" /></NavLink>
       <NavLink to="/app/post" className="rail-plus" aria-label="Post a moment"><Icon d={I.plus} size={24} stroke={2.8} /></NavLink>
       {items.map(([to, d, label]) => (
         <NavLink key={to} to={to} end={to === "/app"} className="rail-item">

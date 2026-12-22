@@ -46,15 +46,15 @@ export function RouteFade({ id, children }: { id: string; children: ReactNode })
 
 /**
  * First reveal of a card, row or tile. Stagger 40 ms, capped at 8: the 9th
- * item and later appear at once. `once`, so scrolling back never replays it.
+ * item and later appear at once. It runs as the item arrives, on screen or not,
+ * so scrolling never meets an empty card.
  */
 export function reveal(i: number) {
   if (i >= 8) return {};
   const still = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return {
     initial: still ? { opacity: 0 } : { opacity: 0, y: 8 },
-    whileInView: still ? { opacity: 1 } : { opacity: 1, y: 0 },
-    viewport: { once: true, margin: "0px 0px -24px 0px" },
+    animate: still ? { opacity: 1 } : { opacity: 1, y: 0 },
     transition: { duration: 0.24, ease: EASE_OUT, delay: i * 0.04 },
   } as const;
 }

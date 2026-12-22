@@ -153,7 +153,7 @@ export function Tx({ hash, label = "View on stellar.expert" }: { hash?: string |
   if (!hash) return null;
   return (
     <a className="txlink" href={txUrl(hash)} target="_blank" rel="noreferrer">
-      {label} · {hash.slice(0, 10)}…
+      {label} <Icon d={I.ext} size={14} />
     </a>
   );
 }
