@@ -55,7 +55,7 @@ Juno is a candid video app where the money lives inside the moment.
 - **Launchpad:** a full raise from frozen SAFT to launch and a DEX listing. Another raise took the missed-minimum refund path, driven from the web app.
 - **MCP:** the agent binary tipped `@bsky.app` 1 USDC.
 - **One person can run a whole opening alone:** `pnpm start`, no keys, four sample bidders labelled as ours, about two minutes from the first press to the refund.
-- **133 automated tests:** 48 contract, 36 SDK unit, 6 for sending under load, 6 MCP, 21 API, 8 web and 8 phone app runs in Chrome. All but the contract and unit tests use live testnet.
+- **135 automated tests:** 48 contract, 38 SDK unit, 6 for sending under load, 6 MCP, 21 API, 8 web and 8 phone app runs in Chrome. All but the contract and unit tests use live testnet.
 
 ## Setup required / not done (also in the app and README)
 

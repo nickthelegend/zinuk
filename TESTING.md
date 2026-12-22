@@ -7,13 +7,13 @@ Counts from the runs on 2026-12-22. What is real, blocked or missing is in the R
 | Suite | Command | Tests | Result |
 |---|---|---|---|
 | Soroban contracts | `pnpm test:contracts` | **48** | 48 passed |
-| SDK unit | `pnpm --filter @juno/sdk test` | **36** | 36 passed |
+| SDK unit | `pnpm --filter @juno/sdk test` | **38** | 38 passed |
 | People bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **6** | 6 passed, not all in one sitting |
 | MCP (real MCP client, live testnet reads) | `pnpm --filter @juno/mcp test` | **6** | 6 passed |
 | API (signed social writes, event index, media, sample bidders, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @juno/api test` | **21** | 21 passed |
 | Web app end to end (Chrome, live testnet) | `pnpm --filter @juno/web e2e` | **8** (4 tests × 390 and 1440) | 8 passed |
 | Phone app end to end (Playwright, Chrome, live testnet) | `pnpm --filter @juno/app e2e` | **8** (4 tests × 390 and 1440) | 8 passed (see below) |
-| **Total automated** | | **133** | 133 passed, not all in one sitting: see the phone app section |
+| **Total automated** | | **135** | 135 passed, not all in one sitting: see the phone app section |
 | Live testnet end-to-end runs | `pnpm test:testnet` (per flow) | 5 flows | all finished, txs in `deployments/e2e/` |
 | Phone app flows on testnet | Playwright, see below | 3 flows × 2 widths, in parallel | all finished, 52 txs in the final round, every one `successful` on Horizon |
 | Web app driven by hand on testnet | browser, see below | 2 flows | done, txs below |

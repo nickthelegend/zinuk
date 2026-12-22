@@ -46,8 +46,8 @@ const HINTS: Record<string, string> = {
 };
 
 export class JunoError extends Error {
-  constructor(readonly code: string, message: string) {
-    super(message);
+  constructor(readonly code: string, message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = "JunoError";
   }
 }
@@ -62,6 +62,9 @@ export function explain(e: unknown, errors: Record<number, string>): JunoError {
   }
   if (/insufficient|underfunded|balance/i.test(msg) && /trustline|balance/i.test(msg)) {
     return new JunoError("Balance", "Not enough balance for this.");
+  }
+  if (/status code (5\d\d|429)|\b(502|503|504)\b|fetch failed|failed to fetch|network ?error|ECONN|ETIMEDOUT|EAI_AGAIN/i.test(msg)) {
+    return new JunoError("Unreachable", "Stellar testnet isn't answering right now. Try again in a minute.", { cause: e });
   }
   return new JunoError("Network", msg.slice(0, 400));
 }

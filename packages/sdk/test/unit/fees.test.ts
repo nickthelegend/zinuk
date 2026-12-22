@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Account, Keypair, Networks, Operation, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { FEE_MARGIN, FeeOverLimit, INCLUSION_FEE, MAX_FEE, feeRanOutIn, feeRefusal, feeText, overLimit, tooDear, withMargin } from "../../src/fees.js";
+import { explain } from "../../src/errors.js";
 
 const XLM = 10_000_000n;
 /** A real result as the network encodes it: one failed Soroban operation. */
@@ -63,5 +64,19 @@ describe("saying it before the form", () => {
     expect(await tooDear(() => fee(1_206_000_000n))).toBe(false);
     expect(await tooDear(() => fee(MAX_FEE + 1n))).toBe(true);
     await expect(tooDear(async () => { throw new Error("socket hang up"); })).rejects.toThrow("socket hang up");
+  });
+});
+
+describe("when testnet is down", () => {
+  it("says so in one sentence, and keeps the raw reason underneath", () => {
+    for (const raw of ["Request failed with status code 503", "fetch failed", "Failed to fetch", "Network Error", "connect ECONNREFUSED 1.2.3.4:443"]) {
+      const e = explain(new Error(raw), {});
+      expect(e.message).toBe("Stellar testnet isn't answering right now. Try again in a minute.");
+      expect((e.cause as Error).message).toBe(raw);
+    }
+  });
+  it("leaves contract errors and everything else as they were", () => {
+    expect(explain("HostError: Error(Contract, #503)", { 503: "SlugTaken" }).message).toBe("That coin name is taken.");
+    expect(explain(new Error("something new"), {}).message).toBe("something new");
   });
 });

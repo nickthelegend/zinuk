@@ -306,5 +306,5 @@ export async function friendbot(address: string, net: JunoNetwork = TESTNET): Pr
     }
     await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
   }
-  throw new Error(`friendbot could not fund ${address}: ${last}`);
+  throw new JunoError("Friendbot", "Testnet isn't giving out test XLM right now. Try again in a minute.", { cause: `${address}: ${last}` });
 }
