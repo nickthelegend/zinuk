@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(214,255,61,0.16)",
   },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.lime },
-  liveText: { fontSize: 11, fontWeight: "700", color: theme.colors.lime, letterSpacing: 0.2 },
+  liveText: { fontSize: 13, fontWeight: "700", color: theme.colors.lime, letterSpacing: 0.2 },
   headerButton: {
     width: 36,
     height: 36,
@@ -847,7 +847,7 @@ const styles = StyleSheet.create({
   rail: { position: "absolute", right: 8, alignItems: "center", gap: 18, width: 64 },
   railButton: { alignItems: "center", gap: 4, minWidth: 48 },
   railLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
     color: white,
     fontVariant: ["tabular-nums"],
@@ -930,8 +930,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.nightLine,
   },
-  chipStrong: { fontSize: 12, fontWeight: "800", color: theme.colors.lime },
-  chipText: { fontSize: 12, fontWeight: "600", color: soft, fontVariant: ["tabular-nums"] },
+  chipStrong: { fontSize: 13, fontWeight: "800", color: theme.colors.lime },
+  chipText: { fontSize: 13, fontWeight: "600", color: soft, fontVariant: ["tabular-nums"] },
 
   dock: {
     position: "absolute",
@@ -959,7 +959,7 @@ const styles = StyleSheet.create({
   dockFill: { height: 3, backgroundColor: theme.colors.lime },
   dockWhat: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   dockTitle: { fontSize: 15, fontWeight: "800", color: white, fontVariant: ["tabular-nums"] },
-  dockMuted: { fontSize: 12, fontWeight: "600", color: soft },
+  dockMuted: { fontSize: 13, fontWeight: "600", color: soft },
   sell: {
     height: 44,
     paddingHorizontal: 16,

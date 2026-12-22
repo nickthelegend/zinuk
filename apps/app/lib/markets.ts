@@ -1,3 +1,4 @@
+import { coinKind } from "@juno/sdk";
 import { invalidateReads, juno, type Coin } from "./api";
 import { money } from "./format";
 
@@ -72,7 +73,9 @@ export function loadMarkets(viewer?: string | null) {
 
 async function readMarkets(viewer?: string | null) {
   const { coins, missing } = await juno.coins(undefined, { viewer });
-  return { posts: coins, stocks: [] as Coin[], missing };
+  // The feed and the board show moments. Test-run and practice coins stay on chain and sit behind a switch.
+  const posts = coins.filter((c) => coinKind({ slug: c.symbol, media_hash: c.media?.url?.match(/([0-9a-f]{64})/)?.[1] }) === "moment");
+  return { posts, others: coins.filter((c) => !posts.includes(c)), stocks: [] as Coin[], missing };
 }
 
 /**

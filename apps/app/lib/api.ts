@@ -5,10 +5,10 @@ import {
   curve,
   bidBook,
   coin as coinHandle,
+  addSampleAccounts,
   coinKind,
   coinNow,
   coinViews,
-  sampleAccount,
   commitBid,
   escrowFor,
   factory,
@@ -23,6 +23,7 @@ import {
   balances as readBalances,
   type Bid,
   type CoinView,
+  type SampleAccount,
   type Signer,
 } from "@juno/sdk";
 import { Keypair } from "@stellar/stellar-sdk";
@@ -714,11 +715,21 @@ async function readOne(id: string, fresh = false): Promise<Raw> {
   return { id, view: v, events: idx.events.filter((e) => e.coin === id), launch: idx.coins.find((c) => c.id === id) ?? null, moment: momentFor(list, id, mediaHash(v)) };
 }
 
+/** The accounts this API runs as sample bidders, so the app can label them. Once per session is enough. */
+let houseShared: Promise<void> | null = null;
+const house = () =>
+  (houseShared ??= request<{ accounts?: SampleAccount[] }>("/api/house").then(
+    (h) => addSampleAccounts(h.accounts ?? []),
+    () => {
+      houseShared = null;
+    },
+  ));
+
 let allShared: { at: number; value: Promise<{ raws: Raw[]; missing: number }> } | null = null;
 async function readAll(fresh = false): Promise<{ raws: Raw[]; missing: number }> {
   if (!fresh && allShared && Date.now() - allShared.at < 8000) return allShared.value;
   const value = (async () => {
-    const [idx, list] = await Promise.all([market(fresh), moments().catch(() => [] as Moment[])]);
+    const [idx, list] = await Promise.all([market(fresh), moments().catch(() => [] as Moment[]), house()]);
     // Every coin in one ledger read; each lands in the per-coin cache too.
     const now = await guard(coinViews(idx.coins.map((c) => c.id)));
     const at = Date.now();
@@ -1019,7 +1030,8 @@ export const juno = {
 
   /** Traders ranked by realised USDC profit, with open value shown separately. Fees are excluded. */
   leaderboard: async (limit = 20) => {
-    const { raws } = await readAll();
+    // Our own test-run coins don't count towards anyone's rank.
+    const raws = (await readAll()).raws.filter((raw) => coinKind(raw.view.meta) !== "test");
     const creators = new Set(raws.map((raw) => raw.view.state.creator));
     const rows = new Map<string, Trader>();
     const exits = new Map<string, number[]>();

@@ -70,6 +70,8 @@ export default function TradeScreen() {
     [sort, once.ready, revision],
   );
   const board = useApi(() => (onTraders ? juno.leaderboard(25) : Promise.resolve(null)), [onTraders, revision]);
+  const [others, setOthers] = useState(false);
+  const listed = [...(markets.data?.posts ?? []), ...(others ? (markets.data?.others ?? []) : [])];
   const [trade, setTrade] = useState<{ coin: Coin; side: "buy" | "sell" | "redeem" } | null>(null);
 
   const refresh = () => {
@@ -147,12 +149,12 @@ export default function TradeScreen() {
               listed but could not be priced just now. Pull to retry.
             </Footnote>
           ) : null}
-          {markets.data!.posts.length === 0 ? (
+          {listed.length === 0 ? (
             <Placeholder art title="No posts yet" detail="Post something with +." />
           ) : (
             <View style={{ gap: 14 }}>
               {(() => {
-                const ranked = [...markets.data!.posts].sort((a, b) => (b.marketCapQuote ?? b.marketCap) - (a.marketCapQuote ?? a.marketCap));
+                const ranked = [...listed].sort((a, b) => (b.marketCapQuote ?? b.marketCap) - (a.marketCapQuote ?? a.marketCap));
                 const [king, ...rest] = ranked;
                 return (
                   <>
@@ -176,6 +178,11 @@ export default function TradeScreen() {
               })()}
             </View>
           )}
+          {(markets.data?.others.length ?? 0) > 0 ? (
+            <View style={{ marginTop: 18, alignItems: "center" }}>
+              <Button label={others ? "Hide test and practice coins" : `Show ${markets.data!.others.length} test and practice coins`} variant="quiet" onPress={() => setOthers(!others)} />
+            </View>
+          ) : null}
         </ScrollView>
       )}
 
@@ -411,7 +418,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(214,255,61,0.14)",
   },
   introDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.lime },
-  introPillText: { fontSize: 11, fontWeight: "700", color: theme.colors.lime },
+  introPillText: { fontSize: 13, fontWeight: "700", color: theme.colors.lime },
   introTitle: { fontSize: 24, lineHeight: 28, fontWeight: "900", letterSpacing: -0.8, color: theme.colors.onInk },
   introBody: { fontSize: 14, lineHeight: 20, color: "rgba(243,247,238,0.72)" },
 
@@ -424,20 +431,20 @@ const styles = StyleSheet.create({
   },
   companyHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   companyName: { fontSize: 20, fontWeight: "900", letterSpacing: -0.5, color: theme.colors.text },
-  companySector: { fontSize: 12, color: theme.colors.muted },
+  companySector: { fontSize: 13, color: theme.colors.muted },
   preBadge: {
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
     backgroundColor: theme.colors.limeSoft,
   },
-  preBadgeText: { fontSize: 10, fontWeight: "900", letterSpacing: 0.6, color: theme.colors.onLime },
+  preBadgeText: { fontSize: 13, fontWeight: "900", letterSpacing: 0.6, color: theme.colors.onLime },
   badgeInk: { backgroundColor: theme.colors.ink },
   badgeInkText: { color: theme.colors.lime },
   badgeHeart: { backgroundColor: "rgba(255,45,111,0.12)" },
   badgeClosed: { backgroundColor: theme.colors.surfaceAlt },
   badgeClosedText: { color: theme.colors.neg },
-  closed: { fontSize: 12, lineHeight: 17, fontWeight: "600", color: theme.colors.neg },
+  closed: { fontSize: 13, lineHeight: 17, fontWeight: "600", color: theme.colors.neg },
   badgeHeartText: { color: theme.colors.heart },
 
   stats: {
@@ -449,12 +456,12 @@ const styles = StyleSheet.create({
   },
   statRule: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: theme.colors.lineStrong, marginHorizontal: 10 },
   statValue: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3, color: theme.colors.text, fontVariant: ["tabular-nums"] },
-  statLabel: { fontSize: 11, fontWeight: "600", color: theme.colors.muted },
+  statLabel: { fontSize: 13, fontWeight: "600", color: theme.colors.muted },
 
   market: { flexDirection: "row", alignItems: "center", gap: 12 },
   marketName: { fontSize: 15, fontWeight: "800", color: theme.colors.text },
-  marketPreset: { fontSize: 12, fontWeight: "600", color: theme.colors.muted },
-  marketMeta: { fontSize: 12, color: theme.colors.muted, fontVariant: ["tabular-nums"] },
+  marketPreset: { fontSize: 13, fontWeight: "600", color: theme.colors.muted },
+  marketMeta: { fontSize: 13, color: theme.colors.muted, fontVariant: ["tabular-nums"] },
   noMarket: { fontSize: 13, color: theme.colors.muted },
 
   tradeButton: {

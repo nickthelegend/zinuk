@@ -416,7 +416,7 @@ const WarnText = styled.Text`
 
 const Receipt = styled.Text`
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-family: ${Platform.OS === "ios" ? "Menlo" : "monospace"};
   color: ${(p) => p.theme.colors.muted};
   text-align: center;

@@ -398,11 +398,11 @@ const styles = StyleSheet.create({
   ring: { alignItems: "center", gap: 6, width: 72 },
   ringOuter: { width: 70, height: 70, alignItems: "center", justifyContent: "center" },
   ringInner: { width: 60, height: 60, borderRadius: 30, overflow: "hidden", backgroundColor: theme.colors.ink },
-  ringLabel: { fontSize: 12, fontWeight: "700", color: theme.colors.text },
+  ringLabel: { fontSize: 13, fontWeight: "700", color: theme.colors.text },
 
   skeletonCard: { backgroundColor: theme.colors.surface, marginBottom: 10 },
   footnote: {
-    fontSize: 12,
+    fontSize: 13,
     lineHeight: 16,
     color: theme.colors.muted,
     paddingHorizontal: 16,

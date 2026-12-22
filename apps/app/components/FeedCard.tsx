@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.line,
   },
   handle: { fontSize: 15, fontWeight: "800", color: theme.colors.text, letterSpacing: -0.2 },
-  meta: { fontSize: 12, color: theme.colors.muted, marginTop: 1 },
+  meta: { fontSize: 13, color: theme.colors.muted, marginTop: 1 },
   follow: {
     paddingHorizontal: 16,
     minHeight: 44,
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: "rgba(0,0,0,0.5)",
   },
-  reelBadgeText: { fontSize: 12, fontWeight: "700", color: "#FFFFFF" },
+  reelBadgeText: { fontSize: 13, fontWeight: "700", color: "#FFFFFF" },
   playWrap: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
   play: {
     width: 64,
@@ -489,7 +489,7 @@ const styles = StyleSheet.create({
   curve: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 12 },
   track: { flex: 1, height: 4, borderRadius: 2, backgroundColor: theme.colors.line, overflow: "hidden" },
   fill: { height: 4, borderRadius: 2, backgroundColor: theme.colors.pos },
-  curveText: { fontSize: 12, fontWeight: "600", color: theme.colors.muted, fontVariant: ["tabular-nums"] },
+  curveText: { fontSize: 13, fontWeight: "600", color: theme.colors.muted, fontVariant: ["tabular-nums"] },
 
   coverText: { position: "absolute", left: 20, right: 20, bottom: 20, gap: 4 },
   coverSymbol: { fontSize: 54, fontWeight: "900", letterSpacing: -2 },

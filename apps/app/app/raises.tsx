@@ -1,3 +1,4 @@
+import { isTestRaise } from "@juno/sdk";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
@@ -26,6 +27,9 @@ export default function RaisesScreen() {
   const wallet = useWallet();
   const raises = useApi(loadRaises, [], { pollMs: 20_000 });
   const [open, setOpen] = useState(false);
+  const [tests, setTests] = useState(false);
+  const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name)).length;
+  const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));
 
   return (
     <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : "Start a raise"} variant={open ? "quiet" : "ink"} onPress={() => setOpen(!open)} />}>
@@ -46,17 +50,18 @@ export default function RaisesScreen() {
           <Skeleton h={160} />
           <Skeleton h={160} />
         </>
-      ) : raises.data.length === 0 ? (
+      ) : shown.length === 0 ? (
         <Card>
           <Placeholder art="rocketRest" title="No raises yet" detail="Start one: it takes a SAFT code and a name." />
         </Card>
       ) : (
-        raises.data.map((r, i) => (
+        shown.map((r, i) => (
           <Enter key={r.id} index={i}>
             <RaiseCard r={r} onPress={() => router.push(`/raise/${r.id}` as never)} />
           </Enter>
         ))
       )}
+      {hidden > 0 ? <Button label={tests ? "Hide raises from our test runs" : `Show ${hidden} raises from our test runs`} variant="quiet" onPress={() => setTests(!tests)} /> : null}
     </SubScreen>
   );
 }

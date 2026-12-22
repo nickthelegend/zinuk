@@ -43,7 +43,7 @@ export function ApproveSheet({ request: live, onAnswer }: { request: ApprovalReq
             </Badge>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 13, fontWeight: "700", color: theme.colors.muted }}>Juno wallet · {short(request.account)}</Text>
-              <Text style={{ fontSize: 12, color: theme.colors.faint }}>{request.kind === "tx" ? `Transaction on ${NETWORK_NAME}` : "Signature, no transaction, no fee"}</Text>
+              <Text style={{ fontSize: 13, color: theme.colors.faint }}>{request.kind === "tx" ? `Transaction on ${NETWORK_NAME}` : "Signature, no transaction, no fee"}</Text>
             </View>
           </Head>
           <Text style={{ fontSize: 26, fontWeight: "800", color: theme.colors.text, letterSpacing: -0.5 }}>{request.title}</Text>

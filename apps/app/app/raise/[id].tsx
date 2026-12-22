@@ -323,7 +323,7 @@ const s = StyleSheet.create({
   stripOn: { backgroundColor: theme.colors.ink },
   stripDone: { backgroundColor: theme.colors.limeSoft },
   stripText: { color: theme.colors.text, fontSize: theme.type.caption.size, fontWeight: "800" },
-  stripSub: { color: theme.colors.muted, fontSize: 11, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  stripSub: { color: theme.colors.muted, fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
   milestone: { backgroundColor: theme.colors.surfaceAlt, borderRadius: theme.radius.md, padding: 12, gap: 8 },
   milestoneTop: { flexDirection: "row", justifyContent: "space-between", gap: 8, flexWrap: "wrap" },
   milestoneTitle: { color: theme.colors.text, fontSize: theme.type.body.size, fontWeight: "700" },

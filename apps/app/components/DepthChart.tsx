@@ -155,7 +155,7 @@ const Title = styled.Text`
 
 const Muted = styled.Text`
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 13px;
   color: ${(p) => p.theme.colors.muted};
 `;
 
@@ -171,7 +171,7 @@ const Axis = styled.View`
 `;
 
 const AxisText = styled.Text`
-  font-size: 11px;
+  font-size: 13px;
   color: ${(p) => p.theme.colors.faint};
 `;
 
@@ -197,7 +197,7 @@ const ReadValue = styled.Text<{ $refused?: boolean }>`
 
 const Warn = styled.Text`
   margin-top: 8px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   color: ${(p) => p.theme.colors.neg};
 `;

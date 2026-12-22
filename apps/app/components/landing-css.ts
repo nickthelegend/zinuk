@@ -92,7 +92,7 @@ export const LANDING_CSS = `
 .st-coin { width: clamp(92px, 8vw, 128px); left: 3.4%; top: 49%; rotate: 8deg; }
 .st-cap-wrap { width: clamp(160px, 13.6vw, 212px); left: 11%; bottom: 9%; rotate: 4deg; }
 .st-cap-wrap .jl-st { position: relative; }
-.jl-date { position: absolute; left: -10%; bottom: -16px; padding: 4px 10px; background: var(--lime); color: var(--ink); font-family: var(--mono); font-size: 12px; letter-spacing: .04em; rotate: -5deg; box-shadow: 0 6px 14px rgba(0,0,0,.35); }
+.jl-date { position: absolute; left: -10%; bottom: -16px; padding: 4px 10px; background: var(--lime); color: var(--ink); font-family: var(--mono); font-size: 13px; letter-spacing: .04em; rotate: -5deg; box-shadow: 0 6px 14px rgba(0,0,0,.35); }
 .jl-marktag { position: absolute; right: -20%; top: -16%; width: 32%; aspect-ratio: 1; display: grid; place-items: center; background: var(--sage); color: var(--ink); rotate: 6deg; box-shadow: 0 8px 18px rgba(0,0,0,.35); }
 .jl-marktag svg { width: 58%; height: 58%; }
 .st-camera { width: clamp(96px, 8.4vw, 132px); right: 25%; top: 10%; rotate: 9deg; }
@@ -115,7 +115,7 @@ export const LANDING_CSS = `
 
 /* shared light sections */
 .jl-live, .jl-sec { background: var(--sage); color: var(--text); }
-.jl-lbl { display: inline-flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.jl-lbl { display: inline-flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .jl-lbl-dark { color: var(--on-ink-mute); }
 .jl-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--pos); animation: jl-pulse 2.4s ease-in-out infinite; }
 .jl-pulse.is-off { background: ${c.neg}; animation: none; }
@@ -128,7 +128,7 @@ a.jl-acct:hover { text-decoration: underline; text-underline-offset: 3px; }
 .jl-stats { display: grid; grid-template-columns: repeat(3, 1fr); }
 .jl-stats > div { display: grid; gap: 4px; padding: 28px 0 32px 28px; border-left: 1px solid var(--line2); }
 .jl-stats > div:first-child { padding-left: 0; border-left: 0; }
-.jl-stats dt { font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.jl-stats dt { font-family: var(--mono); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .jl-stats dd { font-weight: 800; font-size: clamp(44px, 6.4vw, 92px); line-height: .95; letter-spacing: -.05em; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
 .jl-stats dd small { font-size: .3em; font-weight: 700; letter-spacing: -.01em; margin-left: .3em; color: var(--muted); vertical-align: .9em; }
 .jl-stats span { font-size: 14px; color: var(--muted); }
@@ -141,7 +141,7 @@ a.jl-acct:hover { text-decoration: underline; text-underline-offset: 3px; }
 .jl-chip-body span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jl-chip-fig { display: grid; justify-items: end; text-align: right; flex: none; }
 .jl-chip-fig b { font-family: var(--mono); font-size: 14px; font-weight: 700; }
-.jl-chip-fig span { font-family: var(--mono); font-size: 10.5px; color: var(--muted); letter-spacing: .02em; }
+.jl-chip-fig span { font-family: var(--mono); font-size: 13px; color: var(--muted); letter-spacing: .02em; }
 .jl-skel { background: linear-gradient(90deg, rgba(255,255,255,.55), rgba(255,255,255,.9), rgba(255,255,255,.55)); background-size: 200% 100%; animation: jl-shimmer 1.4s linear infinite; box-shadow: none; }
 @keyframes jl-shimmer { to { background-position: -200% 0; } }
 .jl-empty { grid-column: 1 / -1; padding: 22px; border-radius: 22px; background: var(--surface); color: var(--muted); }
@@ -162,7 +162,7 @@ a.jl-acct:hover { text-decoration: underline; text-underline-offset: 3px; }
 .jl-beat-art { position: relative; height: 230px; margin-bottom: 10px; border-radius: 22px; background: var(--sage); background-image: radial-gradient(rgba(18,21,14,.1) 1px, transparent 1.4px); background-size: 7px 7px; display: grid; place-items: center; overflow: hidden; }
 .jl-beat-art .beat-card { position: relative; width: 150px; rotate: -6deg; }
 .beat-coin { width: 150px; rotate: 8deg; }
-.jl-beat-n { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.jl-beat-n { font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .jl-beats h3 { font-weight: 800; font-size: 25px; line-height: 1.1; letter-spacing: -.035em; text-wrap: balance; }
 .jl-beats p { color: var(--muted); font-size: 16px; }
 .jl-fig { margin-top: auto !important; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 2px; }
@@ -175,7 +175,7 @@ a.jl-acct:hover { text-decoration: underline; text-underline-offset: 3px; }
 .jl-env.e2 { rotate: 7deg; translate: 30px -2px; background: var(--ink2); }
 .jl-env.e3 { rotate: -2deg; display: grid; place-items: center; }
 .jl-env.e3::after { content: ""; position: absolute; width: 38px; height: 38px; border-radius: 50%; background: var(--lime); box-shadow: inset 0 0 0 5px rgba(18,21,14,.12); }
-.jl-env.e3 i { position: absolute; bottom: 10px; left: 14px; font-style: normal; font-family: var(--mono); font-size: 10.5px; color: rgba(243,247,238,.55); letter-spacing: .06em; }
+.jl-env.e3 i { position: absolute; bottom: 10px; left: 14px; font-style: normal; font-family: var(--mono); font-size: 13px; color: rgba(243,247,238,.55); letter-spacing: .06em; }
 
 /* phone */
 .jl-sec#how { padding-bottom: 136px; }
@@ -199,7 +199,7 @@ a.jl-acct:hover { text-decoration: underline; text-underline-offset: 3px; }
 .jl-phone img { width: 100%; height: auto; border-radius: 43px; }
 .jl-island { position: absolute; z-index: 1; top: 21px; left: 50%; translate: -50% 0; width: 96px; height: 28px; border-radius: 20px; background: #0A0C08; }
 .st-phone-coin { width: clamp(90px, 9vw, 124px); left: max(0px, calc(50% - 250px)); top: 34%; rotate: -10deg; z-index: 2; }
-.jl-phone-fig figcaption { font-family: var(--mono); font-size: 12px; color: var(--on-ink-mute); text-align: center; }
+.jl-phone-fig figcaption { font-family: var(--mono); font-size: 13px; color: var(--on-ink-mute); text-align: center; }
 
 /* tech */
 #tech { padding-top: 112px; padding-bottom: 128px; }
@@ -253,13 +253,13 @@ a.jl-acct:hover { text-decoration: underline; text-underline-offset: 3px; }
   .st-camera { display: none; }
   .st-cap-wrap { width: 118px; left: 5%; bottom: 52px; }
   .jl-marktag { right: auto; left: 74%; top: -22%; width: 34%; }
-  .jl-date { font-size: 10px; padding: 3px 8px; }
+  .jl-date { font-size: 13px; padding: 3px 8px; }
   .st-pile { width: 120px; right: 5%; bottom: 66px; }
   .jl-torn { width: 92%; height: 200px; right: -14%; bottom: -46px; }
-  .jl-cap { font-size: 9px; justify-content: flex-start; }
+  .jl-cap { font-size: 13px; justify-content: flex-start; }
   .jl-cap i { display: none; }
   .jl-date { bottom: -24px; left: -4%; }
-  .jl-stamp { font-size: 8.5px; padding: 2px 6px; border-width: 2px; }
+  .jl-stamp { font-size: 13px; padding: 2px 6px; border-width: 2px; }
   .jl-live { padding-top: 40px; }
   .jl-stats { grid-template-columns: 1fr 1fr; }
   .jl-stats > div { padding: 22px 0 24px 18px; }

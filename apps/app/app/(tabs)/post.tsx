@@ -645,8 +645,8 @@ const styles = StyleSheet.create({
   logRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
   logTick: { color: c.lime, fontSize: 14, fontWeight: "900" },
   logLabel: { color: c.onInk, fontSize: 14, fontWeight: "700" },
-  logReceipt: { color: "#9FB09A", fontSize: 12, fontFamily: MONO, marginTop: 2 },
-  logTime: { color: "#9FB09A", fontSize: 12, fontFamily: MONO },
+  logReceipt: { color: "#9FB09A", fontSize: 13, fontFamily: MONO, marginTop: 2 },
+  logTime: { color: "#9FB09A", fontSize: 13, fontFamily: MONO },
   missing: { fontSize: theme.type.label.size, fontWeight: "600", color: c.muted, textAlign: "center" },
   drop: {
     width: "100%",
