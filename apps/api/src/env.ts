@@ -20,12 +20,16 @@ export const DATA = process.env.JUNO_DATA ?? join(ROOT, "apps/api/data");
  * the off-chain half: Juno's own labelled sample clips with their posters and
  * captions, and what the end-to-end runs recorded (a TEST FILE photo and clip,
  * comments and threads, each signed by the wallet that wrote it). Media files
- * are named by the sha256 each coin stores on chain. Copied once, only into the
- * default data dir, only when it has no index yet.
+ * are named by the sha256 each coin stores on chain. Copied only into the default
+ * data dir; a data dir from an older clone gets the posts it is missing.
  */
 export const SEED = join(ROOT, "fixtures/api-seed");
-if (!process.env.JUNO_DATA && !existsSync(join(DATA, "moments.json")) && existsSync(SEED)) {
-  cpSync(SEED, DATA, { recursive: true });
+if (!process.env.JUNO_DATA && existsSync(SEED)) {
+  cpSync(SEED, DATA, { recursive: true, force: false });
+  const read = (dir: string) => JSON.parse(readFileSync(join(dir, "moments.json"), "utf8")) as { id: string; createdAt: string }[];
+  const have = read(DATA);
+  const missing = read(SEED).filter((m) => !have.some((x) => x.id === m.id));
+  if (missing.length) writeFileSync(join(DATA, "moments.json"), JSON.stringify([...have, ...missing].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), null, 1));
 }
 /** JUNO_API_PORT is the one the web app's /api proxy also reads; PORT is kept for hosts that set it. */
 export const PORT = Number(process.env.JUNO_API_PORT ?? process.env.PORT ?? 8787);

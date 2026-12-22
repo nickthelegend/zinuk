@@ -7,6 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "start": "node scripts/start.mjs",
     "build": "pnpm --filter @juno/sdk run build && pnpm --filter @juno/web run build",
     "build:contracts": "bash scripts/build-contracts.sh",
     "test": "pnpm -r --filter './packages/*' run test",

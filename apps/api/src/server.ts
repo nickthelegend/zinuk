@@ -383,6 +383,6 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
   );
   server.listen(PORT, async () => {
     const sp = await sponsorKey();
-    console.log(`juno api on :${PORT} (testnet, sponsor ${sp.publicKey()}, haiku ${haikuReady() ? "SETUP REQUIRED" : "ready"})`);
+    console.log(`juno api on :${PORT} (testnet, sponsor ${sp.publicKey()}, Claude Haiku captions ${haikuReady() ? "need ANTHROPIC_API_KEY" : "ready"})`);
   });
 }
