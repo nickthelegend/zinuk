@@ -2,7 +2,7 @@
  * Thin wrapper over @stellar/stellar-sdk's contract client: reads simulate,
  * writes sign + send. Adapted from Lathra (projects/lathra/packages/sdk/src/chain.ts).
  */
-import { Keypair, SorobanDataBuilder, contract, rpc } from "@stellar/stellar-sdk";
+import { Keypair, SorobanDataBuilder, contract, rpc, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { explain, JunoError } from "./errors.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 
@@ -24,6 +24,7 @@ export interface Sent<T> {
   txHash: string;
 }
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const specCache = new Map<string, contract.Client>();
 
 export class ContractHandle {
@@ -90,6 +91,32 @@ export class ContractHandle {
     }
   }
 
+  /**
+   * Sends a signed transaction and asks once a second whether it is in a ledger.
+   * The SDK's own wait backs off (1 s, 1.5 s, 2.3 s, 3.4 s, 5 s…), which can sit
+   * out most of a ledger after the transaction already landed.
+   */
+  private async deliver(tx: Transaction | FeeBumpTransaction): Promise<{ txHash: string; resp: rpc.Api.GetTransactionResponse }> {
+    const server = new rpc.Server(this.net.rpcUrl);
+    let sent = await server.sendTransaction(tx);
+    for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 5; i++) {
+      await pause(2000);
+      sent = await server.sendTransaction(tx);
+    }
+    if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
+      const code = sent.errorResult?.result.type ?? sent.status;
+      throw new JunoError("NotAccepted", `Stellar testnet did not accept the transaction (${code}). Try again.`);
+    }
+    const until = Date.now() + LAND_MS;
+    for (;;) {
+      await pause(1000);
+      // One dropped poll is not a failed transaction: keep asking until the time is up.
+      const resp = await server.getTransaction(sent.hash).catch(() => null);
+      if (resp && resp.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) return { txHash: sent.hash, resp };
+      if (Date.now() > until) throw new JunoError("StillPending", `Transaction ${sent.hash} was sent but isn't in a ledger after a minute. It may still land: check it on the explorer before trying again.`);
+    }
+  }
+
   /** CPU instructions a call would use (from simulation). */
   async cost(name: string, args?: object): Promise<{ cpu: number; mem: number; ok: boolean; error?: string }> {
     const tx = await this.method(name)(args, { simulate: true });
@@ -130,12 +157,11 @@ export class ContractHandle {
         throw explain(e, this.errors);
       }
       try {
-        const sent = await tx.signAndSend({ force: opts?.force ?? false });
-        const resp = sent.getTransactionResponse as rpc.Api.GetTransactionResponse | undefined;
-        const txHash = (resp as { txHash?: string } | undefined)?.txHash ?? sent.sendTransactionResponse?.hash ?? "";
-        if (resp?.status === rpc.Api.GetTransactionStatus.FAILED) {
+        await tx.sign({ force: opts?.force ?? false });
+        const { txHash, resp } = await this.deliver(tx.signed!);
+        if (resp.status === rpc.Api.GetTransactionStatus.FAILED) {
           if (attempt < (opts?.retries ?? 0)) {
-            await new Promise((r) => setTimeout(r, 5000));
+            await pause(5000);
             continue;
           }
           throw new JunoError(
@@ -143,10 +169,8 @@ export class ContractHandle {
             `Transaction ${txHash.slice(0, 8)}… was included but failed on chain, most likely because another transaction changed this contract after it was simulated. Try again.`,
           );
         }
-        if (resp?.status === rpc.Api.GetTransactionStatus.SUCCESS && (resp as rpc.Api.GetSuccessfulTransactionResponse).returnValue === undefined) {
-          return { result: undefined as T, txHash };
-        }
-        return { result: this.unwrap<T>(sent.result), txHash };
+        const value = (resp as rpc.Api.GetSuccessfulTransactionResponse).returnValue;
+        return { result: value === undefined ? (undefined as T) : this.unwrap<T>(tx.options.parseResultXdr(value)), txHash };
       } catch (e) {
         if (e instanceof JunoError) throw e;
         throw explain(e, this.errors);
@@ -154,6 +178,9 @@ export class ContractHandle {
     }
   }
 }
+
+/** How long a sent transaction may take to land: its own time bound is 5 minutes, the wait here is shorter. */
+const LAND_MS = 60_000;
 
 /** Adds 25% to the resource fee so TTL rent drift can't fail the tx (unused fee is refunded). */
 function addFeeMargin(tx: contract.AssembledTransaction<unknown>) {
