@@ -54,7 +54,7 @@ test("every screen and sheet renders live data without sideways scroll", async (
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: /^Create/ }).first().click();
-  await expect(page.getByRole("button", { name: /^Start a raise/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^New raise/ })).toBeVisible();
   await snap(page, "sheet-create", 1000);
   await page.keyboard.press("Escape");
 

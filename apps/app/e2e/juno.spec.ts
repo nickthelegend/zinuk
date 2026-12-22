@@ -224,7 +224,7 @@ test("start a raise, run its private round, lottery and milestones", async ({ pa
 
   await page.goto("/mobile/raises");
   await shot(page, "raises");
-  await button(page, "Start a raise").click();
+  await button(page, "New raise").click();
   await page.getByTestId("raise-name").fill("E2E test raise (not a real project)");
   const code = `T${Date.now().toString(36).toUpperCase().slice(-6)}`;
   await page.getByTestId("raise-code").fill(code);

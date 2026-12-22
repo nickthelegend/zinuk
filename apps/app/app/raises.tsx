@@ -32,7 +32,7 @@ export default function RaisesScreen() {
   const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));
 
   return (
-    <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : "Start a raise"} variant={open ? "quiet" : "ink"} onPress={() => setOpen(!open)} />}>
+    <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : "New raise"} variant={open ? "quiet" : "ink"} onPress={() => setOpen(!open)} />}>
       <InkPanel>
         <View style={s.heroRow}>
           {Platform.OS === "web" ? <Object3D art="vault" alt="" size={84} float eager /> : null}
