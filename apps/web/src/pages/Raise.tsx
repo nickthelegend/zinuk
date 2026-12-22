@@ -204,14 +204,14 @@ export default function Raise() {
             )}
             {stage === 2 && (
               <>
-                <Clock art="hourglass" label="Public sale closes in" time={countdown(t.pubEnd - now)} />
+                <Clock art="hourglass" label="Closes in" time={countdown(t.pubEnd - now)} />
                 {me && me.tickets > 0 ? (
                   <div className="mybid"><b>{me.tickets} ticket{me.tickets === 1 ? "" : "s"} in</b><span>{usd(me.public_paid)} USDC locked</span></div>
                 ) : w.address ? (
                   <>
                     <label className="field composer"><span className="qty">Tickets <b>{tickets}</b></span><Slider max={p.max_tickets} value={tickets} onChange={setTickets} label="Tickets" /></label>
                     <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Entering…", () => enterSale(s, rid, tickets))}>{busy ? <Spinner label={busy} /> : `Enter with ${usd(p.ticket_size * BigInt(tickets))} USDC`}</button>
-                    <p className="opening-small">Oversold? A lottery picks. The rest is refunded.</p>
+                    <p className="opening-small">Oversold? A lottery picks, rest refunded.</p>
                   </>
                 ) : null}
               </>
