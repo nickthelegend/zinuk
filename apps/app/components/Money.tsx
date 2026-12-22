@@ -4,6 +4,7 @@ import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
+import { Object3D, type ObjectArt } from "./art3d";
 import { ChevronLeft } from "./kit";
 import { Tappable } from "./Press";
 import { TransactionProgress } from "./TradeSheet";
@@ -74,6 +75,26 @@ export function Card({ children, style, lime }: { children: React.ReactNode; sty
 
 export function InkPanel({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[m.ink, style]}>{children}</View>;
+}
+
+/** The one picture at the top of a money screen: the object, large, on Juno's lilac, and one line. */
+export function Scene({ art, title, chip, children }: { art: ObjectArt; title: string; chip?: string; children?: React.ReactNode }) {
+  return (
+    <View style={m.scene}>
+      <View style={m.sceneArt} pointerEvents="none">
+        <Object3D art={art} alt="" size={216} eager />
+      </View>
+      {chip ? (
+        <View style={m.sceneChip}>
+          <Text style={m.sceneChipText}>{chip}</Text>
+        </View>
+      ) : null}
+      <Text style={m.sceneTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
 }
 
 export function Kicker({ children, night }: { children: React.ReactNode; night?: boolean }) {
@@ -188,12 +209,12 @@ function ArrowOut({ size = 12, color = c.focus }: { size?: number; color?: strin
   );
 }
 
-/** "tx 41bf2ce1…ae2547 · stellar.expert", opening the transaction. */
+/** "Tip sent on stellar.expert", opening the transaction. */
 export function TxLink({ hash, label, night }: { hash: string; label?: string; night?: boolean }) {
   return (
     <Pressable testID="tx-link" onPress={() => void Linking.openURL(explorer("tx", hash))} accessibilityRole="link" style={m.txLink}>
       <Text style={[m.txText, night ? { color: c.lime } : null]}>
-        {label ? `${label} · ` : ""}tx {hash.slice(0, 8)}…{hash.slice(-6)} · {EXPLORER_NAME}
+        {label ? `${label} on ${EXPLORER_NAME}` : `View on ${EXPLORER_NAME}`}
       </Text>
       <ArrowOut color={night ? c.lime : c.focus} />
     </Pressable>
@@ -264,7 +285,12 @@ const m = StyleSheet.create({
   card: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 12 },
   cardLime: { borderWidth: 2, borderColor: c.lime },
   ink: { backgroundColor: c.ink, borderRadius: theme.radius.lg, padding: 18, gap: 12 },
-  kicker: { color: c.muted, fontSize: theme.type.caption.size, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.6 },
+  scene: { backgroundColor: "#E4D9FF", borderRadius: theme.radius.xl, padding: 20, minHeight: 236, justifyContent: "space-between", alignItems: "flex-start", gap: 12, overflow: "hidden" },
+  sceneArt: { position: "absolute", right: -22, bottom: -14 },
+  sceneTitle: { color: c.text, fontSize: 34, lineHeight: 36, fontWeight: "900", letterSpacing: -1.2, maxWidth: "62%" },
+  sceneChip: { backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  sceneChipText: { color: c.text, fontSize: theme.type.caption.size, fontWeight: "700" },
+  kicker: { color: c.muted, fontSize: theme.type.label.size, fontWeight: "700" },
   cardTitle: { color: c.text, fontSize: theme.type.title.size, fontWeight: "700", letterSpacing: -0.4 },
   bodyText: { color: c.muted, fontSize: theme.type.label.size, lineHeight: 20 },
   big: { color: c.text, fontSize: theme.type.heading.size, fontWeight: "800", letterSpacing: -0.6, ...tabular },
@@ -278,7 +304,7 @@ const m = StyleSheet.create({
   fieldInput: { color: c.text, fontSize: theme.type.lead.size, fontWeight: "700", ...tabular, padding: 0 },
   mono: { fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: theme.type.label.size },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: c.lineStrong, alignItems: "center", justifyContent: "center" },
+  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: c.lineStrong, alignItems: "center", justifyContent: "center" },
   chipOn: { backgroundColor: c.ink, borderColor: c.ink },
   chipText: { color: c.text, fontSize: theme.type.label.size, fontWeight: "700", ...tabular },
   chipTextOn: { color: c.lime },
@@ -287,6 +313,6 @@ const m = StyleSheet.create({
   noticeError: { backgroundColor: c.negSoft },
   noticeOk: { backgroundColor: c.posSoft },
   noticeText: { color: c.text, fontSize: theme.type.label.size, lineHeight: 20, fontWeight: "600" },
-  txLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
+  txLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44 },
   txText: { color: c.focus, fontSize: theme.type.caption.size, fontWeight: "600", ...tabular },
 });

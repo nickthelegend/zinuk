@@ -119,7 +119,7 @@ export function AreaChart({
       <Empty>
         <Caption>
           {points.length === 1
-            ? "One data point so far — a line needs two."
+            ? "One trade so far"
             : (emptyLabel ?? "No history yet.")}
         </Caption>
       </Empty>

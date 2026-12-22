@@ -80,10 +80,8 @@ export function WalletCard({
   };
 
   const usdc = balances.error ? null : (balances.data?.near ?? null);
-  const xlm = balances.error ? null : (balances.data?.xlm ?? null);
   const total = usdc !== null && holdings !== null && holdings !== undefined ? usdc + holdings : null;
   const figure = (value: number | null, busy: boolean) => (busy ? "…" : value === null ? "—" : fixed(value));
-  const empty = usdc !== null && usdc < 0.5;
   const up = pnlPct !== null && pnlPct !== undefined && Number.isFinite(pnlPct) ? pnlPct >= 0 : null;
 
   return (
@@ -105,7 +103,7 @@ export function WalletCard({
 
       <View style={styles.pnlRow}>
         {up === null ? (
-          <Text style={styles.pnlNone}>No P&amp;L yet: it starts with your first buy</Text>
+          <Text style={styles.pnlNone}>No trades yet</Text>
         ) : (
           <>
             <View style={[styles.pnlBadge, { backgroundColor: up ? "rgba(214,255,61,0.16)" : "rgba(217,45,32,0.22)" }]}>
@@ -123,7 +121,6 @@ export function WalletCard({
         <View style={styles.cell}>
           <Text style={styles.cellLabel}>USDC balance</Text>
           <Text style={styles.cellValue}><CountUp text={figure(usdc, balances.loading)} /></Text>
-          <Text style={styles.cellLabel}>{xlm === null ? " " : `${fixed(xlm)} XLM for fees`}</Text>
         </View>
         <View style={styles.rule} />
         <View style={styles.cell}>
@@ -132,7 +129,6 @@ export function WalletCard({
         </View>
       </View>
 
-      {empty ? <Text style={styles.hint}>A sealed bid escrows USDC in 0.1 lots and every buy is paid in USDC; network fees are a few stroops of XLM.</Text> : null}
       {topError ? <Text style={[styles.hint, { color: "#FF8A80" }]}>{topError}</Text> : null}
 
       <View style={styles.actions}>

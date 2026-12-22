@@ -197,12 +197,12 @@ export function SaveCard({
           </Label>
           <Caption>
             {saved.alertPrice === null
-              ? "Watching it is not the same as being told."
+              ? "Off"
               : direction === "fired"
-                ? "It has crossed."
+                ? "It crossed"
                 : direction === "up"
-                  ? "Fires when it rises to there."
-                  : "Fires when it falls to there."}
+                  ? "When it rises"
+                  : "When it falls"}
           </Caption>
         </Col>
         {saved.alertPrice !== null && direction === "fired" ? (
@@ -374,8 +374,8 @@ export function AlertSheet({
             with arithmetic. */}
         <Caption>
           {willFire === null
-            ? "Above or below today's price — whichever you type decides which."
-            : `Fires when ${coin.symbol} ${willFire} to ${price(target, coin.marketCapCurrency)}.`}
+            ? "Above or below today's price"
+            : `When it ${willFire} to ${price(target, coin.marketCapCurrency)}`}
         </Caption>
 
         {error ? <Body style={{ color: theme.colors.neg }}>{error}</Body> : null}
@@ -488,8 +488,7 @@ export function PlanSheet({
         <Col gap={4}>
           <Label muted>Buy {coin.symbol} on a schedule</Label>
           <Caption>
-            Juno cannot spend from your wallet, so nothing happens without you. This says how much
-            and how often, and tells you when it is due.
+            A reminder. You approve every buy.
           </Caption>
         </Col>
 
@@ -535,7 +534,7 @@ export function PlanSheet({
           </Field>
           {!validGoal ? (
             <Caption style={{ color: theme.colors.neg }}>
-              A goal has to be at least one contribution.
+              The goal is smaller than one buy.
             </Caption>
           ) : null}
         </Col>

@@ -99,8 +99,8 @@ export const theme = {
    */
   type: {
     micro: { size: 13, height: 16, tracking: 0.2 },
-    caption: { size: 13, height: 17, tracking: 0 },
-    label: { size: 14, height: 19, tracking: -0.1 },
+    caption: { size: 14, height: 18, tracking: 0 },
+    label: { size: 15, height: 20, tracking: -0.1 },
     body: { size: 16, height: 23, tracking: -0.1 },
     lead: { size: 17, height: 25, tracking: -0.2 },
     title: { size: 21, height: 26, tracking: -0.4 },

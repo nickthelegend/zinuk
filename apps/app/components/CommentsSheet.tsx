@@ -165,8 +165,8 @@ export function CommentsSheet({
             <Object3D art="chatBubbles" alt="" size={88} float />
             <Body muted style={{ textAlign: "center" }}>
               {target.kind === "coin"
-                ? `Nothing said about $${target.symbol} yet. Say the first thing.`
-                : "No replies yet. Say the first thing."}
+                ? "No comments yet"
+                : "No replies yet"}
             </Body>
           </Centre>
         ) : (

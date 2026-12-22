@@ -79,7 +79,7 @@ export function AskSheet({ visible, onClose, coin, symbol }: { visible: boolean;
           maxLength={400}
           accessibilityLabel="Question for Juno AI"
         />
-        <Button label={busy ? "Reading Stellar testnet…" : "Ask Juno AI"} variant="lime" loading={busy} disabled={!question.trim()} onPress={() => void ask(question)} />
+        <Button label={busy ? "Reading the chain…" : "Ask Juno AI"} variant="lime" loading={busy} disabled={!question.trim()} onPress={() => void ask(question)} />
 
         {answer ? (
           <Landed key={answer.answer}>
@@ -120,7 +120,6 @@ export function AskRow({ onOpen }: { onOpen: () => void }) {
         </BagLock>
         <View style={{ flex: 1, minWidth: 0 }}>
           <BagTitle>Ask Juno AI</BagTitle>
-          <BagCaption numberOfLines={2}>How the opening cleared, where the floor sits, who holds it. Read live from Stellar testnet.</BagCaption>
         </View>
         <Chevron color={theme.colors.lime} />
       </BagRow>
@@ -150,13 +149,6 @@ const BagTitle = styled.Text`
   font-weight: 800;
   color: ${(p) => p.theme.colors.onInk};
 `;
-const BagCaption = styled.Text`
-  margin-top: 2px;
-  font-size: ${(p) => p.theme.type.caption.size}px;
-  line-height: 16px;
-  color: rgba(243, 247, 238, 0.68);
-`;
-
 const Sheet = styled.View`
   gap: ${(p) => p.theme.space(3)}px;
   padding: ${(p) => p.theme.space(2)}px ${(p) => p.theme.space(5)}px ${(p) => p.theme.space(8)}px;

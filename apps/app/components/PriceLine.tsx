@@ -57,6 +57,7 @@ export function PriceLine({
   format,
   partial,
   height = 168,
+  aside,
 }: {
   ticks: Tick[];
   /** The curve's price right now, appended so the line ends at today. */
@@ -65,6 +66,8 @@ export function PriceLine({
   /** The swap walk was cut short: this is a prefix of the history. */
   partial?: boolean;
   height?: number;
+  /** One small object beside the price (the floor). */
+  aside?: React.ReactNode;
 }) {
   // Open on the shortest span that has at least two fills, so a quiet day never opens on an empty chart.
   const [span, setSpan] = useState<Span>(() => (["1D", "1W", "1M"] as Span[]).find((k) => withinSpan(ticks, k).length >= 2) ?? "ALL");
@@ -166,7 +169,10 @@ export function PriceLine({
   return (
     <View>
       <Readout>
-        <Price>{shown ? format(shown.price) : format(livePrice)}</Price>
+        <PriceRow>
+          <Price>{shown ? format(shown.price) : format(livePrice)}</Price>
+          {aside}
+        </PriceRow>
         <Row>
           {move === null ? (
             <Caption>—</Caption>
@@ -232,10 +238,10 @@ export function PriceLine({
           <Empty>
             <Caption>
               {partial
-                ? "History is limited to the latest recorded fills."
+                ? "Only the latest trades loaded."
                 : series.length === 1
-                  ? span === "ALL" ? "One trade so far — not enough to draw a line." : "One fill in this period."
-                  : span === "ALL" ? "No trades yet." : "No fills in this period."}
+                  ? span === "ALL" ? "One trade so far" : "One trade"
+                  : span === "ALL" ? "No trades yet" : "No trades"}
             </Caption>
           </Empty>
         )}
@@ -258,7 +264,7 @@ export function PriceLine({
 
       {partial && geometry ? (
         <Caption style={{ textAlign: "center", marginTop: 2 }}>
-          Some history would not load — this line is a prefix.
+          Some history did not load.
         </Caption>
       ) : null}
     </View>
@@ -268,6 +274,14 @@ export function PriceLine({
 const Readout = styled.View`
   padding-horizontal: ${(p) => p.theme.space(4)}px;
   gap: 2px;
+`;
+
+const PriceRow = styled.View`
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 `;
 
 const Price = styled.Text`

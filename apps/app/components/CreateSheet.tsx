@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import Svg, { Circle, Path } from "react-native-svg";
 import styled from "styled-components/native";
 
 import { BottomSheet } from "./BottomSheet";
 import { Enter } from "./Motion";
 import { Tappable } from "./Press";
-import { Caption, Chevron, Col, Label } from "./kit";
+import { Object3D, type ObjectArt } from "./art3d";
+import { Chevron, Label } from "./kit";
 import { theme } from "../theme";
 
 /**
@@ -47,10 +47,8 @@ export function CreateSheet({
         <Option
           key={`0-${opens}`}
           index={0}
-          icon={<CoinIcon />}
+          art="postCoin"
           title="Post a photo or clip"
-          blurb="It becomes its own coin contract, opening with a sealed-bid auction."
-          accent
           onPress={() => {
             onClose();
             onLaunch("post");
@@ -59,9 +57,8 @@ export function CreateSheet({
         <Option
           key={`1-${opens}`}
           index={1}
-          icon={<RaiseIcon />}
+          art="rocketRest"
           title="Start a raise"
-          blurb="Sell a SAFT with a sealed private round and a drand lottery. Holders can veto each milestone."
           onPress={() => {
             onClose();
             onLaunch("raise");
@@ -70,9 +67,8 @@ export function CreateSheet({
         <Option
           key={`2-${opens}`}
           index={2}
-          icon={<TipIcon />}
+          art="tipJar"
           title="Tip a creator"
-          blurb="USDC to any Bluesky account. It waits on chain until they prove the account is theirs."
           onPress={() => {
             onClose();
             onLaunch("creators");
@@ -81,9 +77,8 @@ export function CreateSheet({
         <Option
           key={`3-${opens}`}
           index={3}
-          icon={<SendIcon />}
+          art="envelope"
           title="Send money home"
-          blurb="Put USDC on a post and share a link. They claim it with a passkey, no app needed."
           onPress={() => {
             onClose();
             onLaunch("send");
@@ -94,82 +89,17 @@ export function CreateSheet({
   );
 }
 
-function Option({
-  icon,
-  title,
-  blurb,
-  onPress,
-  accent = false,
-  index,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  blurb: string;
-  onPress: () => void;
-  /** The one that is Juno's actual claim, marked in lime. */
-  accent?: boolean;
-  index: number;
-}) {
+function Option({ art, title, onPress, index }: { art: ObjectArt; title: string; onPress: () => void; index: number }) {
   return (
     <Enter index={index}>
-    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${blurb}`}>
+    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
       <OptionRow>
-        <Disc $accent={accent}>{icon}</Disc>
-        <Col gap={3} style={{ flex: 1 }}>
-          <Label style={{ fontWeight: "700", fontSize: theme.type.body.size }}>{title}</Label>
-          <Caption>{blurb}</Caption>
-        </Col>
+        <Object3D art={art} alt="" size={60} eager />
+        <Label style={{ flex: 1, fontWeight: "800", fontSize: theme.type.lead.size }}>{title}</Label>
         <Chevron />
       </OptionRow>
     </Tappable>
     </Enter>
-  );
-}
-
-/* Icons inline, at the kit's stroke weight, rather than a font for three glyphs. */
-
-function CoinIcon() {
-  return (
-    <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
-      <Circle cx={12} cy={12} r={8.6} stroke={theme.colors.onLime} strokeWidth={1.9} />
-      <Path
-        d="M7.5 14.5 10.5 11l2.4 2.2L16.6 9"
-        stroke={theme.colors.onLime}
-        strokeWidth={1.9}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-function RaiseIcon() {
-  return (
-    <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
-      <Path d="M4 19.5h16M7 16V11M12 16V7M17 16v-6" stroke={theme.colors.text} strokeWidth={1.9} strokeLinecap="round" />
-      <Path d="m9.5 6.5 2.5-2.5 2.5 2.5" stroke={theme.colors.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-function TipIcon() {
-  return (
-    <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.1c0 5.1-7 9.4-7 9.4z"
-        stroke={theme.colors.text}
-        strokeWidth={1.9}
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-function SendIcon() {
-  return (
-    <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
-      <Path d="M20 4 10.5 13.5M20 4l-6 16-3.5-6.5L4 10z" stroke={theme.colors.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
   );
 }
 
@@ -183,16 +113,7 @@ const OptionRow = styled.View`
   flex-direction: row;
   align-items: center;
   gap: ${(p) => p.theme.space(3)}px;
-  padding: ${(p) => p.theme.space(3)}px;
+  padding: ${(p) => p.theme.space(2)}px ${(p) => p.theme.space(4)}px ${(p) => p.theme.space(2)}px ${(p) => p.theme.space(3)}px;
   border-radius: ${(p) => p.theme.radius.lg}px;
   background-color: ${(p) => p.theme.colors.surfaceAlt};
-`;
-
-const Disc = styled.View<{ $accent: boolean }>`
-  width: 44px;
-  height: 44px;
-  border-radius: ${(p) => p.theme.radius.md}px;
-  align-items: center;
-  justify-content: center;
-  background-color: ${(p) => (p.$accent ? p.theme.colors.lime : p.theme.colors.surface)};
 `;

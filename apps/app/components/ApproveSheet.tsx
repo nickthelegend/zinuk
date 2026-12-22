@@ -4,7 +4,7 @@ import styled from "styled-components/native";
 
 import { BottomSheet } from "./BottomSheet";
 import { Button } from "./kit";
-import { JunoIcon } from "./logo";
+import { JunoMark } from "./logo";
 import { NETWORK_NAME } from "../lib/chain";
 import { theme } from "../theme";
 
@@ -39,19 +39,19 @@ export function ApproveSheet({ request: live, onAnswer }: { request: ApprovalReq
         <Body_>
           <Head>
             <Badge>
-              <JunoIcon size={20} />
+              <JunoMark size={44} />
             </Badge>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontWeight: "700", color: theme.colors.muted }}>Juno wallet · {short(request.account)}</Text>
-              <Text style={{ fontSize: 13, color: theme.colors.faint }}>{request.kind === "tx" ? `Transaction on ${NETWORK_NAME}` : "Signature, no transaction, no fee"}</Text>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: theme.colors.text }}>Juno wallet · {short(request.account)}</Text>
+              <Text style={{ fontSize: 16, color: theme.colors.muted }}>{request.kind === "tx" ? `Transaction on ${NETWORK_NAME}` : "Signature only, no fee"}</Text>
             </View>
           </Head>
           <Text style={{ fontSize: 26, fontWeight: "800", color: theme.colors.text, letterSpacing: -0.5 }}>{request.title}</Text>
           <Rows>
             {request.rows.map((row, i) => (
               <RowLine key={row.label} $first={i === 0}>
-                <Text style={{ fontSize: 14, color: theme.colors.muted }}>{row.label}</Text>
-                <Text style={{ fontSize: 14, fontWeight: "700", color: theme.colors.text, flexShrink: 1, textAlign: "right" }} numberOfLines={3}>
+                <Text style={{ fontSize: 16, color: theme.colors.muted }}>{row.label}</Text>
+                <Text style={{ fontSize: 16, fontWeight: "700", color: theme.colors.text, flexShrink: 1, textAlign: "right" }} numberOfLines={3}>
                   {row.value}
                 </Text>
               </RowLine>
@@ -83,12 +83,10 @@ const Head = styled.View`
   gap: 12px;
 `;
 const Badge = styled.View`
-  width: 40px;
-  height: 40px;
-  border-radius: 20px;
+  width: 44px;
+  height: 44px;
   align-items: center;
   justify-content: center;
-  background-color: ${theme.colors.ink};
 `;
 const Rows = styled.View`
   border-radius: 16px;

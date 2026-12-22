@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Linking, Modal, Platform } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import { Linking, Modal } from "react-native";
 import styled from "styled-components/native";
 
 import { Object3D } from "./art3d";
 import { Button, Caption, Col, ExternalGlyph, Label, Row } from "./kit";
 import { juno, type Coin, type SwapQuote } from "../lib/api";
-import { describeTxError, explorer, EXPLORER_NAME, NETWORK_NAME } from "../lib/chain";
+import { describeTxError, explorer, EXPLORER_NAME } from "../lib/chain";
 import { money, tokens } from "../lib/useApi";
 import { ApprovalOutlet, useWallet, type SendProgress } from "../lib/wallet";
 import { theme } from "../theme";
@@ -73,7 +72,6 @@ export function TradeSheet({
   const [error, setError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ labels: string[]; at: SendProgress } | null>(null);
-  const [landedAt, setLandedAt] = useState<Date | null>(null);
 
   const value = Number(amount || "0");
   const valid = Number.isInteger(value) && value > 0;
@@ -83,12 +81,12 @@ export function TradeSheet({
   const blocker = useMemo((): { text: string; short: string } | null => {
     if (side !== "redeem" && !curveOpen) {
       return coin.curve.graduated
-        ? { text: "This post graduated: its curve is closed. You can still redeem against the floor.", short: "Curve closed" }
-        : { text: "The curve opens when the sealed-bid auction settles.", short: "Auction first" };
+        ? { text: "The curve is closed. You can still redeem.", short: "Curve closed" }
+        : { text: "Trading starts after the opening.", short: "Auction first" };
     }
     if (side === "redeem" && !(coin.chain.floorVault > 0)) return { text: "The floor is empty until the auction settles.", short: "Nothing to redeem" };
     if (!valid) return null;
-    if (value > room) return { text: `At most ${room} tokens on this side right now.`, short: `Max ${room}` };
+    if (value > room) return { text: `At most ${room} coins right now.`, short: `Max ${room}` };
     if (side !== "buy" && balance !== null && value > balance) return { text: `You hold ${balance} ${coin.symbol}.`, short: `Not enough ${coin.symbol}` };
     if (side === "buy" && balance !== null && quote && quote.amountIn > balance) {
       return { text: `This costs ${money(quote.amountIn, "USDC", { compact: false })} and you have ${money(balance, "USDC")}.`, short: "Not enough USDC" };
@@ -149,7 +147,6 @@ export function TradeSheet({
       const sent = await wallet.send(built.steps, { onProgress: (at) => setProgress({ labels, at }) });
       const landed = sent.hashes[sent.hashes.length - 1]!;
       setTxHash(landed);
-      setLandedAt(sent.confirmedAt);
       setStage("done");
       onFilled?.(side === "buy" ? built.quote.amountIn : built.quote.amountOut, landed);
     } catch (caught) {
@@ -226,13 +223,8 @@ export function TradeSheet({
                 ? `Bought ${quote?.amountOut ?? value} ${coin.symbol}`
                 : side === "sell"
                   ? `Sold ${value} ${coin.symbol}`
-                  : `Redeemed ${value} ${coin.symbol} against the floor`}{" "}
-              — final on {NETWORK_NAME}.
+                  : `Redeemed ${value} ${coin.symbol}`}
             </Label>
-            <Receipt>
-              tx {txHash!.slice(0, 10)}…{txHash!.slice(-8)}
-              {landedAt ? ` · ${landedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}
-            </Receipt>
             <LinkTap onPress={() => Linking.openURL(explorer("tx", txHash!))}>
               <LinkText>View on {EXPLORER_NAME}</LinkText>
               <ExternalGlyph />
@@ -249,8 +241,8 @@ export function TradeSheet({
                 </AmountRow>
                 <Caption>
                   {side === "redeem"
-                    ? `Floor ${money(coin.chain.floorPerToken, "USDC")} per token`
-                    : `Spot ${money(coin.priceQuote ?? null, "USDC")} per coin`}
+                    ? `Floor ${money(coin.chain.floorPerToken, "USDC")}`
+                    : `${money(coin.priceQuote ?? null, "USDC")} each`}
                 </Caption>
               </Col>
               <Col gap={4} style={{ alignItems: "flex-end" }}>
@@ -260,8 +252,8 @@ export function TradeSheet({
                 </TokenChip>
                 <Caption>
                   {side === "buy"
-                    ? `Balance: ${balance === null ? "—" : money(balance, "USDC")}`
-                    : `Held: ${balance === null ? "—" : `${tokens(balance)} ${coin.symbol}`}`}
+                    ? `You have ${balance === null ? "—" : money(balance, "USDC")}`
+                    : `You hold ${balance === null ? "—" : `${tokens(balance)} ${coin.symbol}`}`}
                 </Caption>
               </Col>
             </Field>
@@ -279,15 +271,12 @@ export function TradeSheet({
             </Row>
 
             <Line>
-              <Row gap={6}>
-                <Label muted>Trading fee</Label>
-                <Info />
-              </Row>
+              <Label muted>Fee</Label>
               <Mono_>{quote ? money(quote.fee, "USDC", { compact: false }) : quoting ? "…" : "—"}</Mono_>
             </Line>
             {side === "buy" ? (
               <Line>
-                <Label muted>Added to the floor</Label>
+                <Label muted>Goes into the floor</Label>
                 <Mono_ style={{ color: theme.colors.pos }}>{quote ? money(quote.toFloor, "USDC", { compact: false }) : quoting ? "…" : "—"}</Mono_>
               </Line>
             ) : null}
@@ -298,13 +287,13 @@ export function TradeSheet({
               </Mono_>
             </Line>
 
-            <Receive>{quoting ? "Quoting against the contract…" : (receiving ?? " ")}</Receive>
+            <Receive>{quoting ? "Getting the price…" : (receiving ?? " ")}</Receive>
 
             {side === "buy" && quote && balance !== null && quote.amountIn > balance ? (
               <Depth>
                 <Col gap={2} style={{ flex: 1 }}>
                   <Label style={{ fontWeight: "700", color: theme.colors.muted }}>Not enough test USDC</Label>
-                  <Caption>Swap some of your test XLM for USDC from the Profile tab, then buy.</Caption>
+                  <Caption>Get some from the Profile tab.</Caption>
                 </Col>
               </Depth>
             ) : null}
@@ -395,32 +384,6 @@ function Steps({ labels, at }: { labels: string[]; at: SendProgress }) {
     </Row>
   );
 }
-
-function Info() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 16 16" fill="none">
-      <Circle cx={8} cy={8} r={6.6} stroke={theme.colors.faint} strokeWidth={1.6} />
-      <Path d="M8 7.2v4" stroke={theme.colors.faint} strokeWidth={1.8} strokeLinecap="round" />
-      <Circle cx={8} cy={4.9} r={0.95} fill={theme.colors.faint} />
-    </Svg>
-  );
-}
-
-const WarnText = styled.Text`
-  font-size: ${(p) => p.theme.type.label.size}px;
-  line-height: 19px;
-  font-weight: 600;
-  color: ${(p) => p.theme.colors.neg};
-  text-align: center;
-`;
-
-const Receipt = styled.Text`
-  margin-top: 6px;
-  font-size: 13px;
-  font-family: ${Platform.OS === "ios" ? "Menlo" : "monospace"};
-  color: ${(p) => p.theme.colors.muted};
-  text-align: center;
-`;
 
 const HintText = styled.Text`
   font-size: ${(p) => p.theme.type.label.size}px;
@@ -579,12 +542,6 @@ const Depth = styled.View`
   background-color: ${(p) => p.theme.colors.surfaceAlt};
 `;
 
-const UseIt = styled.Text`
-  font-size: ${(p) => p.theme.type.caption.size}px;
-  font-weight: 800;
-  color: ${(p) => p.theme.colors.focus};
-`;
-
 const Line = styled.View`
   flex-direction: row;
   align-items: center;
@@ -603,17 +560,6 @@ const Receive = styled.Text`
   font-weight: 600;
   color: ${(p) => p.theme.colors.text};
   min-height: 18px;
-`;
-
-const Note = styled.View`
-  flex-direction: row;
-  align-items: center;
-  padding-horizontal: ${(p) => p.theme.space(4)}px;
-  padding-vertical: 12px;
-  border-radius: ${(p) => p.theme.radius.md}px;
-  border-width: ${(p) => p.theme.hairline}px;
-  border-color: ${(p) => p.theme.colors.line};
-  background-color: ${(p) => p.theme.colors.surface};
 `;
 
 const Quick = styled.Pressable`
@@ -690,8 +636,7 @@ export function TransactionSheet({ title, busy, onClose, children }: { title: st
   </Modal>;
 }
 export function TransactionReceipt({ hash, label, onDone }: { hash: string; label: string; onDone: () => void }) {
-  return <Done><DoneTitle>Done</DoneTitle><Label muted>{label} — final on {NETWORK_NAME}.</Label>
-    <Receipt>tx {hash.slice(0, 10)}…{hash.slice(-8)}</Receipt>
+  return <Done><DoneTitle>Done</DoneTitle><Label muted>{label}</Label>
     <LinkTap accessibilityRole="link" onPress={() => Linking.openURL(explorer("tx", hash))}><LinkText>View on {EXPLORER_NAME}</LinkText><ExternalGlyph /></LinkTap>
     <Button label="Done" onPress={onDone} />
   </Done>;

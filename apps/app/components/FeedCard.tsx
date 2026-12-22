@@ -12,7 +12,7 @@ import { juno, type Coin } from "../lib/api";
 import { FloorChip, phaseLabel, useCountdown } from "./Floor";
 import { count, inQuote, progressLabel } from "../lib/markets";
 import { useFollow, useLike } from "../lib/social";
-import { money, since } from "../lib/useApi";
+import { since } from "../lib/useApi";
 import { theme } from "../theme";
 import { CountUp, Pop } from "./Motion";
 
@@ -111,7 +111,7 @@ export function FeedCard({
               {handle}
             </Text>
             <Text style={styles.meta} numberOfLines={1}>
-              {since(coin.createdAt)} · {auction ? "sealed-bid opening" : "sealed-bid curve"}
+              {since(coin.createdAt)}
             </Text>
           </View>
         </Pressable>
@@ -259,10 +259,10 @@ export function FeedCard({
           </>
         ) : auction ? (
           <Text style={styles.buyersText}>
-            <Text style={styles.strong}>{n.sealedBids} sealed {n.sealedBids === 1 ? "bid" : "bids"}</Text> · prices stay hidden until the reveal
+            <Text style={styles.strong}>{n.sealedBids} sealed {n.sealedBids === 1 ? "bid" : "bids"}</Text>
           </Text>
         ) : buyers && coin.curve.progress === 0 && !coin.curve.graduated ? (
-          <Text style={styles.buyersText}>No buyers yet — be the first in.</Text>
+          <Text style={styles.buyersText}>No buyers yet</Text>
         ) : null}
       </View>
 
@@ -272,7 +272,7 @@ export function FeedCard({
           {coin.name} <Text style={styles.ticker}>${coin.symbol}</Text>
         </Text>
         {caption ? (
-          <Text style={styles.caption} numberOfLines={3}>
+          <Text style={styles.caption} numberOfLines={2}>
             {caption}
           </Text>
         ) : null}
@@ -297,13 +297,7 @@ export function FeedCard({
             ]}
           />
         </View>
-        <Text style={styles.curveText}>
-          {coin.curve.graduated
-            ? "Graduated"
-            : auction
-              ? "Curve opens after the auction"
-              : `${progressLabel(pct)} of the curve sold`}
-        </Text>
+        {auction ? null : <Text style={styles.curveText}>{coin.curve.graduated ? "Graduated" : progressLabel(pct)}</Text>}
         <FloorChip coin={coin} />
       </View>
     </View>
@@ -386,7 +380,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.line,
   },
   handle: { fontSize: 15, fontWeight: "800", color: theme.colors.text, letterSpacing: -0.2 },
-  meta: { fontSize: 13, color: theme.colors.muted, marginTop: 1 },
+  meta: { fontSize: 14, color: theme.colors.muted, marginTop: 1 },
   follow: {
     paddingHorizontal: 16,
     minHeight: 44,
@@ -395,7 +389,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.ink,
   },
   followOn: { backgroundColor: theme.colors.surfaceAlt, borderWidth: 1, borderColor: theme.colors.line },
-  followText: { fontSize: 13, fontWeight: "700", color: theme.colors.onInk },
+  followText: { fontSize: 14, fontWeight: "700", color: theme.colors.onInk },
   followTextOn: { color: theme.colors.muted },
 
   media: { width: "100%", backgroundColor: theme.colors.surfaceAlt, overflow: "hidden" },
@@ -470,12 +464,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  buyersText: { fontSize: 13, color: theme.colors.muted, flexShrink: 1 },
+  buyersText: { fontSize: 14, color: theme.colors.muted, flexShrink: 1 },
   strong: { fontWeight: "800", color: theme.colors.text },
 
   title: {
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 18,
+    lineHeight: 24,
     fontWeight: "800",
     color: theme.colors.text,
     paddingHorizontal: 14,
@@ -483,13 +477,13 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   ticker: { fontWeight: "700", color: theme.colors.muted },
-  caption: { fontSize: 14, lineHeight: 20, color: theme.colors.text, paddingHorizontal: 14, paddingTop: 3 },
-  thread: { fontSize: 13, lineHeight: 44, fontWeight: "600", color: theme.colors.muted, paddingHorizontal: 14 },
+  caption: { fontSize: 16, lineHeight: 22, color: theme.colors.text, paddingHorizontal: 14, paddingTop: 3 },
+  thread: { fontSize: 14, lineHeight: 44, fontWeight: "600", color: theme.colors.muted, paddingHorizontal: 14 },
 
   curve: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 12 },
   track: { flex: 1, height: 4, borderRadius: 2, backgroundColor: theme.colors.line, overflow: "hidden" },
   fill: { height: 4, borderRadius: 2, backgroundColor: theme.colors.pos },
-  curveText: { fontSize: 13, fontWeight: "600", color: theme.colors.muted, fontVariant: ["tabular-nums"] },
+  curveText: { fontSize: 14, fontWeight: "600", color: theme.colors.muted, fontVariant: ["tabular-nums"] },
 
   coverText: { position: "absolute", left: 20, right: 20, bottom: 20, gap: 4 },
   coverSymbol: { fontSize: 54, fontWeight: "900", letterSpacing: -2 },

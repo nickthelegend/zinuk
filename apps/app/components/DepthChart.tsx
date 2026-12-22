@@ -44,7 +44,7 @@ export function DepthChart({ mint }: { mint: string }) {
     return (
       <Box>
         <Title>Depth</Title>
-        <Muted>{depth.error ? "The curve could not be quoted just now." : "Not enough curve left to chart."}</Muted>
+        <Muted>{depth.error ? "Prices did not load." : "Not enough curve left to chart."}</Muted>
       </Box>
     );
   }
@@ -56,7 +56,6 @@ export function DepthChart({ mint }: { mint: string }) {
   return (
     <Box>
       <Title>What a buy moves the price</Title>
-      <Muted>Quoted against the live curve · fee excluded</Muted>
       {refusedFrom ? (
         <Warn>
           From about {money(refusedFrom.amountIn * rate, "USDC", { compact: true })} the contract refuses the buy: it
