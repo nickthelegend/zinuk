@@ -8,6 +8,7 @@ import { Address, Keypair, Operation, TransactionBuilder, authorizeEntry, buildA
 import { Buffer } from "buffer";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { LIST_ROOM, SHARED_LIST_CALLS, makeRoom } from "./chain.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 import { b64url, concat, randomBytes } from "./bytes.js";
 import { sorobanCall } from "./raise.js";
@@ -130,7 +131,14 @@ export async function finishAccountCall(
   const op = Operation.invokeContractFunction({ contract: p.contract, function: p.fn, args, auth: entries });
   const src = await server.getAccount(sponsor.publicKey());
   const tx = new TransactionBuilder(src, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(120).build();
-  const prepared = await server.prepareTransaction(tx);
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(`simulation failed: ${sim.error}`);
+  const ok = sim as rpc.Api.SimulateTransactionSuccessResponse;
+  // A passkey bid can land behind other bids just like any other: leave the same room.
+  const fee = (BigInt(ok.minResourceFee) * 5n) / 4n;
+  ok.transactionData = makeRoom(ok.transactionData.build(), fee, SHARED_LIST_CALLS.has(p.fn) ? LIST_ROOM : 0);
+  ok.minResourceFee = String(ok.transactionData.build().resourceFee);
+  const prepared = rpc.assembleTransaction(tx, ok).build();
   prepared.sign(sponsor);
   const sent = await server.sendTransaction(prepared);
   if (sent.status === "ERROR") throw new Error(`send failed: ${sent.errorResult?.toXDR("base64")}`);

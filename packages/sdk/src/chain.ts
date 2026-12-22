@@ -2,7 +2,7 @@
  * Thin wrapper over @stellar/stellar-sdk's contract client: reads simulate,
  * writes sign + send. Adapted from Lathra (projects/lathra/packages/sdk/src/chain.ts).
  */
-import { Keypair, SorobanDataBuilder, contract, rpc, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
+import { Keypair, SorobanDataBuilder, contract, rpc, type xdr, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { explain, JunoError } from "./errors.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 
@@ -196,6 +196,17 @@ export const LIST_ROOM = 64 * 44;
 /** Stroops set aside per extra KB declared, about three times testnet's write fee. What isn't used is refunded. */
 const FEE_PER_KB = 12_000n;
 
+/** Calls that add to, or rewrite, a list other people may be joining in the same ledger. */
+export const SHARED_LIST_CALLS = new Set(["commit", "commit_private", "reveal_private", "enter", "claim", "veto"]);
+/** Declares `grow` more bytes to write, the CPU to do it and the fee for both. */
+export function makeRoom(data: xdr.SorobanTransactionData, fee: bigint, grow: number): SorobanDataBuilder {
+  const b = new SorobanDataBuilder(data).setResourceFee(fee + (BigInt(grow) * FEE_PER_KB) / 1024n);
+  const r = data.resources;
+  // Reading and rewriting a longer list also takes a little more CPU.
+  if (grow) b.setResources(Math.ceil(Number(r.instructions) * 1.2), Number(r.diskReadBytes), Number(r.writeBytes) + grow);
+  return b;
+}
+
 /** Adds 25% to the resource fee so TTL rent drift can't fail the tx (unused fee is refunded), and room to write `grow` more bytes. */
 function addMargin(tx: contract.AssembledTransaction<unknown>, grow = 0) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -203,13 +214,7 @@ function addMargin(tx: contract.AssembledTransaction<unknown>, grow = 0) {
   const data = t.simulationData?.transactionData;
   if (!data) return;
   const fee = BigInt(data.resourceFee ?? data.resourceFee?.());
-  const b = new SorobanDataBuilder(data).setResourceFee(fee + fee / 4n + (BigInt(grow) * FEE_PER_KB) / 1024n);
-  if (grow) {
-    const r = data.resources;
-    // Reading and rewriting a longer list also takes a little more CPU.
-    b.setResources(Math.ceil(Number(r.instructions) * 1.2), Number(r.diskReadBytes), Number(r.writeBytes) + grow);
-  }
-  t.simulationTransactionData = b.build();
+  t.simulationTransactionData = makeRoom(data, fee + fee / 4n, grow).build();
 }
 
 export async function friendbot(address: string, net: JunoNetwork = TESTNET): Promise<void> {
