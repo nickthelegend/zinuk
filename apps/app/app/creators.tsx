@@ -1,13 +1,13 @@
 import * as Clipboard from "expo-clipboard";
 import { Image as ExpoImage } from "expo-image";
 import { useState } from "react";
-import { Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { atproto } from "@juno/sdk";
 
 import { Identicon } from "../components/art";
 import { Object3D } from "../components/art3d";
 import { Button, Segmented } from "../components/kit";
-import { BodyText, Card, CardTitle, Chips, Field, InkPanel, Kicker, Notice, SenderStatus, SubScreen, Tiles, TxLink, useSender } from "../components/Money";
+import { BodyText, Card, CardTitle, Chips, Field, Notice, Scene, SenderStatus, SubScreen, TxLink, useSender } from "../components/Money";
 import { shortAddress } from "../lib/chain";
 import { buildTip, kolClaim, kolProfile, usdcOf, type KolProfile } from "../lib/extras";
 import { useApi } from "../lib/useApi";
@@ -26,24 +26,16 @@ import { theme } from "../theme";
  */
 type Mode = "tip" | "claim";
 const MODES = [
-  { id: "tip" as const, label: "Tip someone" },
+  { id: "tip" as const, label: "Tip" },
   { id: "claim" as const, label: "Claim my tips" },
 ];
 
 export default function CreatorsScreen() {
-  const wallet = useWallet();
   const [mode, setMode] = useState<Mode>("tip");
   return (
-    <SubScreen title="Creators">
-      <InkPanel>
-        <View style={s.heroRow}>
-          {Platform.OS === "web" ? <Object3D art="heartCoin" alt="" size={84} float eager /> : null}
-          <Text style={s.hero}>Tip anyone on Bluesky.</Text>
-        </View>
-        <BodyText night>USDC waits on chain under their DID until they prove the account is theirs with one post. The proof is checked by the contract itself, not by Juno.</BodyText>
-      </InkPanel>
+    <SubScreen title="Bluesky tips">
+      <Scene art="heartCoin" title="Tip anyone on Bluesky" chip="Test tips" />
       <Segmented items={MODES} value={mode} onChange={setMode} />
-      {!wallet.address ? <Notice tone="setup">You need a Juno wallet for both. Sign in from the Profile tab.</Notice> : null}
       {mode === "tip" ? <Tip /> : <Claim />}
     </SubScreen>
   );
@@ -77,8 +69,6 @@ function Tip() {
 
   return (
     <Card>
-      <Kicker>Tip a Bluesky account</Kicker>
-      <BodyText>Any Bluesky account. If they don&apos;t claim it in 30 days, you can take it back.</BodyText>
       <Field label="Bluesky handle" value={handle} onChange={setHandle} placeholder="@handle.bsky.social" testID="kol-handle" />
       <Button label={looking ? "Looking up…" : "Find"} variant="ink" loading={looking} disabled={!handle.trim() || looking} onPress={() => void lookup()} />
       {lookError ? <Notice tone={/setup required/i.test(lookError) ? "setup" : "error"}>{lookError}</Notice> : null}
@@ -91,24 +81,18 @@ function Tip() {
                 {profile.displayName || profile.handle}
               </Text>
               <Text style={s.did} numberOfLines={1}>
-                @{profile.handle} · {profile.did}
+                @{profile.handle}
               </Text>
               <Text style={[s.state, profile.bound ? { color: theme.colors.pos } : null]}>
-                {profile.bound ? `Claims to ${shortAddress(profile.bound)}` : `${profile.pending.length} tip${profile.pending.length === 1 ? "" : "s"} waiting · ${usdcOf(pending).toFixed(2)} USDC`}
+                {profile.bound ? `Claims to ${shortAddress(profile.bound)}` : `${usdcOf(pending).toFixed(2)} USDC waiting`}
               </Text>
             </View>
           </View>
           <Field label={`Tip amount · USDC${usdc !== null ? ` (you have ${usdc.toFixed(2)})` : ""}`} value={amount} onChange={setAmount} numeric testID="kol-amount" />
           <Chips items={["1", "2", "5", "10"] as const} value={amount} onPick={setAmount} label={(v) => `${v} USDC`} />
-          <Tiles
-            items={[
-              { label: "waits under", value: "their DID" },
-              { label: "claimed with", value: "a signed post" },
-              { label: "unclaimed", value: "30-day refund" },
-            ]}
-          />
+          <BodyText>Unclaimed tips can come back after 30 days.</BodyText>
           <SenderStatus sender={sender} labels={["Tip sent"]} />
-          {sender.hashes.length ? <Notice tone="ok">Tip sent. It waits in the contract until @{profile.handle} claims it.</Notice> : null}
+          {sender.hashes.length ? <Notice tone="ok">Tip sent.</Notice> : null}
           <Button
             label={`Tip @${profile.handle} ${amount || 0} USDC`}
             tall
@@ -150,11 +134,7 @@ function Claim() {
 
   return (
     <Card>
-      <View style={{ alignItems: "center" }}>
-        <Object3D art="tipJar" alt="" size={92} float />
-      </View>
-      <Kicker>Claim the tips sent to your Bluesky account</Kicker>
-      <CardTitle>1 · Post this from your Bluesky account</CardTitle>
+      <CardTitle>1. Post this line</CardTitle>
       <View style={s.line}>
         <Text style={s.lineText} selectable>
           {line ?? "Sign in to get your line"}
@@ -174,15 +154,14 @@ function Claim() {
           <Button label="Open Bluesky" variant="ink" onPress={() => void Linking.openURL(`https://bsky.app/intent/compose?text=${encodeURIComponent(line)}`)} style={{ flex: 1 }} />
         </View>
       ) : null}
-      <CardTitle>2 · Paste the post&apos;s link</CardTitle>
+      <CardTitle>2. Paste its link</CardTitle>
       <Field label="Bluesky post link" value={post} onChange={setPost} placeholder="https://bsky.app/profile/you.bsky.social/post/…" testID="kol-post" />
-      <BodyText>Juno fetches the post&apos;s proof from your PDS. The contract re-derives your DID from its PLC log, checks the repo&apos;s signature and the Merkle path to the post, and that the post names your address. Then every tip waiting for you is paid out. Juno&apos;s API submits and pays the fee; the money can only go to the address in the post.</BodyText>
       {error ? <Notice tone={/setup required/i.test(error) ? "setup" : "error"}>{error}</Notice> : null}
       {claimed ? (
         <>
           {claimed.claimTx ? <View style={{ alignItems: "center" }}><Object3D art="partyPopper" alt="" size={88} float /></View> : null}
           <Notice tone="ok">
-            Bound {claimed.did} to your address{claimed.claimTx ? ` and claimed ${usdcOf(claimed.claimed).toFixed(2)} USDC` : ". No tips were waiting yet"}.
+            {claimed.claimTx ? `${usdcOf(claimed.claimed).toFixed(2)} USDC is yours.` : "It's you. No tips waiting yet."}
           </Notice>
           <TxLink hash={claimed.bindTx} label="On-chain proof check" />
           {claimed.claimTx ? <TxLink hash={claimed.claimTx} label="Tips paid out" /> : null}
@@ -195,8 +174,6 @@ function Claim() {
 }
 
 const s = StyleSheet.create({
-  heroRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  hero: { flex: 1, color: theme.colors.onInk, fontSize: 26, lineHeight: 28, fontWeight: "900", letterSpacing: -0.8 },
   profile: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: theme.colors.surfaceAlt, borderRadius: theme.radius.md, padding: 12 },
   avatar: { width: 48, height: 48, borderRadius: 24 },
   name: { color: theme.colors.text, fontSize: theme.type.body.size, fontWeight: "700" },

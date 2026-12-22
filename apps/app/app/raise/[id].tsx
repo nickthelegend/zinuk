@@ -6,7 +6,7 @@ import { roundTime } from "@juno/sdk";
 import { Object3D } from "../../components/art3d";
 import { Button, Placeholder, Progress, Skeleton } from "../../components/kit";
 import { BigFigure, BodyText, Card, CardTitle, Chips, Field, InkPanel, Kicker, Notice, SenderStatus, SubScreen, Tiles, useSender } from "../../components/Money";
-import { explorer, shortAddress } from "../../lib/chain";
+import { explorer } from "../../lib/chain";
 import {
   buildClaimRaise,
   buildDraw,
@@ -85,7 +85,7 @@ export default function RaiseScreen() {
   if (!d) {
     return (
       <SubScreen title="Raise">
-        {detail.loading ? <Skeleton h={260} /> : <Card><Placeholder art="warning" title="No such raise" detail={detail.error ?? "There is no raise with that number on the launchpad."} /></Card>}
+        {detail.loading ? <Skeleton h={260} /> : <Card><Placeholder art="warning" title="No such raise" detail={detail.error ?? undefined} /></Card>}
       </SubScreen>
     );
   }
@@ -114,35 +114,30 @@ export default function RaiseScreen() {
     <SubScreen title={p.name} refreshing={detail.refreshing} onRefresh={detail.refresh}>
       <Card>
         <View style={s.top}>
-          {Platform.OS === "web" ? <Object3D art="vault" alt="" size={64} eager /> : null}
+          {Platform.OS === "web" ? <Object3D art="rocketRest" alt="" size={84} eager /> : null}
           <View style={{ flex: 1, minWidth: 0 }}>
             <CardTitle>{p.name}</CardTitle>
             <Text style={s.meta}>
-              by {shortAddress(r.founder)} · raise #{r.id}
+              {r.investors} {r.investors === 1 ? "backer" : "backers"}
             </Text>
           </View>
           <View style={[s.status, r.status === 4 ? s.statusPos : r.status >= 2 ? s.statusNeg : r.status === 1 ? s.statusLime : null]}>
             <Text style={[s.statusText, r.status === 0 ? { color: theme.colors.lime } : null]}>{RAISE_LABEL[r.status]}</Text>
           </View>
         </View>
-        {p.demo ? <Notice tone="setup">Demo timings: windows are minutes and the holder veto window is {Number(p.veto_secs)} seconds. A production raise uses 72 hours.</Notice> : null}
+        {p.demo ? <Notice tone="setup">Test timings: minutes, not days.</Notice> : null}
         <Progress pct={cap > 0 ? Math.min(100, (shown / cap) * 100) : 0} />
         <Tiles
           items={[
-            { label: r.status === 2 || r.status === 3 ? "refunded · USDC" : total ? "raised · USDC" : "escrowed · USDC", value: shown.toFixed(2), on: total > 0n },
+            { label: r.status === 2 || r.status === 3 ? "USDC refunded" : total ? "USDC raised" : "USDC in", value: shown.toFixed(2), on: total > 0n },
             { label: "min–max", value: `${usdcOf(p.soft_cap)}–${usdcOf(p.hard_cap)}` },
-            { label: "USDC per SAFT", value: String(usdcOf(p.price)) },
+            { label: "USDC each", value: String(usdcOf(p.price)) },
           ]}
         />
-        {!total && r.status === 0 ? (
-          <BodyText>
-            The escrow total is public. Every private bid escrows the same {usdcOf(p.private_cap)} USDC, so what each bidder asked for stays hidden until the private round closes; public tickets have their size from the start.
-          </BodyText>
-        ) : null}
         {d.saft ? (
           <Pressable onPress={() => void Linking.openURL(explorer("address", p.saft))} accessibilityRole="link">
             <Text style={s.link}>
-              SAFT {d.saft.code} · {r.status === 4 ? "unfrozen, trades on the DEX" : "frozen until launch"} ↗
+              {d.saft.code} on stellar.expert ↗
             </Text>
           </Pressable>
         ) : null}
@@ -153,7 +148,7 @@ export default function RaiseScreen() {
           <View key={label} style={[s.stripCell, i === stage ? s.stripOn : i < stage ? s.stripDone : null]}>
             <Text style={[s.stripText, i === stage ? { color: theme.colors.lime } : null]}>{label}</Text>
             <Text style={[s.stripSub, i === stage ? { color: theme.colors.onInk } : null]}>
-              {i === 0 && stage === 0 ? clock(Number(p.private_end) - now) : i === 1 && stage === 1 ? clock(Number(p.public_start) - now) : i === 2 && stage === 2 ? clock(Number(p.public_end) - now) : i === 3 ? "drand" : i === 4 ? (p.demo ? "demo veto" : "72h veto") : "—"}
+              {i === 0 && stage === 0 ? clock(Number(p.private_end) - now) : i === 1 && stage === 1 ? clock(Number(p.public_start) - now) : i === 2 && stage === 2 ? clock(Number(p.public_end) - now) : " "}
             </Text>
           </View>
         ))}
@@ -166,9 +161,9 @@ export default function RaiseScreen() {
           <>
             <Kicker night>Private round closes in</Kicker>
             <BigFigure night>{clock(Number(p.private_end) - now)}</BigFigure>
-            <BodyText night>Private bids are hashes until close, so nobody can size theirs against anyone else&apos;s. Allowlisted addresses only. Every bid escrows the same {usdcOf(p.private_cap)} USDC, so the deposit gives nothing away; what isn&apos;t filled comes back.</BodyText>
+            <BodyText night>Holds {usdcOf(p.private_cap)} USDC. What isn&apos;t filled comes back.</BodyText>
             {me?.commitment ? (
-              <BodyText night strong>Your private bid is sealed · {usdcOf(me.private_escrow)} USDC escrowed. Open it after close, from this device.</BodyText>
+              <BodyText night strong>Sealed. Come back to open it.</BodyText>
             ) : (
               <>
                 <Field label="Private bid · USDC" value={privAmt} onChange={setPrivAmt} numeric testID="private-amount" />
@@ -178,22 +173,22 @@ export default function RaiseScreen() {
           </>
         ) : stage === 1 ? (
           <>
-            <Kicker night>Private bids open · public sale starts in</Kicker>
+            <Kicker night>Public sale starts in</Kicker>
             <BigFigure night>{clock(Number(p.public_start) - now)}</BigFigure>
             {me?.commitment && !me.private_amount && ticket.data ? (
               <Button label="Open my private bid" variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Opening", () => [buildRevealBid(r, wallet.address!, ticket.data!)])} />
             ) : (
-              <BodyText night>{me?.private_amount ? `Your private bid is open: ${usdcOf(me.private_amount)} USDC.` : me?.commitment ? "This device does not hold your bid's salt, so it cannot open it." : "Private bidders are opening their bids now."}</BodyText>
+              <BodyText night>{me?.private_amount ? `Your private bid is open: ${usdcOf(me.private_amount)} USDC.` : me?.commitment ? "Open it on the device you bid from." : "Bidders are opening their bids."}</BodyText>
             )}
           </>
         ) : stage === 2 ? (
           <>
             <Kicker night>Public sale closes in</Kicker>
             <BigFigure night>{clock(Number(p.public_end) - now)}</BigFigure>
-            <BodyText night>Tickets of {usdcOf(p.ticket_size)} USDC, up to {p.max_tickets} each. If more is asked than is left, drand round {String(p.lottery_round)} shuffles who gets filled.</BodyText>
+            <BodyText night>Too many tickets? A public lottery decides.</BodyText>
             {me && me.tickets > 0 ? (
               <BodyText night strong>
-                {me.tickets} ticket{me.tickets === 1 ? "" : "s"} in · {usdcOf(me.public_paid)} USDC escrowed
+                {me.tickets} {me.tickets === 1 ? "ticket" : "tickets"} in, {usdcOf(me.public_paid)} USDC held
               </BodyText>
             ) : (
               <>
@@ -204,9 +199,8 @@ export default function RaiseScreen() {
           </>
         ) : stage === 3 ? (
           <>
-            <Kicker night>Lottery · drand quicknet round {String(p.lottery_round)}</Kicker>
+            <Kicker night>Lottery</Kicker>
             <BigFigure night>{now < lottery ? clock(lottery - now) : d.beaconReady ? "Ready" : "Published"}</BigFigure>
-            <BodyText night>The round&apos;s BLS signature is checked on chain by the beacon contract, then its randomness orders the tickets. Anyone can do both.</BodyText>
             {now >= lottery ? (
               d.beaconReady ? (
                 <Button label="Draw the lottery" variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Drawing", () => [buildDraw(r)])} />
@@ -219,16 +213,16 @@ export default function RaiseScreen() {
           <>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
               <Kicker night>{RAISE_LABEL[r.status]}</Kicker>
-              {r.status === 1 ? <Object3D art="milestoneUnlock" alt="" size={64} float /> : r.status === 2 || r.status === 3 ? <Object3D art="refundCoin" alt="" size={64} float /> : null}
+              {r.status === 1 ? <Object3D art="milestoneUnlock" alt="" size={96} /> : r.status === 2 || r.status === 3 ? <Object3D art="refundCoin" alt="" size={96} /> : null}
             </View>
             <BodyText night>
               {r.status === 1
-                ? `Raised ${usdcOf(total).toFixed(2)} USDC. ${usdcOf(r.escrow - r.released).toFixed(2)} is still locked, released milestone by milestone.`
+                ? `${usdcOf(r.escrow - r.released).toFixed(2)} USDC is still locked.`
                 : r.status === 2
-                  ? "The minimum wasn't reached. Everyone gets their USDC back plus a share of the founder's refund bonus."
+                  ? "It missed the minimum. Everyone gets refunded."
                   : r.status === 3
-                    ? "Holders vetoed a milestone. The locked USDC goes back to holders, pro rata, plus the bonus."
-                    : "Launched: every SAFT holder was unfrozen in one call. It trades on Stellar's DEX now."}
+                    ? "Holders vetoed it. Locked USDC goes back."
+                    : "Launched: every SAFT holder was unfrozen in one call."}
             </BodyText>
             {me && !me.claimed && (me.accepted > 0n || me.private_escrow > 0n || me.public_paid > 0n) ? (
               <Button label={r.status === 1 ? "Claim my SAFT and any refund" : "Claim my refund"} variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Claiming", () => [buildClaimRaise(r, wallet.address!, d.saft)])} />
@@ -245,7 +239,6 @@ export default function RaiseScreen() {
       {r.status >= 1 && r.milestones.length > 0 ? (
         <Card>
           <Kicker>Milestones</Kicker>
-          <BodyText>Holders with {p.veto_bps / 100}% of the SAFT can stop any release.</BodyText>
           {r.milestones.map((m, i) => {
             const spec = p.milestones[i]!;
             const ends = Number(m.claimed_at) + Number(p.veto_secs);
@@ -257,24 +250,24 @@ export default function RaiseScreen() {
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
                     <Object3D art={m.released ? "milestoneUnlock" : inWindow ? "hourglass" : "milestoneFlag"} alt="" size={32} />
                     <Text style={[s.milestoneTitle, { flexShrink: 1 }]}>
-                      {i + 1}. {spec.title}
+                      {spec.title}
                     </Text>
                   </View>
                   <Text style={s.milestoneFig}>
-                    {spec.bps / 100}% · {usdcOf((r.escrow * BigInt(spec.bps)) / 10000n).toFixed(2)} USDC
+                    {usdcOf((r.escrow * BigInt(spec.bps)) / 10000n).toFixed(2)} USDC
                   </Text>
                 </View>
                 <BodyText>
-                  {m.released ? "Released to the founder" : m.claimed_at === 0n ? (claimedHere === i ? "Claimed · reading the veto window back from testnet…" : "Not claimed yet") : inWindow ? `Veto window: ${clock(ends - now)} left · ${vetoPct}% of SAFT has vetoed (stops at ${p.veto_bps / 100}%)` : "Window over: anyone can release it"}
+                  {m.released ? "Released" : m.claimed_at === 0n ? (claimedHere === i ? "Claimed. Reading it back…" : "Locked") : inWindow ? `Veto window: ${clock(ends - now)}. ${vetoPct}% of ${p.veto_bps / 100}% needed` : "Ready to release"}
                 </BodyText>
                 {m.evidence ? (
                   <Pressable onPress={() => void Linking.openURL(m.evidence)} accessibilityRole="link">
-                    <Text style={s.link}>Founder&apos;s evidence ↗</Text>
+                    <Text style={s.link}>See the proof ↗</Text>
                   </Pressable>
                 ) : null}
                 {r.status === 1 && isFounder && i === nextMilestone && m.claimed_at === 0n && claimedHere !== i ? (
                   <>
-                    <Field label="Link to evidence" value={evidence} onChange={setEvidence} placeholder="https://…" testID="milestone-evidence" />
+                    <Field label="Link to your proof" value={evidence} onChange={setEvidence} placeholder="https://…" testID="milestone-evidence" />
                     <Button label="Claim this milestone" variant="ink" loading={!!sender.busy} disabled={!!sender.busy || !/^https?:\/\/\S+$/.test(evidence.trim())} onPress={() => send("Claiming milestone", () => [buildMilestone(r, i, evidence.trim())], () => setClaimedHere(i))} />
                   </>
                 ) : null}

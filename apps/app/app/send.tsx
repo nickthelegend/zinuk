@@ -2,11 +2,11 @@ import * as Clipboard from "expo-clipboard";
 import { Image as ExpoImage } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 
 import { Object3D } from "../components/art3d";
 import { Button, Placeholder, Skeleton } from "../components/kit";
-import { BodyText, Card, Chips, Field, InkPanel, Kicker, Notice, SenderStatus, SubScreen, Tiles, useSender } from "../components/Money";
+import { BodyText, Card, CardTitle, Chips, Field, Kicker, Notice, Scene, SenderStatus, SubScreen, useSender } from "../components/Money";
 import { juno } from "../lib/api";
 import { API_BASE } from "../lib/chain";
 import { buildGift, buildRefundGift, giftStatus, loadMoments, sentGifts, type SentGift } from "../lib/extras";
@@ -51,22 +51,16 @@ export default function SendScreen() {
   const usdc = balances.data?.usdc ?? null;
 
   return (
-    <SubScreen title="Send money home" refreshing={sent.refreshing} onRefresh={() => { moments.refresh(); sent.refresh(); }}>
-      <InkPanel>
-        <View style={s.heroRow}>
-          {Platform.OS === "web" ? <Object3D art="envelope" alt="" size={84} float eager /> : null}
-          <Text style={s.hero}>USDC with a post, by link.</Text>
-        </View>
-        <BodyText night>They open the link, make a passkey, and the money lands in their own Stellar account. No app, no seed phrase, no fees for them.</BodyText>
-      </InkPanel>
+    <SubScreen title="Send home" refreshing={sent.refreshing} onRefresh={() => { moments.refresh(); sent.refresh(); }}>
+      <Scene art="envelope" title="Money home, in a link" chip="Test USDC" />
 
       {link ? (
         <Card lime>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <Kicker>{amount} USDC is on its way</Kicker>
-            <Object3D art="megaphone" alt="" size={64} float />
+            <CardTitle>{amount} USDC is ready</CardTitle>
+            <Object3D art="openEnvelope" alt="" size={96} />
           </View>
-          <BodyText>Send this link to them. Whoever opens it first claims it, so send it privately.</BodyText>
+          <BodyText strong>Whoever opens it first keeps it.</BodyText>
           <View style={s.link}>
             <Text style={s.linkText} selectable testID="gift-link">
               {link}
@@ -83,7 +77,7 @@ export default function SendScreen() {
             />
             <Button label="Share" variant="ink" onPress={() => void Share.share({ message: link }).catch(() => undefined)} style={{ flex: 1 }} />
           </View>
-          <SenderStatus sender={sender} labels={["Gift transaction"]} />
+          <SenderStatus sender={sender} labels={["Gift sent"]} />
           <Button
             label="Send another"
             variant="quiet"
@@ -97,13 +91,13 @@ export default function SendScreen() {
       ) : (
         <>
           <Card>
-            <Kicker>1 · The post</Kicker>
+            <Kicker>Goes with</Kicker>
             {moments.error && !moments.data ? (
               <Notice tone={/setup required/i.test(moments.error) ? "setup" : "error"}>{moments.error}</Notice>
             ) : !moments.data ? (
               <Skeleton h={120} />
             ) : list.length === 0 ? (
-              <Placeholder art="empty" title="No posts yet" detail="Post a photo or clip first; the money travels with it." />
+              <Placeholder art="empty" title="No posts yet" detail="Post something first." />
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.picks}>
                 {list.slice(0, 16).map((m) => {
@@ -111,13 +105,8 @@ export default function SendScreen() {
                   const ext = m.mime === "image/png" ? "png" : m.mime === "image/webp" ? "webp" : m.mime.startsWith("image/") ? "jpg" : null;
                   const still = m.poster ? juno.media(m.poster) : ext ? juno.media(`${API_ORIGIN}/media/${m.mediaHash}.${ext}`) : null;
                   return (
-                    <Pressable key={m.id} onPress={() => setSel(m.id)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[s.pick, on ? s.pickOn : null]}>
+                    <Pressable key={m.id} onPress={() => setSel(m.id)} accessibilityRole="radio" accessibilityLabel={m.title} accessibilityState={{ selected: on }} style={[s.pick, on ? s.pickOn : null]}>
                       {still ? <ExpoImage source={{ uri: still }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.ink }]} />}
-                      <View style={s.pickFoot}>
-                        <Text style={s.pickText} numberOfLines={1}>
-                          {m.title}
-                        </Text>
-                      </View>
                     </Pressable>
                   );
                 })}
@@ -126,19 +115,12 @@ export default function SendScreen() {
           </Card>
 
           <Card>
-            <Kicker>2 · The money</Kicker>
             <Field label={`Amount · USDC${usdc !== null ? ` (you have ${usdc.toFixed(2)})` : ""}`} value={amount} onChange={setAmount} numeric testID="gift-amount" />
             <Chips items={["1", "5", "10", "25"] as const} value={amount} onPick={setAmount} label={(v) => `${v} USDC`} />
-            <Kicker>Expires after</Kicker>
+            <Kicker>They have</Kicker>
             <Chips items={DAYS} value={days} onPick={setDays} label={(v) => (v === "1" ? "1 day" : `${v} days`)} />
-            <Tiles
-              items={[
-                { label: "they get", value: "USDC" },
-                { label: "their fee", value: "sponsored" },
-                { label: "unclaimed", value: `back in ${days}d` },
-              ]}
-            />
-            <SenderStatus sender={sender} labels={["Gift transaction"]} />
+            <BodyText>{`Unclaimed after ${days === "1" ? "1 day" : `${days} days`}? You can take it back.`}</BodyText>
+            <SenderStatus sender={sender} labels={["Gift sent"]} />
             <Button
               label={`Send ${amount || 0} USDC with this post`}
               tall
@@ -165,7 +147,7 @@ export default function SendScreen() {
 
       {sent.data && sent.data.length > 0 ? (
         <Card>
-          <Kicker>Sent from this device</Kicker>
+          <Kicker>Sent</Kicker>
           {sent.data.map((g) => {
             const st = g.status;
             const expired = st ? Number(st.expires_at) * 1000 < Date.now() : false;
@@ -176,7 +158,7 @@ export default function SendScreen() {
                     {g.amount} USDC · {g.moment}
                   </Text>
                   <Text style={s.sentMeta}>
-                    #{g.id} · {since(new Date(g.at).toISOString())} ago · {st ? (st.status === 1 ? "claimed" : st.status === 2 ? "refunded" : expired ? "expired, not claimed" : "waiting to be claimed") : "…"}
+                    {since(new Date(g.at).toISOString())} ago · {st ? (st.status === 1 ? "Claimed" : st.status === 2 ? "Returned" : expired ? "Not claimed" : "Waiting") : "…"}
                   </Text>
                 </View>
                 {st?.status === 0 && expired ? <Button label="Take back" variant="quiet" onPress={() => void sender.run("Refunding", () => [buildRefundGift(g.id)], () => sent.refresh())} /> : null}
@@ -190,16 +172,12 @@ export default function SendScreen() {
 }
 
 const s = StyleSheet.create({
-  heroRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  hero: { flex: 1, color: theme.colors.onInk, fontSize: 26, lineHeight: 28, fontWeight: "900", letterSpacing: -0.8 },
   link: { backgroundColor: theme.colors.surfaceAlt, borderRadius: theme.radius.md, padding: 12 },
   linkText: { color: theme.colors.text, fontSize: theme.type.caption.size, fontWeight: "600" },
   row: { flexDirection: "row", gap: 8 },
   picks: { gap: 8 },
   pick: { width: 104, height: 136, borderRadius: theme.radius.md, overflow: "hidden", borderWidth: 3, borderColor: "transparent", backgroundColor: theme.colors.surfaceAlt },
   pickOn: { borderColor: theme.colors.lime },
-  pickFoot: { position: "absolute", left: 0, right: 0, bottom: 0, padding: 6, backgroundColor: "rgba(18,21,14,0.72)" },
-  pickText: { color: theme.colors.onInk, fontSize: theme.type.caption.size, fontWeight: "700" },
   sentRow: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: theme.colors.surfaceAlt, borderRadius: theme.radius.md, padding: 12 },
   sentTitle: { color: theme.colors.text, fontSize: theme.type.label.size, fontWeight: "700" },
   sentMeta: { color: theme.colors.muted, fontSize: theme.type.caption.size },

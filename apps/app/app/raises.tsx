@@ -1,11 +1,10 @@
 import { isTestRaise } from "@juno/sdk";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
-import { Object3D } from "../components/art3d";
 import { Button, Placeholder, Progress, Skeleton } from "../components/kit";
-import { BodyText, Card, CardTitle, Field, InkPanel, Kicker, Notice, SenderStatus, SubScreen, Tiles, useSender } from "../components/Money";
+import { Card, CardTitle, Field, Notice, Scene, SenderStatus, SubScreen, Tiles, useSender } from "../components/Money";
 import { Tappable } from "../components/Press";
 import { buildNewRaise, loadRaises, RAISE_LABEL, raised, usdcOf, type Raise } from "../lib/extras";
 import { useApi } from "../lib/useApi";
@@ -33,13 +32,7 @@ export default function RaisesScreen() {
 
   return (
     <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : "New raise"} variant={open ? "quiet" : "ink"} onPress={() => setOpen(!open)} />}>
-      <InkPanel>
-        <View style={s.heroRow}>
-          {Platform.OS === "web" ? <Object3D art="vault" alt="" size={84} float eager /> : null}
-          <Text style={s.hero}>Launches holders can veto.</Text>
-        </View>
-        <BodyText night>SAFTs are a Stellar asset frozen until launch · drand picks the public lottery, so nobody sees the order early · money unlocks per milestone, and holders can stop each release.</BodyText>
-      </InkPanel>
+      <Scene art="rocketRest" title="Backers can veto" chip="Testnet" />
 
       {open ? <NewRaise onDone={(id) => { setOpen(false); raises.refresh(); router.push(`/raise/${id}` as never); }} founder={wallet.address} /> : null}
 
@@ -52,7 +45,7 @@ export default function RaisesScreen() {
         </>
       ) : shown.length === 0 ? (
         <Card>
-          <Placeholder art="rocketRest" title="No raises yet" detail="Start one: it takes a SAFT code and a name." />
+          <Placeholder art="empty" title="No raises yet" />
         </Card>
       ) : (
         shown.map((r, i) => (
@@ -61,7 +54,7 @@ export default function RaisesScreen() {
           </Enter>
         ))
       )}
-      {hidden > 0 ? <Button label={tests ? "Hide raises from our test runs" : `Show ${hidden} raises from our test runs`} variant="quiet" onPress={() => setTests(!tests)} /> : null}
+      {hidden > 0 ? <Button label={tests ? "Hide test raises" : `Show ${hidden} test raises`} variant="quiet" onPress={() => setTests(!tests)} /> : null}
     </SubScreen>
   );
 }
@@ -76,7 +69,7 @@ function RaiseCard({ r, onPress }: { r: Raise; onPress: () => void }) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <CardTitle>{r.params.name}</CardTitle>
             <Text style={s.meta}>
-              #{r.id} · {r.params.demo ? "demo timings" : "72-hour veto"} · {r.investors} investor{r.investors === 1 ? "" : "s"}
+              {r.investors} {r.investors === 1 ? "backer" : "backers"}
             </Text>
           </View>
           <View style={[s.status, r.status === 4 ? s.statusPos : r.status >= 2 ? s.statusNeg : r.status === 1 ? s.statusLime : null]}>
@@ -86,9 +79,8 @@ function RaiseCard({ r, onPress }: { r: Raise; onPress: () => void }) {
         <Progress pct={cap > 0 ? Math.min(100, (usdcOf(total) / cap) * 100) : 0} />
         <Tiles
           items={[
-            { label: r.status === 2 || r.status === 3 ? "refunded" : raised(r) ? "raised" : "escrowed", value: `${usdcOf(total).toFixed(2)}`, on: raised(r) > 0n },
+            { label: r.status === 2 || r.status === 3 ? "USDC refunded" : raised(r) ? "USDC raised" : "USDC in", value: `${usdcOf(total).toFixed(2)}`, on: raised(r) > 0n },
             { label: "minimum", value: usdcOf(r.params.soft_cap).toFixed(0) },
-            { label: "USDC per SAFT", value: String(usdcOf(r.params.price)) },
           ]}
         />
       </Card>
@@ -122,29 +114,26 @@ function NewRaise({ founder, onDone }: { founder: string | null; onDone: (id: nu
 
   return (
     <Card lime>
-      <Kicker>Start a raise</Kicker>
-      <Notice tone="setup">Demo timings: a 2-minute sealed private round, 90 seconds to open bids, a 2-minute public sale and a 60-second holder veto per milestone. A production raise uses a 72-hour veto window; the contract refuses anything shorter unless the raise is marked demo, and every screen says so.</Notice>
+      <CardTitle>New raise</CardTitle>
+      <Notice tone="setup">Test timings: minutes, not days.</Notice>
       <Field label="Project name" value={name} onChange={(v) => setName(v.slice(0, 40))} autoCapitalize="sentences" testID="raise-name" />
-      <Field label="SAFT code · 1–12 letters or digits" value={code} onChange={(v) => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12))} mono autoCapitalize="characters" testID="raise-code" />
-      <Field label="Private round · addresses besides you (optional)" value={allow} onChange={setAllow} mono multiline placeholder="G…" />
-      {badList ? <Notice tone="error">Private-round list: Stellar G… addresses only.</Notice> : null}
+      <Field label="Token code" value={code} onChange={(v) => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12))} mono autoCapitalize="characters" testID="raise-code" />
+      <Field label="Private round addresses (optional)" value={allow} onChange={setAllow} mono multiline placeholder="G…" />
+      {badList ? <Notice tone="error">Stellar G… addresses only.</Notice> : null}
       <Tiles
         items={[
-          { label: "USDC per SAFT", value: "0.01" },
+          { label: "USDC each", value: "0.01" },
           { label: "min–max USDC", value: "20–40" },
           { label: "refund bonus", value: "2 USDC" },
         ]}
       />
       <SenderStatus sender={sender} labels={["SAFT issued", "Raise opened"]} />
       <Button label={sender.busy ? "Starting…" : "Issue SAFT and open the raise"} loading={!!sender.busy} disabled={!ok || !!sender.busy} onPress={() => void go()} tall />
-      <BodyText>Two approvals: the SAFT asset (four classic and Soroban transactions, 4 XLM for its issuer account), then the raise.</BodyText>
     </Card>
   );
 }
 
 const s = StyleSheet.create({
-  heroRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  hero: { flex: 1, color: theme.colors.onInk, fontSize: 26, lineHeight: 28, fontWeight: "900", letterSpacing: -0.8 },
   cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   meta: { color: theme.colors.muted, fontSize: theme.type.caption.size, fontWeight: "600", marginTop: 2 },
   status: { backgroundColor: theme.colors.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
