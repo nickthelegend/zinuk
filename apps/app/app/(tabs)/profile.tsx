@@ -16,7 +16,7 @@ import { Button, Chevron, Delta, ExternalGlyph, Placeholder, Pill, Segmented, Sk
 import { juno, type Coin } from "../../lib/api";
 import { useLinkedState } from "../../lib/linked";
 import { money, since, tokens, useApi } from "../../lib/useApi";
-import { displayAddress, explorer, EXPLORER_NAME, sameAddress } from "../../lib/chain";
+import { explorer, EXPLORER_NAME, sameAddress } from "../../lib/chain";
 import { useWallet } from "../../lib/wallet";
 import { useFeedRevision } from "../../lib/refresh";
 import { theme } from "../../theme";
@@ -157,7 +157,7 @@ export default function ProfileScreen() {
             </Text>
             <Tappable onPress={() => void copy()} to={0.96} accessibilityRole="button" accessibilityLabel="Copy account">
               <View style={styles.addressChip}>
-                <Text style={styles.addressText} numberOfLines={1}>{copied ? "Copied" : displayAddress(address)}</Text>
+                <Text style={styles.addressText} numberOfLines={1}>{copied ? "Copied" : "Copy account"}</Text>
               </View>
             </Tappable>
           </View>

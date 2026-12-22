@@ -1,12 +1,10 @@
-import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { buyUsdc, CLASSIC_FEE } from "@juno/sdk";
 
-import { Tappable } from "./Press";
 import { Button } from "./kit";
 import { juno, type TxStep } from "../lib/api";
-import { describeTxError, displayAddress, NETWORK_NAME } from "../lib/chain";
+import { describeTxError, NETWORK_NAME } from "../lib/chain";
 import { deviceKeypair, useWallet } from "../lib/wallet";
 import { money, useApi } from "../lib/useApi";
 import { useFeedRevision } from "../lib/refresh";
@@ -43,7 +41,6 @@ export function WalletCard({
 }) {
   const revision = useFeedRevision();
   const balances = useApi(() => juno.balances(address), [address, revision]);
-  const [copied, setCopied] = useState(false);
   const wallet = useWallet();
   const [topping, setTopping] = useState(false);
   const [topError, setTopError] = useState<string | null>(null);
@@ -54,7 +51,7 @@ export function WalletCard({
       label: "Get test USDC",
       receiverId: "Stellar testnet DEX",
       methodName: "path_payment_strict_send",
-      args: { send: `${TOP_UP_XLM} XLM`, receive: "USDC (Circle testnet)", min_out: "98% of the best route" },
+      args: { Gets: "test USDC", "At least": "98% of the best route" },
       spend: `${TOP_UP_XLM} test XLM`,
       fee: async () => CLASSIC_FEE,
       run: async () => {
@@ -72,12 +69,6 @@ export function WalletCard({
     } finally {
       setTopping(false);
     }
-  };
-
-  const copy = async () => {
-    await Clipboard.setStringAsync(displayAddress(address));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1400);
   };
 
   const usdc = balances.error ? null : (balances.data?.near ?? null);
@@ -134,11 +125,6 @@ export function WalletCard({
 
       <View style={styles.actions}>
         <Button label={topping ? "Swapping…" : `Swap ${TOP_UP_XLM} XLM for USDC`} variant="lime" onPress={() => void topUp()} loading={topping} disabled={topping} style={styles.action} />
-        <Tappable onPress={() => void copy()} to={0.95} accessibilityRole="button" accessibilityLabel="Copy account">
-          <View style={styles.ghost}>
-            <Text style={styles.ghostText}>{copied ? "Copied" : "Copy account"}</Text>
-          </View>
-        </Tappable>
       </View>
     </View>
   );
@@ -196,14 +182,4 @@ const styles = StyleSheet.create({
   link: { fontWeight: "800", color: theme.colors.lime },
   actions: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
   action: { flex: 1 },
-  ghost: {
-    height: 48,
-    paddingHorizontal: 18,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(243,247,238,0.22)",
-  },
-  ghostText: { fontSize: theme.type.label.size, fontWeight: "700", color: theme.colors.onInk },
 });

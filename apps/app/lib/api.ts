@@ -32,7 +32,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { Platform } from "react-native";
 
-import { API_BASE, explorer, FACTORY, QUOTE } from "./chain";
+import { API_BASE, explorer, FACTORY, QUOTE, shortAddress } from "./chain";
 import { portfolioHistory, positionAccounting } from "./accounting";
 
 /**
@@ -1106,19 +1106,19 @@ export const juno = {
       const maxCost = toUnits(quote.amountIn) + toUnits(quote.amountIn) / 100n + 1n;
       return {
         quote,
-        steps: [step("Buy", id, "buy", { quantity: `${quantity} $${coin.symbol}`, max_cost: fmt(usdc(maxCost)) }, `up to ${fmt(usdc(maxCost))}`, async (s) => (await buyCoin(s, id, quantity, maxCost)).txHash)],
+        steps: [step("Buy", id, "buy", { Coins: `${quantity} $${coin.symbol}` }, `up to ${fmt(usdc(maxCost))}`, async (s) => (await buyCoin(s, id, quantity, maxCost)).txHash)],
       };
     }
     if (input.side === "sell") {
       const minOut = (toUnits(quote.amountOut) * 99n) / 100n;
       return {
         quote,
-        steps: [step("Sell", id, "sell", { quantity: `${quantity} $${coin.symbol}`, min_out: fmt(usdc(minOut)) }, null, async (s) => (await sellCoin(s, id, quantity, minOut)).txHash)],
+        steps: [step("Sell", id, "sell", { Coins: `${quantity} $${coin.symbol}`, "At least": fmt(usdc(minOut)) }, null, async (s) => (await sellCoin(s, id, quantity, minOut)).txHash)],
       };
     }
     return {
       quote,
-      steps: [step("Redeem", id, "redeem", { quantity: `${quantity} $${coin.symbol}`, pays: `about ${fmt(quote.amountOut)} from the floor` }, null, async (s) => (await redeemCoin(s, id, BigInt(quantity))).txHash)],
+      steps: [step("Redeem", id, "redeem", { Coins: `${quantity} $${coin.symbol}`, Pays: `about ${fmt(quote.amountOut)}` }, null, async (s) => (await redeemCoin(s, id, BigInt(quantity))).txHash)],
     };
   },
 
@@ -1165,7 +1165,7 @@ export const juno = {
           "Launch",
           FACTORY ?? "",
           "launch",
-          { ticker: `$${input.slug}`, media: input.mediaUrl.replace(/^https?:\/\//, "").slice(0, 60), media_hash: `${input.mediaHash.slice(0, 16)}…`, windows: `${input.commitSecs}s bids · ${input.revealSecs}s reveals` },
+          { Coin: `$${input.slug}`, Bidding: `${input.commitSecs} s`, Reveal: `${input.revealSecs} s` },
           null,
           async (s) => {
             const sent = await launchMoment(s, meta, input.commitSecs, input.revealSecs);
@@ -1185,22 +1185,22 @@ export const juno = {
     const escrow = escrowFor(amount, maxPrice, lot);
     const sealed = sealBid(bidder, amount, maxPrice);
     const secret: BidSecret = { amount, maxPrice: maxPrice.toString(), salt: Buffer.from(sealed.salt).toString("hex"), escrow: escrow.toString() };
-    return step("Sealed bid", coin.address, "commit", { commitment: `${Buffer.from(sealed.commitment).toString("hex").slice(0, 20)}…`, escrow: fmt(usdc(escrow)) }, fmt(usdc(escrow)), async (s) => {
+    return step("Sealed bid", coin.address, "commit", { Bid: "sealed until the reveal" }, fmt(usdc(escrow)), async (s) => {
       keep(secret);
       return (await commitBid(s, coin.address, sealed.commitment, escrow)).txHash;
     });
   },
   buildReveal: (coin: Coin, bidder: string, secret: BidSecret): TxStep =>
-    step("Reveal", coin.address, "reveal", { amount: `${secret.amount} coins`, max_price: `${fmt(usdc(secret.maxPrice))} each` }, null, async (s) =>
+    step("Reveal", coin.address, "reveal", { Bid: `${secret.amount} coins`, "At most": `${fmt(usdc(secret.maxPrice))} each` }, null, async (s) =>
       (await revealBid(s, coin.address, bidder, secret.amount, BigInt(secret.maxPrice), Uint8Array.from(Buffer.from(secret.salt, "hex")))).txHash,
     ),
-  buildSettle: (coin: Coin): TxStep => step("Settle", coin.address, "settle", { clears: "every revealed bid at one price" }, null, async (s) => (await settleCoin(s, coin.address)).txHash),
+  buildSettle: (coin: Coin): TxStep => step("Settle", coin.address, "settle", { Clears: "every open bid, one price" }, null, async (s) => (await settleCoin(s, coin.address)).txHash),
   buildRefund: (coin: Coin, bidder: string, refund: number): TxStep =>
-    step("Claim auction refund", coin.address, "claim", { bidder, refund: fmt(refund) }, null, async (s) => (await claimRefund(s, coin.address, bidder)).txHash),
+    step("Claim auction refund", coin.address, "claim", { To: shortAddress(bidder), Refund: fmt(refund) }, null, async (s) => (await claimRefund(s, coin.address, bidder)).txHash),
 
   /** The creator's fee share. */
   buildClaim: (input: { curve: string }) => ({
-    steps: [step("Claim", input.curve, "withdraw_earnings", { to: "the creator" }, null, async (s) => (await withdrawEarnings(s, input.curve)).txHash)],
+    steps: [step("Claim", input.curve, "withdraw_earnings", { To: "the creator" }, null, async (s) => (await withdrawEarnings(s, input.curve)).txHash)],
   }),
 
   /** Every floor redemption across Juno: coins burned for their share of a vault. */

@@ -8,7 +8,7 @@ import { buyUsdc, feeText, friendbot, keypairSigner } from "@juno/sdk";
 import { bindSigner, type TxStep } from "./api";
 import { invalidateMarkets } from "./markets";
 import { feedChanged } from "./refresh";
-import { describeTxError, EXPLORER_NAME, NETWORK_NAME, TxError } from "./chain";
+import { describeTxError, EXPLORER_NAME, validAddress, NETWORK_NAME, shortAddress, TxError } from "./chain";
 import { confirmTx } from "./tx-status";
 import { SignInSheet } from "../components/SignInSheet";
 import { ApproveSheet, type ApprovalRequest } from "../components/ApproveSheet";
@@ -192,11 +192,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           title: step.label,
           account,
           rows: [
-            { label: "Contract", value: step.receiverId },
-            { label: "Calls", value: step.methodName },
-            ...Object.entries(step.args).map(([label, value]) => ({ label: label.replace(/_/g, " "), value })),
-            ...(step.spend ? [{ label: "Can take", value: step.spend }] : []),
+            ...Object.entries(step.args).map(([label, value]) => ({ label, value })),
+            ...(step.spend ? [{ label: "Takes", value: step.spend }] : []),
             { label: "Network cost", value: feeText(cost) },
+            validAddress(step.receiverId)
+              ? { label: "Contract", value: `${shortAddress(step.receiverId)} · ${step.methodName}` }
+              : { label: "Where", value: step.receiverId },
           ],
         });
       }),

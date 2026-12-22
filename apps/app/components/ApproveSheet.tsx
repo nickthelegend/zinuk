@@ -5,7 +5,7 @@ import styled from "styled-components/native";
 import { BottomSheet } from "./BottomSheet";
 import { Button } from "./kit";
 import { JunoMark } from "./logo";
-import { NETWORK_NAME } from "../lib/chain";
+import { NETWORK_NAME, shortAddress } from "../lib/chain";
 import { theme } from "../theme";
 
 /** What the Juno wallet asks its owner to approve: a transaction, or a signature. */
@@ -42,7 +42,7 @@ export function ApproveSheet({ request: live, onAnswer }: { request: ApprovalReq
               <JunoMark size={44} />
             </Badge>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: "700", color: theme.colors.text }}>Juno wallet · {short(request.account)}</Text>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: theme.colors.text }}>Juno wallet · {shortAddress(request.account)}</Text>
               <Text style={{ fontSize: 16, color: theme.colors.muted }}>{request.kind === "tx" ? `Transaction on ${NETWORK_NAME}` : "Signature only, no fee"}</Text>
             </View>
           </Head>
@@ -70,8 +70,6 @@ export function ApproveSheet({ request: live, onAnswer }: { request: ApprovalReq
     </BottomSheet>
   );
 }
-
-const short = (a: string) => (a.length > 28 ? `${a.slice(0, 14)}…${a.slice(-10)}` : a);
 
 const Body_ = styled.View`
   padding: 6px 20px 28px;

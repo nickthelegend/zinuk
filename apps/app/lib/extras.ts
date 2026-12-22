@@ -145,10 +145,10 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
   const steps: TxStep[] = [
     {
       label: `Issue the ${input.code} SAFT`,
-      receiverId: "Stellar classic + SAC",
+      receiverId: "Stellar testnet",
       methodName: "create_account, set_options, create_stellar_asset_contract, set_admin",
-      args: { code: input.code, admin: "the launchpad", issuer: "locked after setup" },
-      spend: "4 XLM for the issuer account",
+      args: { Code: input.code, Admin: "the launchpad", Issuer: "locked after setup" },
+      spend: "4 XLM",
       fee: async () => (await saftFee(input.founder, input.code)).simulated,
       run: async () => {
         const kp = await deviceKeypair();
@@ -162,7 +162,7 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
       label: "Open the raise",
       receiverId: TESTNET.launchpad,
       methodName: "create",
-      args: { name: input.name, price: "0.01 USDC per SAFT", "min–max": "20–40 USDC", timings: "demo: 2 min private, 2 min public, 60 s veto" },
+      args: { Name: input.name, Price: "0.01 USDC per SAFT", Target: "20 to 40 USDC", Timings: "demo, a few minutes" },
       spend: null,
       run: async (signer) => {
         if (!out.sac) throw new Error("The SAFT was not issued.");
@@ -224,7 +224,7 @@ export function buildPrivateBid(r: Raise, investor: string, amount: string): TxS
     label: "Seal a private bid",
     receiverId: TESTNET.launchpad,
     methodName: "commit_private",
-    args: { raise: `#${r.id}`, commitment: "sha256(you, amount, salt)", escrow: `${usdcOf(escrow)} USDC, the same for everyone` },
+    args: { Raise: `#${r.id}`, Bid: "sealed until the reveal", Deposit: "the same for everyone" },
     spend: `${usdcOf(escrow)} USDC`,
     run: async (signer) => {
       const sealed = sealTicket(investor, amt);
@@ -240,7 +240,7 @@ export function buildRevealBid(r: Raise, investor: string, ticket: SavedTicket):
     label: "Open my private bid",
     receiverId: TESTNET.launchpad,
     methodName: "reveal_private",
-    args: { raise: `#${r.id}`, amount: `${usdcOf(ticket.amount)} USDC` },
+    args: { Raise: `#${r.id}`, Bid: `${usdcOf(ticket.amount)} USDC` },
     spend: null,
     run: async (signer) => (await revealPrivate(signer, r.id, investor, BigInt(ticket.amount), unhex(ticket.salt))).txHash,
   };
@@ -252,7 +252,7 @@ export function buildEnterSale(r: Raise, tickets: number): TxStep {
     label: `Enter with ${tickets} ticket${tickets === 1 ? "" : "s"}`,
     receiverId: TESTNET.launchpad,
     methodName: "enter",
-    args: { raise: `#${r.id}`, tickets: String(tickets) },
+    args: { Raise: `#${r.id}`, Tickets: String(tickets) },
     spend: `${usdcOf(cost)} USDC`,
     run: async (signer) => (await enterSale(signer, r.id, tickets)).txHash,
   };
@@ -263,7 +263,7 @@ export function buildSubmitRound(r: Raise): TxStep {
     label: "Bring the drand round on chain",
     receiverId: TESTNET.beacon,
     methodName: "submit",
-    args: { round: String(r.params.lottery_round), check: "BLS12-381 signature, verified on chain" },
+    args: { Round: String(r.params.lottery_round), Check: "signature, on chain" },
     spend: null,
     run: async (signer) => {
       const sent = await drand.submitRound(signer, Number(r.params.lottery_round));
@@ -278,7 +278,7 @@ export function buildDraw(r: Raise): TxStep {
     label: "Draw the lottery",
     receiverId: TESTNET.launchpad,
     methodName: "draw",
-    args: { raise: `#${r.id}`, randomness: `drand round ${String(r.params.lottery_round)}` },
+    args: { Raise: `#${r.id}`, Random: `drand round ${String(r.params.lottery_round)}` },
     spend: null,
     run: async (signer) => (await draw(signer, r.id)).txHash,
   };
@@ -289,7 +289,7 @@ export function buildClaimRaise(r: Raise, investor: string, saft: { code: string
     label: r.status === 1 ? "Claim my SAFT and any refund" : "Claim my refund",
     receiverId: TESTNET.launchpad,
     methodName: "claim",
-    args: { raise: `#${r.id}`, ...(r.status === 1 && saft ? { trustline: `${saft.code} (added first if missing)` } : {}) },
+    args: { Raise: `#${r.id}`, ...(r.status === 1 && saft ? { Adds: `${saft.code} to your wallet` } : {}) },
     spend: null,
     // The trustline is signed first; the claim itself is asked about again if it costs over 1 XLM.
     ...(saft && r.status === 1 ? { fee: async () => CLASSIC_FEE } : {}),
@@ -309,23 +309,23 @@ export function buildMilestone(r: Raise, index: number, evidence: string): TxSte
     label: "Claim the milestone",
     receiverId: TESTNET.launchpad,
     methodName: "claim_milestone",
-    args: { raise: `#${r.id}`, milestone: r.params.milestones[index]?.title ?? String(index + 1), evidence },
+    args: { Raise: `#${r.id}`, Milestone: r.params.milestones[index]?.title ?? String(index + 1), Evidence: evidence },
     spend: null,
     run: async (signer) => (await claimMilestone(signer, r.id, index, evidence)).txHash,
   };
 }
 
 export function buildVeto(r: Raise, index: number): TxStep {
-  return { label: "Veto this milestone", receiverId: TESTNET.launchpad, methodName: "veto", args: { raise: `#${r.id}`, milestone: String(index + 1) }, spend: null, run: async (s) => (await veto(s, r.id, index)).txHash };
+  return { label: "Veto this milestone", receiverId: TESTNET.launchpad, methodName: "veto", args: { Raise: `#${r.id}`, Milestone: String(index + 1) }, spend: null, run: async (s) => (await veto(s, r.id, index)).txHash };
 }
 export function buildRelease(r: Raise, index: number): TxStep {
-  return { label: "Release the milestone", receiverId: TESTNET.launchpad, methodName: "release", args: { raise: `#${r.id}`, milestone: String(index + 1) }, spend: null, run: async (s) => (await release(s, r.id, index)).txHash };
+  return { label: "Release the milestone", receiverId: TESTNET.launchpad, methodName: "release", args: { Raise: `#${r.id}`, Milestone: String(index + 1) }, spend: null, run: async (s) => (await release(s, r.id, index)).txHash };
 }
 export function buildRefundVetoed(r: Raise): TxStep {
-  return { label: "Take my share back", receiverId: TESTNET.launchpad, methodName: "refund_vetoed", args: { raise: `#${r.id}` }, spend: null, run: async (s) => (await refundVetoed(s, r.id)).txHash };
+  return { label: "Take my share back", receiverId: TESTNET.launchpad, methodName: "refund_vetoed", args: { Raise: `#${r.id}` }, spend: null, run: async (s) => (await refundVetoed(s, r.id)).txHash };
 }
 export function buildLaunchSaft(r: Raise): TxStep {
-  return { label: "Launch: unfreeze every holder", receiverId: TESTNET.launchpad, methodName: "launch", args: { raise: `#${r.id}` }, spend: null, run: async (s) => (await launchSaft(s, r.id)).txHash };
+  return { label: "Launch: unfreeze every holder", receiverId: TESTNET.launchpad, methodName: "launch", args: { Raise: `#${r.id}` }, spend: null, run: async (s) => (await launchSaft(s, r.id)).txHash };
 }
 
 /* ------------------------------------------------------------------ */
@@ -356,7 +356,7 @@ export function buildTip(profile: KolProfile, amount: string): TxStep {
     label: `Tip @${profile.handle}`,
     receiverId: TESTNET.kol,
     methodName: "tip",
-    args: { to: profile.did, handle: `@${profile.handle}`, refund: "yours again after 30 days unclaimed" },
+    args: { To: `@${profile.handle}`, Unclaimed: "back to you in 30 days" },
     spend: `${amount} USDC`,
     run: async (signer) => (await tipBluesky(signer, profile.did, units, `https://bsky.app/profile/${profile.handle}`)).txHash,
   };
@@ -387,7 +387,7 @@ export function buildGift(input: { from: string; moment: Moment; amount: string;
     label: `Send ${input.amount} USDC with "${input.moment.title}"`,
     receiverId: TESTNET.gifts,
     methodName: "send",
-    args: { moment: input.moment.title, expires: `${input.days} day${input.days === 1 ? "" : "s"}`, claim: "only with the link's one-time key" },
+    args: { Moment: input.moment.title, Expires: `in ${input.days} day${input.days === 1 ? "" : "s"}`, Opens: "with your link only" },
     spend: `${input.amount} USDC`,
     run: async (signer) => {
       const origin = claimOrigin();
@@ -411,5 +411,5 @@ export function buildGift(input: { from: string; moment: Moment; amount: string;
 }
 
 export function buildRefundGift(id: string): TxStep {
-  return { label: "Take the gift back", receiverId: TESTNET.gifts, methodName: "refund", args: { gift: `#${id}` }, spend: null, run: async (s) => (await refundGift(s, BigInt(id))).txHash };
+  return { label: "Take the gift back", receiverId: TESTNET.gifts, methodName: "refund", args: { Gift: `#${id}` }, spend: null, run: async (s) => (await refundGift(s, BigInt(id))).txHash };
 }
