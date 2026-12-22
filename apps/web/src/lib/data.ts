@@ -40,6 +40,16 @@ export async function loadFeed(): Promise<FeedItem[]> {
 }
 /** What the feed shows first: people's moments and Juno's samples, without practice openings and test coins. */
 export const isPost = (x: FeedItem) => x.kind === "moment";
+/** One post per clip, so a sample clip that several wallets posted shows once: yours first, then Juno's own. Every coin stays on Trade. */
+export function onePerClip(posts: FeedItem[], me?: string | null): FeedItem[] {
+  const rank = (x: FeedItem) => (me && x.moment?.author === me ? 2 : x.sample ? 1 : 0);
+  const best = new Map<string, FeedItem>();
+  for (const x of posts) {
+    const clip = x.moment?.mediaHash;
+    if (clip && (!best.has(clip) || rank(x) > rank(best.get(clip)!))) best.set(clip, x);
+  }
+  return posts.filter((x) => !x.moment || best.get(x.moment.mediaHash) === x);
+}
 
 /** The local API's sample bidders, so their addresses are labelled wherever they show. */
 let house: Promise<House | null> | null = null;
