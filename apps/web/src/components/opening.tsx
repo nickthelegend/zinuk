@@ -13,7 +13,7 @@ import { bidBook, coinNow, ladder, sampleAccount, type Bid, type CoinView, type 
 import { price, short, usd } from "../lib/format";
 import { useAsync } from "../lib/data";
 import { KitAvatar } from "./kit";
-import { I, Icon } from "./ui";
+import { Icon } from "./ui";
 import { EASE_OUT, m } from "./motion";
 import "./opening.css";
 
@@ -51,7 +51,7 @@ function useWidth() {
 export function OpeningStage({ view, bids, me, compact = false }: { view: Pick<CoinView, "state" | "config" | "phase">; bids: Bid[]; me?: string | null; compact?: boolean }) {
   const still = !!useReducedMotion();
   const settled = view.state.settled;
-  const [beat, setBeat] = useState<Beat>(0);
+  const [beat, setBeat] = useState<Beat>(settled ? 4 : 0);
   const [ref, W] = useWidth();
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const units = view.config.auction_units;
@@ -63,20 +63,14 @@ export function OpeningStage({ view, bids, me, compact = false }: { view: Pick<C
     setBeat(0);
     timers.current = BEATS.map((ms, i) => setTimeout(() => setBeat((i + 1) as Beat), ms));
   };
-  // Plays once when a settled opening comes on screen, or the moment a live one settles.
-  const played = useRef(false);
+  // Plays the moment a live opening settles. One that settled earlier is shown finished; Replay runs it again.
+  const live = useRef(!settled);
   useEffect(() => {
-    const el = ref.current;
-    if (!settled || played.current || !el) return;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e!.isIntersecting || played.current) return;
-      played.current = true;
-      play();
-    }, { threshold: 0.35 });
-    io.observe(el);
-    return () => io.disconnect();
+    if (!settled || !live.current) return;
+    live.current = false;
+    play();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settled, still]);
+  }, [settled]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const H = compact ? 232 : 288;
@@ -105,7 +99,7 @@ export function OpeningStage({ view, bids, me, compact = false }: { view: Pick<C
   return (
     <div className={`ostage${compact ? " compact" : ""}`}>
       <div className="ostage-plot" ref={ref} style={{ height: H }} role="img" aria-label={describe(view, l.rows, l.price, me)}>
-        {W > 0 && n === 0 && <p className="ostage-empty">{settled ? "Nobody bid on this opening." : "No bids yet. Envelopes land here as they are sealed."}</p>}
+        {W > 0 && n === 0 && (settled ? <p className="ostage-empty">Nobody bid.</p> : <img className="ostage-wait" src="/art/ui/sealed-envelope.webp" alt="" aria-hidden="true" />)}
 
         {/* the bids, lined up from the highest price */}
         {W > 0 && settled && l.rows.map((r, i) => {
@@ -151,7 +145,7 @@ export function OpeningStage({ view, bids, me, compact = false }: { view: Pick<C
         {W > 0 && settled && l.sold > 0 && (
           <m.div className="oline" initial={false} animate={{ y: lineY, opacity: beat >= 3 ? 1 : 0 }} transition={{ y: { duration: still || beat < 3 ? 0 : 0.7, ease: [0.2, 0.9, 0.25, 1] }, opacity: { duration: 0.12 } }}>
             <m.span className={tagLeft ? "left" : undefined} initial={false} animate={{ opacity: beat >= 4 ? 1 : 0, scale: beat >= 4 || still ? 1 : 0.92 }} transition={{ duration: 0.22, ease: EASE_OUT }}>
-              one price <b className="mono">{price(l.price)}</b>
+              <b className="mono">{price(l.price)}</b>
             </m.span>
           </m.div>
         )}
@@ -209,10 +203,6 @@ export function OpeningResult({ view, bids, me }: { view: Pick<CoinView, "state"
   const unopened = bids.filter((b) => !b.revealed);
   return (
     <div className="oresult">
-      <p>
-        {l.rows.length} {l.rows.length === 1 ? "bid" : "bids"} asked for <b>{l.wanted}</b> coins and {l.units} were on offer.{" "}
-        {l.wanted > l.units ? <>The last bid that fit sets the price, so every winner pays <b>{price(l.price)} USDC</b>.</> : <>Everyone fits, so all of them pay the lowest bid, <b>{price(l.price)} USDC</b>.</>}
-      </p>
       <ol>
         {l.rows.map((r) => (
           <li key={r.bidder} className={`${r.result}${r.bidder === me ? " me" : ""}`}>
@@ -228,13 +218,12 @@ export function OpeningResult({ view, bids, me }: { view: Pick<CoinView, "state"
         {unopened.map((b) => (
           <li key={b.bidder} className="outbid">
             <KitAvatar address={b.bidder} size={36} />
-            <span className="oresult-who"><b>{nameOf(b.bidder, me)}</b><span>never opened, so nobody knows the bid</span></span>
+            <span className="oresult-who"><b>{nameOf(b.bidder, me)}</b><span>never opened</span></span>
             <span className="oresult-num"><b>No coins</b><span>1% of escrow lost</span></span>
             <span className="oresult-num back"><b>{usd(b.refund, 4)}</b><span>USDC back</span></span>
           </li>
         ))}
       </ol>
-      {me && !bids.some((b) => b.bidder === me) && <p className="muted-on-ink"><Icon d={I.lock} size={14} /> You didn't bid on this one.</p>}
     </div>
   );
 }

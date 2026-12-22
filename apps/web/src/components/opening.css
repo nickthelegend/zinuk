@@ -50,3 +50,4 @@
   .ocard { font-size: 13px; padding: 4px 6px; }
   .ocard em { display: none; }
 }
+.ostage-wait { position: absolute; left: 50%; top: calc(50% - 20px); width: 132px; height: 132px; transform: translate(-50%, -50%); opacity: 0.38; }
