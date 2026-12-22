@@ -1,4 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/** The first of the sample clips on offer; which four show depends on what was posted last. */
+const sample = (page: Page) => page.locator(".rec-samples button").first();
 
 /**
  * Posting without a camera: a fresh wallet takes a sample clip, launches its
@@ -15,7 +18,7 @@ test("post a sample clip from a new wallet while Horizon times out, then invite 
 
   await page.goto("/app/post");
   await page.getByRole("button", { name: "Make one" }).click();
-  await page.getByRole("button", { name: /Paper boat race/ }).click();
+  await sample(page).click();
 
   // Without a Claude key the page says so, and doesn't credit Claude for the words.
   const setup = page.getByText("Setup required: ANTHROPIC_API_KEY");
@@ -26,6 +29,8 @@ test("post a sample clip from a new wallet while Horizon times out, then invite 
     await expect(page.getByText("from the sample clip", { exact: true })).toBeVisible();
   }
 
+  // An E2E ticker, so every copy of Juno files this coin under test coins.
+  await page.getByLabel("Ticker").fill(`E2E${Date.now().toString(36).slice(-6)}`);
   await page.getByRole("button", { name: "Post and open bids" }).click();
   await expect(page.getByText("Your moment is live")).toBeVisible({ timeout: 90_000 });
   expect(spoiled).toBeGreaterThan(1);
@@ -40,7 +45,7 @@ test("post a sample clip from a new wallet while Horizon times out, then invite 
 test("when a launch fails, the reason is on screen next to the button", async ({ page }) => {
   await page.goto("/app/post");
   await page.getByRole("button", { name: "Make one" }).click();
-  await page.getByRole("button", { name: /Paper boat race/ }).click();
+  await sample(page).click();
   const go = page.getByRole("button", { name: "Post and open bids" });
   await expect(go).toBeEnabled({ timeout: 60_000 });
   await page.getByLabel("Title").fill("");
