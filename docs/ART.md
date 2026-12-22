@@ -4,6 +4,10 @@ Juno's art is one family: glossy pastel lilac (`#c9b6ff`) and lime (`#d7ff4a`) o
 Earlier pieces and their prompts: `apps/web/public/art/new/PROMPTS.md` (ChatGPT image model) and the clay UI set in `apps/web/public/art/ui/`.
 The eight sample moments in the feed use pictures and clips we made ourselves. Each one carries a "Juno sample" label, and none stands in for a real person's post.
 
+**The logo** is the chrome heart alone, cut out, with no tile behind it: `apps/web/public/art/juno-mark.webp` (rail, landing, share picture), `apps/web/public/favicon.png` and `apps/app/assets/` (app icon, splash, favicon).
+
+**Rims cleaned (Dec 22, 2026):** twelve of the older `juno-3d-*` cut-outs carried a pink rim from their background removal. Only that rim was recoloured; the objects are unchanged.
+
 ## More objects (Dec 18, 2026)
 
 24 objects made with the image model behind the Codex CLI (`gpt-6.2-astra`, `assets-codex.sh`), each a 1024² transparent cutout, trimmed and saved as WebP: 512² in `apps/web/public/art/ui/` for the web app, 640² as `juno-3d-<name>.webp` in `apps/app/public/art/3d/` (mirrored in `apps/web/public/art/3d/`) for the phone app. They float gently with the existing `.float-s` / `juno-float` motion, which is off under reduced motion.
