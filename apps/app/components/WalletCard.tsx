@@ -1,7 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { buyUsdc } from "@juno/sdk";
+import { buyUsdc, CLASSIC_FEE } from "@juno/sdk";
 
 import { Tappable } from "./Press";
 import { Button } from "./kit";
@@ -56,6 +56,7 @@ export function WalletCard({
       methodName: "path_payment_strict_send",
       args: { send: `${TOP_UP_XLM} XLM`, receive: "USDC (Circle testnet)", min_out: "98% of the best route" },
       spend: `${TOP_UP_XLM} test XLM`,
+      fee: async () => CLASSIC_FEE,
       run: async () => {
         const kp = await deviceKeypair();
         if (!kp) throw new Error("Sign in to continue.");

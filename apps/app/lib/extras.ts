@@ -11,6 +11,7 @@
  */
 import { Platform } from "react-native";
 import {
+  CLASSIC_FEE,
   ContractHandle,
   claimLink,
   claimMilestone,
@@ -33,6 +34,7 @@ import {
   release,
   revealPrivate,
   roundAt,
+  saftFee,
   sealTicket,
   sendGift,
   tipBluesky,
@@ -147,6 +149,7 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
       methodName: "create_account, set_options, create_stellar_asset_contract, set_admin",
       args: { code: input.code, admin: "the launchpad", issuer: "locked after setup" },
       spend: "4 XLM for the issuer account",
+      fee: async () => (await saftFee(input.founder, input.code)).simulated,
       run: async () => {
         const kp = await deviceKeypair();
         if (!kp || kp.publicKey() !== input.founder) throw new Error("Sign in to continue.");
@@ -288,6 +291,8 @@ export function buildClaimRaise(r: Raise, investor: string, saft: { code: string
     methodName: "claim",
     args: { raise: `#${r.id}`, ...(r.status === 1 && saft ? { trustline: `${saft.code} (added first if missing)` } : {}) },
     spend: null,
+    // The trustline is signed first; the claim itself is asked about again if it costs over 1 XLM.
+    ...(saft && r.status === 1 ? { fee: async () => CLASSIC_FEE } : {}),
     run: async (signer) => {
       if (saft && r.status === 1) {
         const kp = await deviceKeypair();

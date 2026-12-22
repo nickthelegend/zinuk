@@ -399,6 +399,12 @@ export type TxStep = {
   args: Record<string, string>;
   /** The most USDC this call can take from the wallet, as text, or null. */
   spend: string | null;
+  /**
+   * The network cost in stroops, for steps that sign a classic transaction
+   * before (or instead of) their contract call. The rest are simulated inside
+   * `run`, and the wallet asks before it signs.
+   */
+  fee?: () => Promise<bigint>;
   run: (signer: Signer) => Promise<string>;
 };
 

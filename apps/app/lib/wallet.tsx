@@ -3,7 +3,7 @@ import { Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as SecureStore from "expo-secure-store";
 import { Keypair } from "@stellar/stellar-sdk";
-import { buyUsdc, friendbot, keypairSigner } from "@juno/sdk";
+import { buyUsdc, feeText, friendbot, keypairSigner } from "@juno/sdk";
 
 import { bindSigner, type TxStep } from "./api";
 import { invalidateMarkets } from "./markets";
@@ -23,9 +23,9 @@ import { ApproveSheet, type ApprovalRequest } from "../components/ApproveSheet";
  * leaves the device. It holds no real money and the app says so wherever it
  * shows the wallet.
  *
- * Every transaction is shown in the approval sheet first — what it does, the
- * contract and method, the USDC it can take — and nothing is signed until
- * Approve is tapped. Then it is signed here, sent to Soroban RPC, and followed
+ * Every transaction is simulated, then shown in the approval sheet — what it
+ * does, the contract and method, the USDC it can take, what the network will
+ * charge — and nothing is signed until Approve is tapped. Then it is signed here, sent to Soroban RPC, and followed
  * on Horizon until Horizon reports it `successful`.
  */
 
@@ -67,6 +67,7 @@ export type WalletState = {
 };
 
 const WalletContext = createContext<WalletState | null>(null);
+const ONE_XLM = 10_000_000n;
 const STORE_KEY = "juno-stellar-wallet";
 
 type Player = { secret: string; created: string; network: "testnet" };
@@ -178,7 +179,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const approve = useCallback(
-    (step: TxStep, account: string) =>
+    (step: TxStep, account: string, cost: bigint) =>
       new Promise<void>((resolve, reject) => {
         answer.current = (approved) => {
           answer.current = null;
@@ -195,7 +196,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
             { label: "Calls", value: step.methodName },
             ...Object.entries(step.args).map(([label, value]) => ({ label: label.replace(/_/g, " "), value })),
             ...(step.spend ? [{ label: "Can take", value: step.spend }] : []),
-            { label: "Network fee", value: "a few stroops of test XLM" },
+            { label: "Network cost", value: feeText(cost) },
           ],
         });
       }),
@@ -207,18 +208,24 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       if (!keypair) throw new TxError({ message: "Sign in to continue.", cancelled: false, reason: null });
       if (steps.length === 0) throw new TxError({ message: "Nothing to send.", cancelled: false, reason: null });
       const progress = options.onProgress ?? (() => undefined);
-      const signer = keypairSigner(keypair);
       const account = keypair.publicKey();
       setSigning(true);
       const hashes: string[] = [];
       try {
         for (const [index, s] of steps.entries()) {
           progress({ index, label: s.label, phase: "checking" });
-          await approve(s, account);
-          progress({ index, label: s.label, phase: "signing" });
+          // What has been agreed to so far. A cost well above it is asked about again.
+          let agreed: bigint | null = null;
+          const ask = async (cost: bigint) => {
+            if (agreed !== null && cost <= agreed + ONE_XLM) return;
+            await approve(s, account, cost);
+            agreed = cost;
+            progress({ index, label: s.label, phase: "signing" });
+          };
           let hash: string;
           try {
-            hash = await s.run(signer);
+            if (s.fee) await ask(await s.fee());
+            hash = await s.run({ ...keypairSigner(keypair), onFee: (fee) => ask(fee.simulated) });
           } catch (error) {
             throw new TxError(describeTxError(error));
           }
