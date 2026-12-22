@@ -96,7 +96,7 @@ export default function Kol() {
               {prof.avatar ? <img src={prof.avatar} width={48} height={48} alt="" style={{ borderRadius: 99 }} /> : <Icon d={I.bsky} size={32} />}
               <div style={{ minWidth: 0, flex: 1 }}>
                 <b className="ellipsis" style={{ display: "block" }}>{prof.displayName || prof.handle}</b>
-                <span className="muted mono ellipsis" style={{ display: "block", fontSize: 12 }}>@{prof.handle} · {prof.did}</span>
+                <span className="muted mono ellipsis" style={{ display: "block", fontSize: 13 }}>@{prof.handle} · {prof.did}</span>
                 <span style={{ fontSize: 13, fontWeight: 700 }} className={prof.bound ? "pos" : "muted"}>
                   {prof.bound ? `Claims to ${short(prof.bound, 4)}` : `${prof.pending.length} tip${prof.pending.length === 1 ? "" : "s"} waiting · ${usd(pendingTotal)} USDC`}
                 </span>

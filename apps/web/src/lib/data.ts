@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { coinView, recentCoins, type CoinView } from "@juno/sdk";
-import { api, type Moment } from "./api";
+import { addSampleAccounts, allCoins, coinViews, joinFeed, type FeedEntry } from "@juno/sdk";
+import { api, type House, type Moment } from "./api";
 
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[], every?: number) {
   const [data, setData] = useState<T | null>(null);
@@ -30,28 +30,28 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[], every?: numbe
   return { data, error, loading, reload: run };
 }
 
-export interface FeedItem {
-  moment: Moment | null;
-  coin: CoinView | null;
-}
+export type FeedItem = FeedEntry<Moment>;
 
-/** Moments from the API joined with their coins on chain, plus coins launched without a stored clip. */
+/** Every coin the factory launched, with its moment from the API. The chain is the list; the API only adds clips and words. */
 export async function loadFeed(): Promise<FeedItem[]> {
-  const [moments, launched] = await Promise.all([api.moments().catch(() => [] as Moment[]), recentCoins(30)]);
-  const views = await Promise.all(launched.map((l) => coinView(l.coin).catch(() => null)));
-  const byHash = new Map(views.filter(Boolean).map((v) => [Buffer.from(v!.meta.media_hash).toString("hex"), v!]));
-  // A moment linked to its coin shows that coin only. An unlinked moment may take the
-  // coin with its media hash, unless another moment already has it (many test coins
-  // share one TEST FILE hash, and a coin is listed once).
-  const used = new Set<string>(moments.flatMap((m) => (m.coin ? [m.coin] : [])));
-  const items: FeedItem[] = moments.map((m) => {
-    const byMedia = byHash.get(m.mediaHash);
-    const c = m.coin ? (views.find((v) => v?.id === m.coin) ?? null) : byMedia && !used.has(byMedia.id) ? byMedia : null;
-    if (c) used.add(c.id);
-    return { moment: m, coin: c };
+  const [moments, launched] = await Promise.all([api.moments().catch(() => [] as Moment[]), allCoins(), loadHouse()]);
+  const views = await coinViews(launched.map((l) => l.coin));
+  return joinFeed(moments, launched.flatMap((l) => views.get(l.coin) ?? []));
+}
+/** What the feed shows first: people's moments and Juno's samples, without practice openings and test coins. */
+export const isPost = (x: FeedItem) => x.kind === "moment";
+
+/** The local API's sample bidders, so their addresses are labelled wherever they show. */
+let house: Promise<House | null> | null = null;
+export function loadHouse(): Promise<House | null> {
+  house ??= api.house().then((h) => {
+    addSampleAccounts(h.accounts);
+    return h;
+  }).catch(() => {
+    house = null;
+    return null;
   });
-  for (const v of views) if (v && !used.has(v.id)) items.push({ moment: null, coin: v });
-  return items;
+  return house;
 }
 
 /** Sealed bids are only revealable with their salt, so it lives here until the reveal. */

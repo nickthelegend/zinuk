@@ -3,11 +3,12 @@
  * The link's secret (after #, never sent to a server) is the only way to
  * claim, and it can only sign for the account that claims.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Buffer } from "buffer";
-import { claimLink, getGift, newClaimKey, payInXlm, quoteXlmForUsdc, refundGift, sendGift, toUnits, type Gift } from "@juno/sdk";
-import { Art, ErrorBox, I, Icon, Spinner, State, Tx } from "../components/ui";
+import { claimLink, getGift, newClaimKey, payInXlm, quoteXlmForUsdc, recentGifts, refundGift, sendGift, toUnits, type Gift } from "@juno/sdk";
+import { nameOf } from "../components/opening";
+import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
 import { AmountWell, FeeChips, KitAvatar, MoneyFrame, QuickChips, RouteRow, UiArtImg } from "../components/kit";
 import { loadFeed, useAsync } from "../lib/data";
 import { isPhoto, mediaUrl, type Moment } from "../lib/api";
@@ -74,19 +75,23 @@ export default function Send() {
 
   if (!w.address) {
     return (
-      <main className="page">
+      <main className="page wide">
         <div className="page-head"><h1>Send home</h1></div>
-        <div className="card"><State art="money-home" title="Make a wallet first" body="Money home is USDC on Stellar testnet, sent from your Juno wallet."><Link to="/app/me" className="btn btn-lime">Make my wallet</Link></State></div>
+        <SendScene>
+          <button className="btn btn-ink btn-huge" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : <span className="lime">Make a wallet and send some</span>}</button>
+          <ErrorBox error={w.error} />
+        </SendScene>
+        <RecentGifts />
       </main>
     );
   }
 
   return (
-    <main className="page">
+    <main className="page wide">
       <div className="page-head">
         <h1>Send home</h1>
-        <Art name="money-home" size={64} delay={1} />
       </div>
+      {!done && <SendScene />}
 
       {done ? (
         <section className="card" style={{ display: "grid", gap: 12 }}>
@@ -97,7 +102,7 @@ export default function Send() {
               <p className="muted" style={{ margin: 0 }}>Send this link to them. Whoever opens it first claims it, so send it privately.</p>
             </div>
           </div>
-          <div className="well mono" style={{ fontSize: 12, overflowWrap: "anywhere" }}>{done.link}</div>
+          <div className="well mono" style={{ fontSize: 13, overflowWrap: "anywhere" }}>{done.link}</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <button className="btn btn-lime" onClick={async () => { await navigator.clipboard?.writeText(done.link); setCopied(true); }}>
               <Icon d={copied ? I.check : I.copy} size={18} /> {copied ? "Copied" : "Copy link"}
@@ -111,8 +116,8 @@ export default function Send() {
           <button className="btn btn-ghost" onClick={() => { setDone(null); setCopied(false); }}>Send another</button>
         </section>
       ) : (
-        <>
-          <section className="card" style={{ display: "grid", gap: 10 }}>
+        <div className="send-grid">
+          <section className="card" style={{ display: "grid", gap: 10, alignContent: "start" }}>
             <h2 className="sec-h">1 · The video</h2>
             {feed.loading && !feed.data ? (
               <div className="skeleton" style={{ height: 120 }} />
@@ -160,7 +165,7 @@ export default function Send() {
               {busy ? <Spinner label={busy} /> : <span className="lime">Send {amount || 0} USDC with this video</span>}
             </button>
           </MoneyFrame>
-        </>
+        </div>
       )}
 
       {sent.length > 0 && (
@@ -185,6 +190,41 @@ export default function Send() {
           })}
         </section>
       )}
+      <RecentGifts />
     </main>
+  );
+}
+
+function SendScene({ children }: { children?: ReactNode }) {
+  return (
+    <section className={`scene scene-lilac${children ? "" : " slim"}`}>
+      <img src="/art/scenes/send-scene.webp" alt="" aria-hidden="true" />
+      <div>
+        <h2>Money home, inside a video.</h2>
+        <p>They open a link, watch it and keep the USDC. No app, no fee, no wallet to set up first. Unclaimed money comes back to you.</p>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** The newest gifts on the contract, whoever sent them. Amounts and states only: the links stay private. */
+function RecentGifts() {
+  const list = useAsync(() => recentGifts(5), [], 30_000);
+  if (!list.data?.length) return null;
+  return (
+    <section className="card" style={{ display: "grid", gap: 4 }}>
+      <h2 className="sec-h">Latest gifts on Stellar testnet</h2>
+      {list.data.map((g) => (
+        <div key={String(g.id)} className="holding" style={{ gridTemplateColumns: "1fr auto" }}>
+          <div style={{ minWidth: 0 }}>
+            <b>{usd(g.amount)} USDC</b>
+            <span className="muted ellipsis" style={{ display: "block", fontSize: 14 }}>Gift #{String(g.id)} from {nameOf(g.from)}</span>
+          </div>
+          <span className={`chip ${g.status === 1 ? "chip-pos" : ""}`}>{g.status === 1 ? "Claimed" : g.status === 2 ? "Taken back" : Number(g.expires_at) * 1000 < Date.now() ? "Expired" : "Waiting"}</span>
+        </div>
+      ))}
+      <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>Most of these came from our own test runs.</p>
+    </section>
   );
 }

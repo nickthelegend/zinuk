@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { tip, toUnits, windows, type CoinView } from "@juno/sdk";
+import { phaseAt, sampleAccount, tip, toUnits, windows, type CoinView } from "@juno/sdk";
 import { isPhoto, mediaUrl, type Moment } from "../lib/api";
 import type { FeedItem } from "../lib/data";
 import { useWallet } from "../lib/wallet";
 import { ago, countdown, price, short, usd } from "../lib/format";
 import { ErrorBox, I, Icon, Sheet, Tx } from "./ui";
 import { KitAvatar } from "./kit";
+import { nameOf } from "./opening";
 import { Landed, m as mm, reveal } from "./motion";
 
 /** Default animal avatar picked from the address (no profile photos exist on chain). */
@@ -26,9 +27,10 @@ export function useNow(ms = 1000) {
 /** Plain-words status for a coin's phase. */
 export function phaseLine(c: CoinView, now: number) {
   const w = windows(c, now);
-  if (c.state.settled) return { chip: "Trading", tone: "pos" as const, line: `${price(c.spot)} USDC · floor ${price(c.floor)}` };
-  if (w.commitLeft > 0) return { chip: "Sealed bids", tone: "ink" as const, line: `${c.state.bids} sealed bid${c.state.bids === 1 ? "" : "s"} · closes in ${countdown(w.commitLeft)}` };
-  if (w.revealLeft > 0) return { chip: "Revealing", tone: "lilac" as const, line: `${c.state.revealed}/${c.state.bids} opened · ${countdown(w.revealLeft)} left` };
+  const phase = phaseAt(c, now);
+  if (phase === "trading") return { chip: "Trading", tone: "pos" as const, line: `${price(c.spot)} USDC · floor ${price(c.floor)}` };
+  if (phase === "bidding") return { chip: "Sealed bids", tone: "ink" as const, line: `${c.state.bids} sealed bid${c.state.bids === 1 ? "" : "s"} · closes in ${countdown(w.commitLeft)}` };
+  if (phase === "revealing") return { chip: "Revealing", tone: "lilac" as const, line: `${c.state.revealed}/${c.state.bids} opened · ${countdown(w.revealLeft)} left` };
   return { chip: "Ready to settle", tone: "lime" as const, line: `${c.state.revealed} bid${c.state.revealed === 1 ? "" : "s"} opened · anyone can settle` };
 }
 
@@ -74,9 +76,9 @@ export function FeedCard({ item, onTip, index = 0 }: { item: FeedItem; onTip: (m
       <header className="fc-head">
         <Avatar address={author} />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <b className="ellipsis" style={{ display: "block" }}>{short(author, 5)}</b>
-          <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>
-            {m ? ago(m.createdAt) : c ? ago(Number(c.state.opened_at)) : ""} · {m?.dual ? "both cameras" : m ? "moment" : "coin only"}
+          <b className="ellipsis" style={{ display: "block", fontSize: 17 }}>{nameOf(author)}{sampleAccount(author) && <em className="sample">Juno sample</em>}</b>
+          <span className="muted" style={{ fontSize: 14, fontWeight: 600 }}>
+            {m ? ago(m.createdAt) : c ? ago(Number(c.state.opened_at)) : ""} ago{m?.dual ? " · both cameras" : m ? "" : " · coin only"}
           </span>
         </div>
         {ph && <span className={`chip chip-${ph.tone}`}>{ph.chip}</span>}
@@ -93,8 +95,8 @@ export function FeedCard({ item, onTip, index = 0 }: { item: FeedItem; onTip: (m
       )}
       <div className="fc-actions">
         <div style={{ minWidth: 0 }}>
-          <b style={{ fontSize: 20, letterSpacing: "-0.02em" }}>{c ? (c.state.settled ? `${price(c.spot)}` : `${c.config.auction_units}`) : "—"}</b>
-          <span className="muted" style={{ display: "block", fontSize: 12, fontWeight: 700 }}>{c ? (c.state.settled ? "USDC per coin" : "coins in the opening") : "no coin yet"}</span>
+          <b style={{ fontSize: 26, letterSpacing: "-0.03em", lineHeight: 1.1 }}>{c ? (c.state.settled ? `${price(c.spot)}` : `${c.config.auction_units}`) : "—"}</b>
+          <span className="muted" style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{c ? (c.state.settled ? "USDC per coin" : "coins in the opening") : "no coin yet"}</span>
         </div>
         {m && (
           <button className="icon-btn" style={{ background: "transparent" }} onClick={() => onTip(m)} aria-label="Tip this moment">
@@ -107,14 +109,14 @@ export function FeedCard({ item, onTip, index = 0 }: { item: FeedItem; onTip: (m
           </Link>
         )}
         {href && (
-          <Link to={href} className="btn btn-ink btn-sm" style={{ marginLeft: "auto" }}>
+          <Link to={href} className="btn btn-ink" style={{ marginLeft: "auto" }}>
             {c?.state.settled ? <>Trade</> : <span className="lime">Place a sealed bid</span>}
           </Link>
         )}
       </div>
       <div className="fc-body">
-        {ph && <p className="muted" style={{ margin: 0, fontWeight: 700, fontSize: 14 }}>{ph.line}</p>}
-        <p style={{ margin: "6px 0 0", fontWeight: 800, fontSize: 18 }}>
+        {ph && <p className="muted" style={{ margin: 0, fontWeight: 600, fontSize: 15 }}>{ph.line}</p>}
+        <p style={{ margin: "6px 0 0", fontWeight: 800, fontSize: 21, letterSpacing: "-0.02em" }}>
           {title} <span style={{ color: "var(--pos)" }}>${c?.meta.slug ?? m?.ticker}</span>
         </p>
         {m && <p style={{ margin: "2px 0 0" }}>{m.caption}</p>}

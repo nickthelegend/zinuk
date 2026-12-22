@@ -3,9 +3,10 @@ import { Link } from "react-router-dom";
 import { tip, toUnits } from "@juno/sdk";
 import { phaseLine, TipSheet, useNow } from "../components/feed";
 import { KitAvatar, ReactionTray } from "../components/kit";
+import { nameOf } from "../components/opening";
 import { I, Icon, Spinner } from "../components/ui";
 import { useWallet } from "../lib/wallet";
-import { loadFeed, useAsync, type FeedItem } from "../lib/data";
+import { isPost, loadFeed, useAsync, type FeedItem } from "../lib/data";
 import { isPhoto, mediaUrl, type Moment } from "../lib/api";
 import { price, short, txUrl } from "../lib/format";
 
@@ -38,6 +39,8 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
   const ph = c ? phaseLine(c, now) : null;
   return (
     <section className="reel" aria-label={m.title}>
+      <img className="reel-back" src={m.poster ?? (isPhoto(m) ? mediaUrl(m) : undefined)} alt="" aria-hidden="true" />
+      <div className="reel-stage">
       {isPhoto(m) ? (
         <img src={mediaUrl(m)} alt={m.summary || m.title} />
       ) : (
@@ -46,11 +49,12 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
       <div className="reel-info">
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <KitAvatar address={m.author} size={36} />
-          <b>{short(m.author, 5)}</b>
+          <b>{nameOf(m.author)}</b>
+          {it.sample && <span className="chip reel-chip">Juno sample</span>}
           {m.dual && <span className="chip reel-chip">both cameras</span>}
         </div>
-        <p style={{ fontWeight: 800, fontSize: 17 }}>{m.title}</p>
-        <p style={{ fontSize: 15, opacity: 0.92 }}>{m.caption}</p>
+        <p style={{ fontWeight: 800, fontSize: 22, letterSpacing: "-0.02em" }}>{m.title}</p>
+        <p style={{ fontSize: 16, opacity: 0.94 }}>{m.caption}</p>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <span className="chip reel-chip lime">${c?.meta.slug ?? m.ticker}</span>
           {ph && <span className="chip reel-chip">{ph.line}</span>}
@@ -93,13 +97,14 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
       <div className="reel-bar">
         <div style={{ minWidth: 0, flex: 1 }}>
           <b style={{ fontSize: 18 }}>{c ? (c.state.settled ? `${price(c.spot)} USDC` : ph?.chip) : "No coin yet"}</b>
-          <span style={{ display: "block", fontSize: 12, opacity: 0.7, fontWeight: 600 }}>{c ? (c.state.settled ? `floor ${price(c.floor)} · ${c.state.trades} trades` : `${c.config.auction_units} coins in the opening`) : "The creator hasn't launched it"}</span>
+          <span style={{ display: "block", fontSize: 14, opacity: 0.8, fontWeight: 600 }}>{c ? (c.state.settled ? `floor ${price(c.floor)} · ${c.state.trades} trades` : `${c.config.auction_units} coins in the opening`) : "The creator hasn't launched it"}</span>
         </div>
         {c && (
           <Link to={`/app/coin/${c.id}`} className="btn btn-lime btn-sm">
             {c.state.settled ? "Buy" : "Bid"}
           </Link>
         )}
+      </div>
       </div>
     </section>
   );
@@ -109,7 +114,7 @@ export default function Reels() {
   const feed = useAsync(loadFeed, [], 30_000);
   const [muted, setMuted] = useState(true);
   const [tipFor, setTipFor] = useState<Moment | null>(null);
-  const reels = (feed.data ?? []).filter((x) => x.moment);
+  const reels = (feed.data ?? []).filter((x) => x.moment && isPost(x));
   return (
     <main className="reels">
       <div className="reel-top" style={{ position: "fixed" }}>

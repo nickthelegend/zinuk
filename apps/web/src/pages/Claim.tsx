@@ -149,7 +149,7 @@ export default function Claim() {
             <button className="btn btn-ink btn-huge btn-block" disabled={!!busy || !passkeysSupported()} onClick={claim}>
               {busy ? <Spinner label={busy} /> : <span className="lime">Claim {usd(g.amount)} USDC</span>}
             </button>
-            <p className="faint" style={{ margin: 0, fontSize: 12, textAlign: "center" }}>
+            <p className="faint" style={{ margin: 0, fontSize: 13, textAlign: "center" }}>
               Expires {new Date(Number(g.expires_at) * 1000).toLocaleString()} · gift #{String(g.id)}
             </p>
           </div>

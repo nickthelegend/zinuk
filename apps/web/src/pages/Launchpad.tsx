@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { createRaise, getRaise, issueSaft, raiseCount, roundAt, toUnits, TESTNET, RAISE_STATUS, type Raise } from "@juno/sdk";
+import { createRaise, getRaise, issueSaft, raiseCount, roundAt, isTestRaise, toUnits, TESTNET, RAISE_STATUS, type Raise } from "@juno/sdk";
 import { Art, ErrorBox, Sheet, Skeleton, Spinner, State } from "../components/ui";
 import { SegmentBar, UiArtImg, type Seg } from "../components/kit";
 import { useAsync } from "../lib/data";
@@ -34,7 +34,7 @@ export function RaiseBar({ r, count = 40 }: { r: Raise; count?: number }) {
   return (
     <>
       <SegmentBar count={count} total={n(r.params.hard_cap)} parts={parts} marks={[{ at: n(r.params.soft_cap), label: "min" }]} />
-      {!accepted && r.status === 0 && <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Private bids: hidden until close</span>}
+      {!accepted && r.status === 0 && <span className="muted" style={{ fontSize: 13, fontWeight: 700 }}>Private bids: hidden until close</span>}
     </>
   );
 }
@@ -47,7 +47,7 @@ export function RaiseCard({ r, index = 0 }: { r: Raise; index?: number }) {
         <Art name="launch-rocket" size={56} float={false} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <b className="ellipsis" style={{ display: "block", fontSize: 20 }}>{r.params.name}</b>
-          <span className="muted" style={{ fontSize: 14, fontWeight: 600 }}>#{r.id} · {r.params.demo ? "demo timings" : "72-hour veto"}</span>
+          <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>Raise #{r.id}, {r.params.demo ? "demo timings" : "72-hour veto window"}</span>
         </div>
         <span className={`chip ${r.status === 4 ? "chip-pos" : r.status === 3 || r.status === 2 ? "chip-neg" : r.status === 1 ? "chip-lime" : "chip-ink"}`}>{["Open", "Funded", "Refunding", "Vetoed", "Launched"][r.status]}</span>
       </div>
@@ -120,30 +120,44 @@ export default function Launchpad() {
   const nav = useNavigate();
   const raises = useAsync(loadRaises, [], 20_000);
   const [open, setOpen] = useState(false);
+  const [tests, setTests] = useState(false);
+  const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name)).length;
+  const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));
   return (
-    <main className="page">
+    <main className="page wide">
       <div className="page-head">
         <h1>Launchpad</h1>
-        <button className="btn btn-ink btn-sm" onClick={() => setOpen(true)} disabled={!w.address}><span className="lime">Start a raise</span></button>
       </div>
-      <section className="ink-panel" style={{ display: "grid", gap: 10 }}>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <UiArtImg name="randomness-orb" size={84} />
-          <h2 style={{ margin: 0, fontSize: 24, lineHeight: 1.05, fontWeight: 900, letterSpacing: "-0.03em" }}>Launches holders can veto.</h2>
+      <section className="scene scene-ink">
+        <img src="/art/scenes/launch-scene.webp" alt="" aria-hidden="true" />
+        <div>
+          <h2>Launches holders can veto.</h2>
+          <ul className="bullets">
+            <li>Early tokens are a Stellar asset that stays frozen until launch</li>
+            <li>Public randomness (drand) picks who gets in, so nobody can queue-jump</li>
+            <li>Money unlocks one milestone at a time, and holders can stop each one</li>
+          </ul>
+          {w.address ? (
+            <button className="btn btn-lime btn-huge" onClick={() => setOpen(true)}>Start a raise</button>
+          ) : (
+            <button className="btn btn-lime btn-huge" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : "Make a wallet to take part"}</button>
+          )}
+          <ErrorBox error={w.error} />
         </div>
-        <ul className="bullets">
-          <li>SAFTs are a Stellar asset frozen by its own auth flags</li>
-          <li>drand picks the public lottery; nobody can see the order early</li>
-          <li>Money unlocks per milestone; holders can veto each one</li>
-        </ul>
       </section>
       <ErrorBox error={raises.error} />
       {raises.loading && !raises.data ? (
         <Skeleton h={180} />
-      ) : (raises.data ?? []).length === 0 ? (
+      ) : raises.data && shown.length === 0 ? (
         <div className="card"><State media={<UiArtImg name="coin-stack" size={120} />} title="No raises yet" body="Start one: it takes a SAFT code and a name." /></div>
       ) : (
-        raises.data!.map((r, i) => <RaiseCard key={r.id} r={r} index={i} />)
+        <div className="raise-grid">{shown.map((r, i) => <RaiseCard key={r.id} r={r} index={i} />)}</div>
+      )}
+      {hidden > 0 && (
+        <div className="also">
+          <span>Also show</span>
+          <button type="button" aria-pressed={tests} onClick={() => setTests(!tests)}>{hidden} raises from our test runs</button>
+        </div>
       )}
       <Sheet open={open} onClose={() => setOpen(false)} title="Start a raise" art={<UiArtImg name="rocket-rest" size={52} float={false} />}>
         <NewRaise onDone={(id) => { setOpen(false); nav(`/app/launch/${id}`); }} />

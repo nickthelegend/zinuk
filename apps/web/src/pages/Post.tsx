@@ -9,16 +9,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Buffer } from "buffer";
-import { factory, launchMoment } from "@juno/sdk";
+import { factory, launchMoment, practiceSlug, sampleAccount } from "@juno/sdk";
 import { Recorder, framesOf, type Clip } from "../components/recorder";
 import { ErrorBox, Spinner, Tx } from "../components/ui";
 import { PhaseStrip, StickyDock, UiArtImg } from "../components/kit";
-import { api } from "../lib/api";
+import { api, isPhoto, mediaUrl, type Moment } from "../lib/api";
 import { useAsync } from "../lib/data";
 import { useWallet } from "../lib/wallet";
 import { price } from "../lib/format";
 
 const WINDOWS: [number, string][] = [
+  [60, "1 min"],
   [120, "2 min"],
   [600, "10 min"],
   [3600, "1 hour"],
@@ -45,6 +46,24 @@ export default function Post() {
   const preview = useMemo(() => (clip ? URL.createObjectURL(clip.blob) : null), [clip]);
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const samples = useAsync(async () => (await api.moments()).filter((m) => !isPhoto(m) && sampleAccount(m.author)).slice(0, 4), []);
+  /** The words that came with a sample clip, used when there is no key for Haiku. */
+  const fallback = useRef<Words | null>(null);
+  async function takeSample(m: Moment) {
+    setErr(null);
+    setBusy("Fetching the sample clip…");
+    try {
+      const r = await fetch(mediaUrl(m));
+      if (!r.ok) throw new Error(`The sample clip did not load (${r.status}).`);
+      fallback.current = { title: m.title, caption: m.caption, summary: m.summary ?? "", tags: m.tags ?? [], ticker: practiceSlug(m.ticker).replace("-", "").slice(0, 12) };
+      setNote("A Juno sample clip, not my own");
+      setWin(60);
+      await take({ blob: new Blob([await r.arrayBuffer()], { type: m.mime }), seconds: m.seconds ?? 0, dual: false });
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(null);
+    }
+  }
 
   async function take(c: Clip) {
     setClip(c);
@@ -76,7 +95,7 @@ export default function Post() {
       const m = (e as Error).message;
       setWriteErr(m);
       setWriting(m.startsWith("Setup required") ? "setup" : "error");
-      if (!words) setWords({ title: "", caption: "", summary: "", tags: [], ticker: "" });
+      if (!words) setWords(fallback.current ?? { title: "", caption: "", summary: "", tags: [], ticker: "" });
     }
   }
   useEffect(() => {
@@ -128,17 +147,33 @@ export default function Post() {
       />
 
       {!w.address && (
-        <div className="setup-box">
-          You need a Juno wallet to launch a coin. <Link to="/app/me">Make one on the Me tab</Link> (testnet, takes 10 seconds).
+        <div className="topup on-paper">
+          <span>You need a Juno wallet to launch a coin. It's a testnet account in this browser.</span>
+          <button className="btn btn-ink btn-sm" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label="Making it…" /> : <span className="lime">Make one</span>}</button>
         </div>
       )}
 
       {!clip ? (
         <>
-          <Recorder onClip={take} />
-          <button className="btn btn-ghost" onClick={() => fileRef.current?.click()}>
-            …or upload a clip
-          </button>
+          <div className="rec-grid">
+            <Recorder onClip={(c) => { fallback.current = null; void take(c); }} />
+            <section className="card rec-side">
+              <h2 className="sec-h">No camera here?</h2>
+              <p className="muted" style={{ margin: 0 }}>Post one of our sample clips from your own wallet. Its coin and its opening are real, on testnet.</p>
+              {samples.data?.length ? (
+                <div className="rec-samples">
+                  {samples.data.map((m) => (
+                    <button key={m.id} type="button" disabled={!!busy} onClick={() => void takeSample(m)}>
+                      <img src={m.poster} alt="" loading="lazy" />
+                      <span>{m.title}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : samples.error ? <ErrorBox error={samples.error} /> : <div className="skeleton" style={{ height: 180 }} />}
+              <button className="btn btn-line" disabled={!!busy} onClick={() => fileRef.current?.click()}>Upload your own clip</button>
+              {busy && <Spinner label={busy} />}
+            </section>
+          </div>
           <input
             ref={fileRef}
             type="file"
@@ -146,6 +181,7 @@ export default function Post() {
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
+              fallback.current = null;
               if (f) void take({ blob: f, seconds: 0, dual: false });
             }}
           />
@@ -156,7 +192,7 @@ export default function Post() {
           <UiArtImg name="coin-face" size={130} />
           <h2 style={{ margin: 0, fontSize: 26, fontWeight: 900, letterSpacing: "-0.03em" }}>Your moment is live</h2>
           <p className="muted" style={{ margin: 0 }}>
-            Sealed bids are open for {WINDOWS.find((x) => x[0] === win)?.[1]}. Nobody can see a bid until the reveal.
+            Sealed bids are open for {WINDOWS.find((x) => x[0] === win)?.[1]}. Nobody can see a bid until the reveal. Posting alone? Invite Juno's sample bidders from the coin page.
           </p>
           <Tx hash={done.tx} label="Launch transaction" />
           <button className="btn btn-lime btn-block" onClick={() => nav(`/app/coin/${done.coin}`)}>Open the coin</button>
@@ -185,7 +221,7 @@ export default function Post() {
               <input className="input" value={note} maxLength={300} placeholder="Grandma's 80th, Lagos" onChange={(e) => setNote(e.target.value)} />
             </label>
             {writing === "busy" && <div className="art-line"><UiArtImg name="pencil-sparkle" size={56} /><Spinner label="Haiku is looking at three frames…" /></div>}
-            {writing === "setup" && <div className="setup-box art-line"><UiArtImg name="setup-plug" size={52} float={false} /><span>{writeErr} Write them yourself below.</span></div>}
+            {writing === "setup" && <div className="setup-box art-line"><UiArtImg name="setup-plug" size={52} float={false} /><span>{writeErr} {fallback.current ? "The words below came with the sample clip. Change them as you like." : "Write them yourself below."}</span></div>}
             {writing === "error" && <ErrorBox error={writeErr} />}
             {words && (
               <>
@@ -204,7 +240,7 @@ export default function Post() {
                     <input className="input mono" style={{ paddingLeft: 30, textTransform: "uppercase" }} value={words.ticker} maxLength={12} onChange={(e) => setWords({ ...words, ticker: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} />
                   </div>
                 </label>
-                {words.summary && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Alt text: {words.summary}</p>}
+                {words.summary && <p className="muted" style={{ margin: 0, fontSize: 15 }}>Alt text: {words.summary}</p>}
               </>
             )}
             <button className="btn btn-ghost btn-sm" style={{ justifySelf: "start" }} onClick={draft} disabled={writing === "busy" || frames.length === 0}>

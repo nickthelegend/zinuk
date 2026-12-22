@@ -1,7 +1,7 @@
 /* Landing: slush-style framed hero with the wordmark as the hero, aave-style
    live proof under it, era-style big-type feature rows. Juno's own tokens. */
 .lp { background: var(--bg); min-height: 100dvh; overflow-x: clip; }
-.lp-band { background: var(--ink); color: var(--lime); font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; height: 34px; display: flex; align-items: center; overflow: hidden; }
+.lp-band { background: var(--ink); color: var(--lime); font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; height: 34px; display: flex; align-items: center; overflow: hidden; }
 .lp-band-track { display: flex; white-space: nowrap; animation: marquee 38s linear infinite; }
 @keyframes marquee { to { transform: translateX(-50%); } }
 
@@ -74,7 +74,7 @@
 .lp-visual-2 { position: absolute; right: 8%; bottom: 8%; }
 .lp-mini { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .lp-step { background: rgba(255, 255, 255, 0.7); border-radius: 999px; padding: 8px 14px 8px 8px; font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
-.lp-step i { font-style: normal; width: 24px; height: 24px; border-radius: 99px; background: var(--surface); display: grid; place-items: center; font-size: 12px; font-family: var(--mono); }
+.lp-step i { font-style: normal; width: 24px; height: 24px; border-radius: 99px; background: var(--surface); display: grid; place-items: center; font-size: 13px; font-family: var(--mono); }
 .lp-step.on { background: var(--ink); color: var(--lime); }
 .lp-step.on i { background: var(--lime); color: var(--ink); }
 .lp-row.human .lp-visual { min-height: 260px; }

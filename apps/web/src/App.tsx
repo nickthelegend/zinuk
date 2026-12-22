@@ -19,6 +19,7 @@ const Claim = lazy(() => import("./pages/Claim"));
 const Kol = lazy(() => import("./pages/Kol"));
 const Launchpad = lazy(() => import("./pages/Launchpad"));
 const Raise = lazy(() => import("./pages/Raise"));
+const Share = lazy(() => import("./pages/Share"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 function Shell() {
@@ -43,6 +44,7 @@ function Shell() {
           <Route path="/app/launch" element={<Launchpad />} />
           <Route path="/app/launch/:id" element={<Raise />} />
           <Route path="/claim/:id" element={<Claim />} />
+          <Route path="/share/:id" element={<Share />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
         </RouteFade>

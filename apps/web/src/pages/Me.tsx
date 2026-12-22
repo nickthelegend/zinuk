@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { CountUp, MLink, Pill, reveal as enter, tap } from "../components/motion";
 import { Link } from "react-router-dom";
-import { coinBalance, toUnits, windows } from "@juno/sdk";
+import { coinBalances, toUnits, windows } from "@juno/sdk";
 import { useNow } from "../components/feed";
 import { KitAvatar, ProfileHeader, UiArtImg } from "../components/kit";
 import { CashOut } from "../components/cashout";
@@ -58,9 +58,9 @@ export default function Me() {
   const feed = useAsync(loadFeed, [], 30_000);
   const holdings = useAsync(async () => {
     if (!w.address || !feed.data) return [];
-    const coins = feed.data.filter((x) => x.coin);
-    const bals = await Promise.all(coins.map((x) => coinBalance(x.coin!.id, w.address!).catch(() => 0n)));
-    return coins.map((x, i) => ({ it: x, bal: bals[i] })).filter((x) => x.bal > 0n);
+    const coins = feed.data.filter((x) => x.coin?.state.settled);
+    const bals = await coinBalances(coins.map((x) => x.coin!.id), w.address);
+    return coins.map((x) => ({ it: x, bal: bals.get(x.coin!.id) ?? 0n })).filter((x) => x.bal > 0n);
   }, [w.address, feed.data]);
   const [sheet, setSheet] = useState<"cash" | "address" | null>(null);
   const [tab, setTab] = useState<"moments" | "coins" | "bids">("moments");
@@ -85,7 +85,7 @@ export default function Me() {
   ].filter(Boolean) as { k: string; t: string }[];
 
   return (
-    <main className="page">
+    <main className="page wide me">
       <div className="page-head">
         <h1>Me</h1>
         <button className="chip" style={{ border: 0, cursor: "pointer", height: 44 }} onClick={() => setSheet("address")} aria-label="Show my address">
@@ -93,6 +93,7 @@ export default function Me() {
         </button>
       </div>
 
+      <div className="me-left">
       <ProfileHeader
         address={w.address}
         stats={[
@@ -123,7 +124,24 @@ export default function Me() {
           <Link to="/app/kol" className="btn money-ghost"><Icon d={I.bsky} size={18} /> Tip</Link>
           <button className="btn money-ghost" onClick={() => setSheet("cash")}>Cash out</button>
         </div>
+        <button className="btn money-ghost" disabled={!!w.creating} onClick={() => void w.topUp()}>{w.creating ? <Spinner label={w.creating} /> : "Get test USDC"}</button>
+        <ErrorBox error={w.error} />
       </section>
+
+      {pk?.accountId && (
+        <section className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}>
+          <Art name="gift-piece" size={56} float={false} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <b>Passkey account</b>
+            <a className="txlink ellipsis" style={{ display: "block" }} href={acctUrl(pk.accountId)} target="_blank" rel="noreferrer">{pk.accountId}</a>
+          </div>
+        </section>
+      )}
+
+      <HumanCard />
+      </div>
+
+      <div className="me-right">
 
       <div className="seg me-tabs has-pill" role="tablist" aria-label="Your things">
         {([["moments", `Moments ${mine.length}`], ["coins", `Coins ${held.length}`], ["bids", `Bids ${toOpen.length}`]] as const).map(([k, l]) => (
@@ -186,19 +204,9 @@ export default function Me() {
         </section>
       )}
 
-      {pk?.accountId && (
-        <section className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <Art name="gift-piece" size={56} float={false} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <b>Passkey account</b>
-            <a className="txlink ellipsis" style={{ display: "block" }} href={acctUrl(pk.accountId)} target="_blank" rel="noreferrer">{pk.accountId}</a>
-          </div>
-        </section>
-      )}
+      </div>
 
-      <HumanCard />
-
-      <button className="btn btn-ghost btn-sm" style={{ justifySelf: "center" }} onClick={() => confirm("Remove this wallet's key from this browser? Its testnet funds stay on chain but you lose access.") && w.forget()}>
+      <button className="btn btn-ghost btn-sm me-forget" style={{ justifySelf: "center" }} onClick={() => confirm("Remove this wallet's key from this browser? Its testnet funds stay on chain but you lose access.") && w.forget()}>
         Remove wallet from this browser
       </button>
 

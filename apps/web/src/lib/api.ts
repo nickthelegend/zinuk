@@ -1,4 +1,6 @@
 /** Juno API client (apps/api). Errors carry the server's readable message. */
+import type { SampleAccount } from "@juno/sdk";
+
 export const API = (import.meta.env.VITE_JUNO_API as string | undefined) ?? "";
 
 export interface Moment {
@@ -27,6 +29,40 @@ export interface Health {
   haiku: string;
 }
 
+/** The sample bidders the local API runs (apps/api/src/house.ts). */
+export interface House {
+  state: "starting" | "ready" | "error";
+  error?: string;
+  accounts: SampleAccount[];
+  windowSecs: number;
+  live: { coin: string; slug: string }[];
+}
+export interface HouseStep {
+  at: string;
+  kind: "launch" | "bid" | "reveal" | "settle" | "refund" | "error";
+  who: string;
+  text: string;
+  txHash: string | null;
+}
+export interface HouseRun {
+  coin: string;
+  slug: string;
+  practice: boolean;
+  steps: HouseStep[];
+  done: boolean;
+}
+export interface MarketEvent {
+  id: string;
+  coin: string;
+  kind: "launch" | "commit" | "reveal" | "settle" | "auction" | "buy" | "sell" | "redeem" | "transfer" | "burn";
+  who?: string;
+  quantity?: string;
+  value?: string;
+  clearingPrice?: string;
+  at: string;
+  txHash: string;
+}
+
 const EXT: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 /** Photo moments (posted from the phone app) are images, not clips. */
 export const isPhoto = (m: Pick<Moment, "mime">) => m.mime.startsWith("image/");
@@ -37,7 +73,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     r = await fetch(`${API}${path}`, init);
   } catch {
-    throw new Error("Juno's API is not reachable. Start it with `pnpm --filter @juno/api start`.");
+    throw new Error("Juno's API is not reachable. Start it with `pnpm start`.");
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? `API ${r.status}`);
@@ -52,6 +88,11 @@ export const api = {
   write: (frames: string[], note: string, seconds: number) => post<{ title: string; caption: string; summary: string; tags: string[]; ticker: string }>("/api/moments/write", { frames, note, seconds }),
   addMoment: (m: Partial<Moment> & { poster?: string }) => post<Moment>("/api/moments", m),
   linkCoin: (id: string, coin: string) => post<Moment>(`/api/moments/${id}/coin`, { coin }),
+  house: () => call<House>("/api/house"),
+  openPractice: (moment: string) => post<{ coin: string; slug: string; txHash: string }>("/api/house/open", { moment }),
+  inviteBidders: (coin: string) => post<HouseRun>("/api/house/bid", { coin }),
+  houseRun: (coin: string) => call<{ run: HouseRun | null }>(`/api/house/run/${coin}`).then((r) => r.run),
+  market: () => call<{ coins: { id: string; slug: string; launchTx: string | null; launchedAt: string; creator: string }[]; events: MarketEvent[] }>("/api/market"),
   deployAccount: (publicKey: string) => post<{ contractId: string; txHash: string }>("/api/accounts", { publicKey }),
   prepare: (b: { accountId: string; publicKey: string; contract: string; fn: string; args: string[] }) => post<{ id: string; toSign: { index: number; payload: string }[] }>("/api/accounts/prepare", b),
   submit: (id: string, assertions: { authenticatorData: string; clientDataJSON: string; signature: string }[]) => post<{ txHash: string }>("/api/accounts/submit", { id, assertions }),

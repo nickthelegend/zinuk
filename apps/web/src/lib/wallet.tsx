@@ -18,6 +18,8 @@ export interface WalletCtx {
   creating: string | null;
   error: string | null;
   create: () => Promise<void>;
+  /** Buys more test USDC on the DEX, asking friendbot for XLM first if the account is out. */
+  topUp: () => Promise<void>;
   refresh: () => Promise<void>;
   forget: () => void;
 }
@@ -72,6 +74,22 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const topUp = useCallback(async () => {
+    if (!kp) return;
+    setError(null);
+    try {
+      setCreating("Buying test USDC with 25 XLM on the DEX…");
+      const b = await readBalances(kp.publicKey());
+      if (!b.exists) await friendbot(kp.publicKey());
+      await buyUsdc(kp, "25");
+      setBal(await readBalances(kp.publicKey()));
+    } catch (e) {
+      setError(`Could not get test USDC: ${(e as Error).message}`);
+    } finally {
+      setCreating(null);
+    }
+  }, [kp]);
+
   const forget = useCallback(() => {
     localStorage.removeItem(KEY);
     setKp(null);
@@ -79,8 +97,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<WalletCtx>(
-    () => ({ address: kp?.publicKey() ?? null, keypair: kp, signer: kp ? keypairSigner(kp) : null, balances: bal, creating, error, create, refresh, forget }),
-    [kp, bal, creating, error, create, refresh, forget],
+    () => ({ address: kp?.publicKey() ?? null, keypair: kp, signer: kp ? keypairSigner(kp) : null, balances: bal, creating, error, create, topUp, refresh, forget }),
+    [kp, bal, creating, error, create, topUp, refresh, forget],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

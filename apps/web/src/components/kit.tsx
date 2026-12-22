@@ -7,6 +7,7 @@
  * Every number they show is passed in from chain reads; nothing here invents data.
  */
 import type { ReactNode } from "react";
+import { curve, sampleAccount } from "@juno/sdk";
 import { NavLink } from "react-router-dom";
 import { I, Icon } from "./ui";
 import { CountUp, Pill } from "./motion";
@@ -64,6 +65,8 @@ export function UiArtImg({ name, size = 96, float = true, delay = 0 }: { name: U
 
 /* ---------- avatars (kit defaults; nobody has a profile photo on chain) ---------- */
 const ANIMALS = ["bunny", "cat", "frog", "bear", "fox", "duck", "owl", "alien"] as const;
+/** The five sample accounts are the cat, fox, bunny, duck and owl. Everyone else gets one of the others, so nobody looks like a sample. */
+const OTHERS = ANIMALS.filter((a) => !["cat", "fox", "bunny", "duck", "owl"].includes(a));
 export function hashOf(s: string) {
   let h = 0;
   for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -71,7 +74,7 @@ export function hashOf(s: string) {
 }
 /** A default animal avatar picked from the address, with Juno's ring. */
 export function KitAvatar({ address, size = 40, ring = false }: { address: string; size?: number; ring?: boolean }) {
-  const a = ANIMALS[hashOf(address || "juno") % ANIMALS.length];
+  const a = sampleAccount(address)?.animal ?? OTHERS[hashOf(address || "juno") % OTHERS.length];
   return (
     <img
       src={`/art/kit/avatar-${a}.png`}
@@ -293,21 +296,8 @@ export function Rail() {
 }
 
 /* ---------- bonding curve chart (Zora's chart card, drawn from the coin's own curve) ---------- */
-const WEIGHTS = [1000000, 1200000, 1440000, 1728000, 2073600, 2488320, 2985984, 3583181, 4299817, 5159780, 6191736, 7430084, 8916100, 10699321, 12839185, 15407022];
-const WSUM = 87442130;
-/** Same table as contracts/coin/src/curve.rs: 16 segments, price base -> 100x base, sizes growing 1.2x. */
-export function curvePoints(base: number, supply: number) {
-  const pts: [number, number][] = [[0, base]];
-  let x = 0;
-  let used = 0;
-  for (let i = 0; i < 16; i++) {
-    const size = i < 15 ? Math.floor((supply * WEIGHTS[i]) / WSUM) : supply - used;
-    used += size;
-    x += size;
-    pts.push([x, base * Math.pow(100, (i + 1) / 16)]);
-  }
-  return pts;
-}
+/** Corner points from the SDK's copy of contracts/coin/src/curve.rs. `base` is USDC per coin; the maths runs in 7-decimal units. */
+const curvePoints = (base: number, supply: number) => curve.curvePoints(Math.max(1, Math.round(base * 1e7)), supply).map(([x, y]) => [x, y / 1e7] as [number, number]);
 export function CurveChart({ base, supply, sold, fmt }: { base: number; supply: number; sold: number; fmt: (n: number) => string }) {
   const W = 640, H = 260, P = 18;
   const pts = curvePoints(base, supply);
@@ -345,7 +335,7 @@ export function CurveChart({ base, supply, sold, fmt }: { base: number; supply: 
 
 /** A tiny curve for list rows: where this coin sits on its own bonding curve (not a price history). */
 export function MiniCurve({ base, supply, sold, w = 84, h = 34 }: { base: number; supply: number; sold: number; w?: number; h?: number }) {
-  const pts = curvePoints(base || 1, Math.max(1, supply));
+  const pts = curve.curvePoints(base || 1, Math.max(1, supply));
   const maxY = pts[pts.length - 1][1];
   const sx = (x: number) => 2 + (x / Math.max(1, supply)) * (w - 4);
   const sy = (y: number) => h - 3 - Math.sqrt(y / maxY) * (h - 6);
