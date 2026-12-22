@@ -10,6 +10,7 @@ import { BodyText, Card, CardTitle, Chips, Field, Kicker, Notice, Scene, SenderS
 import { juno } from "../lib/api";
 import { API_BASE } from "../lib/chain";
 import { buildGift, buildRefundGift, giftStatus, loadMoments, sentGifts, type SentGift } from "../lib/extras";
+import { loadMarkets, onePerClip } from "../lib/markets";
 import { since, useApi } from "../lib/useApi";
 import { useWallet } from "../lib/wallet";
 import { theme } from "../theme";
@@ -29,7 +30,12 @@ const API_ORIGIN = API_BASE ?? "";
 export default function SendScreen() {
   const wallet = useWallet();
   const params = useLocalSearchParams<{ moment?: string }>();
-  const moments = useApi(loadMoments, []);
+  // The same posts the feed shows, plus your own. Files our automated runs uploaded stay out.
+  const moments = useApi(async () => {
+    const [all, markets] = await Promise.all([loadMoments(), loadMarkets(wallet.address)]);
+    const shown = new Set(onePerClip(markets.posts, wallet.address).map((c) => c.address));
+    return all.filter((m) => m.coin && (shown.has(m.coin) || m.author === wallet.address));
+  }, [wallet.address]);
   const sender = useSender();
   const [sel, setSel] = useState<string | null>(params.moment ?? null);
   const [amount, setAmount] = useState("1");
@@ -43,7 +49,7 @@ export default function SendScreen() {
     return Promise.all(list.map(async (g) => ({ ...g, status: await giftStatus(g.id) })));
   }, [wallet.address, sender.hashes.length]);
 
-  const list = useMemo(() => (moments.data ?? []).filter((m) => m.coin), [moments.data]);
+  const list = useMemo(() => moments.data ?? [], [moments.data]);
   useEffect(() => {
     if (!sel && list.length) setSel((list.find((m) => m.author === wallet.address) ?? list[0]!).id);
   }, [list, sel, wallet.address]);
@@ -103,7 +109,7 @@ export default function SendScreen() {
                 {list.slice(0, 16).map((m) => {
                   const on = m.id === sel;
                   const ext = m.mime === "image/png" ? "png" : m.mime === "image/webp" ? "webp" : m.mime.startsWith("image/") ? "jpg" : null;
-                  const still = m.poster ? juno.media(m.poster) : ext ? juno.media(`${API_ORIGIN}/media/${m.mediaHash}.${ext}`) : null;
+                  const still = m.poster ? juno.media(`${API_ORIGIN}${m.poster}`) : ext ? juno.media(`${API_ORIGIN}/media/${m.mediaHash}.${ext}`) : null;
                   return (
                     <Pressable key={m.id} onPress={() => setSel(m.id)} accessibilityRole="radio" accessibilityLabel={m.title} accessibilityState={{ selected: on }} style={[s.pick, on ? s.pickOn : null]}>
                       {still ? <ExpoImage source={{ uri: still }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.ink }]} />}
@@ -116,10 +122,10 @@ export default function SendScreen() {
 
           <Card>
             <Field label={`Amount · USDC${usdc !== null ? ` (you have ${usdc.toFixed(2)})` : ""}`} value={amount} onChange={setAmount} numeric testID="gift-amount" />
-            <Chips items={["1", "5", "10", "25"] as const} value={amount} onPick={setAmount} label={(v) => `${v} USDC`} />
+            <Chips items={["1", "5", "10", "25"] as const} value={amount} onPick={setAmount} />
             <Kicker>They have</Kicker>
             <Chips items={DAYS} value={days} onPick={setDays} label={(v) => (v === "1" ? "1 day" : `${v} days`)} />
-            <BodyText>{`Unclaimed after ${days === "1" ? "1 day" : `${days} days`}? You can take it back.`}</BodyText>
+            <BodyText>{`Unclaimed? Take it back after ${days === "1" ? "1 day" : `${days} days`}.`}</BodyText>
             <SenderStatus sender={sender} labels={["Gift sent"]} />
             <Button
               label={`Send ${amount || 0} USDC with this post`}
