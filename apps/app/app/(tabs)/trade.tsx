@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import styled from "styled-components/native";
 
@@ -152,10 +152,8 @@ export default function TradeScreen() {
                     </Enter>
                     {rest.map((coin, i) => (
                       <Enter key={coin.address} index={i + 1}>
-                        <RankTag>
-                          <RankTagText>#{i + 2}</RankTagText>
-                        </RankTag>
                         <MarketCard
+                          rank={i + 2}
                           coin={coin}
                           onOpen={() => router.push(`/coin/${coin.address}`)}
                           onTrade={() => setTrade({ coin, side: coin.curve.graduated ? "redeem" : "buy" })}
@@ -206,8 +204,8 @@ function KingCard({ coin, onOpen }: { coin: Coin; onOpen: () => void }) {
         <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
           <CoinArt uri={juno.still(coin.media)} seed={coin.address} size={116} radius={24} />
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text style={styles.kingName} numberOfLines={1}>{coin.name}</Text>
-            <Text style={styles.kingMeta} numberOfLines={1}>${coin.symbol} · by <Handle wallet={coin.creator.wallet} /></Text>
+            <Text style={styles.kingName} numberOfLines={2}>{coin.name}</Text>
+            <Text style={styles.kingMeta} numberOfLines={1}><Handle wallet={coin.creator.wallet} short /></Text>
             <Text style={styles.kingCap}>{money(coin.marketCapQuote ?? coin.marketCap, "USDC")}</Text>
           </View>
         </View>
@@ -216,22 +214,6 @@ function KingCard({ coin, onOpen }: { coin: Coin; onOpen: () => void }) {
     </Tappable>
   );
 }
-
-const RankTag = styled.View`
-  position: absolute;
-  z-index: 2;
-  top: -8px;
-  left: 14px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background-color: ${theme.colors.ink};
-`;
-
-const RankTagText = styled.Text`
-  color: ${theme.colors.lime};
-  font-size: ${theme.type.caption.size}px;
-  font-weight: 800;
-`;
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "pos" | "neg" }) {
   // Three figures share a card row; on the narrowest phones a price like
@@ -261,10 +243,12 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "po
  */
 function MarketCard({
   coin,
+  rank,
   onOpen,
   onTrade,
 }: {
   coin: Coin;
+  rank: number;
   onOpen: () => void;
   onTrade: () => void;
 }) {
@@ -280,15 +264,16 @@ function MarketCard({
               {coin.name}
             </Text>
             <Text style={styles.companySector} numberOfLines={1}>
-              by <Handle wallet={coin.creator.wallet} />
+              <Handle wallet={coin.creator.wallet} short />
             </Text>
           </View>
+          <Text style={styles.rank}>{rank}</Text>
         </View>
 
         <View style={styles.stats}>
-          <Stat label="Cap · USDC" value={money(coin.marketCapQuote ?? coin.marketCap, "USDC").replace(/ USDC$/, "")} />
+          <Stat label="Cap" value={money(coin.marketCapQuote ?? coin.marketCap, "USDC").replace(/ USDC$/, "")} />
           <View style={styles.statRule} />
-          <Stat label="Floor · USDC" value={coin.chain.floorPerToken > 0 ? money(coin.chain.floorPerToken, "USDC").replace(/ USDC$/, "") : "—"} tone={coin.chain.floorPerToken > 0 ? "pos" : undefined} />
+          <Stat label="Floor" value={coin.chain.floorPerToken > 0 ? money(coin.chain.floorPerToken, "USDC").replace(/ USDC$/, "") : "—"} tone={coin.chain.floorPerToken > 0 ? "pos" : undefined} />
           <View style={styles.statRule} />
           <Stat label="Holders" value={coin.holders === null ? "—" : count(coin.holders) || "0"} />
         </View>
@@ -355,6 +340,7 @@ const styles = StyleSheet.create({
     ...theme.shadow.card,
   },
   companyHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  rank: { alignSelf: "flex-start", fontSize: 20, fontWeight: "800", color: theme.colors.faint, fontVariant: ["tabular-nums"] },
   companyName: { fontSize: 20, fontWeight: "900", letterSpacing: -0.5, color: theme.colors.text },
   companySector: { fontSize: 14, color: theme.colors.muted },
   stats: {
@@ -488,7 +474,7 @@ function TraderBoard({
               <Tappable key={trader.wallet} onPress={() => onOpen(trader.wallet)} to={0.97} style={{ flex: 1 }}>
                 <View style={{ alignItems: "center", gap: 6 }}>
                   <Identicon seed={trader.wallet} size={place === 1 ? 64 : 50} />
-                  <Text style={styles.podiumName} numberOfLines={1}><Handle wallet={trader.wallet} /></Text>
+                  <Text style={styles.podiumName} numberOfLines={1}><Handle wallet={trader.wallet} short /></Text>
                   <Text style={[styles.podiumPnl, { color: pnl >= 0 ? theme.colors.pos : theme.colors.neg }]} numberOfLines={1}>{pnl >= 0 ? "+" : ""}{money(pnl, "USDC")}</Text>
                   <View style={[styles.podiumStep, { height: place === 1 ? 92 : place === 2 ? 66 : 48, backgroundColor: place === 1 ? theme.colors.ink : theme.colors.surface }]}>
                     <Text style={[styles.podiumPlace, { color: place === 1 ? theme.colors.lime : theme.colors.text }]}>{place}</Text>
@@ -509,7 +495,7 @@ function TraderBoard({
                   <Col gap={2} style={{ flex: 1 }}>
                     <Row gap={6}>
                       <Label style={{ fontWeight: "700" }} numberOfLines={1}>
-                        <Handle wallet={trader.wallet} />
+                        <Handle wallet={trader.wallet} short />
                       </Label>
                       {trader.isCreator ? <Pill label="Creator" tone="lime" /> : null}
                     </Row>
@@ -556,6 +542,7 @@ const Page = styled(SafeAreaView)`
 `;
 
 const Header = styled.View`
+  padding-top: ${Platform.OS === "web" ? 12 : 0}px;
   padding-horizontal: ${(p) => p.theme.space(4)}px;
   padding-bottom: ${(p) => p.theme.space(3)}px;
   gap: ${(p) => p.theme.space(3)}px;
