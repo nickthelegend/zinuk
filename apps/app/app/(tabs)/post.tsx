@@ -249,7 +249,7 @@ export default function PostScreen() {
             <TextInput
               value={mediaUrl}
               onChangeText={setMediaUrl}
-              placeholder="…or paste an https image link"
+              placeholder="Or paste an image link"
               placeholderTextColor={theme.colors.faint}
               autoCapitalize="none"
               autoCorrect={false}
@@ -425,7 +425,7 @@ function MediaPicker({
             <Text style={styles.sourceText}>{picking === "library" ? "Opening…" : "Choose photo"}</Text>
           </Pressable>
         </View>
-        <Pressable onPress={() => void chooseClip()} disabled={disabled || !!picking} style={[styles.source, styles.sourceLime, { alignSelf: "stretch" }]} accessibilityRole="button" accessibilityLabel="Choose clip">
+        <Pressable onPress={() => void chooseClip()} disabled={disabled || !!picking} style={[styles.source, styles.sourceWide]} accessibilityRole="button" accessibilityLabel="Choose clip">
           <LibraryGlyph />
           <Text style={styles.sourceText}>{picking === "clip" ? "Opening…" : "Choose a clip"}</Text>
         </Pressable>
@@ -434,7 +434,7 @@ function MediaPicker({
           <Text style={styles.orText}>or use our art</Text>
           <View style={styles.orRule} />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.artStrip}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ alignSelf: "stretch", flexGrow: 0 }} contentContainerStyle={styles.artStrip}>
           {ART.map((path) => (
             <Pressable key={path} onPress={() => onPick(path)} disabled={disabled} accessibilityRole="button" accessibilityLabel={`Use ${path}`} style={styles.artCell}>
               <ExpoImage source={{ uri: `${APP_URL}${path}` }} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -603,6 +603,7 @@ const styles = StyleSheet.create({
   source: { flex: 1, height: 54, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   sourceInk: { backgroundColor: c.ink },
   sourceLime: { backgroundColor: c.lime },
+  sourceWide: { flexGrow: 0, flexShrink: 0, flexBasis: 54, alignSelf: "stretch", marginHorizontal: 16, backgroundColor: c.surfaceAlt },
   sourceText: { fontSize: theme.type.body.size, fontWeight: "700", color: c.onLime },
   orRow: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch", paddingHorizontal: 16, marginTop: 10 },
   orRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: c.lineStrong },
