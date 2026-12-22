@@ -22,8 +22,10 @@ export function FeeSheet({ fee, onAnswer }: { fee: NetworkFee | null; onAnswer: 
     <Sheet open={!!fee} onClose={() => onAnswer(false)} title="Network cost">
       {fee && (
         <div className="fee-ask">
-          <div className="bigprice">{feeText(fee.simulated).replace(" XLM", "")} <small>XLM</small></div>
-          <p className="muted">At most {feeText(fee.most)}.</p>
+          <div className="fee-now">
+            <div className="bigprice">{feeText(fee.simulated).replace(" XLM", "")} <small>XLM</small></div>
+            <span className="muted">At most {feeText(fee.most).replace(" XLM", "")}</span>
+          </div>
           <div className="fee-act">
             <button className="btn btn-ghost btn-huge" onClick={() => onAnswer(false)}>Cancel</button>
             <button className="btn btn-lime btn-huge" autoFocus onClick={() => onAnswer(true)}>Approve</button>

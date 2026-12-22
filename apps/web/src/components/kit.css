@@ -497,7 +497,8 @@
 .fee-ask { display: grid; gap: 14px; }
 .fee-ask .bigprice { font-size: 56px; line-height: 1; }
 .fee-ask .bigprice small { font-size: 20px; font-weight: 800; }
-.fee-ask p { margin: 0; font-size: 16px; }
+.fee-now { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.fee-now span { font-size: 18px; font-weight: 700; white-space: nowrap; }
 .fee-act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .fee-line { position: fixed; left: 0; right: 0; bottom: 104px; z-index: 70; display: grid; justify-items: center; pointer-events: none; }
 .fee-line span { background: var(--ink); color: #fff; border-radius: 999px; padding: 11px 18px; font-size: 15px; font-weight: 700; box-shadow: 0 10px 30px rgba(18, 21, 14, 0.22); }
