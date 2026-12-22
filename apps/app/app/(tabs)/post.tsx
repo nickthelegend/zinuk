@@ -13,17 +13,20 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { launchFee, tooDear } from "@juno/sdk";
 
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import { Object3D } from "../../components/art3d";
 import { Handle } from "../../components/Handle";
 import { Button, Card } from "../../components/kit";
+import { Notice } from "../../components/Money";
 import { APP_URL, juno } from "../../lib/api";
 import { describeTxError, explorer, FACTORY, NETWORK_NAME } from "../../lib/chain";
 import { bytesOf, pickClip, pickPhoto, type Photo } from "../../lib/photo";
 import { feedChanged } from "../../lib/refresh";
 import { useTabBarHeight } from "../../lib/tabbar";
+import { useApi } from "../../lib/useApi";
 import { useWallet, type SendProgress } from "../../lib/wallet";
 import { theme } from "../../theme";
 
@@ -106,7 +109,9 @@ export default function PostScreen() {
       clearTimeout(timer);
     };
   }, [slug, slugOk]);
-  const canLaunch = !!chosen && slugOk && taken !== slug && captionOk && caption.trim().length > 0 && !busy && !!FACTORY;
+  // Known before anyone picks a photo, not after they have written the caption.
+  const dear = useApi(() => tooDear(launchFee), [], { pollMs: 120_000 });
+  const canLaunch = !dear.data && !!chosen && slugOk && taken !== slug && captionOk && caption.trim().length > 0 && !busy && !!FACTORY;
   const missing = !FACTORY
     ? "Setup required: the Juno factory address"
     : !chosen
@@ -221,6 +226,7 @@ export default function PostScreen() {
             </View>
           </View>
 
+          {dear.data ? <Notice tone="error">Posting costs too much today.</Notice> : null}
           <MediaPicker
             media={chosen}
             photo={photo}

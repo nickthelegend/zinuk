@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createRaise, getRaise, issueSaft, raiseCount, roundAt, isTestRaise, toUnits, TESTNET, type Raise } from "@juno/sdk";
+import { createRaise, getRaise, issueSaft, raiseCount, raiseFee, roundAt, isTestRaise, tooDear, toUnits, TESTNET, type Raise } from "@juno/sdk";
 import { Art, ErrorBox, Sheet, Skeleton, Spinner, State } from "../components/ui";
 import { SegmentBar, UiArtImg, type Seg } from "../components/kit";
 import { useAsync } from "../lib/data";
@@ -119,6 +119,8 @@ export default function Launchpad() {
   const w = useWallet();
   const nav = useNavigate();
   const raises = useAsync(loadRaises, [], 20_000);
+  // Known before the form opens, not after it is filled in.
+  const dear = useAsync(() => tooDear(raiseFee), [], 120_000);
   const [open, setOpen] = useState(false);
   const [tests, setTests] = useState(false);
   const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name)).length;
@@ -132,7 +134,9 @@ export default function Launchpad() {
         <img src="/art/scenes/launch-scene.webp" alt="" aria-hidden="true" />
         <div>
           <h2>Launches holders can veto.</h2>
-          {w.address ? (
+          {dear.data ? (
+            <button className="btn btn-lime btn-huge" disabled>Raises cost too much today</button>
+          ) : w.address ? (
             <button className="btn btn-lime btn-huge" onClick={() => setOpen(true)}>Start a raise</button>
           ) : (
             <button className="btn btn-lime btn-huge" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : "Make a wallet"}</button>
