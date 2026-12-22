@@ -1,14 +1,11 @@
-import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { CoinGlyph } from "./art";
-import { BrandImage } from "./brand";
 import { Button, Skeleton } from "./kit";
 import { Object3D } from "./art3d";
 import { Tappable } from "./Press";
-import { Handle } from "./Handle";
 import { juno, type BurnEvent, type Burns } from "../lib/api";
 import { EXPLORER_NAME, explorer } from "../lib/chain";
 import { useWallet } from "../lib/wallet";
@@ -45,10 +42,6 @@ export function useBurns(limit = 12): AsyncState<Burns> {
 /** A 503 carrying "Setup required" is a deployment gap, not an outage: say which. */
 function isSetup(state: AsyncState<unknown>): boolean {
   return state.errorStatus === 503 && /setup required/i.test(state.error ?? "");
-}
-
-export function kindLabel(event: BurnEvent): string {
-  return `Redeemed against the floor · ${amountOf(event.paid, "USDC")} paid`;
 }
 
 /** A flame, on the app's 24-unit grid at the 1.9 stroke. Means one thing: coins burned for their floor share. */
@@ -109,7 +102,6 @@ function useTicking(target: number | null): number | null {
 
 /** The ink panel: coins redeemed against floors across Juno, the USDC paid out, and the newest redemption. */
 export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSeeAll?: () => void }) {
-  const router = useRouter();
   const data = burns.data;
   const shown = useTicking(data ? data.coinsBurned : null);
 
@@ -117,7 +109,7 @@ export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSee
     if (burns.loading) {
       return (
         <View style={s.panel} accessibilityLabel="Reading the redemptions">
-          <Text style={s.panelLabel}>Coins redeemed on Juno</Text>
+          <Text style={s.panelLabel}>Redeemed</Text>
           <Skeleton h={40} w="70%" style={{ backgroundColor: c.inkSoft, marginTop: 12 }} />
           <Skeleton h={14} w="45%" style={{ backgroundColor: c.inkSoft, marginTop: 12 }} />
         </View>
@@ -137,14 +129,12 @@ export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSee
     );
   }
 
-  const latest = data.events[0] ?? null;
-
   return (
     <View style={s.panel}>
       <Row justify="space-between">
         <Row>
           <FlameGlyph color={c.ember} filled />
-          <Text style={s.panelLabel}>Coins redeemed on Juno</Text>
+          <Text style={s.panelLabel}>Redeemed</Text>
         </Row>
         <View style={s.livePill} accessibilityLabel={burns.error ? "Stale: the last read failed" : "Live: re-read every few seconds"}>
           <View style={[s.liveDot, burns.error ? { backgroundColor: c.neg } : null]} />
@@ -158,40 +148,15 @@ export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSee
           <Text style={s.figureUnit}> coins</Text>
         </Text>
         <View style={s.coin}>
-          <BrandImage art="flameCoin" alt="" size={76} float="drift" eager />
+          <Object3D art="flameVault" alt="" size={92} eager />
         </View>
       </View>
 
       <View style={s.split}>
-        <SplitFigure label="Paid from floors" value={amountOf(data.paid, "USDC")} />
+        <SplitFigure label="Paid out" value={amountOf(data.paid, "USDC")} />
         <View style={s.splitRule} />
         <SplitFigure label="Redemptions" value={String(data.total)} />
       </View>
-
-      {latest ? (
-        <Tappable
-          onPress={() => router.push(`/coin/${latest.coin.address}` as never)}
-          to={0.98}
-          accessibilityRole="link"
-          accessibilityLabel={`Latest: ${latest.quantity} $${latest.coin.symbol} redeemed, ${since(latest.timestamp)} ago. Open the coin.`}
-          style={s.latest}
-        >
-          <CoinGlyph seed={latest.coin.address} size={36} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.latestTitle} numberOfLines={1}>
-              {latest.quantity} ${latest.coin.symbol} redeemed · {amountOf(latest.paid, "USDC")}
-            </Text>
-            <Text style={s.latestDetail} numberOfLines={1}>
-              <Handle wallet={latest.wallet} /> · {since(latest.timestamp)} ago
-            </Text>
-          </View>
-          <ArrowOut />
-        </Tappable>
-      ) : (
-        <View style={[s.latest, { paddingVertical: 14 }]}>
-          <Text style={[s.latestDetail, { flex: 1 }]}>Nothing redeemed yet</Text>
-        </View>
-      )}
 
       {onSeeAll && data.events.length > 0 ? (
         <Pressable onPress={onSeeAll} accessibilityRole="link" style={s.seeAll} hitSlop={6}>
@@ -236,40 +201,30 @@ export function BurnFilters({ value, onChange }: { value: Filter; onChange: (f: 
   );
 }
 
-/** One redemption: the coin, who, how many, what it paid, when. Opens the transaction. */
+/** One redemption: the coin, what it paid, how many, when. Opens the transaction. */
 export function BurnRow({ event, first }: { event: BurnEvent; first?: boolean }) {
-  const router = useRouter();
   return (
-    <View style={[s.row, first ? null : s.rowRule]}>
-      <Tappable
-        onPress={() => router.push(`/coin/${event.coin.address}` as never)}
-        to={0.98}
-        accessibilityRole="link"
-        accessibilityLabel={`$${event.coin.symbol}: ${event.quantity} coins redeemed for ${amountOf(event.paid, "USDC")}. Open the coin.`}
-        style={s.rowMain}
-      >
-        <CoinGlyph seed={event.coin.address} size={40} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.rowTitle} numberOfLines={1}>
-            ${event.coin.symbol}
-            <Text style={s.rowName}> {event.coin.name}</Text>
-          </Text>
-          <Text style={s.rowDetail} numberOfLines={2}>
-            {kindLabel(event)} · <Handle wallet={event.wallet} />
-          </Text>
-        </View>
-        <View style={{ alignItems: "flex-end" }}>
-          <Text style={s.rowAmount}>−{event.quantity}</Text>
-          <Text style={s.rowAge}>{since(event.timestamp)} ago</Text>
-        </View>
-      </Tappable>
-      <Pressable onPress={() => void Linking.openURL(explorer("tx", event.txHash))} accessibilityRole="link" accessibilityLabel={`Open the transaction on ${EXPLORER_NAME}`} style={s.txLink}>
-        <Text style={s.txText}>
-          tx {event.txHash.slice(0, 8)}…{event.txHash.slice(-6)} · {EXPLORER_NAME}
+    <Tappable
+      onPress={() => void Linking.openURL(explorer("tx", event.txHash))}
+      to={0.98}
+      accessibilityRole="link"
+      accessibilityLabel={`$${event.coin.symbol}: ${event.quantity} coins redeemed for ${amountOf(event.paid, "USDC")}, ${since(event.timestamp)} ago. Open the transaction on ${EXPLORER_NAME}.`}
+      style={[s.row, first ? null : s.rowRule]}
+    >
+      <CoinGlyph seed={event.coin.address} size={40} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={s.rowTitle} numberOfLines={1}>
+          {amountOf(event.paid, "USDC")}
         </Text>
-        <ArrowOut size={12} />
-      </Pressable>
-    </View>
+        <Text style={s.rowDetail} numberOfLines={1}>
+          {event.test ? "Test coin" : `$${event.coin.symbol}`}
+        </Text>
+      </View>
+      <View style={{ alignItems: "flex-end" }}>
+        <Text style={s.rowAmount}>−{event.quantity}</Text>
+        <Text style={s.rowAge}>{since(event.timestamp)}</Text>
+      </View>
+    </Tappable>
   );
 }
 
@@ -361,19 +316,6 @@ const s = StyleSheet.create({
   splitLabel: { color: "#A9B3A2", fontSize: theme.type.caption.size },
   splitValue: { color: c.onInk, fontSize: theme.type.body.size, fontWeight: "700", marginTop: 2, ...tabular },
   splitHint: { color: "#7F8A78", fontSize: theme.type.micro.size, marginTop: 1 },
-  latest: {
-    marginTop: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: c.surface,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 56,
-  },
-  latestTitle: { color: c.text, fontSize: theme.type.label.size, fontWeight: "700", ...tabular },
-  latestDetail: { color: c.muted, fontSize: theme.type.caption.size, marginTop: 1 },
   seeAll: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 44, marginBottom: -8 },
   seeAllText: { color: c.lime, fontSize: theme.type.label.size, fontWeight: "600" },
 
@@ -393,16 +335,12 @@ const s = StyleSheet.create({
   chipTextOn: { color: c.onInk, fontWeight: "700" },
 
   sheet: { backgroundColor: c.surface, borderRadius: theme.radius.lg, overflow: "hidden", alignSelf: "stretch" },
-  row: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   rowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  rowMain: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   rowTitle: { color: c.text, fontSize: theme.type.body.size, fontWeight: "700" },
-  rowName: { color: c.muted, fontSize: theme.type.label.size, fontWeight: "500" },
   rowDetail: { color: c.muted, fontSize: theme.type.caption.size, lineHeight: 16, marginTop: 2 },
   rowAmount: { color: c.burnInk, fontSize: theme.type.label.size, fontWeight: "700", ...tabular },
   rowAge: { color: c.muted, fontSize: theme.type.caption.size, marginTop: 2 },
-  txLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingLeft: 52 },
-  txText: { color: c.muted, fontSize: theme.type.micro.size, ...tabular },
 
   burned: {
     flexDirection: "row",

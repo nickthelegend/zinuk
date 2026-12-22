@@ -517,6 +517,8 @@ export type WatchItem = {
 export type BurnEvent = {
   id: string;
   coin: { address: string; symbol: string; name: string };
+  /** From a coin our automated runs or a practice opening left behind. */
+  test: boolean;
   wallet: string;
   quantity: number;
   paid: number;
@@ -1213,6 +1215,7 @@ export const juno = {
           .map((e) => ({
             id: e.id,
             coin: { address: raw.id, symbol: raw.view.meta.slug.toUpperCase(), name: raw.view.meta.title || titleCase(raw.view.meta.slug) },
+            test: kindOf(raw.view, raw.moment) !== "moment",
             wallet: e.who ?? "",
             quantity: Number(e.quantity ?? 0),
             paid: usdc(e.value ?? "0"),
