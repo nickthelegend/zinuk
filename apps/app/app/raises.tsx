@@ -117,7 +117,7 @@ function NewRaise({ founder, onDone }: { founder: string | null; onDone: (id: nu
   return (
     <Card lime>
       <CardTitle>New raise</CardTitle>
-      <Notice tone="setup">Test timings: minutes, not days.</Notice>
+      <Notice tone="setup">Test timings: minutes.</Notice>
       <Field label="Project name" value={name} onChange={(v) => setName(v.slice(0, 40))} autoCapitalize="sentences" testID="raise-name" />
       <Field label="Token code" value={code} onChange={(v) => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12))} mono autoCapitalize="characters" testID="raise-code" />
       <Field label="Private round (optional)" value={allow} onChange={setAllow} mono multiline placeholder="G…" />

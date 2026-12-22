@@ -36,8 +36,8 @@ import { Enter } from "../../components/Motion";
 type Sort = "memes" | "traders";
 
 const SORTS = [
-  { id: "memes" as const, label: "Top posts" },
-  { id: "traders" as const, label: "Top traders" },
+  { id: "memes" as const, label: "Posts" },
+  { id: "traders" as const, label: "Traders" },
 ];
 
 /**
@@ -197,7 +197,7 @@ function KingCard({ coin, onOpen }: { coin: Coin; onOpen: () => void }) {
       <View style={styles.king}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={styles.kingPill}>
-            <Text style={styles.kingPillText}>King of the hill</Text>
+            <Text style={styles.kingPillText}>Top post</Text>
           </View>
           <Text style={styles.kingMeta}>{coin.holders ?? "—"} holders</Text>
         </View>

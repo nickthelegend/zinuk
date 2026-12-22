@@ -1,10 +1,9 @@
-import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import * as SecureStore from "expo-secure-store";
 
-import { CoinGlyph, Identicon } from "./art";
+import { Identicon } from "./art";
 import { Handle } from "./Handle";
 import { TransactionSheet, TransactionReceipt, TransactionProgress } from "./TradeSheet";
 import { buildLifecycle, lifecycleOptions, type LifecycleMethod } from "../lib/lifecycle";
@@ -12,13 +11,11 @@ import type { LifecycleRead } from "../lib/useLifecycle";
 import type { SendProgress } from "../lib/wallet";
 import { Object3D } from "./art3d";
 import { Button, Skeleton } from "./kit";
-import { Tappable } from "./Press";
-import { juno, type BidSecret, type Coin, type FeedItem } from "../lib/api";
+import { juno, type BidSecret, type Coin } from "../lib/api";
 import { describeTxError, EXPLORER_NAME, explorer } from "../lib/chain";
 import { loadMarkets, invalidateMarkets } from "../lib/markets";
-import { useHandle } from "../lib/names";
 import { useReducedMotion } from "../lib/motion";
-import { amountOf, money, since, splitAmount, useApi } from "../lib/useApi";
+import { amountOf, money, splitAmount, useApi } from "../lib/useApi";
 import { useWallet } from "../lib/wallet";
 import { theme } from "../theme";
 
@@ -27,7 +24,7 @@ import { theme } from "../theme";
  * existing surfaces.
  *
  * - The ink panel in the feed rail: USDC held in every post's redeemable
- *   floor vault, live sealed bids, and the newest fill.
+ *   floor vault.
  * - A floor chip under each post.
  * - On a coin page: the sealed-bid opening auction (with its countdown) and
  *   the refund a bidder can still claim, each a card in the page's own style.
@@ -155,9 +152,7 @@ function useLive<T>(load: () => Promise<T>) {
 
 /** The ink panel: USDC held in post floors across Juno, the auctions running now, and the newest fill. */
 export function FloorPanel() {
-  const router = useRouter();
   const markets = useLive(() => loadMarkets());
-  const fills = useLive(() => juno.feed(4));
   const posts = markets.data?.posts ?? null;
   const total = posts ? posts.reduce((sum, coin) => sum + coin.chain.floorVault, 0) : null;
   const shown = useTicking(total);
@@ -166,7 +161,7 @@ export function FloorPanel() {
     if (markets.loading) {
       return (
         <View style={s.panel} accessibilityLabel="Reading the post floors">
-          <Text style={s.panelLabel}>USDC in post floors</Text>
+          <Text style={s.panelLabel}>In floors</Text>
           <Skeleton h={40} w="70%" style={{ backgroundColor: c.inkSoft, marginTop: 12 }} />
           <Skeleton h={14} w="45%" style={{ backgroundColor: c.inkSoft, marginTop: 12 }} />
         </View>
@@ -189,16 +184,13 @@ export function FloorPanel() {
   }
 
   const figure = splitAmount((shown ?? 0).toFixed(8), 4);
-  const bidding = posts.filter((coin) => coin.chain.phase === "commit" || coin.chain.phase === "reveal");
-  const sealed = bidding.reduce((sum, coin) => sum + coin.chain.sealedBids, 0);
-  const latest: FeedItem | null = fills.data?.items[0] ?? null;
 
   return (
     <View style={s.panel}>
       <Row justify="space-between">
         <Row>
           <FloorGlyph color={c.lime} filled />
-          <Text style={s.panelLabel}>USDC in post floors</Text>
+          <Text style={s.panelLabel}>In floors</Text>
         </Row>
         <View style={s.livePill} accessibilityLabel={markets.error ? "Stale: the last read failed" : "Live from Stellar testnet"}>
           <View style={[s.liveDot, markets.error ? { backgroundColor: c.neg } : null]} />
@@ -213,53 +205,9 @@ export function FloorPanel() {
           <Text style={s.figureUnit}> USDC</Text>
         </Text>
         <View style={s.coin}>
-          <Object3D art="vault" alt="" size={132} eager />
+          <Object3D art="vault" alt="" size={168} eager />
         </View>
       </View>
-      <View style={s.split}>
-        <SplitFigure label="Sealed bids now" value={String(sealed)} />
-        <View style={s.splitRule} />
-        <SplitFigure label="Posts" value={String(posts.length)} />
-      </View>
-
-      {latest ? (
-        <Tappable
-          onPress={() => router.push(`/coin/${latest.coin.address}` as never)}
-          to={0.98}
-          accessibilityRole="link"
-          accessibilityLabel={`Latest fill on $${latest.coin.symbol}, ${since(latest.timestamp)} ago. Open the coin.`}
-          style={s.latest}
-        >
-          <CoinGlyph seed={latest.coin.address} size={36} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.latestTitle} numberOfLines={1}>
-              {latest.fill === "auction" ? "Won" : latest.fill === "redeem" ? "Redeemed" : latest.fill === "buy" ? "Bought" : "Sold"} {latest.amount} ${latest.coin.symbol} · {amountOf(latest.valueUsd, "USDC")}
-            </Text>
-            <LatestDetail item={latest} />
-          </View>
-          <ArrowOut />
-        </Tappable>
-      ) : null}
-    </View>
-  );
-}
-
-function LatestDetail({ item }: { item: FeedItem }) {
-  const handle = useHandle(item.actor.wallet);
-  return (
-    <Text style={s.latestDetail} numberOfLines={1}>
-      {handle} · {since(item.timestamp)} ago
-    </Text>
-  );
-}
-
-function SplitFigure({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={{ flex: 1, minWidth: 0 }}>
-      <Text style={s.splitLabel}>{label}</Text>
-      <Text style={s.splitValue} numberOfLines={1}>
-        {value}
-      </Text>
     </View>
   );
 }
@@ -731,13 +679,6 @@ const s = StyleSheet.create({
   figure: { marginTop: 10, color: c.lime, fontSize: theme.type.display.size, lineHeight: theme.type.display.height, letterSpacing: theme.type.display.tracking, fontWeight: "700", ...tabular },
   figureFrac: { color: "#7C8C55", fontWeight: "600" },
   figureUnit: { color: c.onInk, fontSize: theme.type.title.size, fontWeight: "600", letterSpacing: -0.2 },
-  split: { flexDirection: "row", marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(243,247,238,0.16)", gap: 12 },
-  splitRule: { width: StyleSheet.hairlineWidth, backgroundColor: "rgba(243,247,238,0.16)" },
-  splitLabel: { color: "#A9B3A2", fontSize: theme.type.caption.size },
-  splitValue: { color: c.onInk, fontSize: theme.type.heading.size, fontWeight: "800", letterSpacing: -0.5, marginTop: 2, ...tabular },
-  latest: { marginTop: 14, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: theme.radius.md, paddingHorizontal: 12, paddingVertical: 10, minHeight: 56 },
-  latestTitle: { color: c.text, fontSize: theme.type.label.size, fontWeight: "700", ...tabular },
-  latestDetail: { color: c.muted, fontSize: theme.type.caption.size, marginTop: 1 },
   floor: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: c.posSoft, alignSelf: "flex-start" },
   floorNight: { backgroundColor: "rgba(214,255,61,0.16)" },
   floorText: { color: c.pos, fontSize: theme.type.caption.size, fontWeight: "700", ...tabular },

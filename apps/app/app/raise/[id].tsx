@@ -133,7 +133,7 @@ export default function RaiseScreen() {
             <Text style={[s.statusText, r.status === 0 ? { color: theme.colors.lime } : null]}>{RAISE_LABEL[r.status]}</Text>
           </View>
         </View>
-        {p.demo ? <Notice tone="setup">Test timings: minutes, not days.</Notice> : null}
+        {p.demo ? <Notice tone="setup">Test timings: minutes.</Notice> : null}
         <Progress pct={cap > 0 ? Math.min(100, (shown / cap) * 100) : 0} />
         <Tiles
           items={[
