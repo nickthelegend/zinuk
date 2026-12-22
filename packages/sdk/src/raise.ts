@@ -7,10 +7,11 @@
  * issuer's master key set to weight 0, so nobody (the founder included) can
  * ever mint SAFT outside the launchpad's rules.
  */
-import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, Horizon, rpc, nativeToScVal } from "@stellar/stellar-sdk";
+import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, rpc, nativeToScVal } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
+import { horizonFor, inTurn, submitClassic } from "./submit.js";
 import { RAISE_ERRORS } from "./errors.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 import { concat, i128be, randomBytes } from "./bytes.js";
@@ -86,19 +87,15 @@ export const RAISE_STATUS = ["Open", "Funded", "Refunding (minimum missed)", "Ve
 export const launchpad = (signer?: Signer) => ContractHandle.connect(TESTNET.launchpad, RAISE_ERRORS, signer);
 
 async function classic(net: JunoNetwork, source: Keypair, build: (b: TransactionBuilder) => void, signers: Keypair[]) {
-  const server = new Horizon.Server(net.horizonUrl);
-  const acc = await server.loadAccount(source.publicKey());
-  const b = new TransactionBuilder(acc, { fee: "1000", networkPassphrase: net.passphrase });
-  build(b);
-  const tx = b.setTimeout(60).build();
-  for (const s of signers) tx.sign(s);
-  try {
-    return (await server.submitTransaction(tx)).hash;
-  } catch (e) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const codes = (e as any)?.response?.data?.extras?.result_codes;
-    throw new Error(codes ? `Stellar refused: ${JSON.stringify(codes)}` : (e as Error).message);
-  }
+  return inTurn(source.publicKey(), async () => {
+    const server = horizonFor(net);
+    const acc = await server.loadAccount(source.publicKey());
+    const b = new TransactionBuilder(acc, { fee: "1000", networkPassphrase: net.passphrase });
+    build(b);
+    const tx = b.setTimeout(60).build();
+    for (const s of signers) tx.sign(s);
+    return submitClassic(server, tx);
+  });
 }
 
 /** One Soroban host-function op from a keypair: simulate, sign, send, wait. */
@@ -107,21 +104,23 @@ export async function sorobanOp(kp: Keypair, op: ReturnType<typeof Operation.inv
 }
 
 export async function sorobanCall(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET) {
-  const server = new rpc.Server(net.rpcUrl);
-  const acc = await server.getAccount(kp.publicKey());
-  const tx = new TransactionBuilder(acc, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(60).build();
-  const prepared = await server.prepareTransaction(tx);
-  prepared.sign(kp);
-  let sent = await server.sendTransaction(prepared);
-  // A busy RPC node answers TRY_AGAIN_LATER without taking the transaction.
-  for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 4; i++) {
-    await new Promise((r) => setTimeout(r, 2000));
-    sent = await server.sendTransaction(prepared);
-  }
-  if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") throw new Error(`send failed (${sent.status}): ${sent.errorResult?.toXDR("base64") ?? "no result"}`);
-  const res = await server.pollTransaction(sent.hash, { attempts: 30 });
-  if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`tx ${sent.hash} ${res.status}`);
-  return { hash: sent.hash, returnValue: (res as rpc.Api.GetSuccessfulTransactionResponse).returnValue };
+  return inTurn(kp.publicKey(), async () => {
+    const server = new rpc.Server(net.rpcUrl);
+    const acc = await server.getAccount(kp.publicKey());
+    const tx = new TransactionBuilder(acc, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(60).build();
+    const prepared = await server.prepareTransaction(tx);
+    prepared.sign(kp);
+    let sent = await server.sendTransaction(prepared);
+    // A busy RPC node answers TRY_AGAIN_LATER without taking the transaction.
+    for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 4; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      sent = await server.sendTransaction(prepared);
+    }
+    if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") throw new Error(`send failed (${sent.status}): ${sent.errorResult?.toXDR("base64") ?? "no result"}`);
+    const res = await server.pollTransaction(sent.hash, { attempts: 30 });
+    if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`tx ${sent.hash} ${res.status}`);
+    return { hash: sent.hash, returnValue: (res as rpc.Api.GetSuccessfulTransactionResponse).returnValue };
+  });
 }
 
 export interface Saft {

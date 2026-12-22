@@ -5,6 +5,7 @@
 import { Keypair, SorobanDataBuilder, contract, rpc, type xdr, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { explain, JunoError } from "./errors.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
+import { inTurn } from "./submit.js";
 
 export interface Signer {
   publicKey: string;
@@ -105,6 +106,7 @@ export class ContractHandle {
     }
     if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
       const code = sent.errorResult?.result.type ?? sent.status;
+      if (/bad_?seq/i.test(String(code))) throw new StaleSequence();
       throw new JunoError("NotAccepted", `Stellar testnet did not accept the transaction (${code}). Try again.`);
     }
     const until = Date.now() + LAND_MS;
@@ -151,7 +153,12 @@ export class ContractHandle {
    * so a bid simulated against a list of 2 bidders fails with
    * `resource_limit_exceeded` if a third got in first. See LIST_ROOM.
    */
-  async write<T>(name: string, args?: object, opts?: { force?: boolean; retries?: number; grow?: number }): Promise<Sent<T>> {
+  write<T>(name: string, args?: object, opts?: { force?: boolean; retries?: number; grow?: number }): Promise<Sent<T>> {
+    return inTurn(this.client.options.publicKey ?? this.contractId, () => this.send<T>(name, args, opts));
+  }
+
+  private async send<T>(name: string, args?: object, opts?: { force?: boolean; retries?: number; grow?: number }): Promise<Sent<T>> {
+    let stale = 0;
     for (let attempt = 0; ; attempt++) {
       let tx: contract.AssembledTransaction<unknown>;
       try {
@@ -181,10 +188,22 @@ export class ContractHandle {
         const value = (resp as rpc.Api.GetSuccessfulTransactionResponse).returnValue;
         return { result: value === undefined ? (undefined as T) : this.unwrap<T>(tx.options.parseResultXdr(value)), txHash };
       } catch (e) {
+        // The network turned it down unsent: this RPC node hadn't seen the account's last transaction yet.
+        if (e instanceof StaleSequence && stale++ < 4) {
+          attempt--;
+          await pause(1500);
+          continue;
+        }
         if (e instanceof JunoError) throw e;
         throw explain(e, this.errors);
       }
     }
+  }
+}
+
+class StaleSequence extends JunoError {
+  constructor() {
+    super("NotAccepted", "Stellar testnet did not accept the transaction (another one from this account is still settling). Try again.");
   }
 }
 
