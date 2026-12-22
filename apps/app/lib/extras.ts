@@ -206,6 +206,11 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
 const TICKETS = "juno-stellar.tickets.v1";
 type SavedTicket = { id: number; investor: string; amount: string; salt: string };
 
+const SAMPLE_TAG = / ?\(Juno sample\)$/i;
+/** Our two sample raises say so in their name on chain. The app shows that as a chip. */
+export const isSampleRaise = (name: string) => SAMPLE_TAG.test(name);
+export const raiseName = (name: string) => name.replace(SAMPLE_TAG, "");
+
 export async function savedTicket(id: number, investor: string): Promise<SavedTicket | null> {
   return (await readJson<SavedTicket[]>(TICKETS, [])).find((t) => t.id === id && t.investor === investor) ?? null;
 }

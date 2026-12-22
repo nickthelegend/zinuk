@@ -5,7 +5,7 @@ import { roundTime } from "@juno/sdk";
 
 import { Object3D } from "../../components/art3d";
 import { Button, Placeholder, Progress, Skeleton } from "../../components/kit";
-import { BigFigure, BodyText, Card, CardTitle, Chips, Field, InkPanel, Kicker, Notice, SenderStatus, SubScreen, Tiles, useSender } from "../../components/Money";
+import { BigFigure, BodyText, Card, CardTitle, Chips, Field, InkPanel, Kicker, Notice, SampleChip, SenderStatus, SubScreen, Tiles, useSender } from "../../components/Money";
 import { explorer } from "../../lib/chain";
 import {
   buildClaimRaise,
@@ -19,7 +19,9 @@ import {
   buildRevealBid,
   buildSubmitRound,
   buildVeto,
+  isSampleRaise,
   loadRaise,
+  raiseName,
   RAISE_LABEL,
   raised,
   raiseStage,
@@ -40,6 +42,7 @@ import { Enter } from "../../components/Motion";
  * approvable transaction (from apps/web Raise.tsx, redrawn in the app's own
  * cards).
  */
+const figure = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 const STAGES = ["Private", "Reveal", "Public", "Lottery", "Settled"] as const;
 
 /**
@@ -61,9 +64,13 @@ function useNow(): number {
   return now;
 }
 
-const clock = (secs: number) => {
+/** "29 d 13 h" for days, "5 h 12 m" for hours, "4:05" under an hour. `brief` keeps the first part. */
+const clock = (secs: number, brief?: boolean) => {
   const t = Math.max(0, Math.floor(secs));
   const m = Math.floor(t / 60);
+  const h = Math.floor(m / 60);
+  if (h >= 24) return brief ? `${Math.floor(h / 24)} d` : `${Math.floor(h / 24)} d ${h % 24} h`;
+  if (h >= 1) return brief ? `${h} h` : `${h} h ${m % 60} m`;
   return `${m}:${String(t % 60).padStart(2, "0")}`;
 };
 
@@ -111,15 +118,16 @@ export default function RaiseScreen() {
     });
 
   return (
-    <SubScreen title={p.name} refreshing={detail.refreshing} onRefresh={detail.refresh}>
+    <SubScreen title={`Raise ${r.id}`} refreshing={detail.refreshing} onRefresh={detail.refresh}>
       <Card>
         <View style={s.top}>
           {Platform.OS === "web" ? <Object3D art="rocketRest" alt="" size={84} eager /> : null}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <CardTitle>{p.name}</CardTitle>
+            <CardTitle>{raiseName(p.name)}</CardTitle>
             <Text style={s.meta}>
               {r.investors} {r.investors === 1 ? "backer" : "backers"}
             </Text>
+            {isSampleRaise(p.name) ? <View style={{ marginTop: 8 }}><SampleChip /></View> : null}
           </View>
           <View style={[s.status, r.status === 4 ? s.statusPos : r.status >= 2 ? s.statusNeg : r.status === 1 ? s.statusLime : null]}>
             <Text style={[s.statusText, r.status === 0 ? { color: theme.colors.lime } : null]}>{RAISE_LABEL[r.status]}</Text>
@@ -129,15 +137,15 @@ export default function RaiseScreen() {
         <Progress pct={cap > 0 ? Math.min(100, (shown / cap) * 100) : 0} />
         <Tiles
           items={[
-            { label: r.status === 2 || r.status === 3 ? "USDC refunded" : total ? "USDC raised" : "USDC in", value: shown.toFixed(2), on: total > 0n },
-            { label: "min–max", value: `${usdcOf(p.soft_cap)}–${usdcOf(p.hard_cap)}` },
-            { label: "USDC each", value: String(usdcOf(p.price)) },
+            { label: r.status === 2 || r.status === 3 ? "Refunded" : total ? "Raised" : "In", value: `${figure(shown)} USDC`, on: total > 0n },
+            { label: "Target", value: `${usdcOf(p.soft_cap)}–${usdcOf(p.hard_cap)}` },
+            { label: "Price", value: String(usdcOf(p.price)) },
           ]}
         />
         {d.saft ? (
           <Pressable onPress={() => void Linking.openURL(explorer("address", p.saft))} accessibilityRole="link">
             <Text style={s.link}>
-              {d.saft.code} on stellar.expert ↗
+              On chain ↗
             </Text>
           </Pressable>
         ) : null}
@@ -148,7 +156,7 @@ export default function RaiseScreen() {
           <View key={label} style={[s.stripCell, i === stage ? s.stripOn : i < stage ? s.stripDone : null]}>
             <Text style={[s.stripText, i === stage ? { color: theme.colors.lime } : null]}>{label}</Text>
             <Text style={[s.stripSub, i === stage ? { color: theme.colors.onInk } : null]}>
-              {i === 0 && stage === 0 ? clock(Number(p.private_end) - now) : i === 1 && stage === 1 ? clock(Number(p.public_start) - now) : i === 2 && stage === 2 ? clock(Number(p.public_end) - now) : " "}
+              {i === 0 && stage === 0 ? clock(Number(p.private_end) - now, true) : i === 1 && stage === 1 ? clock(Number(p.public_start) - now, true) : i === 2 && stage === 2 ? clock(Number(p.public_end) - now, true) : " "}
             </Text>
           </View>
         ))}
@@ -192,7 +200,8 @@ export default function RaiseScreen() {
               </BodyText>
             ) : (
               <>
-                <Chips items={Array.from({ length: p.max_tickets }, (_, i) => String(i + 1))} value={tickets} onPick={setTickets} label={(v) => `${v} × ${usdcOf(p.ticket_size)}`} />
+                <Kicker night>Tickets</Kicker>
+                <Chips night items={Array.from({ length: p.max_tickets }, (_, i) => String(i + 1))} value={tickets} onPick={setTickets} />
                 <Button label={`Enter with ${(usdcOf(p.ticket_size) * Number(tickets)).toFixed(2)} USDC`} variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Entering", () => [buildEnterSale(r, Number(tickets))])} />
               </>
             )}
@@ -212,18 +221,14 @@ export default function RaiseScreen() {
         ) : (
           <>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-              <Kicker night>{RAISE_LABEL[r.status]}</Kicker>
-              {r.status === 1 ? <Object3D art="milestoneUnlock" alt="" size={96} /> : r.status === 2 || r.status === 3 ? <Object3D art="refundCoin" alt="" size={96} /> : null}
+              {r.status === 4 ? <BigFigure night>Launched</BigFigure> : <Kicker night>{RAISE_LABEL[r.status]}</Kicker>}
+              {r.status === 4 ? <Object3D art="partyPopper" alt="" size={96} /> : r.status === 1 ? <Object3D art="milestoneUnlock" alt="" size={96} /> : r.status === 2 || r.status === 3 ? <Object3D art="refundCoin" alt="" size={96} /> : null}
             </View>
-            <BodyText night>
-              {r.status === 1
-                ? `${usdcOf(r.escrow - r.released).toFixed(2)} USDC is still locked.`
-                : r.status === 2
-                  ? "It missed the minimum. Everyone gets refunded."
-                  : r.status === 3
-                    ? "Holders vetoed it. Locked USDC goes back."
-                    : "Launched: every SAFT holder was unfrozen in one call."}
-            </BodyText>
+            {r.status === 4 ? null : (
+              <BodyText night>
+                {r.status === 1 ? `${usdcOf(r.escrow - r.released).toFixed(2)} USDC is still locked.` : r.status === 2 ? "It missed the minimum. Everyone gets refunded." : "Holders vetoed it. Locked USDC goes back."}
+              </BodyText>
+            )}
             {me && !me.claimed && (me.accepted > 0n || me.private_escrow > 0n || me.public_paid > 0n) ? (
               <Button label={r.status === 1 ? "Claim my SAFT and any refund" : "Claim my refund"} variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Claiming", () => [buildClaimRaise(r, wallet.address!, d.saft)])} />
             ) : null}

@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Button, Placeholder, Progress, Skeleton } from "../components/kit";
 import { Card, CardTitle, Field, Notice, Scene, SenderStatus, SubScreen, Tiles, useSender } from "../components/Money";
 import { Tappable } from "../components/Press";
-import { buildNewRaise, loadRaises, RAISE_LABEL, raised, usdcOf, type Raise } from "../lib/extras";
+import { buildNewRaise, isSampleRaise, loadRaises, RAISE_LABEL, raised, raiseName, usdcOf, type Raise } from "../lib/extras";
 import { useApi } from "../lib/useApi";
 import { useWallet } from "../lib/wallet";
 import { theme } from "../theme";
@@ -33,7 +33,7 @@ export default function RaisesScreen() {
   const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));
 
   return (
-    <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : dear.data ? "Too costly today" : "New raise"} variant={open ? "quiet" : "ink"} disabled={!open && !!dear.data} onPress={() => setOpen(!open)} />}>
+    <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : dear.data ? "Too costly" : "New raise"} variant={open ? "quiet" : "ink"} disabled={!open && !!dear.data} onPress={() => setOpen(!open)} />}>
       <Scene art="rocketRest" title="Backers can veto" chip="Testnet" />
 
       {open ? <NewRaise onDone={(id) => { setOpen(false); raises.refresh(); router.push(`/raise/${id}` as never); }} founder={wallet.address} /> : null}
@@ -69,9 +69,9 @@ function RaiseCard({ r, onPress }: { r: Raise; onPress: () => void }) {
       <Card>
         <View style={s.cardTop}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <CardTitle>{r.params.name}</CardTitle>
+            <CardTitle>{raiseName(r.params.name)}</CardTitle>
             <Text style={s.meta}>
-              {r.investors} {r.investors === 1 ? "backer" : "backers"}
+              {r.investors} {r.investors === 1 ? "backer" : "backers"}{isSampleRaise(r.params.name) ? " · sample" : ""}
             </Text>
           </View>
           <View style={[s.status, r.status === 4 ? s.statusPos : r.status >= 2 ? s.statusNeg : r.status === 1 ? s.statusLime : null]}>
@@ -81,8 +81,8 @@ function RaiseCard({ r, onPress }: { r: Raise; onPress: () => void }) {
         <Progress pct={cap > 0 ? Math.min(100, (usdcOf(total) / cap) * 100) : 0} />
         <Tiles
           items={[
-            { label: r.status === 2 || r.status === 3 ? "USDC refunded" : raised(r) ? "USDC raised" : "USDC in", value: `${usdcOf(total).toFixed(2)}`, on: raised(r) > 0n },
-            { label: "minimum", value: usdcOf(r.params.soft_cap).toFixed(0) },
+            { label: r.status === 2 || r.status === 3 ? "Refunded" : raised(r) ? "Raised" : "In", value: `${usdcOf(total).toFixed(2).replace(/\.00$/, "")} USDC`, on: raised(r) > 0n },
+            { label: "Minimum", value: `${usdcOf(r.params.soft_cap).toFixed(0)} USDC` },
           ]}
         />
       </Card>
@@ -120,13 +120,13 @@ function NewRaise({ founder, onDone }: { founder: string | null; onDone: (id: nu
       <Notice tone="setup">Test timings: minutes, not days.</Notice>
       <Field label="Project name" value={name} onChange={(v) => setName(v.slice(0, 40))} autoCapitalize="sentences" testID="raise-name" />
       <Field label="Token code" value={code} onChange={(v) => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12))} mono autoCapitalize="characters" testID="raise-code" />
-      <Field label="Private round addresses (optional)" value={allow} onChange={setAllow} mono multiline placeholder="G…" />
+      <Field label="Private round (optional)" value={allow} onChange={setAllow} mono multiline placeholder="G…" />
       {badList ? <Notice tone="error">Stellar G… addresses only.</Notice> : null}
       <Tiles
         items={[
-          { label: "USDC each", value: "0.01" },
-          { label: "min–max USDC", value: "20–40" },
-          { label: "refund bonus", value: "2 USDC" },
+          { label: "Price", value: "0.01" },
+          { label: "Target", value: "20–40" },
+          { label: "Refund bonus", value: "2 USDC" },
         ]}
       />
       <SenderStatus sender={sender} labels={["SAFT issued", "Raise opened"]} />

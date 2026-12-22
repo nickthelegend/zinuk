@@ -82,7 +82,7 @@ export function Scene({ art, title, chip, children }: { art: ObjectArt; title: s
   return (
     <View style={m.scene}>
       <View style={m.sceneArt} pointerEvents="none">
-        <Object3D art={art} alt="" size={216} eager />
+        <Object3D art={art} alt="" size={188} eager />
       </View>
       {chip ? (
         <View style={m.sceneChip}>
@@ -93,6 +93,15 @@ export function Scene({ art, title, chip, children }: { art: ObjectArt; title: s
         {title}
       </Text>
       {children}
+    </View>
+  );
+}
+
+/** "Juno sample" beside a name, once per object. */
+export function SampleChip() {
+  return (
+    <View style={m.sample}>
+      <Text style={m.sampleText}>Juno sample</Text>
     </View>
   );
 }
@@ -178,14 +187,14 @@ export function Field({
 }
 
 /** Quick amounts, as chips. */
-export function Chips<T extends string>({ items, value, onPick, label = (v: T) => v }: { items: readonly T[]; value: string; onPick: (v: T) => void; label?: (v: T) => string }) {
+export function Chips<T extends string>({ items, value, onPick, label = (v: T) => v, night }: { items: readonly T[]; value: string; onPick: (v: T) => void; label?: (v: T) => string; night?: boolean }) {
   return (
     <View style={m.chips}>
       {items.map((item) => {
         const on = item === value;
         return (
-          <Pressable key={item} onPress={() => onPick(item)} style={[m.chip, on ? m.chipOn : null]} accessibilityRole="button" accessibilityState={{ selected: on }}>
-            <Text style={[m.chipText, on ? m.chipTextOn : null]}>{label(item)}</Text>
+          <Pressable key={item} onPress={() => onPick(item)} style={[m.chip, night ? m.chipNight : null, on ? (night ? m.chipNightOn : m.chipOn) : null]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+            <Text style={[m.chipText, night ? { color: on ? c.ink : c.onInk } : on ? m.chipTextOn : null]}>{label(item)}</Text>
           </Pressable>
         );
       })}
@@ -285,11 +294,13 @@ const m = StyleSheet.create({
   card: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 12 },
   cardLime: { borderWidth: 2, borderColor: c.lime },
   ink: { backgroundColor: c.ink, borderRadius: theme.radius.lg, padding: 18, gap: 12 },
-  scene: { backgroundColor: "#E4D9FF", borderRadius: theme.radius.xl, padding: 20, minHeight: 236, justifyContent: "space-between", alignItems: "flex-start", gap: 12, overflow: "hidden" },
-  sceneArt: { position: "absolute", right: -22, bottom: -14 },
-  sceneTitle: { color: c.text, fontSize: 34, lineHeight: 36, fontWeight: "900", letterSpacing: -1.2, maxWidth: "62%" },
+  scene: { backgroundColor: "#E4D9FF", borderRadius: theme.radius.xl, padding: 20, minHeight: 208, justifyContent: "space-between", alignItems: "flex-start", gap: 12, overflow: "hidden" },
+  sceneArt: { position: "absolute", right: -18, bottom: -10 },
+  sceneTitle: { color: c.text, fontSize: 30, lineHeight: 32, fontWeight: "900", letterSpacing: -1, maxWidth: "52%" },
   sceneChip: { backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   sceneChipText: { color: c.text, fontSize: theme.type.caption.size, fontWeight: "700" },
+  sample: { alignSelf: "flex-start", backgroundColor: "#E4D9FF", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  sampleText: { color: c.text, fontSize: 14, fontWeight: "700" },
   kicker: { color: c.muted, fontSize: theme.type.label.size, fontWeight: "700" },
   cardTitle: { color: c.text, fontSize: theme.type.title.size, fontWeight: "700", letterSpacing: -0.4 },
   bodyText: { color: c.muted, fontSize: theme.type.label.size, lineHeight: 20 },
@@ -306,6 +317,8 @@ const m = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: c.lineStrong, alignItems: "center", justifyContent: "center" },
   chipOn: { backgroundColor: c.ink, borderColor: c.ink },
+  chipNight: { minWidth: 52, borderColor: "rgba(243,247,238,0.28)" },
+  chipNightOn: { backgroundColor: c.lime, borderColor: c.lime },
   chipText: { color: c.text, fontSize: theme.type.label.size, fontWeight: "700", ...tabular },
   chipTextOn: { color: c.lime },
   notice: { borderRadius: theme.radius.md, padding: 12, backgroundColor: c.surfaceAlt },
