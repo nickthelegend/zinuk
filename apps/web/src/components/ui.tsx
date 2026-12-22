@@ -150,7 +150,7 @@ export function State({ art, media, title, body, children }: { art?: ArtName; me
   );
 }
 
-export function Tx({ hash, label = "View on stellar.expert" }: { hash?: string | null; label?: string }) {
+export function Tx({ hash, label = "On chain" }: { hash?: string | null; label?: string }) {
   if (!hash) return null;
   return (
     <a className="txlink" href={txUrl(hash)} target="_blank" rel="noreferrer">
