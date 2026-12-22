@@ -6,11 +6,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path, Rect } from "react-native-svg";
 import styled from "styled-components/native";
 
-import { CoinGlyph, Identicon } from "../../components/art";
+import { Identicon } from "../../components/art";
 import { AskRow, AskSheet } from "../../components/AskSheet";
 import { CommentsSheet } from "../../components/CommentsSheet";
 import { AlertSheet, PlanSheet, SaveCard, WatchToggle, type SavedState } from "../../components/Save";
-import { AuctionCard, FloorGlyph, GraduationMoment, PhaseChip, AuctionBar } from "../../components/Floor";
+import { AuctionCard, FloorChip, FloorGlyph, GraduationMoment, PhaseChip, AuctionBar } from "../../components/Floor";
 import { DepthChart } from "../../components/DepthChart";
 import { Handle } from "../../components/Handle";
 import { PriceLine } from "../../components/PriceLine";
@@ -20,17 +20,14 @@ import {
   Body,
   Button,
   Caption,
-  Card,
   ChevronLeft,
   Col,
   ExternalGlyph,
   Label,
   Mono,
-  Pill,
   Placeholder,
   Row,
   Skeleton,
-  Stat,
   Title,
 } from "../../components/kit";
 import { ApiError, juno, type Plan } from "../../lib/api";
@@ -172,7 +169,7 @@ export default function CoinScreen() {
         <Placeholder
           art="magnifier"
           title="No such coin"
-          detail="Nothing on Juno has this address. It may be on another network, or the link is wrong."
+          detail="The link may be wrong."
           action={<Button label="Back to the feed" onPress={() => router.replace("/(tabs)/social" as never)} />}
         />
       ) : detail.error || !coin ? (
@@ -239,33 +236,9 @@ export default function CoinScreen() {
             ) : null}
 
             <Padded>
-              {/* Who made it, how many hold it, and a way to pass it on. */}
+              {/* The post's name, its ticker (tap to copy the address) and a way to pass it on. */}
               <Row gap={10} align="center">
-                <Tappable
-                  onPress={() => router.push(`/trader/${coin.creator.wallet}` as never)}
-                  to={0.95}
-                >
-                  <Row gap={8} align="center">
-                    {art ? <Thumb source={{ uri: art }} /> : <CoinGlyph size={30} seed={coin.address} />}
-                    <Label style={{ fontWeight: "700" }} numberOfLines={1}>
-                      <Handle wallet={coin.creator.wallet} />
-                    </Label>
-                  </Row>
-                </Tappable>
-                <NavGrow />
-                <Caption numberOfLines={1}>
-                  {/* The largest-accounts read is one the public RPC refuses
-                      outright, so this said "— holders" on nearly every coin.
-                      When it does, the decoded trades answer instead: wallets
-                      whose fills still net positive, counted from a complete
-                      read only — a partial one would undercount. */}
-                  {(() => {
-                    const crowd = detail.data?.crowd;
-                    const n =
-                      coin.holders ?? (crowd && !crowd.partial ? crowd.holdersStill : null);
-                    return n === null ? "— holders" : `${n} ${n === 1 ? "holder" : "holders"}`;
-                  })()}
-                </Caption>
+                <Title style={{ flex: 1 }} numberOfLines={2}>{coin.name}</Title>
                 <Tappable
                   onPress={async () => {
                     const outcome = await shareCoin(coin);
@@ -280,19 +253,16 @@ export default function CoinScreen() {
                   </IconTap>
                 </Tappable>
               </Row>
-
-              <Title style={{ marginTop: 12 }}>{coin.name}</Title>
-              {coin.description ? (
-                <Body muted style={{ marginTop: 6 }}>
-                  {coin.description}
-                </Body>
-              ) : null}
-
-              <Row gap={8} style={{ marginTop: 12 }}>
-                <Chip>
-                  <ChipMark>$</ChipMark>
-                  <ChipText numberOfLines={1}>{coin.symbol}</ChipText>
-                </Chip>
+              <Row gap={10} align="center" style={{ marginTop: 10 }}>
+                <Tappable onPress={() => router.push(`/trader/${coin.creator.wallet}` as never)} to={0.95} style={{ flexShrink: 1 }}>
+                  <Row gap={8} align="center">
+                    <Identicon seed={coin.creator.wallet} size={30} />
+                    <Label style={{ fontWeight: "700", flexShrink: 1 }} numberOfLines={1}>
+                      <Handle wallet={coin.creator.wallet} />
+                    </Label>
+                  </Row>
+                </Tappable>
+                <NavGrow />
                 <Tappable
                   onPress={async () => {
                     await Clipboard.setStringAsync(coin.address);
@@ -301,8 +271,8 @@ export default function CoinScreen() {
                   to={0.95}
                 >
                   <Chip accessibilityRole="button" accessibilityLabel="Copy the coin address">
+                    <ChipText numberOfLines={1}>{copied ? "Copied" : `$${coin.symbol}`}</ChipText>
                     <CopyGlyph />
-                    <ChipText>{copied ? "Copied" : "Copy address"}</ChipText>
                   </Chip>
                 </Tappable>
               </Row>
@@ -318,6 +288,7 @@ export default function CoinScreen() {
                 livePrice={coin.priceQuote ?? toQuote(coin.priceUsd)}
                 partial={coin.priceHistoryPartial === true}
                 format={(value) => price(value, unit)}
+                aside={<FloorChip coin={coin} />}
               />
             ) : null}
 
@@ -325,22 +296,14 @@ export default function CoinScreen() {
               {coin.chain.phase === "curve" || coin.chain.phase === "graduated" ? (
                 <CurveCard>
                   <Row justify="space-between" align="baseline">
-                    <CurveTitle>{coin.curve.graduated ? "Graduated" : "Bonding curve"}</CurveTitle>
-                    <CurvePct><CountUp text={`${Math.floor(coin.curve.progress * 100)}%`} /></CurvePct>
+                    <CurveTitle>{coin.curve.graduated ? "Graduated" : "Coins sold"}</CurveTitle>
+                    <CurvePct><CountUp text={`${coin.chain.curveSold}`} /><Caption> of 800</Caption></CurvePct>
                   </Row>
                   <CurveTrack>
                     {coin.curve.progress > 0 ? (
                       <CurveFill style={{ width: `${Math.min(100, Math.max(1.5, coin.curve.progress * 100))}%` }} />
                     ) : null}
                   </CurveTrack>
-                  <Row justify="space-between">
-                    <Caption>{coin.chain.curveSold} of 800 curve tokens sold</Caption>
-                    <Caption>
-                      {coin.curve.graduated
-                        ? "Curve closed"
-                        : `${money(coin.curve.raisedQuote ?? toQuote(coin.curve.raisedUsd), unit)} of ${money(coin.curve.thresholdQuote ?? toQuote(coin.curve.thresholdUsd), unit)}`}
-                    </Caption>
-                  </Row>
                 </CurveCard>
               ) : null}
 
@@ -356,26 +319,23 @@ export default function CoinScreen() {
                   <CellValue>
                     <CountUp text={coin.totalVolume === null ? "—" : money(coin.totalVolumeQuote ?? toQuote(coin.totalVolume), unit)} />
                   </CellValue>
-                  <Caption numberOfLines={2}>Total volume</Caption>
+                  <Caption numberOfLines={2}>Volume</Caption>
                 </Cell>
                 <Divider />
                 <Cell>
                   <CellValue>
-                    <CountUp text={money(coin.creatorFeesQuote ?? toQuote(coin.creatorRewards), unit)} />
+                    <CountUp
+                      text={(() => {
+                        // The trades answer when the balances cannot be read: wallets still net positive, from a complete read only.
+                        const crowd = detail.data?.crowd;
+                        const count = coin.holders ?? (crowd && !crowd.partial ? crowd.holdersStill : null);
+                        return count === null ? "—" : String(count);
+                      })()}
+                    />
                   </CellValue>
-                  <Caption numberOfLines={2}>Creator fees</Caption>
+                  <Caption numberOfLines={2}>Holders</Caption>
                 </Cell>
               </Band>
-              {/* What only Juno has: the floor and the sealed-bid opening. */}
-              <FloorRow>
-                <FloorGlyph size={20} filled />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <FloorFigure><CountUp text={`${money(coin.chain.floorPerToken, unit)} floor per token`} /></FloorFigure>
-                  <Caption>
-                    {money(coin.chain.floorVault, unit)} held for {tokens(coin.chain.totalSupply)} coins. Redeemable at any time.
-                  </Caption>
-                </View>
-              </FloorRow>
               {coin.chain.phase === "curve" || coin.chain.phase === "graduated" ? <AuctionCard coin={coin} onChanged={detail.refresh} lifecycle={lifecycle} /> : null}
               <AskRow onOpen={() => setAsking(true)} />
 
@@ -533,7 +493,7 @@ export default function CoinScreen() {
       const { plan: fresh } = await juno.recordContribution(plan.id, spent, hash);
       setSavedLocal((current) => (current === null ? current : { ...current, plans: current.plans.map((row) => (row.id === fresh.id ? { ...row, ...fresh } : row)) }));
     } catch (caught) {
-      setSavedError(caught instanceof Error ? `The buy went through, but it was not recorded against your plan: ${caught.message}` : "The buy went through, but it was not recorded against your plan.");
+      setSavedError(caught instanceof Error ? `Bought, but not added to your plan: ${caught.message}` : "Bought, but not added to your plan.");
     }
   }
 }
@@ -572,7 +532,7 @@ function ActivityTab({
             earn. */}
         <Body muted>
           {partial
-            ? "Trade history could not be read just now. Pull to retry."
+            ? "Trades did not load. Pull to retry."
             : "No trades yet."}
         </Body>
       </Empty>
@@ -603,7 +563,7 @@ function ActivityTab({
       ))}
       {partial ? (
         <Caption style={{ marginTop: 12 }}>
-          Some of this curve&rsquo;s history would not load — these are the fills that did.
+          Some trades did not load.
         </Caption>
       ) : null}
     </>
@@ -624,7 +584,7 @@ function HoldersTab({
       <Empty>
         <Body muted>
           {unreadable
-            ? "The holder list could not be read just now — which is not the same as nobody holding this."
+            ? "Holders did not load. Pull to retry."
             : "Nobody holds this yet."}
         </Body>
       </Empty>
@@ -650,9 +610,6 @@ function HoldersTab({
           </Mono>
         </Line>
       ))}
-      <Caption style={{ marginTop: 12 }}>
-        Every holder, read from the post contract&rsquo;s balances.
-      </Caption>
     </>
   );
 }
@@ -687,22 +644,20 @@ function DetailsTab({ coin, saveCard }: { coin: import("../../lib/api").Coin; sa
         />
         <DetailRow label="Ticker" value={coin.symbol} shaded={false} copied={copied === "ticker"} onCopy={() => void copy("ticker", coin.symbol)} />
         <DetailRow label="Network" value={NETWORK_NAME} shaded />
-        <DetailRow label="Quote" value="USDC (test)" shaded={false} />
-        <DetailRow label="Supply" value={`${tokens(n.totalSupply)} of ${(n.auctionUnits + n.curveUnits).toLocaleString("en-US")}`} shaded />
-        <DetailRow label="Curve sold" value={`${n.curveSold} of ${n.curveUnits}`} shaded={false} />
-        <DetailRow label="Auction cleared" value={n.clearingPrice > 0 ? money(n.clearingPrice, "USDC") : "—"} shaded />
-        <DetailRow label="Floor vault" value={money(n.floorVault, "USDC")} shaded={false} />
-        <DetailRow label="Bid escrow lot" value={money(n.escrowLot, "USDC")} shaded />
+        <DetailRow label="Supply" value={`${tokens(n.totalSupply)} of ${(n.auctionUnits + n.curveUnits).toLocaleString("en-US")}`} shaded={false} />
+        <DetailRow label="Raised" value={money(coin.curve.raisedQuote ?? coin.curve.raisedUsd, "USDC")} shaded />
+        <DetailRow label="Held in the floor" value={money(n.floorVault, "USDC")} shaded={false} />
+        <DetailRow label="Creator fees" value={money(coin.creatorFeesQuote ?? coin.creatorRewards, "USDC")} shaded />
         {FACTORY ? <DetailRow label="Factory" value={shortAddress(FACTORY)} shaded={false} copied={copied === "factory"} onCopy={() => void copy("factory", FACTORY!)} /> : null}
       </Rows>
 
       <LinkTap onPress={() => Linking.openURL(explorer("address", coin.address))}>
-        <LinkText>The coin contract on {EXPLORER_NAME}</LinkText>
+        <LinkText>Coin on {EXPLORER_NAME}</LinkText>
         <ExternalGlyph />
       </LinkTap>
       {FACTORY ? (
         <LinkTap onPress={() => Linking.openURL(explorer("address", FACTORY!))}>
-          <LinkText>The factory on {EXPLORER_NAME}</LinkText>
+          <LinkText>Factory on {EXPLORER_NAME}</LinkText>
           <ExternalGlyph />
         </LinkTap>
       ) : null}
@@ -759,8 +714,7 @@ function ClaimFees({
         <Label style={{ fontWeight: "700" }}>Claimed {receipt.amount} in creator fees</Label>
         <Tappable onPress={() => void Linking.openURL(explorer("tx", receipt.hash))} to={0.97}>
           <ClaimReceipt>
-            tx {receipt.hash.slice(0, 10)}…{receipt.hash.slice(-8)} ·{" "}
-            {receipt.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} · {EXPLORER_NAME} ↗
+            View on {EXPLORER_NAME} ↗
           </ClaimReceipt>
         </Tappable>
       </ClaimBox>
@@ -849,19 +803,6 @@ function CopyGlyph() {
   );
 }
 
-function PostGlyph() {
-  return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M20 12.4c0 3.9-3.6 7-8 7a9 9 0 0 1-2.4-.3L5 21l1.2-3.3A6.6 6.6 0 0 1 4 12.4c0-3.9 3.6-7 8-7s8 3.1 8 7z"
-        stroke={theme.colors.text}
-        strokeWidth={1.9}
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 
 /**
@@ -939,13 +880,6 @@ const PlayDisc = styled.View`
   border-color: rgba(255, 255, 255, 0.7);
 `;
 
-const Thumb = styled.Image`
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background-color: ${(p) => p.theme.colors.surfaceAlt};
-`;
-
 const IconTap = styled.View`
   padding: 4px;
   min-width: 44px;
@@ -964,35 +898,11 @@ const Chip = styled.View`
   background-color: ${(p) => p.theme.colors.surfaceAlt};
 `;
 
-const ChipMark = styled.Text`
-  font-size: ${(p) => p.theme.type.label.size}px;
-  font-weight: 800;
-  color: ${(p) => p.theme.colors.muted};
-`;
-
 const ChipText = styled.Text`
   font-size: ${(p) => p.theme.type.label.size}px;
   font-weight: 700;
   letter-spacing: ${(p) => p.theme.type.label.tracking}px;
   color: ${(p) => p.theme.colors.text};
-`;
-
-const FloorRow = styled.View`
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  padding: 14px;
-  border-radius: ${(p) => p.theme.radius.lg}px;
-  background-color: ${(p) => p.theme.colors.posSoft};
-`;
-
-const FloorFigure = styled.Text`
-  font-size: ${(p) => p.theme.type.lead.size}px;
-  font-weight: 800;
-  letter-spacing: -0.2px;
-  color: ${(p) => p.theme.colors.pos};
-  font-variant: tabular-nums;
 `;
 
 const Band = styled.View`
@@ -1017,13 +927,6 @@ const CellValue = styled.Text`
   font-variant: tabular-nums;
   letter-spacing: ${(p) => p.theme.type.lead.tracking}px;
   color: ${(p) => p.theme.colors.text};
-`;
-
-/** A hairline inside a card, where the sheet's own rules do not reach. */
-const Split = styled.View`
-  height: ${(p) => p.theme.hairline}px;
-  background-color: ${(p) => p.theme.colors.line};
-  margin-vertical: ${(p) => p.theme.space(4)}px;
 `;
 
 const Divider = styled.View`
@@ -1064,33 +967,6 @@ const CurvePct = styled.Text`
   font-size: ${theme.type.title.size}px;
   font-weight: 800;
   font-variant: tabular-nums;
-`;
-
-const RaisedRow = styled.View`
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  margin-top: ${(p) => p.theme.space(4)}px;
-`;
-
-const End = styled.Text`
-  font-size: ${(p) => p.theme.type.caption.size}px;
-  font-weight: 700;
-  font-variant: tabular-nums;
-  color: ${(p) => p.theme.colors.muted};
-`;
-
-const Track = styled.View`
-  flex: 1;
-  height: 8px;
-  border-radius: 4px;
-  background-color: ${(p) => p.theme.colors.line};
-  overflow: hidden;
-`;
-
-const FillBar = styled.View`
-  height: 8px;
-  background-color: ${(p) => p.theme.colors.pos};
 `;
 
 const TabBar = styled.View`
@@ -1147,10 +1023,6 @@ const Rank = styled.Text`
 
 const Empty = styled.View`
   padding-vertical: ${(p) => p.theme.space(6)}px;
-`;
-
-const SaveSlot = styled.View`
-  margin-top: ${(p) => p.theme.space(4)}px;
 `;
 
 const Rows = styled.View`
@@ -1227,10 +1099,3 @@ const PostTap = styled.View`
   background-color: ${(p) => p.theme.colors.surfaceAlt};
 `;
 
-const GraduatedNote = styled.Text`
-  flex: 1.4;
-  font-size: ${(p) => p.theme.type.label.size}px;
-  color: ${(p) => p.theme.colors.muted};
-  text-align: center;
-  align-self: center;
-`;

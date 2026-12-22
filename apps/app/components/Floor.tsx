@@ -192,7 +192,6 @@ export function FloorPanel() {
   const figure = splitAmount((shown ?? 0).toFixed(8), 4);
   const bidding = posts.filter((coin) => coin.chain.phase === "commit" || coin.chain.phase === "reveal");
   const sealed = bidding.reduce((sum, coin) => sum + coin.chain.sealedBids, 0);
-  const trading = posts.filter((coin) => coin.chain.phase === "curve").length;
   const latest: FeedItem | null = fills.data?.items[0] ?? null;
 
   return (
@@ -202,9 +201,9 @@ export function FloorPanel() {
           <FloorGlyph color={c.lime} filled />
           <Text style={s.panelLabel}>USDC in post floors</Text>
         </Row>
-        <View style={s.livePill} accessibilityLabel={markets.error ? "Stale: the last read failed" : "Live: re-read every few seconds"}>
+        <View style={s.livePill} accessibilityLabel={markets.error ? "Stale: the last read failed" : "Live from Stellar testnet"}>
           <View style={[s.liveDot, markets.error ? { backgroundColor: c.neg } : null]} />
-          <Text style={s.liveText}>{markets.error ? "Stale" : "Live"}</Text>
+          <Text style={s.liveText}>{markets.error ? "Stale" : "Testnet"}</Text>
         </View>
       </Row>
 
@@ -215,17 +214,13 @@ export function FloorPanel() {
           <Text style={s.figureUnit}> USDC</Text>
         </Text>
         <View style={s.coin}>
-          <BrandImage art="postCard" alt="" size={76} float="drift" eager />
+          <BrandImage art="postCard" alt="" size={132} eager />
         </View>
       </View>
-      <Text style={s.panelDetail}>
-        Any holder can redeem against a post's floor at any time. 20% of each buy's curve price and half the auction proceeds go in. Stellar testnet, test USDC.
-      </Text>
-
       <View style={s.split}>
-        <SplitFigure label="Sealed bids now" value={String(sealed)} hint={`${bidding.length} ${bidding.length === 1 ? "auction" : "auctions"} open`} />
+        <SplitFigure label="Sealed bids now" value={String(sealed)} />
         <View style={s.splitRule} />
-        <SplitFigure label="Posts" value={String(posts.length)} hint={`${trading} on the curve`} />
+        <SplitFigure label="Posts" value={String(posts.length)} />
       </View>
 
       {latest ? (
@@ -245,11 +240,7 @@ export function FloorPanel() {
           </View>
           <ArrowOut />
         </Tappable>
-      ) : (
-        <View style={[s.latest, { paddingVertical: 14 }]}>
-          <Text style={[s.latestDetail, { flex: 1 }]}>No fills yet. A post\'s first coins change hands when its sealed-bid auction settles.</Text>
-        </View>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -263,14 +254,13 @@ function LatestDetail({ item }: { item: FeedItem }) {
   );
 }
 
-function SplitFigure({ label, value, hint }: { label: string; value: string; hint: string }) {
+function SplitFigure({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text style={s.splitLabel}>{label}</Text>
       <Text style={s.splitValue} numberOfLines={1}>
         {value}
       </Text>
-      <Text style={s.splitHint}>{hint}</Text>
     </View>
   );
 }
@@ -374,15 +364,14 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
           </Row>
           <Object3D art="balanceScale" alt="" size={44} style={{ margin: "-6px 0" }} />
         </Row>
-        <PhaseSteps at={3} dark={false} />
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={f.tileLabel}>Cleared at one price</Text>
+            <Text style={f.tileLabel}>One price</Text>
             <Text style={f.bigFig} numberOfLines={1} adjustsFontSizeToFit>{n.clearingPrice > 0 ? money(n.clearingPrice, "USDC") : "No fills"}</Text>
           </View>
           <View style={{ alignItems: "flex-end" }}>
-            <Text style={f.tileLabel}>{n.sealedBids} sealed · {n.revealedBids} revealed</Text>
-            <Text style={f.tileLabel}>{winners.length ? `${winners.reduce((t, b) => t + Number(b.allocated), 0)} of ${n.auctionUnits} coins allocated` : `${n.auctionUnits} coins for sale`}</Text>
+            <Text style={f.tileLabel}>Sealed bids</Text>
+            <Text style={f.bigFig}>{n.sealedBids}</Text>
           </View>
         </View>
         {winners.length ? (
@@ -396,7 +385,6 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
             ))}
           </View>
         ) : null}
-        <Text style={f.body}>Every winner paid the same clearing price, so bidding first bought nothing.</Text>
         <LifecycleControl coin={coin} read={lifecycle} method="claim_refund" quiet />
       </View>
     );
@@ -472,13 +460,12 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
             <LiveDot />
             <Text style={a.liveText}>Sealed-bid opening</Text>
           </View>
-          <Text style={a.stageStep}>Step {stepNo} of 3</Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <View style={{ gap: 2, flex: 1, minWidth: 0 }}>
             <Text style={a.clock}>{n.phase === "settle" ? "0:00" : left !== null ? clock(left) : "…"}</Text>
             <Text style={a.clockLabel}>
-              {n.phase === "commit" ? "until sealed bids close" : n.phase === "reveal" ? "until reveals close" : "Bids and reveals are in. Ready to settle."}
+              {n.phase === "commit" ? "until bids close" : n.phase === "reveal" ? "until reveals close" : "Ready to settle"}
             </Text>
           </View>
           {n.phase === "reveal" || n.phase === "settle" ? <Object3D art={n.phase === "reveal" ? "openEnvelope" : "balanceScale"} alt="" size={64} float /> : null}
@@ -503,17 +490,12 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
               </View>
             ))}
           </View>
-        ) : (
-          <Text style={a.note}>No bids yet. Each bid is a hash with whole lots of {money(n.escrowLot, "USDC")} escrowed, so nobody sees a price until the reveal.</Text>
-        )}
+        ) : null}
       </View>
 
-      {/* How it works, in one line, then the steps. */}
-      <View style={a.how}>
-        <SealGlyph size={18} />
-        <Text style={a.howText}>Bids stay hidden until the reveal, and every winner pays the same price.</Text>
+      <View style={{ marginTop: 14 }}>
+        <PhaseSteps at={stepNo - 1} dark={false} />
       </View>
-      <PhaseSteps at={stepNo - 1} dark={false} />
 
       {/* The action for this step, with its states. */}
       <View style={f.card}>
@@ -521,12 +503,12 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
           sealedMine ? (
             <Sealed
               title="Your bid is sealed"
-              detail={`${mine!.amount} coins at up to ${amountOf(Number(mine!.maxPrice) / 1e7, "USDC")} each. Only a hash is on chain; the price stays on this device until you reveal.`}
+              detail={`${mine!.amount} coins, up to ${amountOf(Number(mine!.maxPrice) / 1e7, "USDC")} each. Come back to reveal.`}
             />
           ) : busy || done === "Bid" ? (
-            <Sealed title={busy ? "Sealing your bid…" : "Bid sealed"} detail={busy ? "Approve it in your wallet." : "Reading it back from Stellar testnet…"} pending={busy} />
+            <Sealed title={busy ? "Sealing your bid…" : "Bid sealed"} detail={busy ? "Approve it in your wallet." : "Reading it back…"} pending={busy} />
           ) : mineOnChain ? (
-            <Sealed title="You already bid here" detail="This account placed a sealed bid from another device." />
+            <Sealed title="You already bid here" detail="From another device." />
           ) : (
             <>
               <Text style={f.title}>Place a sealed bid</Text>
@@ -545,26 +527,25 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
                 <Field label="Max USDC each" value={maxPrice} onChange={setMaxPrice} />
               </View>
               <View style={a.sum}>
-                <SumRow label={`Escrow, in lots of ${amountOf(lot, "USDC")}`} value={escrow > 0 ? amountOf(escrow, "USDC") : "—"} />
+                <SumRow label="Held now" value={escrow > 0 ? amountOf(escrow, "USDC") : "—"} />
                 <SumRow label="Most you can pay" value={spend > 0 ? amountOf(spend, "USDC") : "—"} />
-                <SumRow label="Comes back to you" value={escrow > 0 ? `at least ${amountOf(Math.max(0, escrow - spend), "USDC")}` : "—"} />
               </View>
-              {units > n.auctionUnits ? <Text style={[f.body, { color: c.neg }]}>Only {n.auctionUnits} coins are in the opening auction.</Text> : null}
+              {units > n.auctionUnits ? <Text style={[f.body, { color: c.neg }]}>Only {n.auctionUnits} coins are for sale.</Text> : null}
               <Button label="Place sealed bid" variant="lime" tall disabled={!fits} onPress={() => void commit()} loading={busy} />
             </>
           )
         ) : n.phase === "reveal" ? (
           mineOnChain?.revealed || done === "Reveal" ? (
-            <Sealed title="Bid revealed" detail="Settlement opens when the clock runs out. Anyone can settle." open />
+            <Sealed title="Bid revealed" detail="Settles when the clock runs out." open />
           ) : (
             <>
               <Text style={f.title}>{mine ? "Reveal your bid" : "Reveals are open"}</Text>
               <Text style={f.body}>
                 {mine
-                  ? `Opens your ${mine.amount} coins at up to ${amountOf(Number(mine.maxPrice) / 1e7, "USDC")}. A bid never revealed is refunded minus a small penalty.`
+                  ? "A bid you never reveal loses a small penalty."
                   : mineOnChain
-                    ? "Your bid's secret is on another device; reveal it there."
-                    : "Bidders now reveal amount, max price and salt. This account has no bid here."}
+                    ? "Reveal it on the device you bid from."
+                    : "You have no bid here."}
               </Text>
               <Button label={mine ? "Reveal my bid" : "No bid to reveal"} variant="ink" tall disabled={!mine} onPress={() => void reveal()} loading={busy} />
             </>
@@ -574,8 +555,8 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
             <Text style={f.title}>{done === "Settle" ? "Settled" : "Settle the opening"}</Text>
             <Text style={f.body}>
               {done === "Settle"
-                ? "Winners got their tokens at one price. Opening the curve…"
-                : "Anyone can settle: revealed bids are ranked by max price, all winners pay one clearing price, half of it seeds the floor, and unused escrow is claimable."}
+                ? "Winners have their coins."
+                : "Every winner pays one price."}
             </Text>
             <Button label={done === "Settle" ? "Settled · opening the curve…" : "Settle the auction"} variant="lime" tall disabled={done === "Settle"} onPress={() => void settle()} loading={busy} />
           </>
@@ -691,7 +672,7 @@ function LifecycleControl({ coin, read, method, quiet }: { coin: Coin; read: Lif
   const [hash, setHash] = useState<string | null>(null);
   const [progress, setProgress] = useState<SendProgress | null>(null);
   const snapshot = read.data?.post === coin.address && read.data.snapshot.accountId === wallet.address ? read.data.snapshot : null;
-  const allowed = snapshot && !read.loading && !read.error ? lifecycleOptions(snapshot)[method] : { eligible: false, reason: read.error ? "Could not read the bid book. Pull to refresh or wait a moment." : "Checking your bid…" };
+  const allowed = snapshot && !read.loading && !read.error ? lifecycleOptions(snapshot)[method] : { eligible: false, reason: read.error ? "Could not read the bids. Pull to refresh." : "Checking your bid…" };
   const refund = snapshot?.mine ? Number(snapshot.mine.refund) / 1e7 : 0;
   const title = refund > 0 ? `Claim auction refund · ${amountOf(refund, "USDC")}` : "Claim auction refund";
   async function run() {
@@ -712,24 +693,13 @@ function LifecycleControl({ coin, read, method, quiet }: { coin: Coin; read: Lif
     {allowed.eligible ? <Button label={title} variant="lime" tall onPress={() => { setError(null); setHash(null); setOpen(true); }} /> : quiet ? null : <Text testID={`${method}-reason`} style={f.body}>{allowed.reason}</Text>}
     {open ? <TransactionSheet title={title} busy={busy} onClose={() => setOpen(false)}>
       {hash ? <TransactionReceipt hash={hash} label={title} onDone={() => setOpen(false)} /> : <>
-        <Text style={f.body}>Return the escrow your bid did not spend to this account. Your coins already arrived at settlement.</Text>
+        <Text style={f.body}>The USDC your bid did not spend.</Text>
         {progress ? <TransactionProgress labels={[title]} at={progress} /> : null}
         {error ? <Text style={f.error}>{error}</Text> : null}
         <Button label={title} onPress={() => void run()} disabled={busy} loading={busy} />
       </>}
     </TransactionSheet> : null}
   </>;
-}
-
-function Tile({ label, value, on }: { label: string; value: string; on?: boolean }) {
-  return (
-    <View style={[f.tile, on ? f.tileOn : null]}>
-      <Text style={f.tileLabel}>{label}</Text>
-      <Text style={f.tileValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-    </View>
-  );
 }
 
 function Field({ label, value, onChange, numeric = true }: { label: string; value: string; onChange: (v: string) => void; numeric?: boolean }) {
@@ -751,7 +721,7 @@ export function TxLink({ hash }: { hash: string }) {
   return (
     <Pressable onPress={() => void Linking.openURL(explorer("tx", hash))} accessibilityRole="link" style={f.txLink}>
       <Text style={f.txText}>
-        tx {hash.slice(0, 8)}…{hash.slice(-6)} · {EXPLORER_NAME}
+        View on {EXPLORER_NAME}
       </Text>
       <ArrowOut size={12} color={c.focus} />
     </Pressable>
@@ -766,8 +736,8 @@ const tabular = { fontVariant: ["tabular-nums" as const] };
 
 const s = StyleSheet.create({
   figureRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  coin: { marginTop: 6, marginBottom: -16, marginRight: -4 },
-  panel: { backgroundColor: c.ink, borderRadius: theme.radius.lg, padding: 20, gap: 6, alignSelf: "stretch" },
+  coin: { marginTop: 4, marginBottom: -8, marginRight: -10 },
+  panel: { backgroundColor: c.ink, borderRadius: theme.radius.xl, padding: 24, gap: 6, alignSelf: "stretch" },
   panelLabel: { color: c.onInk, fontSize: theme.type.label.size, fontWeight: "600", letterSpacing: -0.1 },
   panelDetail: { color: "#A9B3A2", fontSize: theme.type.caption.size, lineHeight: 17 },
   livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: c.inkSoft },
@@ -779,8 +749,7 @@ const s = StyleSheet.create({
   split: { flexDirection: "row", marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(243,247,238,0.16)", gap: 12 },
   splitRule: { width: StyleSheet.hairlineWidth, backgroundColor: "rgba(243,247,238,0.16)" },
   splitLabel: { color: "#A9B3A2", fontSize: theme.type.caption.size },
-  splitValue: { color: c.onInk, fontSize: theme.type.body.size, fontWeight: "700", marginTop: 2, ...tabular },
-  splitHint: { color: "#7F8A78", fontSize: theme.type.micro.size, marginTop: 1 },
+  splitValue: { color: c.onInk, fontSize: theme.type.heading.size, fontWeight: "800", letterSpacing: -0.5, marginTop: 2, ...tabular },
   latest: { marginTop: 14, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: theme.radius.md, paddingHorizontal: 12, paddingVertical: 10, minHeight: 56 },
   latestTitle: { color: c.text, fontSize: theme.type.label.size, fontWeight: "700", ...tabular },
   latestDetail: { color: c.muted, fontSize: theme.type.caption.size, marginTop: 1 },
@@ -794,7 +763,6 @@ const a = StyleSheet.create({
   stageHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   livePill: { flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: c.inkSoft },
   liveText: { color: c.onInk, fontSize: theme.type.caption.size, fontWeight: "700" },
-  stageStep: { color: "#A9B3A2", fontSize: theme.type.caption.size, fontWeight: "700", ...tabular },
   clock: { color: c.lime, fontSize: 56, lineHeight: 60, fontWeight: "800", letterSpacing: -2, ...tabular },
   clockLabel: { color: c.onInk, fontSize: theme.type.label.size, fontWeight: "600" },
   bar: { height: 6, borderRadius: 3, backgroundColor: c.inkSoft, overflow: "hidden" },
@@ -808,11 +776,8 @@ const a = StyleSheet.create({
   bidderName: { color: c.onInk, fontSize: theme.type.label.size, fontWeight: "700", maxWidth: 110 },
   bidderState: { color: "#A9B3A2", fontSize: theme.type.caption.size, fontWeight: "700" },
   bidderOpen: { color: c.lime },
-  note: { color: "#A9B3A2", fontSize: theme.type.label.size, lineHeight: 20 },
-  how: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: theme.radius.md, backgroundColor: c.limeSoft },
-  howText: { flex: 1, color: c.text, fontSize: theme.type.label.size, fontWeight: "600", lineHeight: 19 },
   quick: { flexDirection: "row", gap: 8 },
-  quickChip: { flex: 1, height: 38, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceAlt },
+  quickChip: { flex: 1, height: 44, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceAlt },
   quickOn: { backgroundColor: c.ink },
   quickText: { color: c.text, fontSize: theme.type.label.size, fontWeight: "800", ...tabular },
   sum: { gap: 8, padding: 12, borderRadius: theme.radius.md, backgroundColor: c.surfaceAlt },

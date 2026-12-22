@@ -148,7 +148,7 @@ export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSee
         </Row>
         <View style={s.livePill} accessibilityLabel={burns.error ? "Stale: the last read failed" : "Live: re-read every few seconds"}>
           <View style={[s.liveDot, burns.error ? { backgroundColor: c.neg } : null]} />
-          <Text style={s.liveText}>{burns.error ? "Stale" : "Live"}</Text>
+          <Text style={s.liveText}>{burns.error ? "Stale" : "Testnet"}</Text>
         </View>
       </Row>
 
@@ -161,12 +161,11 @@ export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSee
           <BrandImage art="flameCoin" alt="" size={76} float="drift" eager />
         </View>
       </View>
-      <Text style={s.panelDetail}>Each one burned for its share of a post&apos;s floor vault, 1% left behind for the holders who stay. Stellar testnet, test USDC.</Text>
 
       <View style={s.split}>
-        <SplitFigure label="Paid from floors" value={amountOf(data.paid, "USDC")} hint="to the holders who redeemed" />
+        <SplitFigure label="Paid from floors" value={amountOf(data.paid, "USDC")} />
         <View style={s.splitRule} />
-        <SplitFigure label="Redemptions" value={String(data.total)} hint="each a transaction" />
+        <SplitFigure label="Redemptions" value={String(data.total)} />
       </View>
 
       {latest ? (
@@ -190,13 +189,13 @@ export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSee
         </Tappable>
       ) : (
         <View style={[s.latest, { paddingVertical: 14 }]}>
-          <Text style={[s.latestDetail, { flex: 1 }]}>Nothing redeemed yet. Any holder can redeem against a post&apos;s floor once its auction settles.</Text>
+          <Text style={[s.latestDetail, { flex: 1 }]}>Nothing redeemed yet</Text>
         </View>
       )}
 
       {onSeeAll && data.events.length > 0 ? (
         <Pressable onPress={onSeeAll} accessibilityRole="link" style={s.seeAll} hitSlop={6}>
-          <Text style={s.seeAllText}>Every redemption, with its transaction</Text>
+          <Text style={s.seeAllText}>See them all</Text>
           <ArrowOut color={c.lime} />
         </Pressable>
       ) : null}
@@ -204,14 +203,13 @@ export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSee
   );
 }
 
-function SplitFigure({ label, value, hint }: { label: string; value: string; hint: string }) {
+function SplitFigure({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text style={s.splitLabel}>{label}</Text>
       <Text style={s.splitValue} numberOfLines={1}>
         <CountUp text={value} />
       </Text>
-      <Text style={s.splitHint}>{hint}</Text>
     </View>
   );
 }
@@ -298,7 +296,6 @@ export function BurnList({ burns, limit }: { burns: AsyncState<Burns>; limit?: n
           <View style={{ padding: 16, gap: 6, alignItems: "flex-start" }}>
             <Object3D art="flameVault" alt="" size={72} float />
             <Text style={s.rowTitle}>{filter === "all" ? "No redemptions yet" : wallet.address ? "You have not redeemed yet" : "Sign in to see yours"}</Text>
-            <Text style={s.rowDetail}>Redeem from any coin page: the coin burns and its floor share comes back in USDC.</Text>
           </View>
         ) : (
           events.map((event, i) => (
@@ -317,84 +314,6 @@ function Row({ children, justify }: { children: React.ReactNode; justify?: "spac
 }
 
 const tabular = { fontVariant: ["tabular-nums" as const] };
-
-const f = StyleSheet.create({
-  coinBurn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 16,
-    padding: 14,
-    borderRadius: theme.radius.lg,
-    backgroundColor: c.surface,
-  },
-  coinBurnIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.burnSoft, alignItems: "center", justifyContent: "center" },
-  coinBurnFigure: { color: c.burnInk, fontSize: theme.type.lead.size, fontWeight: "800", letterSpacing: -0.2, ...tabular },
-  coinBurnDetail: { color: c.muted, fontSize: theme.type.caption.size, lineHeight: 16, ...tabular },
-  card: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 12, alignSelf: "stretch" },
-  title: { color: c.text, fontSize: theme.type.title.size, fontWeight: "700", letterSpacing: -0.4 },
-  body: { color: c.muted, fontSize: theme.type.label.size, lineHeight: 20 },
-  tiles: { flexDirection: "row", gap: 8 },
-  tile: { flex: 1, minWidth: 0, backgroundColor: c.surfaceAlt, borderRadius: theme.radius.md, padding: 12, gap: 2 },
-  tileOn: { backgroundColor: c.limeSoft },
-  tileLabel: { color: c.muted, fontSize: theme.type.caption.size, fontWeight: "600" },
-  tileValue: { color: c.text, fontSize: theme.type.body.size, fontWeight: "700", ...tabular },
-  tileHint: { color: c.muted, fontSize: theme.type.micro.size, lineHeight: 14 },
-  error: { color: c.neg, fontSize: theme.type.caption.size, lineHeight: 17 },
-  receipt: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: "rgba(180,64,10,0.28)",
-    backgroundColor: c.surface,
-  },
-  receiptText: { flex: 1, color: c.burnInk, fontSize: theme.type.caption.size, fontWeight: "600", ...tabular },
-  compact: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: theme.radius.md,
-    backgroundColor: c.surfaceAlt,
-  },
-  compactText: { flex: 1, minWidth: 140, color: c.muted, fontSize: theme.type.caption.size, lineHeight: 16, ...tabular },
-  compactButton: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: c.ink,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  compactButtonText: { color: c.onInk, fontSize: theme.type.label.size, fontWeight: "700" },
-  moment: {
-    flexDirection: "row",
-    gap: 14,
-    padding: 18,
-    borderRadius: theme.radius.lg,
-    backgroundColor: c.ink,
-    alignSelf: "stretch",
-  },
-  momentBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(255,107,26,0.16)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  momentKicker: { color: c.lime, fontSize: theme.type.caption.size, fontWeight: "700" },
-  momentFigure: { color: c.onInk, fontSize: theme.type.heading.size, lineHeight: theme.type.heading.height, fontWeight: "800", letterSpacing: -0.5, ...tabular },
-  momentBody: { color: "#A9B3A2", fontSize: theme.type.caption.size, lineHeight: 17 },
-  momentLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, alignSelf: "flex-start" },
-  momentLinkText: { color: c.lime, fontSize: theme.type.caption.size, fontWeight: "600", ...tabular },
-});
 
 const s = StyleSheet.create({
   figureRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },

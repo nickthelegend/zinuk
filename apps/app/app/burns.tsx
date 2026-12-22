@@ -27,7 +27,7 @@ export default function BurnsScreen() {
           <ChevronLeft />
         </Tappable>
         <Text style={s.title} accessibilityRole="header">
-          Burns
+          Redemptions
         </Text>
       </View>
       <ScrollView
@@ -35,10 +35,6 @@ export default function BurnsScreen() {
         refreshControl={<RefreshControl refreshing={burns.refreshing} onRefresh={burns.refresh} />}
       >
         <BurnPanel burns={burns} />
-        <Text style={s.how}>
-          A holder can hand coins back to any post&apos;s contract at any time and take their share of its floor
-          vault in USDC. Each redemption burns those coins for good.
-        </Text>
         <BurnList burns={burns} />
       </ScrollView>
     </SafeAreaView>
@@ -64,5 +60,4 @@ const s = StyleSheet.create({
     fontWeight: "800",
   },
   body: { paddingHorizontal: 16, paddingBottom: 48, gap: 16 },
-  how: { color: theme.colors.muted, fontSize: theme.type.label.size, lineHeight: 21 },
 });
