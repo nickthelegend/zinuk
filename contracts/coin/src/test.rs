@@ -765,7 +765,7 @@ fn leave(t: &T, d: &mut Dice, who: &[Address]) {
 #[test]
 fn no_round_trip_pays_and_everything_can_be_taken_out() {
     for seed in 1..=60u64 {
-        let mut d = Dice(seed * 0x9e37_79b9_7f4a_7c15);
+        let mut d = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
         let price = [BASE, 12_345, 500_000][d.roll(3) as usize];
         let (t, [fan, late]) = opened_with_a_sealed_bid([0, 1, 3, 50, 200][d.roll(5) as usize], price);
         let crowd = [fan, t.funded(RICH), t.funded(RICH)];

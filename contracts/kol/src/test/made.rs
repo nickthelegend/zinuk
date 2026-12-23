@@ -1,6 +1,8 @@
 //! ATProto identities made in the test, signed for real: a PLC log, a one-node
 //! repo and its commit, built to the did:plc and repository specs like
 //! packages/sdk/src/atproto-testrepo.ts.
+extern crate std;
+
 use super::{Proof, T};
 use k256::ecdsa::{signature::hazmat::PrehashSigner, Signature, SigningKey};
 use sha2::{Digest, Sha256};
