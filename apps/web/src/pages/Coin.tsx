@@ -468,7 +468,7 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
         <section className="card you-card">
           {bal > 0n && (
             <div className="you-row">
-              <div><b>{String(bal)} ${c.meta.slug}</b><span className="muted">{usd(c.floor * bal)} USDC at the floor</span></div>
+              <div><b>{String(bal)} coins</b><span className="muted">{usd(c.floor * bal)} USDC at the floor</span></div>
               <button className="btn btn-ghost" disabled={!!a.busy} onClick={() => a.run("Redeeming", () => redeem(w.signer!, c.id, bal < 5n ? bal : 5n), onDone)}>Redeem {String(bal < 5n ? bal : 5n)}</button>
             </div>
           )}
