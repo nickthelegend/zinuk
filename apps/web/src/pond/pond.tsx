@@ -188,6 +188,12 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     const id = window.requestIdleCallback ? window.requestIdleCallback(go, { timeout: 900 }) : window.setTimeout(go, 250);
     return () => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : clearTimeout(id));
   }, [still, stay]);
+  // On a slow machine the 3D one takes a while, and the drawn one deserves its pictures for that long.
+  useEffect(() => {
+    if (mode !== "loading") return;
+    const id = setTimeout(() => (art.current = loadArt(() => (dirty.current = true))), 1500);
+    return () => clearTimeout(id);
+  }, [mode]);
   const ready = useCallback(() => {
     owner.current = "3d";
     setMode("3d");

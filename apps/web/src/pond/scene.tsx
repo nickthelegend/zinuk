@@ -393,6 +393,7 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
   const box = useRef<HTMLDivElement>(null);
   const root = useRef<ReconcilerRoot<HTMLCanvasElement> | null>(null);
   const warm = useRef(false);
+  const warming = useRef<Promise<unknown> | null>(null);
   const [size, setSize] = useState<{ width: number; height: number; top: number; left: number } | null>(null);
   useEffect(() => {
     const el = box.current!;
@@ -411,6 +412,7 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
       root.current?.unmount();
       root.current = null;
       warm.current = false;
+      warming.current = null;
       canvas.remove();
     };
   }, [onLost]);
@@ -437,8 +439,11 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
       if (warm.current) return;
       // The graphics card compiles the materials while the drawn pond goes on. Left to the first frame, that froze the page for most of a second.
       for (let i = 0; i < 60 && on && !store.getState().scene.children.length; i++) await nextFrame();
+      if (!on) return;
+      // One compile for the scene, however often new bids or a new size bring us back here. A card that takes longer than this draws anyway.
       const { gl, scene, camera } = store.getState();
-      await (gl as WebGLRenderer).compileAsync(scene, camera);
+      warming.current ??= Promise.race([(gl as WebGLRenderer).compileAsync(scene, camera), new Promise((r) => setTimeout(r, 6000))]);
+      await warming.current;
       if (!on) return;
       warm.current = true;
       store.getState().setFrameloop(awake ? "always" : "never");
