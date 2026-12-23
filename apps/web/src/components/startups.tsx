@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createRaise, getRaise, issueSaft, raiseCount, roundAt, isTestRaise, toUnits, TESTNET, type Raise } from "@juno/sdk";
 import { ErrorBox, Sheet, Skeleton, Spinner, State } from "./ui";
-import { SegmentBar, UiArtImg, type Seg } from "./kit";
+import { SegmentBar, type Seg } from "./kit";
 import { useAsync } from "../lib/data";
 import { usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";

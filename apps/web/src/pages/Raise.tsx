@@ -7,12 +7,13 @@ import {
   roundTime, sealTicket, toUnits, veto,
 } from "@juno/sdk";
 import { useNow } from "../components/feed";
-import { Art, ErrorBox, I, Icon, Skeleton, Spinner, State, Tx } from "../components/ui";
+import { Art, ErrorBox, I, Icon, Skeleton, Spinner, State, Tx, type ArtName } from "../components/ui";
 import { useAsync } from "../lib/data";
 import { acctUrl, countdown, usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";
 import { isSampleRaise, raised, RaiseBar, raiseName, STATUS } from "../components/startups";
-import { PhaseStrip, Slider, UiArtImg, type UiArt } from "../components/kit";
+import { PhaseStrip, Slider } from "../components/kit";
+import { Scene } from "../components/scene";
 import "./coin.css";
 import { m as mm, reveal } from "../components/motion";
 
@@ -64,7 +65,7 @@ export default function Raise() {
   }
 
   if (raise.loading && !r) return <main className="page"><Skeleton h={260} /></main>;
-  if (!r) return <main className="page"><div className="card"><State art="launch-rocket" title="No such raise" body={raise.error ?? undefined}><Link to="/app/launch" className="btn btn-lime">All raises</Link></State></div></main>;
+  if (!r) return <main className="page"><div className="card"><State art="foggy-pond" title="No such raise" body={raise.error ?? undefined}><Link to="/app/launch" className="btn btn-lime">All raises</Link></State></div></main>;
 
   const p = r.params;
   const t = { privEnd: Number(p.private_end), pubStart: Number(p.public_start), pubEnd: Number(p.public_end), lottery: roundTime(Number(p.lottery_round)) };
@@ -90,23 +91,22 @@ export default function Raise() {
       </div>
       <div className="duo act-early">
         <div className="duo-main">
-          <section className="card raise-top">
-            <div className="coinrow-top">
-              <Art name="launch-rocket" size={112} float={false} />
-              <div className="raise-name">
-                <h1>{raiseName(p.name)}</h1>
-                <div className="coin-chips">
-                  <span className={`chip ${r.status === 4 ? "chip-pos" : r.status >= 2 ? "chip-neg" : "chip-ink"}`}>{STATUS[r.status]}</span>
-                  {isSampleRaise(p.name) ? <span className="chip chip-lilac">Sample</span> : p.demo && <span className="chip chip-lilac">Demo</span>}
-                </div>
+          <Scene name="pads-rising" className="raise-pond">
+            <div className="raise-name">
+              <div className="coin-chips">
+                <span className={`chip ${r.status === 4 ? "chip-pos" : r.status >= 2 ? "chip-neg" : "chip-ink"}`}>{STATUS[r.status]}</span>
+                {isSampleRaise(p.name) ? <span className="chip chip-lilac">Sample</span> : p.demo && <span className="chip chip-lilac">Demo</span>}
               </div>
+              <h1>{raiseName(p.name)}</h1>
             </div>
-            <div className="raise-nums">
-              <div><b>{usd(stat)}</b><span>USDC {wide ? "refunded" : total ? "raised" : "escrowed"}</span></div>
-              <div><b>{usd(p.price, 4)}</b><span>USDC per {saft.data?.code ?? "token"}</span></div>
+            <div className="raise-under">
+              <div className="raise-nums">
+                <div><b>{usd(stat)}</b><span>USDC {wide ? "refunded" : total ? "raised" : "escrowed"}</span></div>
+                <div><b>{usd(p.price, 4)}</b><span>USDC per {saft.data?.code ?? "token"}</span></div>
+              </div>
+              <RaiseBar r={r} />
             </div>
-            <RaiseBar r={r} />
-          </section>
+          </Scene>
 
           {stage < 4 && (
             <PhaseStrip
@@ -126,7 +126,7 @@ export default function Raise() {
             <section className="card ms">
               <div className="list-head">
                 <h2 className="sec-h">Milestones</h2>
-                <span className="ms-veto"><UiArtImg name="veto-shield" size={40} float={false} /> {p.veto_bps / 100}% can veto</span>
+                <span className="ms-veto"><Art name="frog-veto" size={40} float={false} /> {p.veto_bps / 100}% can veto</span>
               </div>
               {r.milestones.map((m, i) => {
                 const spec = p.milestones[i];
@@ -136,7 +136,7 @@ export default function Raise() {
                 return (
                   <mm.div key={i} {...reveal(i)} className="ms-row">
                     <div className="ms-line">
-                      <UiArtImg name={m.released ? "milestone-unlock" : inWindow ? "hourglass" : "milestone-flag"} size={64} float={false} />
+                      <Art name={m.released ? "stone-lit" : r.status === 3 && i === nextMilestone ? "stone-cracked" : inWindow ? "frog-count" : "stone-unlit"} size={84} float={false} />
                       <div>
                         <b>{spec.title}</b>
                         <span>{r.status >= 1 ? `${usd((r.escrow * BigInt(spec.bps)) / 10000n)} USDC` : `${spec.bps / 100}%`}</span>
@@ -150,7 +150,7 @@ export default function Raise() {
                     {r.status === 1 && isFounder && i === nextMilestone && m.claimed_at === 0n && (
                       <div style={{ display: "flex", gap: 8 }}>
                         <input className="input" placeholder="Link to your proof" aria-label="Link to your proof" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
-                        <button className="btn btn-ink" disabled={!!busy || !evidence.trim()} onClick={() => run("Claiming milestone…", () => claimMilestone(s, rid, i, evidence.trim()))}><span className="lime">Claim</span></button>
+                        <button className="btn btn-lime" disabled={!!busy || !evidence.trim()} onClick={() => run("Claiming milestone…", () => claimMilestone(s, rid, i, evidence.trim()))}>Claim</button>
                       </div>
                     )}
                     {r.status === 1 && inWindow && me && me.saft > 0n && (
@@ -172,7 +172,7 @@ export default function Raise() {
           <section className="ink-panel raise-act">
             {stage === 0 && (
               <>
-                <Clock art="sealed-envelope" label="Private round closes in" time={countdown(t.privEnd - now)} />
+                <Clock art="sealed-letter" label="Private round closes in" time={countdown(t.privEnd - now)} />
                 {me?.commitment ? (
                   <div className="mybid"><b>Your bid is sealed</b><span>{usd(me.private_escrow)} USDC locked. Open it from this browser.</span></div>
                 ) : w.address ? (
@@ -194,7 +194,7 @@ export default function Raise() {
             )}
             {stage === 1 && (
               <>
-                <Clock art="open-envelope" label="Public sale starts in" time={countdown(t.pubStart - now)} />
+                <Clock art="bud-bloom" label="Public sale starts in" time={countdown(t.pubStart - now)} />
                 {me?.commitment && !me.private_amount && saved ? (
                   <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Opening…", () => revealPrivate(s, rid, w.address!, BigInt(saved.amount), Buffer.from(saved.salt, "hex")))}>{busy ? <Spinner label={busy} /> : "Open my private bid"}</button>
                 ) : me?.private_amount ? (
@@ -204,7 +204,7 @@ export default function Raise() {
             )}
             {stage === 2 && (
               <>
-                <Clock art="hourglass" label="Closes in" time={countdown(t.pubEnd - now)} />
+                <Clock art="frog-count" label="Closes in" time={countdown(t.pubEnd - now)} />
                 {me && me.tickets > 0 ? (
                   <div className="mybid"><b>{me.tickets} ticket{me.tickets === 1 ? "" : "s"} in</b><span>{usd(me.public_paid)} USDC locked</span></div>
                 ) : w.address ? (
@@ -218,7 +218,7 @@ export default function Raise() {
             )}
             {stage === 3 && (
               <>
-                <Clock art="randomness-orb" label="Lottery" time={now < t.lottery ? countdown(t.lottery - now) : "Ready"} />
+                <Clock art="seed-jar" label="Lottery" time={now < t.lottery ? countdown(t.lottery - now) : "Ready"} />
                 {now >= t.lottery && w.address && (
                   beaconHas.data ? (
                     <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Drawing…", () => draw(s, rid))}>{busy ? <Spinner label={busy} /> : "Draw the lottery"}</button>
@@ -231,7 +231,7 @@ export default function Raise() {
             {stage === 4 && (
               <>
                 <div className="raise-end">
-                  {r.status === 4 ? <Art name="launch-rocket" size={260} /> : <UiArtImg name={r.status === 1 ? "milestone-unlock" : "refund-coin"} size={240} />}
+                  <Art name={r.status === 4 ? "launch-pad" : r.status === 3 ? "frog-veto" : r.status === 2 ? "frog-sorry" : "wallet"} size={240} />
                   <h2>{r.status === 1 ? `${usd(r.escrow - r.released)} USDC still locked` : r.status === 2 ? "Missed its minimum" : r.status === 3 ? "Holders said no" : "Trading on Stellar"}</h2>
                   {wide && <p>Everyone gets USDC back, plus a bonus.</p>}
                 </div>
@@ -267,14 +267,14 @@ export default function Raise() {
   );
 }
 
-function Clock({ art, label, time }: { art: UiArt; label: string; time: string }) {
+function Clock({ art, label, time }: { art: ArtName; label: string; time: string }) {
   return (
     <div className="opening-top">
       <div>
         <span className="opening-lead">{label}</span>
         <div className="countdown mono">{time}</div>
       </div>
-      <UiArtImg name={art} size={96} />
+      <Art name={art} size={96} />
     </div>
   );
 }
