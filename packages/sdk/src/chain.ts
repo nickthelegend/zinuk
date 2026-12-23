@@ -31,6 +31,14 @@ export interface Sent<T> {
   txHash: string;
 }
 
+type Method = (...a: (object | undefined)[]) => Promise<contract.AssembledTransaction<unknown>>;
+/**
+ * The Stellar SDK's client takes `(options)` for a contract function with no inputs and `(args, options)` for the rest.
+ * Passed as a second argument the options are dropped, `simulate: false` with them: the transaction is then built twice,
+ * its sequence number is one too high, and the network turns it down every time.
+ */
+export const withArgs = (fn: Method, inputs: number) => (args?: object, opts?: object) => (inputs ? fn(args, opts) : fn(opts));
+
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const specCache = new Map<string, contract.Client>();
 
@@ -65,7 +73,7 @@ export class ContractHandle {
   private method(name: string) {
     const fn = (this.client as unknown as Record<string, unknown>)[name];
     if (typeof fn !== "function") throw new Error(`contract ${this.contractId} has no method ${name}`);
-    return fn as (args?: object, opts?: object) => Promise<contract.AssembledTransaction<unknown>>;
+    return withArgs(fn as Method, this.client.spec.getFunc(name).inputs.length);
   }
 
   private simError(tx: contract.AssembledTransaction<unknown>): JunoError | null {
