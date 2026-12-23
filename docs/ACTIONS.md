@@ -59,8 +59,8 @@ An address in brackets is one that keeps working after its page moves.
 | W26 | See who bid what, who won and what came back; replay it | the pond | `opening.spec` |
 | W27 | Collect coins won and USDC left over | the pond | `opening.spec` |
 | W28 | Run another opening after a practice one | the pond | `opening.spec` (the button is there) |
-| W29 | Buy and sell on the curve, with a quote first | after the leap | `opening.spec` |
-| W30 | Redeem at the floor | after the leap | `opening.spec` |
+| W29 | Buy with the price in its parts first; sell, over the curve or from the floor, whichever pays more | after the leap | `opening.spec` |
+| W30 | Redeem at the floor | after the leap, behind the same Sell button | `opening.spec` |
 | W31 | Withdraw creator earnings | after the leap | `no-inputs.test` (kit); the button is not covered |
 | W32 | See the curve, supply, floor, volume and trades | after the leap | by eye |
 | W33 | See the sample bidders' transactions as they land | the pond | by eye |
@@ -91,6 +91,7 @@ An address in brackets is one that keeps working after its page moves.
 | W48 | Cash out claimed money at the test anchor | Claim | not covered: ends at the anchor's own form |
 | W49 | Find a Bluesky account and tip it | Tips | `money.spec` |
 | W50 | Copy the claim text, open Bluesky, paste the post link and claim | Tips | not covered: needs the owner of a Bluesky account |
+| W67 | Take back a tip nobody claimed in 30 days (new) | Tips | not covered: it takes 30 days; the contract test covers it |
 
 ### Launchpad `/app/launch`, a raise `/app/launch/:id`
 
