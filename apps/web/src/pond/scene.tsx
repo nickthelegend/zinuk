@@ -13,14 +13,14 @@ import type { Theme } from "../lib/theme";
 import { FOV, FRONT, headOf, type PondEngine } from "./engine";
 import { lookOf } from "./colors";
 import { bubble, dress, glass, halo, points, rgb, shared, soft, surface } from "./looks";
-import { ball, pad, petal, plain } from "./shapes";
+import { ball, launchPad, pad, petal, plain } from "./shapes";
 
 const MAX = 64;
 /** Three rings of petals: how many, how far they lean out when open, and how long they are. */
 const RINGS = [
-  { n: 7, lean: 1.12, size: 1, turn: 0 },
-  { n: 6, lean: 0.72, size: 0.97, turn: 0.4 },
-  { n: 5, lean: 0.5, size: 0.8, turn: 0.1 },
+  { n: 8, lean: 1.3, size: 1, turn: 0 },
+  { n: 6, lean: 0.86, size: 0.94, turn: 0.4 },
+  { n: 5, lean: 0.42, size: 0.76, turn: 0.1 },
 ];
 const PETALS = RINGS.reduce((s, r) => s + r.n, 0);
 const FLIES = 7;
@@ -109,23 +109,26 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
       mesh.count = 0;
       return mesh;
     };
-    const petals = tinted(petal(), soft({ foot: look.foot, tip: look.tip, gloss: 0.22, veins: 0.6, double: true, petal: true }), MAX * PETALS);
+    const petals = tinted(petal(), soft({ foot: look.foot, tip: look.tip, gloss: 0.42, veins: 0.3, double: true, kind: "petal" }), MAX * PETALS);
     petals.geometry.setAttribute("open", new InstancedBufferAttribute(new Float32Array(MAX * PETALS), 1));
     const stems = tinted(plain(new CylinderGeometry(0.035, 0.05, 1, 8).translate(0, -0.5, 0)), soft({ foot: look.stem, tip: look.stem, gloss: 0.1 }), MAX);
-    const leaves = tinted(pad(0.02), soft({ foot: look.pad, tip: look.padRim, veins: 1, gloss: 0.12, double: true }), MAX);
+    const leaves = tinted(pad(0.02), soft({ foot: look.pad, tip: look.padRim, gloss: 0.2, double: true, kind: "leaf" }), MAX);
     const hearts = tinted(ball(1, 0.92, 1, 0, 22), soft({ foot: "#ffc043", tip: "#ffc043", gloss: 0.6 }), MAX);
-    return { petals, stems, leaves, hearts };
+    // The clasp of a sealed bud: a band around it and a pressed seal in front, both one unit to the bud's length.
+    const bands = tinted(plain(new TorusGeometry(0.385, 0.017, 8, 40).rotateX(Math.PI / 2)), soft({ foot: "#5a2bd6", tip: "#5a2bd6", gloss: 0.7 }), MAX);
+    const seals = tinted(ball(0.088, 0.088, 0.03, 0, 18), soft({ foot: "#dcc2ff", tip: "#dcc2ff", gloss: 0.5 }), MAX);
+    return { petals, stems, leaves, hearts, bands, seals };
   }, [look]);
   useEffect(() => () => void Object.values(parts).forEach((m) => { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); m.dispose(); }), [parts]);
   const tint = useMemo(() => ({ mine: rgb(look.mine), other: rgb(look.other), asleep: rgb(look.asleep), c: new Vector3() }), [look]);
   const turns = useMemo(() => Array.from({ length: MAX }, (_, i) => i * 2.399), []);
 
   useFrame(() => {
-    const { petals, stems, leaves, hearts } = parts;
+    const { petals, stems, leaves, hearts, bands, seals } = parts;
     const t = shared.time.value;
     const buds = engine.frame.buds.slice(0, MAX);
     const opened = petals.geometry.getAttribute("open") as InstancedBufferAttribute;
-    let k = 0, h = 0;
+    let k = 0, h = 0, sealed = 0;
     buds.forEach((b, i) => {
       const sway = Math.sin(t * 0.9 + i * 1.7) * 0.035 * (1 - engine.frame.calm * 0.6);
       const tall = headOf(b.w);
@@ -133,7 +136,8 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
       const squeeze = b.me && engine.holding.p > 0 && !engine.holding.done ? Math.sin(engine.holding.p * 26) * 0.02 : 0;
       const c = tint.c.copy(b.me ? tint.mine : b.won > 0.5 ? tint.mine : tint.other).lerp(tint.asleep, b.asleep);
       // A sleeper is thinner front to back, so that it stays behind the glass however big the bid was.
-      place.makeScale(1, 1, 1 - 0.55 * b.asleep).setPosition(b.x + sway, b.y + LIFT, 0);
+      // An open flower leans towards you, so you look into it.
+      place.makeRotationX(0.36 * b.open).scale(o.scale.set(1, 1, 1 - 0.55 * b.asleep)).setPosition(b.x + sway, b.y + LIFT, 0);
       let ring = 0;
       for (const r of RINGS) {
         for (let j = 0; j < r.n; j++) {
@@ -160,9 +164,19 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
       o.scale.set(lw, lw, lw);
       o.updateMatrix();
       leaves.setMatrixAt(i, o.matrix);
+      if (!engine.frame.beat && b.open < 0.12 && (!b.me || engine.holding.done)) {
+        o.rotation.set(0, 0, 0);
+        o.scale.setScalar(tall);
+        o.position.set(b.x + sway, b.y + LIFT + tall * 0.4, 0);
+        o.updateMatrix();
+        bands.setMatrixAt(sealed, o.matrix);
+        o.position.z = tall * 0.385;
+        o.updateMatrix();
+        seals.setMatrixAt(sealed++, o.matrix);
+      }
       if (b.won > 0.01) {
         const s = tall * 0.24 * b.won;
-        o.position.set(b.x + sway, b.y + LIFT + tall * 0.34, 0);
+        o.position.set(b.x + sway, b.y + LIFT + tall * 0.27, tall * 0.1);
         o.rotation.set(0, 0, 0);
         o.scale.set(s, s, s);
         o.updateMatrix();
@@ -172,7 +186,8 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
     petals.count = k;
     stems.count = leaves.count = buds.length;
     hearts.count = h;
-    for (const m of [petals, stems, leaves, hearts]) m.instanceMatrix.needsUpdate = true;
+    bands.count = seals.count = sealed;
+    for (const m of [petals, stems, leaves, hearts, bands, seals]) m.instanceMatrix.needsUpdate = true;
     petals.instanceColor!.needsUpdate = opened.needsUpdate = true;
   });
   return (
@@ -181,6 +196,8 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
       <primitive object={parts.leaves} renderOrder={3} />
       <primitive object={parts.petals} renderOrder={4} />
       <primitive object={parts.hearts} renderOrder={4} />
+      <primitive object={parts.bands} renderOrder={4} />
+      <primitive object={parts.seals} renderOrder={4} />
     </>
   );
 }
@@ -203,8 +220,8 @@ function Frog({ engine }: { engine: PondEngine }) {
     const both = (f: (s: number) => BufferGeometry[]) => mergeGeometries([-1, 1].flatMap(f));
     const toe = (r: number) => ball(r, r * 0.86, r, 0, 16);
     // Arms turn about the shoulder, legs about the hip, each with its own toes.
-    const arms = both((s) => [at(plain(new CapsuleGeometry(0.1, 0.38, 6, 14)), s * 0.32, 0.34, 0.42, -0.42, 0, s * 0.12)]).translate(0, -0.6, -0.3);
-    const fingers = both((s) => [-0.5, 0, 0.5].map((k) => at(toe(0.095), s * 0.29 + k * 0.29, 0.08, 0.72 - Math.abs(k) * 0.1))).translate(0, -0.6, -0.3);
+    const arm = at(plain(new CapsuleGeometry(0.1, 0.38, 6, 14)), 0, -0.26, 0.12, -0.42);
+    const hand = mergeGeometries([-0.5, 0, 0.5].map((k) => at(toe(0.095), k * 0.29, -0.52, 0.42 - Math.abs(k) * 0.1)));
     const legs = both((s) => [
       at(ball(0.34, 0.31, 0.42, 0, 24), s * 0.56, 0.32, -0.02, 0, s * 0.45),
       at(plain(new CapsuleGeometry(0.09, 0.34, 6, 12)), s * 0.74, 0.1, 0.28, Math.PI / 2, s * 0.35),
@@ -212,17 +229,17 @@ function Frog({ engine }: { engine: PondEngine }) {
     const toes = both((s) => [-0.5, 0, 0.5].map((k) => at(toe(0.105), s * 0.84 + k * 0.34, 0.08, 0.58 - Math.abs(k) * 0.12))).translate(0, -0.34, 0.05);
     const smile = plain(new TorusGeometry(0.22, 0.017, 6, 26, Math.PI * 0.66));
     smile.rotateZ(Math.PI + Math.PI * 0.17).scale(1, 0.5, 1).translate(0, 0.95, 0.64);
-    const lamps = mergeGeometries(Array.from({ length: 13 }, (_, i) => {
-      const a = 0.36 + (i / 12) * (Math.PI * 2 - 0.72);
-      return at(ball(0.026, 0.026, 0.026, 0, 8), Math.sin(a) * 0.97, 0.11, Math.cos(a) * 0.97);
+    const lamps = mergeGeometries(Array.from({ length: 17 }, (_, i) => {
+      const a = 0.46 + (i / 16) * (Math.PI * 2 - 0.92);
+      return at(ball(0.024, 0.024, 0.024, 0, 8), Math.sin(a) * 0.93, 0.15, Math.cos(a) * 0.93);
     }));
     return {
-      skin, arms, fingers, legs, toes, smile, lamps,
+      skin, arm, hand, legs, toes, smile, lamps,
       rim: ball(0.235, 0.245, 0.14, 0, 26), iris: ball(0.2, 0.21, 0.14, 0, 26), pupil: ball(0.125, 0.145, 0.07, 0, 22), spark: ball(0.045, 0.045, 0.02, 0, 12), sparkle: ball(0.02, 0.02, 0.014, 0, 8),
       helmet: new SphereGeometry(1, 44, 30), collar: plain(new TorusGeometry(0.57, 0.065, 12, 48).rotateX(Math.PI / 2)),
-      violet: soft({ foot: "#6f3bdb", tip: "#dcb8ff", gloss: 0.42 }), orange: soft({ foot: "#ff9420", tip: "#ff9420", gloss: 0.55 }), ring: soft({ foot: "#ff8a14", tip: "#ff8a14", gloss: 0.4 }), amber: soft({ foot: "#ffc02e", tip: "#ffc02e", gloss: 0.3 }),
+      violet: soft({ foot: "#6a34d8", tip: "#dcb4ff", gloss: 0.5 }), orange: soft({ foot: "#ff9420", tip: "#ff9420", gloss: 0.55 }), ring: soft({ foot: "#ff8a14", tip: "#ff8a14", gloss: 0.4 }), amber: soft({ foot: "#ffc02e", tip: "#ffc02e", gloss: 0.3 }),
       dark: soft({ foot: "#2a0b4a", tip: "#2a0b4a", gloss: 0.5 }), white: soft({ foot: "#ffffff", tip: "#ffffff" }), band: soft({ foot: "#5a2fc4", tip: "#5a2fc4", gloss: 0.8 }), glass: bubble(),
-      padBig: pad(0.13), padLook: soft({ foot: "#5a34c4", tip: "#9a72ff", veins: 1.3, gloss: 0.24, double: true }),
+      padBig: launchPad(), padLook: soft({ foot: "#9a62ff", tip: "#5a2bc8", gloss: 0.4, double: true, kind: "launch" }),
       lampOff: soft({ foot: "#cdb8ff", tip: "#cdb8ff" }), lampOn: soft({ foot: "#ffd27a", tip: "#ffd27a", gloss: 0.8 }),
     };
   }, []);
@@ -232,34 +249,43 @@ function Frog({ engine }: { engine: PondEngine }) {
     const t = shared.time.value;
     const bob = Math.sin(t * 1.1) * 0.03 * (1 - engine.frame.calm * 0.5);
     raft.current!.position.set(g.x, engine.frame.level + 0.05 + bob - g.crouch * 0.09, -3.4);
-    raft.current!.rotation.set(0.02, 0.5, Math.sin(t * 0.8) * 0.02);
+    raft.current!.rotation.set(0.02, 0.12, Math.sin(t * 0.8) * 0.02);
     lamps.current!.material = shared.lit.value > 0.5 ? parts.lampOn : parts.lampOff;
     root.current!.visible = !g.gone;
     const breathe = Math.sin(t * 2.1) * 0.012;
-    root.current!.position.set(g.x, g.y + 0.16 + bob * (g.y > engine.frame.level + 0.01 ? 0 : 1) - g.crouch * 0.09, g.z);
+    root.current!.position.set(g.x, g.y + 0.29 + bob * (g.y > engine.frame.level + 0.01 ? 0 : 1) - g.crouch * 0.09, g.z);
     root.current!.rotation.set(-g.turn * 0.35, -0.2 + g.lookX * 0.4, 0);
     body.current!.scale.set((1 + g.crouch * 0.16 - breathe) / Math.sqrt(g.stretch), (1 - g.crouch * 0.3 + breathe) * g.stretch, (1 + g.crouch * 0.12) / Math.sqrt(g.stretch));
     // In the air it lets its legs hang and reaches for the moon.
     const air = Math.min(1, Math.max(0, (g.y - engine.frame.level) / 0.7));
     legs.current!.rotation.x = 1.05 * air;
     legs.current!.scale.set(1 - 0.28 * air, 1, 1 + 0.45 * air);
-    arms.current!.rotation.x = -1.95 * air;
+    arms.current!.children.forEach((arm, i) => {
+      const s = i ? 1 : -1;
+      arm.rotation.set(0.5 * air, 0, s * (0.1 + 1.9 * air));
+      arm.position.x = s * (0.31 + 0.2 * air);
+      arm.scale.y = 1 + 0.3 * air;
+    });
     const blink = Math.max(0, 1 - Math.abs(((t + 1.3) % 4.1) - 0.09) * 14);
     eyes.current!.scale.y = 1 - 0.9 * blink;
     pupils.current!.position.set(g.lookX * 0.055, g.lookY * 0.05, 0);
   });
   return (
     <>
-      <group ref={raft} scale={[2.05, 1.6, 1.75]}>
+      <group ref={raft} scale={[1.95, 1.5, 1.75]}>
         <mesh geometry={parts.padBig} material={parts.padLook} renderOrder={2} />
         <mesh ref={lamps} geometry={parts.lamps} material={parts.lampOff} renderOrder={2} />
       </group>
       <group ref={root} scale={1.2}>
         <group ref={body}>
           <mesh geometry={parts.skin} material={parts.violet} renderOrder={3} />
-          <group ref={arms} position={[0, 0.6, 0.3]}>
-            <mesh geometry={parts.arms} material={parts.violet} renderOrder={3} />
-            <mesh geometry={parts.fingers} material={parts.orange} renderOrder={3} />
+          <group ref={arms}>
+            {[-1, 1].map((s) => (
+              <group key={s} position={[s * 0.31, 0.6, 0.3]}>
+                <mesh geometry={parts.arm} material={parts.violet} renderOrder={3} />
+                <mesh geometry={parts.hand} material={parts.orange} renderOrder={3} />
+              </group>
+            ))}
           </group>
           <group ref={legs} position={[0, 0.34, -0.05]}>
             <mesh geometry={parts.legs} material={parts.violet} renderOrder={3} />

@@ -22,9 +22,9 @@ function grid(cols: number, rows: number, at: (u: number, v: number) => { p: [nu
 
 /** One petal, foot at 0, one unit long, cupped so that a ring of them closes into a bud. `tone`: 0 foot to 1 tip, vein, 0. The shader widens it as it opens. */
 export const petal = () =>
-  grid(8, 14, (u, v) => {
+  grid(10, 16, (u, v) => {
     const side = u * 2 - 1;
-    const out = 0.36 * Math.pow(Math.sin(Math.PI * Math.pow(v, 0.8)), 0.8) + 0.03 * (1 - v);
+    const out = 0.37 * Math.pow(Math.sin(Math.PI * Math.pow(v, 0.74)), 0.82) + 0.03 * (1 - v);
     const a = side * (0.66 + 0.5 * v * v);
     // One edge lies over the next petal and the other under it, so neighbours never cut through each other.
     const r = out * (1 + side * 0.075);
@@ -42,6 +42,23 @@ export const pad = (rim: number) =>
     const vein = Math.abs(Math.sin(a * 5.5)) < 0.12 ? 1 : 0;
     return { p: [Math.sin(a) * r, up, Math.cos(a) * r], c: [v, vein * (1 - v * 0.6), v > 0.84 ? 1 : 0] };
   });
+
+/**
+ * The launch pad: a thick slab with a round rim, a raised disc in the middle and
+ * a notch cut to a point at the front. The glass panes on it are drawn by the shader.
+ */
+export const launchPad = () => {
+  // From the middle out over the rim and down the side: radius, height.
+  const line: [number, number][] = [[0, 0.17], [0.3, 0.17], [0.37, 0.15], [0.41, 0.1], [0.46, 0.09], [0.6, 0.115], [0.76, 0.105], [0.84, 0.09], [0.88, 0.12], [0.93, 0.145], [0.98, 0.12], [1, 0.06], [0.99, -0.02], [0.95, -0.1]];
+  const rows = line.length - 1, cols = 92;
+  return grid(cols, rows, (u, v) => {
+    const [r, y] = line[Math.round(v * rows)]!;
+    const cut = Math.max(0, r - 0.44) * 0.66;
+    const i = Math.round(u * cols), wall = i === 0 || i === cols;
+    const a = cut + Math.min(1, Math.max(0, (i - 1) / (cols - 2))) * (Math.PI * 2 - cut * 2);
+    return { p: [Math.sin(a) * r, wall && r > 0.44 ? -0.1 : y, Math.cos(a) * r], c: [v, 0, v > 0.62 ? 1 : 0] };
+  });
+};
 
 /** A smooth ball whose tone runs from its back (0) to its belly (1). */
 export function ball(sx: number, sy: number, sz: number, belly = 0, seg = 28) {

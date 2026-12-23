@@ -40,25 +40,26 @@ const WAVE = /* glsl */ `
   }`;
 
 /** Everything solid: petals, stems, pads, the frog. Soft light from the moon, a rim, and the water's colour below the surface. */
-export function soft({ foot, tip, gloss = 0, veins = 0, double = false, petal = false }: { foot: string; tip: string; gloss?: number; veins?: number; double?: boolean; petal?: boolean }) {
+export function soft({ foot, tip, gloss = 0, veins = 0, double = false, kind }: { foot: string; tip: string; gloss?: number; veins?: number; double?: boolean; /** Glass with lit edges: a petal, a lily pad, or the launch pad with its panes. */ kind?: "petal" | "leaf" | "launch" }) {
   return new ShaderMaterial({
     side: double ? DoubleSide : FrontSide,
-    defines: petal ? { PETAL: "" } : {},
+    defines: kind ? { [kind.toUpperCase()]: "" } : {},
     uniforms: { ...shared, foot: { value: rgb(foot) }, tip: { value: rgb(tip) }, gloss: { value: gloss }, veins: { value: veins } },
     vertexShader: /* glsl */ `
       attribute vec3 tone;
       #ifdef PETAL
         attribute float open;
       #endif
-      varying vec3 vTone; varying vec3 vN; varying vec3 vP; varying vec3 vC;
+      varying vec3 vTone; varying vec3 vN; varying vec3 vP; varying vec3 vC; varying vec3 vL;
       void main() {
+        vL = position;
         vec4 p = vec4(position, 1.0); vec3 n = normal;
         vC = vec3(1.0);
         #ifdef PETAL
           float v = tone.x;
           float body = smoothstep(0.1, 0.62, v) * (1.0 - pow(v, 7.0));
-          p.x += open * tone.z * 0.17 * body;
-          p.z += open * (0.2 * v * v * v - 0.1 * body * tone.z * tone.z);
+          p.x += open * tone.z * 0.2 * body;
+          p.z += open * (0.16 * v * v * v - 0.12 * body * tone.z * tone.z);
           n = normalize(n + vec3(-tone.z * 0.35, 0.0, 0.0) * open * body);
         #endif
         #ifdef USE_INSTANCING
@@ -73,7 +74,16 @@ export function soft({ foot, tip, gloss = 0, veins = 0, double = false, petal = 
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 key, amb, rim, deep, foot, tip; uniform float gloss, veins, level;
-      varying vec3 vTone; varying vec3 vN; varying vec3 vP; varying vec3 vC;
+      varying vec3 vTone; varying vec3 vN; varying vec3 vP; varying vec3 vC; varying vec3 vL;
+      /** A window's reflection: four small panes, the way the moon lights enamel. */
+      float window(vec3 n, vec3 v) {
+        vec3 r = reflect(-v, n);
+        vec3 d = normalize(vec3(-0.5, 0.62, 0.62)), a = normalize(cross(vec3(0.0, 1.0, 0.0), d)), b = cross(d, a);
+        vec2 q = vec2(dot(r, a), dot(r, b)) / max(dot(r, d), 0.05);
+        float in1 = (1.0 - smoothstep(0.2, 0.24, abs(q.x))) * (1.0 - smoothstep(0.26, 0.3, abs(q.y))) * step(0.0, dot(r, d));
+        return in1 * smoothstep(0.012, 0.035, abs(q.x)) * smoothstep(0.012, 0.035, abs(q.y));
+      }
+      float hair(float d, float px) { float w = fwidth(d) * px; return 1.0 - smoothstep(w * 0.5, w * 1.5, abs(d)); }
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
         vec3 v = normalize(cameraPosition - vP);
@@ -87,7 +97,23 @@ export function soft({ foot, tip, gloss = 0, veins = 0, double = false, petal = 
         c += rim * edge * 0.42;
         vec3 h = normalize(l + v);
         c += gloss * vec3(1.0) * pow(max(dot(n, h), 0.0), 46.0);
+        c += gloss * vec3(0.96, 0.9, 1.0) * window(n, v) * 0.8;
         float under = clamp((level - vP.y) * 0.5, 0.0, 0.55);
+        // Glass catches light along its edges.
+        #ifdef PETAL
+          float s = 1.0 - abs(vTone.z);
+          c += vec3(0.9, 0.78, 1.0) * vC * (hair(s, 1.7) * 0.75 + 0.3 * exp(-s * 9.0)) * smoothstep(0.02, 0.3, vTone.x);
+        #endif
+        #ifdef LEAF
+          float ra = length(vL.xz), an = atan(vL.x, vL.z);
+          c = mix(c, vec3(0.82, 0.71, 1.0), clamp(hair(sin(an * 4.5) * ra, 1.2) * 0.4 * (1.0 - ra) + hair(ra - 0.93, 1.4) * 0.45, 0.0, 1.0) * (1.0 - under));
+        #endif
+        #ifdef LAUNCH
+          float ra = length(vL.xz), an = atan(vL.x, vL.z);
+          float top = step(0.03, vL.y) * step(0.3, n.y);
+          float panes = hair(cos(an * 4.5) * ra, 1.8) * step(0.45, ra) * step(ra, 0.85);
+          c = mix(c, vec3(0.87, 0.77, 1.0), clamp(top * (panes * 0.5 + hair(ra - 0.43, 1.8) * 0.8 + hair(ra - 0.86, 1.4) * 0.5 + 0.16 * exp(-abs(ra - 0.43) * 22.0)), 0.0, 1.0));
+        #endif
         c = mix(c, deep, under);
         gl_FragColor = vec4(c, 1.0);
       }`,
@@ -175,7 +201,12 @@ export const bubble = () =>
       void main() {
         vec3 v = normalize(cameraPosition - vP); vec3 n = normalize(vN);
         float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.4);
-        float shine = smoothstep(0.95, 0.985, dot(n, normalize(vec3(-0.66, 0.6, 0.45)))) * 0.75 + smoothstep(0.5, 0.95, dot(n, normalize(vec3(-0.6, 0.62, 0.5)))) * 0.14;
+        // Two window panes high on the left and a small one on the right, clear of the eyes.
+        float turn = atan(n.x, n.y), out1 = length(n.xy);
+        float shell = smoothstep(0.79, 0.81, out1) * (1.0 - smoothstep(0.9, 0.92, out1)) * step(0.0, n.z);
+        float left = smoothstep(-1.12, -1.09, turn) * (1.0 - smoothstep(-0.55, -0.52, turn)) * smoothstep(0.012, 0.03, abs(turn + 0.94));
+        float right = smoothstep(0.62, 0.65, turn) * (1.0 - smoothstep(0.86, 0.89, turn));
+        float shine = shell * (left * 0.8 + right * 0.6);
         gl_FragColor = vec4(mix(vec3(0.82, 0.74, 1.0), vec3(1.0), shine), clamp(0.05 + f * 0.62 + shine, 0.0, 0.95));
       }`,
   });

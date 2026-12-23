@@ -8,7 +8,7 @@ import { useReducedMotion } from "motion/react";
 import { price as fmt } from "../lib/format";
 import { useTheme } from "../lib/theme";
 import { FRONT, headOf, heightAt, PondEngine, project, type Bud, type BudView, type PondEvent, type PondView } from "./engine";
-import { drawFlat } from "./flat";
+import { drawFlat, loadArt, type Art } from "./flat";
 import { heightOf, nudge, priceAt, ticksFor } from "./rules";
 import { buzz, sound } from "./sound";
 import "./pond.css";
@@ -79,6 +79,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
   const [sized, setSized] = useState(false);
   const dirty = useRef(true);
   const owner = useRef<"flat" | "3d">("flat");
+  const art = useRef<Art>({});
   engine.still = still;
   dirty.current = true;
 
@@ -168,28 +169,24 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       if (still && !dirty.current && !engine.pressed && engine.holding.p === 0) return;
       dirty.current = false;
       if (owner.current === "flat") drive(dt);
-      if (flat.current) drawFlat(flat.current, engine, theme);
+      if (flat.current) drawFlat(flat.current, engine, theme, art.current);
     };
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
   }, [mode, awake, still, theme, engine, drive, sized]);
 
   // 3D comes after the first paint, and never for people who asked for no motion
+  const stay = useCallback(() => {
+    owner.current = "flat";
+    setMode("flat");
+    art.current = loadArt(() => (dirty.current = true));
+  }, []);
   useEffect(() => {
-    if (still) {
-      owner.current = "flat";
-      setMode("flat");
-      return;
-    }
-    if (!can3d()) return;
+    if (still || !can3d()) return stay();
     const go = () => setMode((m) => (m === "flat" ? "loading" : m));
     const id = window.requestIdleCallback ? window.requestIdleCallback(go, { timeout: 900 }) : window.setTimeout(go, 250);
     return () => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : clearTimeout(id));
-  }, [still]);
-  const failed = useCallback(() => {
-    owner.current = "flat";
-    setMode("flat");
-  }, []);
+  }, [still, stay]);
   const ready = useCallback(() => {
     owner.current = "3d";
     setMode("3d");
@@ -236,9 +233,9 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       <div className="pond-sky" aria-hidden="true"><i className="pond-moon" /><i className="pond-shore" ref={shore} /></div>
       <canvas ref={flat} className="pond-flat" hidden={mode === "3d"} aria-hidden="true" />
       {mode !== "flat" && sized && (
-        <Net onFail={failed}>
+        <Net onFail={stay}>
           <Suspense fallback={null}>
-            <div className={`pond-gl${mode === "3d" ? " on" : ""}`}><Scene engine={engine} drive={drive3d} theme={theme} awake={awake} onReady={ready} onLost={failed} /></div>
+            <div className={`pond-gl${mode === "3d" ? " on" : ""}`}><Scene engine={engine} drive={drive3d} theme={theme} awake={awake} onReady={ready} onLost={stay} /></div>
           </Suspense>
         </Net>
       )}

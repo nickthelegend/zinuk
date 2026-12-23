@@ -9,6 +9,8 @@ import { lookOf } from "./colors";
 
 const rgba = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",")},${a})`;
 
+const blend = (a: string, b: string, k: number, alpha: number) => `rgba(${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k)).join(",")},${alpha})`;
+
 function petal(x: CanvasRenderingContext2D, len: number, wide: number, turn: number, fill: CanvasGradient) {
   x.save();
   x.rotate(turn);
@@ -18,7 +20,40 @@ function petal(x: CanvasRenderingContext2D, len: number, wide: number, turn: num
   x.bezierCurveTo(wide * 0.8, -len * 0.78, wide, -len * 0.3, 0, 0);
   x.fillStyle = fill;
   x.fill();
+  // glass catches light along its edge
+  x.strokeStyle = "rgba(238,222,255,0.6)";
+  x.lineWidth = Math.max(0.8, len * 0.014);
+  x.stroke();
   x.restore();
+}
+/** A lily pad seen low from the front, with its notch towards you: radius, squash, thickness. */
+function lily(x: CanvasRenderingContext2D, cx: number, cy: number, r: number, squash: number, thick: number, foot: string, top: string, line: string) {
+  const outline = (dy: number, k = 1) => {
+    x.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = 0.24 + (i / 48) * (Math.PI * 2 - 0.48);
+      x.lineTo(cx + Math.sin(a) * r * k, cy + dy + Math.cos(a) * r * squash * k);
+    }
+    x.lineTo(cx, cy + dy + r * squash * 0.4 * k);
+    x.closePath();
+  };
+  outline(thick);
+  x.fillStyle = foot;
+  x.fill();
+  outline(0);
+  x.fillStyle = top;
+  x.fill();
+  outline(0, 0.88);
+  x.strokeStyle = line;
+  x.lineWidth = Math.max(0.8, r * 0.012);
+  x.stroke();
+  x.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const a = 0.7 + (i / 6) * (Math.PI * 2 - 1.4);
+    x.moveTo(cx + Math.sin(a) * r * 0.42, cy + Math.cos(a) * r * squash * 0.42);
+    x.lineTo(cx + Math.sin(a) * r * 0.86, cy + Math.cos(a) * r * squash * 0.86);
+  }
+  x.stroke();
 }
 const oval = (x: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, fill: string) => {
   x.beginPath();
@@ -27,7 +62,30 @@ const oval = (x: CanvasRenderingContext2D, cx: number, cy: number, rx: number, r
   x.fill();
 };
 
-export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: Theme) {
+/* ---------- the drawn pictures, for a pond that stays drawn ---------- */
+const ART = { sit: "frog-sit-dim", pad: "launch-pad", closed: "bud-closed", half: "bud-half", bloom: "bud-bloom" } as const;
+export type Art = Partial<Record<keyof typeof ART, HTMLImageElement>>;
+/** Where the flower sits in its square picture, without the little stem below it: left, top, right, bottom. */
+const HEAD = { closed: [0.2, 0.06, 0.8, 0.745], half: [0.13, 0.075, 0.87, 0.72], bloom: [0.015, 0.065, 0.99, 0.72] } as const;
+let pictures: Art | null = null;
+/** Loads the pictures once. Only called when the 3D scene isn't coming. */
+export function loadArt(done: () => void): Art {
+  if (pictures) return pictures;
+  const art: Art = (pictures = {});
+  for (const [k, name] of Object.entries(ART) as [keyof typeof ART, string][]) {
+    const img = new Image();
+    img.onload = () => ((art[k] = img), done());
+    img.src = `/pond/${name}.webp`;
+  }
+  return art;
+}
+function flower(x: CanvasRenderingContext2D, img: HTMLImageElement, kind: keyof typeof HEAD, bx: number, foot: number, high: number) {
+  const [l, t, r, b] = HEAD[kind], s = img.naturalWidth;
+  const w = (high * (r - l)) / (b - t);
+  x.drawImage(img, l * s, t * s, (r - l) * s, (b - t) * s, bx - w / 2, foot - high, w, high);
+}
+
+export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: Theme, art: Art = {}) {
   const { camera: c, frame: f } = engine;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.round(c.w * dpr), h = Math.round(c.h * dpr);
@@ -53,9 +111,22 @@ export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: T
   const g = f.frog;
   const [px, py] = project(c, g.x, f.level, -3.4);
   const u = project(c, g.x + 1, f.level, -3.4)[0] - px;
-  oval(x, px, py, u * 1.9, u * 0.42, look.pad);
-  oval(x, px, py - u * 0.05, u * 1.72, u * 0.35, rgba(look.padRim, 0.55));
-  if (!g.gone) {
+  const sits = art.sit && !g.gone && g.y <= f.level + 0.05;
+  if (sits) {
+    const s = u * 5.1;
+    x.drawImage(art.sit!, px - s * 0.5, py - s * 0.81, s, s);
+  } else if (art.pad && g.gone) {
+    const s = u * 4.15;
+    x.drawImage(art.pad, px - s * 0.5, py - s * 0.33, s, s * 0.56);
+  } else {
+  lily(x, px, py - u * 0.1, u * 1.95, 0.2, u * 0.16, "#5a2bc8", "#8a55f0", "rgba(222,196,255,0.7)");
+  oval(x, px, py - u * 0.14, u * 0.82, u * 0.16, "#9a62ff");
+  for (let i = 0; i < 17; i++) {
+    const a = 0.46 + (i / 16) * (Math.PI * 2 - 0.92);
+    oval(x, px + Math.sin(a) * u * 1.84, py - u * 0.12 + Math.cos(a) * u * 0.37, u * 0.035, u * 0.03, f.line ? "#ffd27a" : "#cdb8ff");
+  }
+  }
+  if (!g.gone && !sits) {
     const [fx, fy] = project(c, g.x, g.y, g.z);
     const s = (project(c, g.x + 1, g.y, g.z)[0] - fx) * 1.16;
     x.save();
@@ -100,24 +171,42 @@ export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: T
     x.lineTo(bx, c.h + 10);
     x.stroke();
     const [lx, ly] = project(c, b.x + 0.18 * b.w, f.level, -0.35);
-    oval(x, lx, ly, (0.26 + b.w * 0.24) * unit, (0.26 + b.w * 0.24) * unit * 0.2, look.padRim);
+    lily(x, lx, ly, (0.26 + b.w * 0.24) * unit, 0.2, 0.02 * unit, look.pad, look.padRim, "rgba(209,181,255,0.45)");
+    const kind = b.open < 0.12 ? "closed" : b.won > 0.3 ? "bloom" : "half";
+    if (art[kind]) {
+      x.globalAlpha = 1 - 0.35 * b.asleep;
+      flower(x, art[kind], kind, bx, by, len * (kind === "bloom" ? 0.72 : kind === "half" ? 0.84 : 0.98));
+      x.globalAlpha = 1;
+      continue;
+    }
     x.save();
     x.translate(bx, by);
-    const tip = b.asleep > 0.5 ? look.asleep : b.me ? look.tip : look.other;
+    x.scale(1, 1 - 0.34 * b.open);
     const fill = x.createLinearGradient(0, 0, 0, -len);
-    fill.addColorStop(0, b.asleep > 0.5 ? look.stem : look.foot);
-    fill.addColorStop(1, tip);
+    fill.addColorStop(0, look.foot);
+    fill.addColorStop(1, b.asleep > 0.5 ? look.padRim : look.tip);
     const spread = 0.2 + 1.02 * b.open;
-    for (const k of [3, -3, 2, -2, 1, -1, 0]) petal(x, len * (1 - 0.07 * Math.abs(k)), len * (0.2 + 0.08 * b.open), (k / 3) * spread, fill);
+    for (const k of [3, -3, 2, -2, 1, -1, 0]) petal(x, len * (1 - 0.07 * Math.abs(k)), len * (0.34 - 0.05 * b.open), (k / 3) * spread, fill);
+    if (!f.beat && b.open < 0.12 && (!b.me || engine.holding.done)) {
+      // sealed: a band and its clasp
+      x.beginPath();
+      x.ellipse(0, -len * 0.42, len * 0.3, len * 0.05, 0, 0, Math.PI);
+      x.strokeStyle = "#5a2bd6";
+      x.lineWidth = Math.max(1.2, len * 0.035);
+      x.stroke();
+      oval(x, 0, -len * 0.37, len * 0.085, len * 0.085, "#dcc2ff");
+    }
     if (b.won > 0.02) oval(x, 0, -len * 0.24, len * 0.16 * b.won, len * 0.12 * b.won, "#ffc043");
     x.restore();
   }
 
   // the cut side of the water, over the feet
   const side = x.createLinearGradient(0, edge, 0, c.h);
-  side.addColorStop(0, rgba(look.glassTop, look.glassAlpha[0] + 0.14));
-  side.addColorStop(0.55, rgba(look.glassDeep, 0.72));
-  side.addColorStop(1, rgba(look.glassDeep, look.glassAlpha[1]));
+  // the same fall into the deep as the 3D glass
+  for (let i = 0; i <= 6; i++) {
+    const k = 1 - Math.exp((-0.4 * (i / 6) * (c.h - edge)) / c.u);
+    side.addColorStop(i / 6, blend(look.glassTop, look.glassDeep, k, look.glassAlpha[0] + (look.glassAlpha[1] - look.glassAlpha[0]) * k));
+  }
   x.fillStyle = side;
   x.fillRect(0, edge, c.w, c.h - edge);
   if (f.line) {
