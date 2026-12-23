@@ -113,7 +113,7 @@ pub struct Tip {
     pub uri: String,
     pub at: u64,
     pub status: u32,
-    /// Its place in the account's waiting list.
+    /// Its place in the account's list. It never moves.
     pub slot: u32,
 }
 
@@ -123,6 +123,8 @@ pub struct Tip {
 pub struct Waiting {
     pub count: u32,
     pub amount: i128,
+    /// The next free place on its list: `pending` has nothing from here on.
+    pub next: u32,
 }
 
 #[contracttype]
@@ -131,10 +133,11 @@ enum Key {
     Token,
     Next,
     Tip(u64),
-    /// Count and sum of an account's waiting tips.
     Waiting(String),
-    /// The waiting list, one entry a tip: (account, place) -> tip id. No entry
-    /// grows, so nobody can fill an account's list.
+    /// The list of an account, one entry a waiting tip: (account, place) -> tip
+    /// id. No entry grows, so nobody can fill it. A place is emptied when its
+    /// tip is paid and never used again: nothing else moves, so a new tip that
+    /// lands a moment earlier doesn't undo a claim already on its way.
     Slot(String, u32),
     Bind(String),
 }
@@ -192,26 +195,18 @@ fn usdc(env: &Env) -> token::Client<'_> {
 }
 
 fn waiting(env: &Env, did: &String) -> Waiting {
-    env.storage().persistent().get(&Key::Waiting(did.clone())).unwrap_or(Waiting { count: 0, amount: 0 })
+    env.storage().persistent().get(&Key::Waiting(did.clone())).unwrap_or(Waiting { count: 0, amount: 0, next: 0 })
 }
 
 fn tip_entry(env: &Env, id: u64) -> Option<Tip> {
     env.storage().persistent().get(&Key::Tip(id))
 }
 
-/// Closes a waiting tip. The last one on the list moves into its place.
+/// Takes a waiting tip off the list.
 fn close(env: &Env, w: &mut Waiting, mut t: Tip, status: u32) {
     w.count -= 1;
     w.amount -= t.amount;
-    let last = Key::Slot(t.did.clone(), w.count);
-    if t.slot != w.count {
-        let moved: u64 = env.storage().persistent().get(&last).unwrap();
-        let mut m = tip_entry(env, moved).unwrap();
-        m.slot = t.slot;
-        persist(env, &Key::Tip(moved), &m);
-        persist(env, &Key::Slot(t.did.clone(), t.slot), &moved);
-    }
-    env.storage().persistent().remove(&last);
+    env.storage().persistent().remove(&Key::Slot(t.did.clone(), t.slot));
     t.status = status;
     persist(env, &Key::Tip(t.id), &t);
 }
@@ -288,9 +283,10 @@ impl Kol {
         let id: u64 = env.storage().instance().get(&Key::Next).unwrap_or(1);
         env.storage().instance().set(&Key::Next, &(id + 1));
         env.storage().instance().extend_ttl(BUMP, KEEP);
-        let t = Tip { id, from: from.clone(), did: did.clone(), amount, uri: uri.clone(), at: env.ledger().timestamp(), status: 0, slot: w.count };
+        let t = Tip { id, from: from.clone(), did: did.clone(), amount, uri: uri.clone(), at: env.ledger().timestamp(), status: 0, slot: w.next };
         persist(&env, &Key::Tip(id), &t);
-        persist(&env, &Key::Slot(did.clone(), w.count), &id);
+        persist(&env, &Key::Slot(did.clone(), w.next), &id);
+        w.next += 1;
         w.count += 1;
         w.amount += amount;
         persist(&env, &Key::Waiting(did.clone()), &w);
@@ -362,14 +358,16 @@ impl Kol {
     pub fn waiting(env: Env, did: String) -> Waiting {
         waiting(&env, &did)
     }
-    /// A page of the tips waiting for `did`: places `start` and on, at most 30.
+    /// The tips waiting at places `start` to `start + limit` (30 at most) of
+    /// the list of `did`. Places whose tip was paid are left out, so a page can
+    /// come back short or empty: go on until `waiting(did).next`.
     pub fn pending(env: Env, did: String, start: u32, limit: u32) -> Vec<Tip> {
-        let n = waiting(&env, &did).count;
-        let end = n.min(start.saturating_add(limit.min(MAX_IDS)));
+        let end = waiting(&env, &did).next.min(start.saturating_add(limit.min(MAX_IDS)));
         let mut out = Vec::new(&env);
         for i in start..end {
-            let id: u64 = env.storage().persistent().get(&Key::Slot(did.clone(), i)).unwrap();
-            out.push_back(tip_entry(&env, id).unwrap());
+            if let Some(id) = env.storage().persistent().get::<_, u64>(&Key::Slot(did.clone(), i)) {
+                out.push_back(tip_entry(&env, id).unwrap());
+            }
         }
         out
     }

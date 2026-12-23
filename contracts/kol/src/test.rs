@@ -193,7 +193,7 @@ fn k256_identity_binds_and_claims_tips() {
     let a = kol.tip(&fan, &did, &20_000_000, &s(env, "at://x/app.bsky.feed.post/1"));
     let b = kol.tip(&fan, &did, &5_000_000, &s(env, ""));
     assert_eq!(kol.pending(&did, &0, &10).len(), 2);
-    assert_eq!(kol.waiting(&did), Waiting { count: 2, amount: 25_000_000 });
+    assert_eq!(kol.waiting(&did), Waiting { count: 2, amount: 25_000_000, next: 2 });
     assert_eq!(kol.try_claim(&did, &t.ids(&[a, b])), Err(Ok(Error::NotBound)));
     // The proof names `creator`; anyone may submit it.
     env.cost_estimate().budget().reset_unlimited();
@@ -204,7 +204,7 @@ fn k256_identity_binds_and_claims_tips() {
     // An id named twice, an id nobody has: each tip is paid once.
     assert_eq!(kol.claim(&did, &t.ids(&[a, a, 99, b])), 25_000_000);
     assert_eq!(tok.balance(&creator), 25_000_000);
-    assert_eq!(kol.waiting(&did), Waiting { count: 0, amount: 0 });
+    assert_eq!(kol.waiting(&did), Waiting { count: 0, amount: 0, next: 2 });
     assert_eq!(kol.try_claim(&did, &t.ids(&[a, b])), Err(Ok(Error::NoTip)));
     // Replaying the same proof can't move or refresh the binding.
     assert_eq!(kol.try_bind(&did, &creator, &proof(env, &f)), Err(Ok(Error::StaleProof)));
@@ -248,7 +248,7 @@ fn unclaimed_tips_refund_after_30_days() {
     env.ledger().set_timestamp(NOW + REFUND_AFTER_SECS);
     assert_eq!(kol.refund(&id), 10_000_000);
     assert_eq!(tok.balance(&fan), 10_000_000);
-    assert_eq!(kol.waiting(&did), Waiting { count: 0, amount: 0 });
+    assert_eq!(kol.waiting(&did), Waiting { count: 0, amount: 0, next: 1 });
     assert_eq!(kol.try_refund(&id), Err(Ok(Error::NotPending)));
 }
 
@@ -279,6 +279,9 @@ fn nobody_can_fill_an_account_or_keep_its_tips_from_being_paid() {
     let small: std::vec::Vec<u64> = (0..300).map(|_| kol.tip(&troll, &did, &MIN_TIP, &s(env, ""))).collect();
     let fan = t.fan(20_000_000);
     let real = kol.tip(&fan, &did, &20_000_000, &s(env, ""));
+    // 300 of the smallest tips lie in front of the real one. It is claimed in
+    // one call all the same, by its own id.
+    assert_eq!(kol.get_tip(&real).unwrap().slot, 300);
     assert_eq!(kol.claim(&did, &t.ids(&[real])), 20_000_000);
     assert_eq!(tok.balance(&author), 20_000_000);
     // After every small tip went back, the account still takes tips.
@@ -308,6 +311,53 @@ fn a_claim_pays_only_the_named_tips_of_its_own_account() {
 }
 
 #[test]
+fn a_tip_between_listing_and_claiming_changes_nothing() {
+    let t = setup();
+    let T { env, kol, tok, .. } = &t;
+    let (did, author) = made::bound(&t);
+    let fan = t.fan(1_000_000_000);
+    for _ in 0..4 {
+        kol.tip(&fan, &did, &MIN_TIP, &s(env, ""));
+    }
+    let listed = Vec::from_iter(env, kol.pending(&did, &0, &30).iter().map(|x| x.id));
+    let late = kol.tip(&fan, &did, &20_000_000, &s(env, ""));
+    assert_eq!(kol.claim(&did, &listed), 4 * MIN_TIP);
+    assert_eq!(tok.balance(&author), 4 * MIN_TIP);
+    // The late one waits for the next claim, behind four empty places.
+    assert_eq!(kol.waiting(&did), Waiting { count: 1, amount: 20_000_000, next: 5 });
+    let page = kol.pending(&did, &0, &30);
+    assert_eq!((page.len(), page.get(0).unwrap().id), (1, late));
+    assert_eq!(kol.claim(&did, &t.ids(&[late])), 20_000_000);
+}
+
+#[test]
+fn a_tip_that_lands_first_does_not_undo_a_claim() {
+    // A transaction may only touch the entries its simulation touched. So a
+    // claim must need the same ones whether or not another tip came in between.
+    let t = setup();
+    let T { env, kol, .. } = &t;
+    let (did, _) = made::bound(&t);
+    let fan = t.fan(1_000_000_000);
+    let tip = || kol.tip(&fan, &did, &MIN_TIP, &s(env, ""));
+    let (a, b) = (tip(), tip());
+    let touched = |claim: u64| {
+        kol.claim(&did, &t.ids(&[claim]));
+        env.cost_estimate().resources().write_entries
+    };
+    let first = touched(a);
+    for _ in 0..5 {
+        tip();
+    }
+    assert_eq!(touched(b), first);
+    for id in [a, b] {
+        let x = kol.get_tip(&id).unwrap();
+        assert_eq!((x.status, x.slot as u64), (1, id - 1), "a paid tip keeps its place");
+    }
+    let places: std::vec::Vec<u32> = kol.pending(&did, &0, &30).iter().map(|x| x.slot).collect();
+    assert_eq!(places, [2, 3, 4, 5, 6], "the others never moved");
+}
+
+#[test]
 fn the_waiting_list_stays_right_in_any_order() {
     let t = setup();
     let T { env, kol, tok, .. } = &t;
@@ -315,7 +365,7 @@ fn the_waiting_list_stays_right_in_any_order() {
     let (did, author) = made::bound(&t);
     let fan = t.fan(1_000_000_000);
     let mut open: std::vec::Vec<(u64, i128)> = std::vec::Vec::new();
-    let (mut paid, mut back, mut dice) = (0i128, 0i128, 7u64);
+    let (mut paid, mut back, mut made, mut dice) = (0i128, 0i128, 0u32, 7u64);
     let mut roll = |n: usize| {
         dice = dice.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
         (dice >> 33) as usize % n
@@ -325,6 +375,7 @@ fn the_waiting_list_stays_right_in_any_order() {
         if open.len() < 3 || roll(3) > 0 {
             let amount = MIN_TIP + roll(1_000) as i128;
             open.push((kol.tip(&fan, &did, &amount, &s(env, "")), amount));
+            made += 1;
         } else if roll(2) == 0 {
             let (a, b) = (open.swap_remove(roll(open.len())), open.swap_remove(roll(open.len())));
             assert_eq!(kol.claim(&did, &t.ids(&[a.0, b.0])), a.1 + b.1);
@@ -336,10 +387,10 @@ fn the_waiting_list_stays_right_in_any_order() {
             }
         }
         let sum: i128 = open.iter().map(|x| x.1).sum();
-        assert_eq!(kol.waiting(&did), Waiting { count: open.len() as u32, amount: sum });
+        assert_eq!(kol.waiting(&did), Waiting { count: open.len() as u32, amount: sum, next: made });
         assert_eq!(tok.balance(&kol.address), sum);
         let mut listed: std::vec::Vec<u64> = std::vec::Vec::new();
-        for start in (0..open.len() as u32).step_by(30) {
+        for start in (0..made).step_by(30) {
             listed.extend(kol.pending(&did, &start, &30).iter().map(|x| x.id));
         }
         let mut want: std::vec::Vec<u64> = open.iter().map(|x| x.0).collect();

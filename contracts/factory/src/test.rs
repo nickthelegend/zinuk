@@ -226,7 +226,6 @@ fn a_claim_of_many_tips_fits_into_testnets_transactions() {
     fits(&env, "tip, the 90th");
     assert_eq!(k.pending(&did, &30, &100).len(), 30);
     fits(&env, "pending, 30 tips");
-    // The worst case: every paid tip has another one moved into its place.
     let first = Vec::from_iter(&env, ids[..30].iter().copied());
     assert_eq!(k.claim(&did, &first), 30_000_000);
     fits(&env, "claim, 30 tips");
