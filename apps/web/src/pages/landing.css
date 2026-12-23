@@ -2,7 +2,7 @@
 .lp { background: var(--bg); overflow-x: clip; }
 .lp-pond { position: relative; height: 100dvh; min-height: 620px; max-height: 1100px; }
 /* Here the moon stands clear of the words. */
-.lp-pond .pond-moon { left: 88%; top: 19%; }
+.lp-pond .pond-moon { left: 82%; top: 29%; }
 .lp-nav { position: absolute; z-index: 6; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: calc(14px + env(safe-area-inset-top)) 16px 0; }
 .lp-logo { text-decoration: none; }
 .lp-nav nav { display: none; }
@@ -18,7 +18,7 @@
 .lp-dock .hold[disabled] { background: rgba(255, 255, 255, 0.2); color: #fff; }
 .lp-dock h2 { margin: 0; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.08; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
 .lp-dock h2 b { font-weight: 600; background: var(--amber); color: var(--on-amber); border-radius: 14px; padding: 0 12px 2px; white-space: nowrap; }
-.lp-real { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-size: 15px; font-weight: 500; color: #fff; text-decoration: none; }
+.lp-real { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px 0; font-size: 15px; font-weight: 500; color: #fff; text-decoration: none; }
 .lp-real:hover .mono { text-decoration: underline; text-underline-offset: 4px; }
 .lp-real .mono { font-size: 14px; }
 .lp-next { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
@@ -72,7 +72,7 @@
 .lp-leap .btn { position: relative; z-index: 1; padding: 0 40px; }
 .lp-foot-row { max-width: 1280px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 24px 16px; }
 .lp-foot-row nav { display: flex; flex-wrap: wrap; gap: 4px 24px; width: 100%; }
-.lp-foot-row nav a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
+.lp-foot-row nav a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; font-weight: 600; text-decoration: none; }
 .lp-foot-row nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 @media (max-width: 560px) {

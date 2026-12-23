@@ -1,4 +1,4 @@
-/** Juno API client (apps/api). Errors carry the server's readable message. */
+/** Zinuk API client (apps/api). Errors carry the server's readable message. */
 import type { SampleAccount } from "@juno/sdk";
 
 export const API = (import.meta.env.VITE_JUNO_API as string | undefined) ?? "";
@@ -73,7 +73,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     r = await fetch(`${API}${path}`, init);
   } catch {
-    throw new Error("Juno's API is not reachable. Start it with `pnpm start`.");
+    throw new Error("Zinuk's API is not reachable. Start it with `pnpm start`.");
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? `API ${r.status}`);

@@ -388,7 +388,7 @@ function Market({ c, bids, bal, practice, onDone }: { c: CoinView; bids: Bid[]; 
       <aside className="market-side">
         {bid && !bid.claimed && <div className="card"><Result c={c} bids={bids} bid={bid} onDone={onDone} /></div>}
         <Trading c={c} bal={bal} onDone={onDone} onOrder={setOrder} />
-        {practice && <StartOpening label="Run another opening" className="btn btn-ghost btn-block" />}
+        {practice && <StartOpening label="Play another launch" className="btn btn-ghost btn-block" />}
       </aside>
     </div>
   );

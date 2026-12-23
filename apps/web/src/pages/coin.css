@@ -144,3 +144,4 @@
 /* the side card fills the height beside the summary: the clock's object stands in the middle, the way in sits at the foot */
 @media (min-width: 900px) { .raise-act:has(.raise-end) { height: 100%; align-content: center; } .raise-act .raise-end > img { width: min(78%, 340px) !important; height: auto !important; } }
 @media (max-width: 520px) { .raise-top { padding: 20px; } .raise-top .coinrow-top > img { width: 76px !important; height: 76px !important; } .ms { padding: 18px 18px 6px; } .ms-line > img { width: 48px !important; height: 48px !important; } .ms-line { gap: 12px; } .ms-line b { font-size: 18px; } .raise-end img { width: 180px !important; height: 180px !important; } }
+.market-side > .btn-ghost { background: var(--surface); }

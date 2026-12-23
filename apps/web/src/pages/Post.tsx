@@ -133,7 +133,7 @@ export default function Post() {
   return (
     <main className="page post">
       <div className="page-head">
-        <h1>New moment</h1>
+        <h1>New launch</h1>
       </div>
       <PhaseStrip
         label="Steps"
@@ -141,7 +141,7 @@ export default function Post() {
         cells={[
           { label: "Record" },
           { label: "Words" },
-          { label: "Opening" },
+          { label: "Bids" },
           { label: "Live" },
         ]}
       />
@@ -189,9 +189,9 @@ export default function Post() {
         <section className="card sent-card">
           <video className="sent-clip" src={preview ?? undefined} autoPlay muted loop playsInline aria-label="Your clip" />
           <div>
-            <h2>Your moment is live</h2>
+            <h2>It takes bids now</h2>
             <p className="muted">Bids stay sealed for {WINDOWS.find((x) => x[0] === win)?.[1]}.</p>
-            <button className="btn btn-lime btn-huge btn-block" onClick={() => nav(`/app/coin/${done.coin}`)}>Open the coin</button>
+            <button className="btn btn-lime btn-huge btn-block" onClick={() => nav(`/app/coin/${done.coin}`)}>Open the launch</button>
             <Tx hash={done.tx} label="On chain" />
           </div>
         </section>
