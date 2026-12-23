@@ -62,3 +62,8 @@ export async function pendingTips(did: string): Promise<KolTip[]> {
 export async function boundTo(did: string): Promise<string | undefined> {
   return (await kol()).read<string | undefined>("bound_to", { did });
 }
+
+/** All the USDC waiting in the contract, for every account together: a claimed or returned tip has left it. */
+export async function waitingTips(token = TESTNET.usdcSac): Promise<bigint> {
+  return (await ContractHandle.connect(token, {})).read<bigint>("balance", { id: TESTNET.kol });
+}

@@ -4,7 +4,7 @@
  * verifies (PLC log, signed repo commit, Merkle path) on chain.
  */
 import { useState } from "react";
-import { atproto, tipBluesky, toUnits } from "@zinuk/sdk";
+import { atproto, tipBluesky, toUnits, waitingTips } from "@zinuk/sdk";
 const claimText = atproto.claimText;
 import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
 import { AmountWell, GetUsdc, MoneyFrame, QuickChips } from "../components/kit";
@@ -30,8 +30,8 @@ export default function Kol() {
   const [claimed, setClaimed] = useState<Awaited<ReturnType<typeof api.kolClaim>> | null>(null);
   const [copied, setCopied] = useState(false);
 
-  /** A real account with tips waiting, so there is something to look at before you type a handle. */
-  const known = useAsync(() => api.kolProfile("bsky.app"), [], 60_000);
+  /** What waits in the contract for everybody together. No account is shown here unasked. */
+  const all = useAsync(() => waitingTips(), [], 30_000);
 
   async function lookup(name = handle) {
     setErr(null);
@@ -54,6 +54,7 @@ export default function Kol() {
       const r = await tipBluesky(w.signer, prof.did, toUnits(amount), `https://bsky.app/profile/${prof.handle}`);
       setTx(r.txHash);
       setProf(await api.kolProfile(prof.handle));
+      void all.reload();
       void w.refresh();
     } catch (e) {
       setErr((e as Error).message);
@@ -67,6 +68,7 @@ export default function Kol() {
     setBusy("Checking your post on chain…");
     try {
       setClaimed(await api.kolClaim(post.trim(), w.address));
+      void all.reload();
       void w.refresh();
     } catch (e) {
       setErr((e as Error).message);
@@ -159,13 +161,13 @@ export default function Kol() {
           </MoneyFrame>
         )}
 
-        <Scene name="pond" className="tip-pond" label="Tips waiting for @bsky.app">
+        <Scene name="pond" className="tip-pond" label="Tips waiting to be claimed">
           <Art name="tip-bird" size={440} />
-          {known.data && (
+          {all.data !== null && (
             <div className="tip-wait">
-              <b>{usd(known.data.pending.reduce((n, t) => n + BigInt(t.amount), 0n))} <small>USDC</small></b>
-              <span>waiting for @bsky.app</span>
-              <span className="chip chip-lilac">test tips</span>
+              <b>{usd(all.data)} <small>USDC</small></b>
+              <span>waiting to be claimed</span>
+              <span className="chip chip-lilac">Test money</span>
             </div>
           )}
         </Scene>

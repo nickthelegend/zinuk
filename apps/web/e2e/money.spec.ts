@@ -91,12 +91,12 @@ test("swap XLM, send a gift in USDC and one paid in XLM, and claim it with a pas
 test("tip a Bluesky account, and a clip in the feed", async ({ page }) => {
   await makeWallet(page);
   await page.goto("/app/kol");
-  await page.getByLabel("Bluesky handle").fill("bsky.app");
+  await page.getByLabel("Bluesky handle").fill("testaccount.bsky.social");
   await page.getByRole("button", { name: "Find" }).click();
   await page.getByRole("button", { name: "1", exact: true }).click();
-  await page.getByRole("button", { name: "Tip @bsky.app 1 USDC" }).click();
+  await page.getByRole("button", { name: "Tip @testaccount.bsky.social 1 USDC" }).click();
   await approveCost(page);
-  await landed(page.locator(".mframe .txlink"), "tip @bsky.app 1 USDC");
+  await landed(page.locator(".mframe .txlink"), "tip @testaccount.bsky.social 1 USDC");
   await snap(page, "tipped");
 
   await page.goto("/app/reels");

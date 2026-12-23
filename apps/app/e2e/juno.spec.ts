@@ -315,12 +315,12 @@ test("swap, post a clip, tip a Bluesky account and send money home", async ({ pa
 
   // Tip a Bluesky account (the tip waits under its DID; refundable after 30 days).
   await page.goto("/mobile/creators");
-  await page.getByTestId("kol-handle").fill("bsky.app");
+  await page.getByTestId("kol-handle").fill("testaccount.bsky.social");
   await button(page, "Find").click();
-  await waitForText(page, /^@bsky\.app$/, 60_000);
+  await waitForText(page, /^@testaccount\.bsky\.social$/, 60_000);
   await shot(page, "creators-tip");
-  await button(page, /^Tip @bsky\.app/).click();
-  await approve(page, rec, "tip @bsky.app 1 USDC (waits under its DID in the kol contract)");
+  await button(page, /^Tip @testaccount\.bsky\.social/).click();
+  await approve(page, rec, "tip @testaccount.bsky.social 1 USDC (waits under its DID in the kol contract)");
   await waitForText(page, "Tip sent.", 60_000);
   await page.getByRole("tab", { name: "Claim my tips" }).click();
   await shot(page, "creators-claim");

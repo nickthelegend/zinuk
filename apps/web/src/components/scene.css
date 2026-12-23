@@ -54,6 +54,19 @@
 .tip-wait .chip { margin-top: 8px; }
 @media (min-width: 1000px) { .tip-pond { padding: 44px 36px 40px; } .tip-pond img { width: min(70%, 440px); } }
 
+/* the amount takes the room, so nothing floats between the head and the button */
+.tips .mframe-in { display: flex; flex-direction: column; }
+.tips .kol-jar { flex: 1; align-content: center; }
+@media (min-width: 1000px) {
+  .tips .mframe-in:has(.awell) > .mframe-head { margin-bottom: 0; }
+  .tips .mframe-in:has(.awell) > .btn-huge { margin-top: 0; }
+  .tips .awell { flex: 1; }
+  .tips .awell-row { flex-direction: column; align-items: center; gap: 16px; }
+  .tips .awell-in { font-size: clamp(110px, 11vw, 168px); line-height: 0.9; text-align: center; }
+  .tips .awell-unit { font-size: 20px; padding: 8px 18px; }
+  .tips .awell-sub { justify-content: center; font-size: 16px; padding-top: 8px; }
+}
+
 /* ---------- you ---------- */
 .garden { display: grid; gap: 18px; align-content: space-between; padding: 20px 20px 18px; min-height: 520px; background-position: 50% 78%; }
 .garden-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
