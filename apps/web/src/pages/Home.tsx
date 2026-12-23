@@ -28,7 +28,7 @@ export default function Home() {
       <div className="page-head home-head">
         <Link to="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }} aria-label="Juno landing page">
           <img src="/art/juno-mark.webp" width={44} height={44} alt="" />
-          <span style={{ fontWeight: 900, fontSize: 30, letterSpacing: "-0.05em" }}>juno</span>
+          <span style={{ fontWeight: 600, fontSize: 30, letterSpacing: "-0.015em" }}>juno</span>
         </Link>
         <span className="chip chip-ink"><span className="dot" /> Stellar testnet</span>
       </div>

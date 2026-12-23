@@ -230,7 +230,7 @@ export default function Post() {
                 <label className="field">
                   <span>Ticker</span>
                   <div style={{ position: "relative" }}>
-                    <span className="mono" style={{ position: "absolute", left: 16, top: 15, fontWeight: 700, color: "var(--pos)" }}>$</span>
+                    <span className="mono" style={{ position: "absolute", left: 16, top: 15, fontWeight: 600, color: "var(--pos)" }}>$</span>
                     <input className="input mono" style={{ paddingLeft: 30, textTransform: "uppercase" }} value={words.ticker} maxLength={12} onChange={(e) => setWords({ ...words, ticker: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} />
                   </div>
                 </label>

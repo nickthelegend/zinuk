@@ -117,7 +117,7 @@ export default function Reels() {
       ) : reels.length === 0 ? (
         <div style={{ height: "100%", display: "grid", placeItems: "center", padding: 24, textAlign: "center", gap: 12, alignContent: "center" }}>
           <img src="/art/ui/empty-stage.webp" width={140} height={140} alt="An empty little stage under a lime spotlight" className="float-s" />
-          <p style={{ fontWeight: 800, fontSize: 20, margin: 0 }}>No moments yet</p>
+          <p style={{ fontWeight: 600, fontSize: 20, margin: 0 }}>No moments yet</p>
           <Link to="/app/post" className="btn btn-lime">Record the first one</Link>
         </div>
       ) : (

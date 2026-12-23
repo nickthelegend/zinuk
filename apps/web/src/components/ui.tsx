@@ -125,7 +125,7 @@ export function Sheet({ open, onClose, title, art, children }: { open: boolean; 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
               <div className="art-line" style={{ gap: 10, minWidth: 0 }}>
                 {art}
-                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, letterSpacing: "-0.03em" }}>{title}</h2>
+                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em" }}>{title}</h2>
               </div>
               <button className="icon-btn" style={{ background: "var(--surface-alt)" }} onClick={onClose} aria-label="Close">
                 <Icon d={I.close} size={20} />

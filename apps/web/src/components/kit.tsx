@@ -335,13 +335,13 @@ export function CurveChart({ base, supply, sold, fmt }: { base: number; supply: 
     <figure className="curve">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Bonding curve: ${sold} of ${supply} curve coins sold, next coin ${fmt(at(sold))} USDC`}>
         <defs>
-          <linearGradient id="cv" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#d6ff3d" stopOpacity="0.55" /><stop offset="1" stopColor="#d6ff3d" stopOpacity="0" /></linearGradient>
+          <linearGradient id="cv" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity="0.55" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></linearGradient>
         </defs>
-        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={P} x2={W - P} y1={P + f * (H - 2 * P)} y2={P + f * (H - 2 * P)} stroke="#e2eadc" strokeDasharray="3 5" />)}
+        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={P} x2={W - P} y1={P + f * (H - 2 * P)} y2={P + f * (H - 2 * P)} stroke="var(--line)" strokeDasharray="3 5" />)}
         <path d={area} fill="url(#cv)" />
-        <path d={line} fill="none" stroke="#12150e" strokeWidth="2.5" strokeLinejoin="round" />
-        <line x1={cx} x2={cx} y1={P} y2={H - P} stroke="#12150e" strokeOpacity="0.25" strokeDasharray="2 4" />
-        <circle cx={cx} cy={cy} r="7" fill="#d6ff3d" stroke="#12150e" strokeWidth="3" />
+        <path d={line} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinejoin="round" />
+        <line x1={cx} x2={cx} y1={P} y2={H - P} stroke="var(--ink)" strokeOpacity="0.25" strokeDasharray="2 4" />
+        <circle cx={cx} cy={cy} r="7" fill="var(--accent)" stroke="var(--ink)" strokeWidth="3" />
       </svg>
       <figcaption>
         <span className="mono">{fmt(base)}</span>
@@ -365,7 +365,7 @@ export function MiniCurve({ base, supply, sold, w = 84, h = 34 }: { base: number
     <svg className="minicurve" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
       <path d={d} fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="2" />
       <path d={d} fill="none" stroke="currentColor" strokeWidth="2.4" strokeDasharray={`${(sold / Math.max(1, supply)) * 200} 400`} pathLength={200} />
-      <circle cx={sx(sold)} cy={sy(y)} r="3.6" fill="var(--lime)" stroke="var(--ink)" strokeWidth="2" />
+      <circle cx={sx(sold)} cy={sy(y)} r="3.6" fill="var(--accent)" stroke="var(--ink)" strokeWidth="2" />
     </svg>
   );
 }
