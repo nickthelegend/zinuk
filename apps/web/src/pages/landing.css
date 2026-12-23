@@ -11,13 +11,18 @@
 .lp-nav .icon-btn:hover { background: var(--surface); }
 /* Behind the pond, so that the frog leaps in front of the words. */
 .lp-title { position: absolute; z-index: 0; left: 0; right: 0; top: 86px; text-align: center; color: var(--tagc); pointer-events: none; }
-.lp-title h1 { margin: 0; font-size: clamp(46px, 13vw, 60px); line-height: 0.96; font-weight: 600; letter-spacing: -0.02em; }
+.lp-title { transition: opacity 0.2s; }
+.lp-title[data-away="true"] { opacity: 0; }
+.lp-title h1, .lp-won h2 { margin: 0; font-size: clamp(46px, 13vw, 60px); line-height: 0.96; font-weight: 600; letter-spacing: -0.02em; }
+.lp-title p { margin: 14px 0 0; padding: 0 20px; font-size: clamp(16px, 4.4vw, 22px); line-height: 1.25; font-weight: 500; text-wrap: balance; }
 .lp-dock { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; gap: 12px; padding: 60px 16px calc(52px + env(safe-area-inset-bottom)); color: #fff; text-align: center; background: linear-gradient(transparent, rgba(21, 6, 66, 0.6) 70%); pointer-events: none; }
 .lp-dock > * { pointer-events: auto; }
 .lp-dock .hold { width: min(400px, 100%); min-height: 66px; font-size: 20px; }
 .lp-dock .hold[disabled] { background: rgba(255, 255, 255, 0.2); color: #fff; }
-.lp-dock h2 { margin: 0; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.08; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
-.lp-dock h2 b { font-weight: 600; background: var(--amber); color: var(--on-amber); border-radius: 14px; padding: 0 12px 2px; white-space: nowrap; }
+.lp-won { animation: lp-won 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.lp-won p { font-size: clamp(20px, 5.4vw, 30px); }
+.lp-won p b { font-weight: 600; background: var(--amber); color: var(--on-amber); border-radius: 14px; padding: 0 12px 2px; white-space: nowrap; }
+@keyframes lp-won { from { opacity: 0; scale: 0.9; } }
 .lp-real { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px 0; font-size: 15px; font-weight: 500; color: #fff; text-decoration: none; }
 .lp-real:hover .mono { text-decoration: underline; text-underline-offset: 4px; }
 .lp-real .mono { font-size: 14px; }
@@ -68,7 +73,8 @@
 .lp-leap { position: relative; overflow: hidden; min-height: 620px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 56px 20px 40px; text-align: center; background: #0b0420 url(/pond/pond-night-tall.webp) 50% 100% / cover no-repeat; }
 :root[data-theme="light"] .lp-leap { background: #ece2ff url(/pond/pond-dawn-tall.webp) 50% 100% / cover no-repeat; }
 .lp-leap h2 { margin: 0; font-size: clamp(62px, 11vw, 168px); line-height: 0.9; font-weight: 600; letter-spacing: -0.03em; }
-.lp-leap img { position: absolute; width: min(74vw, 460px); left: 50%; top: 52%; translate: -50% -50%; }
+.lp-leap img { position: absolute; width: min(82vw, 620px); left: 50%; top: 54%; translate: -50% -50%; }
+.lp-head .chip { vertical-align: middle; letter-spacing: 0; }
 .lp-leap .btn { position: relative; z-index: 1; padding: 0 40px; }
 .lp-foot-row { max-width: 1280px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 24px 16px; }
 .lp-foot-row nav { display: flex; flex-wrap: wrap; gap: 4px 24px; width: 100%; }
@@ -90,7 +96,7 @@
   .lp-nav nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; font-weight: 600; text-decoration: none; color: var(--tagc); }
   .lp-nav nav a:hover { background: var(--surface); }
   .lp-title { top: clamp(70px, 9.4vh, 104px); }
-  .lp-title h1 { font-size: clamp(60px, 6.6vw, 98px); }
+  .lp-title h1, .lp-won h2 { font-size: clamp(56px, min(6.6vw, 10.4vh), 98px); }
   .lp-pond .pond-moon { left: 80%; top: 16%; }
   .lp-dock { padding-bottom: 72px; }
   .lp-rest { padding: 96px 32px 0; gap: 120px; border-radius: 56px 56px 0 0; margin-top: -48px; }
@@ -103,15 +109,19 @@
   .t-tip, .t-count { grid-column: span 5; }
   .lp-tile > img { left: auto; right: 24px; bottom: 24px; translate: none; width: min(62%, 340px); }
   .t-send > img { right: 4%; bottom: 5%; width: min(50%, 420px); }
+  .t-raise > img { right: 5%; bottom: 5%; width: min(46%, 348px); }
   .t-tip > img { right: 4%; bottom: 5%; width: min(58%, 300px); }
-  .t-raise > img { width: min(48%, 380px); right: 4%; bottom: 3%; }
   .t-count dl { gap: 20px; }
   .t-count dd { font-size: 128px; }
   .t-count dl > div { gap: 18px; }
   .lp-foot { padding-top: 120px; }
-  .lp-leap { min-height: min(900px, 100dvh); padding: 90px 32px 80px; background-image: url(/pond/pond-night-wide.webp); }
+  .lp-leap { min-height: min(900px, 100dvh); padding: 90px 32px 80px; }
   :root[data-theme="light"] .lp-leap { background-image: url(/pond/pond-dawn-wide.webp); }
+  /* At night the leap is in the picture itself, and the words stand in its open sky. */
+  :root:not([data-theme="light"]) .lp-leap { justify-content: flex-start; align-items: flex-start; gap: 36px; padding: clamp(80px, 13vh, 130px) clamp(32px, 6vw, 96px); background-image: linear-gradient(var(--bg), transparent 180px), url(/pond/your-leap-wide.webp); background-position: 50% 0, 50% 100%; background-size: auto, cover; background-repeat: no-repeat; }
+  :root:not([data-theme="light"]) .lp-leap img { display: none; }
   .lp-foot-row { padding: 26px 32px; }
   .lp-foot-row nav { width: auto; margin-left: auto; }
 }
 @media (min-width: 1180px) { .lp-wall .cc:nth-child(5) { display: grid; } }
+@media (prefers-reduced-motion: reduce) { .lp-title { transition: none; } .lp-won { animation: none; } }

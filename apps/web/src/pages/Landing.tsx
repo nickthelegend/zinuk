@@ -16,6 +16,29 @@ import "./landing.css";
 
 const Wall = lazy(() => import("../components/wall"));
 
+/** What each transaction did, in words. The names on the left are the test run's own. */
+const SAID: [string, string][] = [
+  ["launch coin", "A coin launches"],
+  ["A commits a sealed", "The first sealed bid"],
+  ["B commits a sealed", "The second sealed bid"],
+  ["settle at one", "Everybody pays one price: 0.002 USDC"],
+  ["buys 20", "Twenty more coins bought"],
+  ["redeems", "Ten coins paid out at the floor"],
+  ["sender spends XLM", "A creator tipped 1 USDC, paid in XLM"],
+  ["send 2 USDC home", "2 USDC sent home inside a video"],
+  ["claim the gift", "The gift collected with a passkey"],
+  ["passkey account sends", "0.5 USDC sent, network fee covered"],
+  ["bind the DID", "A Bluesky account proves itself on chain"],
+  ["claim the DID", "Its waiting tips paid out"],
+  ["hand the SAC admin", "A startup puts its token on the launchpad"],
+  ["submit drand round", "A public random number, checked on chain"],
+  ["draw the lottery", "The draw decides who gets in"],
+  ["release milestone 1", "First milestone paid, after time to veto"],
+  ["launch: one call", "The startup launches and its tokens unlock"],
+  ["SDEX", "Ten of its tokens go on sale"],
+];
+const said = (label: string) => SAID.find(([k]) => label.includes(k))?.[1] ?? label;
+
 type Run = { txs: { label: string; tx: string; note?: string | null }[] };
 const pick = (r: Run, words: string[]) => r.txs.filter((t) => words.some((w) => t.label.includes(w)));
 const PROOF = [
@@ -45,6 +68,7 @@ function useCounters() {
 export function Landing() {
   const { c, err } = useCounters();
   const [all, setAll] = useState(false);
+  const [samples, setSamples] = useState(false);
   return (
     <div className="lp">
       <section className="lp-pond">
@@ -60,34 +84,34 @@ export function Landing() {
               <Link to="/app" className="btn btn-lime">Open app</Link>
             </header>
           }
-          title={<h1>Bid blind.<br />Pay one price.</h1>}
+          title={<><h1>Bid blind.<br />Pay one price.</h1><p>Fair coin launches. Highest bids win, not fastest.</p></>}
         />
       </section>
 
       <main className="lp-rest">
         <section className="lp-wall">
           <div className="lp-head">
-            <h2>Any clip can leap.</h2>
+            <h2>Any clip can leap. {samples && <span className="chip chip-lilac">Samples</span>}</h2>
             <Link to="/app/post" className="btn btn-lime btn-huge">Launch yours</Link>
           </div>
-          <Suspense fallback={null}><Wall /></Suspense>
+          <Suspense fallback={null}><Wall onSamples={setSamples} /></Suspense>
         </section>
 
         <div className="lp-tiles">
           <section className="lp-tile t-send">
             <h2>Money home,<br />inside a video.</h2>
             <Link to="/app/send" className="btn btn-lime btn-huge">Send some</Link>
-            <img src="/pond/frog-letter.webp" alt="" loading="lazy" />
+            <img src="/pond/frog-letter.webp" alt="" />
           </section>
           <section className="lp-tile t-tip">
             <h2>Tip anyone<br />on Bluesky.</h2>
             <Link to="/app/kol" className="btn btn-lime btn-huge">Tip someone</Link>
-            <img src="/pond/frog-bud.webp" alt="" loading="lazy" />
+            <img src="/pond/frog-bud.webp" alt="" />
           </section>
           <section className="lp-tile t-raise">
             <h2>Startups<br />you can veto.</h2>
             <Link to="/app/launch" className="btn btn-lime btn-huge">See them</Link>
-            <img src="/pond/launch-pad-dim.webp" alt="" loading="lazy" />
+            <img src="/pond/startups-veto.webp" alt="" />
           </section>
           <section className="lp-tile t-count" aria-label="Live from Stellar testnet">
             <dl>
@@ -104,7 +128,7 @@ export function Landing() {
           <div className="lp-table" role="table" aria-label="Testnet transactions">
             {(all ? PROOF : PROOF.slice(0, 6)).map((t) => (
               <a key={t.tx} role="row" href={txUrl(t.tx)} target="_blank" rel="noreferrer">
-                <span role="cell">{t.label}</span>
+                <span role="cell">{said(t.label)}</span>
                 <span role="cell" className="mono">{t.tx.slice(0, 8)}…{t.tx.slice(-6)}</span>
               </a>
             ))}
@@ -137,7 +161,7 @@ export function Landing() {
         <div className="lp-leap">
           <h2>Your leap.</h2>
           <Link to="/app" className="btn btn-lime btn-huge">Open the app</Link>
-          <img src="/pond/frog-leap.webp" alt="" loading="lazy" />
+          <img src="/pond/frog-leap.webp" alt="" />
         </div>
         <div className="lp-foot-row">
           <Link to="/" className="lp-logo" aria-label="Zinuk home"><Brand size={38} /></Link>
