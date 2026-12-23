@@ -10,7 +10,7 @@
  * open in between. One call does whatever can be done now and closes the browser:
  *
  *   ZINUK_WEB_URL=http://localhost:5190 node e2e/raise.mjs [folder]          one visit
- *   ZINUK_WEB_URL=http://localhost:5190 node e2e/raise.mjs [folder] --for 170   stay that many seconds
+ *   ZINUK_WEB_URL=http://localhost:5190 node e2e/raise.mjs [folder] --for 170   stay that many seconds; with --until enter, only until that step is done
  *   ZINUK_WEB_URL=http://localhost:5190 node e2e/raise.mjs [folder] --wait      until both are through
  *
  * Every transaction is looked up on Horizon. The result is written to
@@ -23,7 +23,7 @@ import { join, resolve } from "node:path";
 
 const args = process.argv.slice(2);
 const after = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const dir = resolve(args.find((a, i) => !a.startsWith("--") && !["--for", "--only"].includes(args[i - 1])) ?? "e2e/.raise");
+const dir = resolve(args.find((a, i) => !a.startsWith("--") && !["--for", "--only", "--until"].includes(args[i - 1])) ?? "e2e/.raise");
 const until = Date.now() + Number(after("--for") ?? 0) * 1000;
 const base = process.env.ZINUK_WEB_URL ?? "http://localhost:5190";
 mkdirSync(dir, { recursive: true });
@@ -59,7 +59,7 @@ async function visit(which) {
       if (!hash) continue;
       const seen = await (await fetch(`https://horizon-testnet.stellar.org/transactions/${hash}`)).json();
       if (seen.successful !== true) throw new Error(`${label}: ${hash} is not successful on Horizon`);
-      run.txs.push({ label, tx: hash, successful: true });
+      run.txs.push({ label, tx: hash, successful: true, at: new Date().toISOString() });
       console.log(which, label, hash);
       await page.screenshot({ path: join(dir, `${which}-${String(run.txs.length).padStart(2, "0")}.png`) });
       await keep();
@@ -86,6 +86,7 @@ async function visit(which) {
       }
       run.raise = Number(page.url().split("/").pop());
       run.code = code;
+      run.opened = new Date().toISOString();
       console.log(which, "raise", run.raise);
       await keep();
     } else await page.goto(`${base}/app/launch/${run.raise}`);
@@ -128,7 +129,7 @@ async function visit(which) {
         break;
       }
       const last = run.txs.at(-1)?.label ?? "";
-      if (!again && Date.now() < until && !/^(launch:|take the locked|claim the refund)/.test(last)) {
+      if (!again && Date.now() < until && !/^(launch:|take the locked|claim the refund)/.test(last) && !(after("--until") && last.startsWith(after("--until")))) {
         await page.waitForTimeout(3000);
         again = true;
       }
@@ -142,9 +143,11 @@ async function visit(which) {
     await page.screenshot({ path: join(dir, `${which}-now.png`), fullPage: true });
     await keep();
     if (run.over) {
+      // Named by how it ended: a raise whose tickets came too late misses its minimum and is refunded.
+      const end = last.startsWith("launch:") ? "launch" : last.startsWith("take") ? "veto" : "refund";
       const out = resolve("../../deployments/e2e");
       mkdirSync(out, { recursive: true });
-      writeFileSync(join(out, `${run.started.replace(/[:.]/g, "-")}-web-raise-${which}.json`), JSON.stringify({ started: run.started, finished: new Date().toISOString(), which: `web-raise-${which}`, via: "apps/web in Chrome (Playwright)", viewport: phone ? "390x844 light" : "1440x900 dark", raise: run.raise, token: run.code, txs: run.txs, pageErrors: run.errors }, null, 2) + "\n");
+      writeFileSync(join(out, `${run.started.replace(/[:.]/g, "-")}-web-raise-${end}.json`), JSON.stringify({ started: run.started, finished: new Date().toISOString(), which: `web-raise-${end}`, via: "apps/web in Chrome (Playwright)", viewport: phone ? "390x844 light" : "1440x900 dark", raise: run.raise, token: run.code, txs: run.txs, pageErrors: run.errors }, null, 2) + "\n");
     }
     console.log(which, run.over ? "is through" : `waits: ${run.stands}`);
   } catch (e) {
@@ -158,7 +161,7 @@ async function visit(which) {
   return run;
 }
 
-const which = after("--only") ? [after("--only")] : ["launch", "veto"];
+const which = after("--only")?.split(",") ?? ["launch", "veto"];
 for (;;) {
   const runs = await Promise.all(which.map(visit));
   if (!args.includes("--wait") || runs.every((r) => r.over) || process.exitCode) break;

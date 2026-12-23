@@ -28,10 +28,14 @@ async function landed(link: Locator, label: string) {
   txs.push({ label, tx: hash, successful: true });
   return hash;
 }
+/** Pictures of the steps, when ZINUK_SHOTS names a folder. */
+const snap = async (page: Page, name: string) => void (process.env.ZINUK_SHOTS && (await page.waitForTimeout(1500), await page.screenshot({ path: `${process.env.ZINUK_SHOTS}/${name}-${page.viewportSize()!.width}.png` })));
 async function makeWallet(page: Page) {
   await page.goto("/app/me");
   await page.getByRole("button", { name: "Make my wallet" }).click();
   await expect(page.getByRole("button", { name: "Swap", exact: true })).toBeVisible({ timeout: 120_000 });
+  // The wallet buys its first test USDC while the garden is already open.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^[1-9][\d.]* USDC$/, { timeout: 120_000 });
 }
 
 test("swap XLM, send a gift in USDC and one paid in XLM, and claim it with a passkey", async ({ page, browser }) => {
@@ -49,6 +53,7 @@ test("swap XLM, send a gift in USDC and one paid in XLM, and claim it with a pas
   await page.getByRole("button", { name: "Send 1 USDC" }).click();
   await approveCost(page);
   await landed(page.locator(".gone .txlink").last(), "send 1 USDC");
+  await snap(page, "sent");
   const link = (await page.locator(".sent-link").innerText()).trim();
   expect(link).toMatch(/\/claim\/\d+#k=/);
 
@@ -67,10 +72,13 @@ test("swap XLM, send a gift in USDC and one paid in XLM, and claim it with a pas
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
   await other.goto(link);
+  await expect(other.getByRole("button", { name: "Claim 1.00 USDC" })).toBeEnabled();
+  await snap(other, "claim");
   await other.getByRole("button", { name: "Claim 1.00 USDC" }).click();
   await expect(other.getByText("It's yours. Only your passkey moves it.")).toBeVisible({ timeout: 120_000 });
   await landed(other.locator(".claim-body .txlink"), "claim it to a passkey account, fee paid for them");
   await expect(other.locator(".paywell b")).toHaveText("1.00 USDC");
+  await snap(other, "claimed");
   await home.close();
 
   // The link works once, and the sender sees that it was used.
@@ -89,9 +97,11 @@ test("tip a Bluesky account, and a clip in the feed", async ({ page }) => {
   await page.getByRole("button", { name: "Tip @bsky.app 1 USDC" }).click();
   await approveCost(page);
   await landed(page.locator(".mframe .txlink"), "tip @bsky.app 1 USDC");
+  await snap(page, "tipped");
 
   await page.goto("/app/reels");
   await page.getByRole("button", { name: "Love: tip 0.5 USDC" }).first().click();
   await approveCost(page);
   await landed(page.locator(".reel-react a").first(), "tip a clip 0.5 USDC");
+  await snap(page, "clip-tipped");
 });

@@ -432,7 +432,7 @@
 }
 @media (max-width: 899px) {
   .duo.act-early > div { display: contents; }
-  .duo.act-early > .duo-main > :nth-child(n + 3) { order: 2; }
+  .duo.act-early > .duo-main > :not(:first-child, .strip) { order: 2; }
   .duo.act-early > .duo-side > * { order: 1; }
   .duo.act-early > .duo-side > :nth-child(n + 2) { order: 3; }
 }

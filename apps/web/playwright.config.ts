@@ -18,7 +18,7 @@ export default defineConfig({
   outputDir: "./e2e/.results",
   use: { baseURL: process.env.ZINUK_WEB_URL ?? "http://localhost:5190", channel: "chrome", headless: true, trace: "retain-on-failure", launchOptions: { args: ["--mute-audio"] } },
   projects: [
-    { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
-    { name: "phone", use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+    { name: "desktop", use: { viewport: { width: 1440, height: 900 }, colorScheme: "dark" } },
+    { name: "phone", use: { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: "light" } },
   ],
 });
