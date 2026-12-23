@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { WalletProvider } from "./lib/wallet";
 import { Quiet, TabBar, Spinner } from "./components/ui";
 import { Rail } from "./components/kit";
+import { OpensBids } from "./components/opener";
 import "./components/kit.css";
 import "./components/motion.css";
 import { Landing } from "./pages/Landing";
@@ -50,6 +51,7 @@ function Shell() {
       </Suspense>
       {inApp && <TabBar dark={dark} />}
       <Quiet />
+      <OpensBids />
     </div>
   );
 }

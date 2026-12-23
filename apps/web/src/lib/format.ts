@@ -34,4 +34,9 @@ export const countdown = (secs: number) => {
   if (h >= 48) return `${Math.floor(h / 24)} days`;
   return h ? `${h}h ${m % 60}m` : m ? `${m}m ${String(s).padStart(2, "0")}s` : `${s}s`;
 };
+/** A moment on your own clock: "19:45", or "Dec 25, 19:45" when it isn't today. */
+export const clock = (secs: number, from = Date.now()) => {
+  const d = new Date(secs * 1000), today = d.toDateString() === new Date(from).toDateString();
+  return d.toLocaleString("en-US", { ...(today ? {} : { month: "short", day: "numeric" }), hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+};
 export const NET = TESTNET;

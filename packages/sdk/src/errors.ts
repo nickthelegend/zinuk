@@ -59,6 +59,8 @@ export const wordsOf = (e: unknown): string =>
 /** Turns "Error(Contract, #8)" (and friends) into a named, readable error. */
 export function explain(e: unknown, errors: Record<number, string>): ZinukError {
   const msg = e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e);
+  // The token's own contract counts its errors from 1 as well, so this one is told by its words, not its number.
+  if (/trustline entry is missing/i.test(msg)) return new ZinukError("NoTrustline", "This wallet isn't set up to hold that token yet. Try again.");
   const m = msg.match(/Error\(Contract, #(\d+)\)/) ?? msg.match(/"?code"?\s*:\s*(\d+)/);
   if (m) {
     const code = errors[Number(m[1])] ?? `Contract#${m[1]}`;

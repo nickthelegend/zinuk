@@ -9,7 +9,8 @@ import {
 import { useNow } from "../components/feed";
 import { Art, ErrorBox, I, Icon, Skeleton, Spinner, State, Tx, type ArtName } from "../components/ui";
 import { useAsync } from "../lib/data";
-import { acctUrl, countdown, usd } from "../lib/format";
+import { saveTicket, ticketFor, type SavedTicket } from "../lib/tickets";
+import { acctUrl, clock, countdown, usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";
 import { isSampleRaise, raised, RaiseBar, raiseName, STATUS } from "../components/startups";
 import { PhaseStrip, Slider } from "../components/kit";
@@ -17,9 +18,6 @@ import { Scene } from "../components/scene";
 import "./coin.css";
 import { m as mm, reveal } from "../components/motion";
 
-const TICKETS = "juno.tickets.v1";
-type SavedTicket = { id: number; investor: string; amount: string; salt: string };
-const loadTickets = (): SavedTicket[] => { try { return JSON.parse(localStorage.getItem(TICKETS) ?? "[]"); } catch { return []; } };
 
 async function saftName(sac: string) {
   const c = await ContractHandle.connect(sac, {});
@@ -37,7 +35,7 @@ export default function Raise() {
   const now = useNow() - 8;
   const raise = useAsync(() => getRaise(rid), [rid], 10_000);
   const r = raise.data;
-  const saft = useAsync(async () => (r ? saftName(r.params.saft) : null), [r?.params.saft]);
+  const saft = useAsync(async () => (r ? saftName(r.params.saft) : null), [r?.params.saft], 30_000);
   const pos = useAsync(async () => (w.address ? position(rid, w.address) : null), [rid, w.address], 10_000);
   const beaconHas = useAsync(async () => (r ? !!(await drand.beaconRandomness(Number(r.params.lottery_round))) : false), [r?.params.lottery_round, r?.status], 15_000);
   const [busy, setBusy] = useState<string | null>(null);
@@ -69,7 +67,7 @@ export default function Raise() {
 
   /** The amount and the salt stay in this browser until now: this is the call that makes them public. */
   const openBid = (mine: SavedTicket) => run("Opening…", () => revealPrivate(w.signer!, rid, w.address!, BigInt(mine.amount), Buffer.from(mine.salt, "hex")));
-  const mine = loadTickets().find((x) => x.id === rid && x.investor === w.address);
+  const mine = w.address ? ticketFor(rid, w.address) : null;
   // The window to open a private bid is short, so an open page does it by itself, and again after 6 seconds if that fails. The button is there as well.
   const tried = useRef(false);
   useEffect(() => {
@@ -188,7 +186,7 @@ export default function Raise() {
               <>
                 <Clock art="sealed-letter" label="Private round closes in" time={countdown(t.privEnd - now)} />
                 {me?.commitment ? (
-                  <div className="mybid"><b>Your bid is sealed</b><span>{usd(me.private_escrow)} USDC locked. Keep this page open: it opens by itself.</span></div>
+                  <div className="mybid"><b>Your bid is sealed</b><span>{mine ? `Zinuk opens it at ${clock(t.privEnd)}. Leaving? Be back by ${clock(t.pubStart)}, or all ${usd(me.private_escrow)} USDC come back.` : "Only the browser that sealed it can open it. If it doesn't, all your USDC comes back."}</span></div>
                 ) : w.address ? (
                   <>
                     <label className="field composer"><span>Your bid, USDC</span><input className="input mono" inputMode="decimal" value={privAmt} onChange={(e) => setPrivAmt(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
@@ -198,10 +196,10 @@ export default function Raise() {
                       // Everyone escrows the same full private cap, so the deposit says nothing about the bid; the rest comes back at claim.
                       const lots = (p.private_cap + p.private_lot - 1n) / p.private_lot;
                       const sealed = sealTicket(w.address!, amt);
-                      localStorage.setItem(TICKETS, JSON.stringify([...loadTickets().filter((x) => !(x.id === rid && x.investor === w.address)), { id: rid, investor: w.address!, amount: amt.toString(), salt: Buffer.from(sealed.salt).toString("hex") }]));
+                      saveTicket({ id: rid, investor: w.address!, amount: amt.toString(), salt: Buffer.from(sealed.salt).toString("hex") });
                       return commitPrivate(s, rid, sealed.commitment, lots * p.private_lot);
                     })}>{busy ? <Spinner label={busy} /> : "Seal a private bid"}</button>
-                    <p className="opening-small">Locks {usd(p.private_cap)} USDC. What's unfilled comes back.</p>
+                    <p className="opening-small">Locks {usd(p.private_cap)} USDC. Be here between {clock(t.privEnd)} and {clock(t.pubStart)} so it can open, or all of it comes back after {clock(t.lottery)}.</p>
                   </>
                 ) : null}
               </>
@@ -213,12 +211,15 @@ export default function Raise() {
                   <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => void openBid(mine)}>{busy ? <Spinner label={busy} /> : "Open my private bid"}</button>
                 ) : me?.private_amount ? (
                   <div className="mybid"><b>{usd(me.private_amount)} USDC</b><span>Your bid is open</span></div>
+                ) : me?.commitment ? (
+                  <div className="mybid"><b>Your bid is still sealed</b><span>Only the browser that sealed it can open it, until {clock(t.pubStart)}.</span></div>
                 ) : null}
               </>
             )}
             {stage === 2 && (
               <>
                 <Clock art="frog-count" label="Closes in" time={countdown(t.pubEnd - now)} />
+                {me?.commitment && !me.private_amount && <div className="mybid"><b>Your sealed bid never opened</b><span>All {usd(me.private_escrow)} USDC come back after {clock(t.lottery)}.</span></div>}
                 {me && me.tickets > 0 ? (
                   <div className="mybid"><b>{me.tickets} ticket{me.tickets === 1 ? "" : "s"} in</b><span>{usd(me.public_paid)} USDC locked</span></div>
                 ) : w.address ? (
@@ -251,7 +252,11 @@ export default function Raise() {
                 </div>
                 {me && !me.claimed && (me.accepted > 0n || me.private_escrow > 0n || me.public_paid > 0n) && (
                   <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Claiming…", async () => {
-                    if (saft.data && r.status === 1) await ensureTrustline(w.keypair!, new Asset(saft.data.code, saft.data.issuer));
+                    // Without a trustline the tokens can't arrive, so the name is read here if the page doesn't have it yet.
+                    if (r.status === 1) {
+                      const token = saft.data ?? (await saftName(p.saft));
+                      await ensureTrustline(w.keypair!, new Asset(token.code, token.issuer));
+                    }
                     return claimRaise(s, rid, w.address!);
                   })}>{busy ? <Spinner label={busy} /> : r.status === 1 ? "Claim my tokens" : "Claim my refund"}</button>
                 )}

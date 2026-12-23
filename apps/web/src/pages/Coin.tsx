@@ -22,7 +22,7 @@ import { Art, ErrorBox, I, Icon, Sheet, Skeleton, Spinner, State, Tx } from "../
 import { api, mediaUrl, isPhoto, type HouseRun, type Moment } from "../lib/api";
 import { bidFor, loadHouse, saveBid, useAsync, type SavedBid } from "../lib/data";
 import { priceSteps } from "../lib/history";
-import { acctUrl, countdown, price, ticker, txUrl, usd } from "../lib/format";
+import { clock, acctUrl, countdown, price, ticker, txUrl, usd } from "../lib/format";
 import { ThemeSwitch } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
 import { HoldButton, Pond, type PondEvent, type PondHandle } from "../pond/pond";
@@ -263,7 +263,7 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
                     {w.creating ? <Spinner label="Getting your test USDC" /> : <><Icon d={I.lock} size={20} /> Hold to seal</>}
                   </HoldButton>
                 )}
-                <p className="bid-note">{top < base ? `The lowest bid is ${price(base)}` : <>Locks <b>{usd(escrow, 4)} USDC</b></>}</p>
+                <p className="bid-note">{top < base ? `The lowest bid is ${price(base)}` : <>Locks <b>{usd(escrow, 4)} USDC</b>. {stayFor(win)}, or it doesn't count and 1% is lost.</>}</p>
                 {!run && house && win.commitLeft > 30 && (
                   <button className="btn btn-block btn-ghost" disabled={!!invite.busy} onClick={() => invite.run("Sending them in", async () => { await api.inviteBidders(c.id); return { txHash: "" }; }, onDone)}>
                     {invite.busy ? <Spinner label={invite.busy} /> : "Invite sample bidders"}
@@ -272,11 +272,11 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
                 <ErrorBox error={invite.err} />
               </>
             ) : (
-              <Sealed saved={saved} bid={null} sending={sent === "sending"} tx={a.tx} />
+              <Sealed saved={saved} bid={null} sending={sent === "sending"} tx={a.tx} win={win} />
             )
           ) : bid ? (
             <>
-              <Sealed saved={saved} bid={bid} sending={false} tx={a.tx} opening={step === 1 && !bid.revealed && a.busy !== null} />
+              <Sealed saved={saved} bid={bid} sending={false} tx={a.tx} win={win} opening={step === 1 && !bid.revealed && a.busy !== null} />
               {step === 1 && !bid.revealed && !a.busy && (saved ? <button className="btn btn-lime btn-block btn-huge" onClick={() => void open()}>Open my bid</button> : <div className="error-box">Another browser holds this bid's secret.</div>)}
               <ErrorBox error={a.err} />
             </>
@@ -294,7 +294,15 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
   );
 }
 
-function Sealed({ saved, bid, sending, opening = false, tx }: { saved: SavedBid | null; bid: Bid | null; sending: boolean; opening?: boolean; tx: string | null }) {
+type Win = ReturnType<typeof windows>;
+/**
+ * A sealed bid is opened by this browser, on any page of Zinuk, between the end
+ * of bidding and the end of the opening window. Bidding that is over within
+ * minutes is worth waiting for; for anything longer the clock says when to be back.
+ */
+const stayFor = (win: Win) => (win.revealLeft < 600 ? "Stay until it opens" : `Be here between ${clock(win.commitEnds)} and ${clock(win.revealEnds)} so it can open`);
+
+function Sealed({ saved, bid, sending, opening = false, tx, win }: { saved: SavedBid | null; bid: Bid | null; sending: boolean; opening?: boolean; tx: string | null; win: Win }) {
   return (
     <div className="sealed">
       <span className="sealed-mark" data-busy={sending || opening}>{sending || opening ? <span className="spinner" aria-hidden="true" /> : <Icon d={bid?.revealed ? I.check : I.lock} size={22} />}</span>
@@ -303,7 +311,7 @@ function Sealed({ saved, bid, sending, opening = false, tx }: { saved: SavedBid 
         <span>{saved ? <>{saved.amount} coins, up to <span className="mono">{price(saved.maxPrice)}</span></> : "From another browser"}</span>
       </div>
       <Tx hash={tx} />
-      {!sending && !bid?.revealed && <p className="bid-note">Keep this page open</p>}
+      {!sending && !opening && saved && !bid?.revealed && win.revealLeft > 0 && <p className="bid-note">{stayFor(win)}</p>}
     </div>
   );
 }
