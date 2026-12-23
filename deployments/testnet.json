@@ -14,21 +14,16 @@
     "note": "Lathra drand quicknet beacon (projects/lathra), reused"
   },
   "factory": {
-    "contract": "CC356IAZX4LX55EMU33R6WKYTCMEM66DADBWWL26CQCJGPIGGP4YJNDK",
-    "wasmHash": "30204478e3a81196b07d0e19153d46885cc65f8c32a4459facb0dcbfa742bda9",
-    "uploadTx": "cb36bf5f0fe21db8c2d234753e5b5cc1c51f90acc8772520da7d51e300881a04",
-    "deployTx": "41bf2ce1225aafeb11528fb2584851ade3528dbb83f5fd94fce59cefd1ae2547"
+    "contract": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF",
+    "wasmHash": "15c1ea977483995feb6a05b4b480a65170c504954ffbc28bbfb96d9d84b6570c",
+    "uploadTx": "a11b33bb1323d44e2aae26995fcd6be478ac913a9ada5c9a789f25bbc00a0792",
+    "deployTx": "38c191329e269ad6c70efdf9e94b1d34876f251fbeb2e0f926b94eaf08c41020",
+    "since": "2026-12-23T21:07:14.343Z"
   },
   "coinWasm": {
-    "wasmHash": "9a2c889ea77f7f6ca3f5921702f585ac8784e44face1440574474144d8ae8abd",
-    "uploadTx": "2d4ac2b4863fe2e07d160efeab5bccb1cbf64da800bc7a6bb92341c91cdc36ad",
-    "setTx": "5ffb3fad91dc3c607ee6cf54ec2134a1a4d004bccfe7a69ac1c94457cd81c1bc",
-    "since": "2026-12-22T00:16:02.000Z"
-  },
-  "coinWasmV1": {
-    "wasmHash": "19c6fd87a5ce52289e80192167c845d223f726e9feac8b7c3d0726c7fe465306",
-    "uploadTx": "cdd2e29e6e6b444690f73d3d673def8bd94641410572f69dba5e3b1bb8bcb932",
-    "note": "Coins launched before Dec 22 2026 keep this wasm"
+    "wasmHash": "cbcae33516e75933de14ca468de3db1739a527493b23719d7143b43d994bdae1",
+    "uploadTx": "dc0cbc9fc423af2ea81205c9047ab5179883daceac4a1bc5f26eef95357d8d8a",
+    "since": "2026-12-23T21:06:51.417Z"
   },
   "gifts": {
     "contract": "CBIS7Q4TXMSGRFYZS5TD56KOAZN3XXD7ONHPLLNUFSFB65RYQ2ZIKUH7",
@@ -37,10 +32,11 @@
     "deployTx": "1069c9475c91ce5696279fd491b87a1c4b29960c6b7e9711121fb9db9ecad3a3"
   },
   "kol": {
-    "contract": "CC2VJ44DOGSX7CLKQJ6TN3X52XUACQYQUUF2YUPZG2D36W25HQZASM26",
-    "wasmHash": "cd8498c4d4a7e3f0cd38b3a2da976ce6d8741f63478f6e6cb39700c0d55da63c",
-    "uploadTx": "0bf8dbb5928635d1f0a5ddfe23ed4fffea847624a1715c0914b91e6a5f7c9423",
-    "deployTx": "06ac3419d276aa632e3193c347881ba5823421a10cde0732a41b390539d192e1"
+    "contract": "CAWZDAJRPE73RCEE72PGMT3FVTOVX64XYLEGDAI3PAQCYZYSGBE3P57W",
+    "wasmHash": "361e689241cfa3c92bb1c6f4ce8713ce30609cb474090c2bfea1d95086ca8c00",
+    "uploadTx": "c196ee056756a9d9f0180ac356b70041f13620b6dc19d816fb9cf702e89c78d2",
+    "deployTx": "7768923f7d812d24c0b9ea2ece020c80e9342464c7fa6ee6fd0b25a307ee1854",
+    "since": "2026-12-23T21:07:04.709Z"
   },
   "launchpad": {
     "contract": "CAXHNY6GTSDOGQJJEHS6DNI425PQSO5CN4LIJHXYDMFA5GV2NABTNVGO",
@@ -51,5 +47,39 @@
   "accountWasm": {
     "wasmHash": "ae84d2fe7b41c75260a51d9eceb69e8a88ae2a4d2dabd3b9153256d19dfb7624",
     "uploadTx": "934c612b5e9cf1d9f0c9b649f3d08dd1014407ece0fb6e9486eeca320af8e900"
+  },
+  "earlier": {
+    "coinWasm": [
+      {
+        "wasmHash": "9a2c889ea77f7f6ca3f5921702f585ac8784e44face1440574474144d8ae8abd",
+        "uploadTx": "2d4ac2b4863fe2e07d160efeab5bccb1cbf64da800bc7a6bb92341c91cdc36ad",
+        "setTx": "5ffb3fad91dc3c607ee6cf54ec2134a1a4d004bccfe7a69ac1c94457cd81c1bc",
+        "since": "2026-12-22T00:16:02.000Z",
+        "until": "2026-12-23T21:06:51.417Z"
+      },
+      {
+        "wasmHash": "19c6fd87a5ce52289e80192167c845d223f726e9feac8b7c3d0726c7fe465306",
+        "uploadTx": "cdd2e29e6e6b444690f73d3d673def8bd94641410572f69dba5e3b1bb8bcb932",
+        "until": "2026-12-22T00:16:02.000Z"
+      }
+    ],
+    "kol": [
+      {
+        "contract": "CC2VJ44DOGSX7CLKQJ6TN3X52XUACQYQUUF2YUPZG2D36W25HQZASM26",
+        "wasmHash": "cd8498c4d4a7e3f0cd38b3a2da976ce6d8741f63478f6e6cb39700c0d55da63c",
+        "uploadTx": "0bf8dbb5928635d1f0a5ddfe23ed4fffea847624a1715c0914b91e6a5f7c9423",
+        "deployTx": "06ac3419d276aa632e3193c347881ba5823421a10cde0732a41b390539d192e1",
+        "until": "2026-12-23T21:07:04.709Z"
+      }
+    ],
+    "factory": [
+      {
+        "contract": "CC356IAZX4LX55EMU33R6WKYTCMEM66DADBWWL26CQCJGPIGGP4YJNDK",
+        "wasmHash": "30204478e3a81196b07d0e19153d46885cc65f8c32a4459facb0dcbfa742bda9",
+        "uploadTx": "cb36bf5f0fe21db8c2d234753e5b5cc1c51f90acc8772520da7d51e300881a04",
+        "deployTx": "41bf2ce1225aafeb11528fb2584851ade3528dbb83f5fd94fce59cefd1ae2547",
+        "until": "2026-12-23T21:07:14.343Z"
+      }
+    ]
   }
 }
