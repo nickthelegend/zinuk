@@ -1,10 +1,169 @@
 # Every flow on testnet, step by step
 
-Every hash below is checked as `successful` on Horizon by `bash scripts/verify.sh`. Runs before Dec 23 2026 were made while Zinuk was called Juno, and some test assets carry that word.
+Every hash below is checked as `successful` on Horizon by `bash scripts/verify.sh`. Every run is by our own test wallets.
 
-{{runs}}
+Everything up to the heading "Earlier contracts" ran on the contracts the page uses now. They were deployed on Dec 23 2026: coin factory [`CB6KBFDO…HVNF`](https://stellar.expert/explorer/testnet/contract/CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF), Bluesky tips [`CAWZDAJR…P57W`](https://stellar.expert/explorer/testnet/contract/CAWZDAJRPE73RCEE72PGMT3FVTOVX64XYLEGDAI3PAQCYZYSGBE3P57W), raises [`CB55HOQZ…D2B2`](https://stellar.expert/explorer/testnet/contract/CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2). All wallets are ours.
 
-## A coin: sealed bids → one price → curve → floor (run `coins`, 2026-12-17)
+## A full launch: every place taken by its own wallet
+
+`$FULLMRB78`, [`CBA5LAGV…7PHE`](https://stellar.expert/explorer/testnet/contract/CBA5LAGVAMXHSZ6CLJ2H3VUWEUJ36UMGLQWL5F4PFQH5XMUKVVBY7PHE): 64 bids, 64 winners, one price of 0.002 USDC. Bid 65 was refused.
+
+| Step | Transaction |
+|---|---|
+| The coin is launched | [25b14d75…1a5e](https://stellar.expert/explorer/testnet/tx/25b14d757673b0b17d4c958c9a3e6a19b2b6d1e6b6610f843027bdf0882a1a5e) |
+| Settled, everybody at once | [0304a383…de84](https://stellar.expert/explorer/testnet/tx/0304a3835f34fe569c86e9a914fa3ed676be42c0f1468cff910e859a9148de84) |
+
+The settlement took 36 of 400 million instructions, 130 of 400 ledger entries, 43.6 of 132.1 KB written, 3.6 of 16.4 KB of events.
+
+## A full raise: every place taken by its own wallet
+
+Raise #6: 64 investors, 20 of them with a private bid as well. Investor 65 was refused, and a frozen token can't be thrown out of a wallet.
+
+| Step | Transaction |
+|---|---|
+| The raise is opened | [3c7db73f…b7d0](https://stellar.expert/explorer/testnet/tx/3c7db73f3d5455091a4fcf9deecb8cbcade28cc962084ee741cdc54fd11bb7d0) |
+| The lottery is drawn | [f8a41f62…e91b](https://stellar.expert/explorer/testnet/tx/f8a41f62fa57abfdd80f55574cdda5d4da822032a896b179f9b9f9f61a84e91b) |
+| Launched, every token unfrozen at once | [65876869…cd2a](https://stellar.expert/explorer/testnet/tx/65876869571316de39c720b49da8bea31e0d72e5a88cc1289580b3bc02f8cd2a) |
+
+The draw took 27 of 400 million instructions, 71 of 400 ledger entries, 32.5 of 132.1 KB written, 0.2 of 16.4 KB of events. The launch took 23 of 400 million instructions, 136 of 400 ledger entries, 10.2 of 132.1 KB written, 13.7 of 16.4 KB of events.
+
+## A founder who closes the token's account
+
+Raise #5, record [`2026-12-23T22-08-33-965Z-closed-issuer.json`](../deployments/e2e/2026-12-23T22-08-33-965Z-closed-issuer.json). The lottery is drawn, then the founder closes the issuer. Everybody's leftover money comes back without the token, and the holders stop the raise and take the rest.
+
+| Step | Transaction |
+|---|---|
+| Issuer account, its key kept by the founder | [e1043b81…a539](https://stellar.expert/explorer/testnet/tx/e1043b817e41ffbd5c9e698cbb15cb55e7ff88078be9f8adf63dd7b3e568a539) |
+| The token's asset contract | [5778d18d…439a](https://stellar.expert/explorer/testnet/tx/5778d18d2fe7c224c2abb89998930c8612fce9d98fe99f8af03bbfdae91d439a) |
+| The launchpad takes the token | [001d2889…d509](https://stellar.expert/explorer/testnet/tx/001d2889f4dac714fa9e3af8f6ccb07a2f6f17a47540b36f6c4adc27edf6d509) |
+| Raise #5 opened | [132f93a0…6e58](https://stellar.expert/explorer/testnet/tx/132f93a0f7747616dba59140f57308d96ac8fa457b5c4a9e7c8c82043d286e58) |
+| Anna seals a private bid with 3 USDC | [2a0dbba0…743b](https://stellar.expert/explorer/testnet/tx/2a0dbba043a1cf5d0db692de3cd29b83c3c95c727c9af488990547b26fb1743b) |
+| Anna opens it: 2 USDC | [99217dd9…eb0b](https://stellar.expert/explorer/testnet/tx/99217dd9706e6862abf68284906c4f67219f62ed661392e084d3093d300deb0b) |
+| Ben buys 3 tickets | [d2d4bd4e…0dfa](https://stellar.expert/explorer/testnet/tx/d2d4bd4e896602b9c61791b3b6badceeafb52fcc978d88c3c334c9fa14030dfa) |
+| Cleo buys 2 tickets, more than there are | [612be98f…e31a](https://stellar.expert/explorer/testnet/tx/612be98f3048413b6a8028efc822795b66b9f458d575d1cb7ac59bea8959e31a) |
+| The drand round | [8ad9da65…6cdd](https://stellar.expert/explorer/testnet/tx/8ad9da65f8e1b7ac821fcebfc8c9dfc70ec946b058d542cde3e920c4536d6cdd) |
+| The lottery is drawn | [7d025d57…08ae](https://stellar.expert/explorer/testnet/tx/7d025d5779c09808988837ab336710b2f9ec42b9882e994a0538e847b59008ae) |
+| The founder closes the issuer account | [7b11dbfd…a458](https://stellar.expert/explorer/testnet/tx/7b11dbfded4d86913ef7a32365e8a11f9f93e8034100f183b7c1f505df9aa458) |
+| Anna claims: 1.00 USDC back, no token | [3075d732…adc2](https://stellar.expert/explorer/testnet/tx/3075d7327e8c5da1b846a242f96b0e6f85e404cc36b4eca772aec9fac2eaadc2) |
+| Ben claims: 2.00 USDC back, no token | [66626035…b970](https://stellar.expert/explorer/testnet/tx/66626035182a64e23129be6960e37e213640810539359a0e3bf54a59e648b970) |
+| The founder claims the first step | [15015e95…c5f9](https://stellar.expert/explorer/testnet/tx/15015e95e3a8c90d02615d296473022e6e639ad12fb5c6caefe3eb3ca05dc5f9) |
+| Anna stops the money | [8c720f97…0b61](https://stellar.expert/explorer/testnet/tx/8c720f977f365491570c6ccb8cdab70c9bd83fb8df30027a58c74678d88f0b61) |
+| Anna takes their share back | [5a3cae2f…5c62](https://stellar.expert/explorer/testnet/tx/5a3cae2f9b0794312bf45abab7ba45b19e79f95aca4c99cf5d056bb9fbbe5c62) |
+| Ben takes their share back | [43df8d30…aaf8](https://stellar.expert/explorer/testnet/tx/43df8d3005b4a54a42f893e82a21f477cbdfc82ee70ddbc8b296a3ec8981aaf8) |
+| Cleo takes their share back | [7e6523ba…3de9](https://stellar.expert/explorer/testnet/tx/7e6523badb62fbfa51861978da5408982a78f972d8ce7da4d7c117c1a0913de9) |
+
+## A small launch, step by step
+
+Record [`2026-12-23T21-07-37-190Z-coins.json`](../deployments/e2e/2026-12-23T21-07-37-190Z-coins.json).
+
+| Step | Transaction |
+|---|---|
+| Creator: buy USDC with XLM on the DEX (path payment) | [17eedd92…76f2](https://stellar.expert/explorer/testnet/tx/17eedd92a295c8998fc256e4fcb02a257cd689ec6af300ab37c03178090776f2) |
+| Fan A: buy USDC with XLM on the DEX (path payment) | [37d3dfac…b63b](https://stellar.expert/explorer/testnet/tx/37d3dfaccc3cc957ab74d75379eafae30a0d1ac73af3a63d718c688d2f0cb63b) |
+| Fan B: buy USDC with XLM on the DEX (path payment) | [2dfa6f1d…b588](https://stellar.expert/explorer/testnet/tx/2dfa6f1d9d1ad47089c9b248f500cd1bee953686947bd8600bb9255bb3acb588) |
+| Launch coin E2E0MK0JW via factory | [57ebde79…aa2e](https://stellar.expert/explorer/testnet/tx/57ebde794f40cf93ad509d47fc7445d77924bda8d96aefce966e335dc870aa2e) |
+| A commits a sealed bid | [810b705e…4812](https://stellar.expert/explorer/testnet/tx/810b705eb6533ba54c79eb6302a55a0ea2c82a3c0ed5ca272b2a51c7c7c34812) |
+| B commits a sealed bid | [21e9b994…6ec5](https://stellar.expert/explorer/testnet/tx/21e9b994aeda7b4453e40c4f587195fbc61e2aa98faf6ec692b274aba6f56ec5) |
+| A reveals | [ffe6165a…6fe2](https://stellar.expert/explorer/testnet/tx/ffe6165aa8a64ec8e5cf09464300e47678a371201dfaac9405f8fdda90c16fe2) |
+| B reveals | [9ae165d3…9381](https://stellar.expert/explorer/testnet/tx/9ae165d3e4f93c10d2d88f5dce63950093855c9717ad5f8738e6e8d5dbc79381) |
+| Settle at one clearing price | [a3b9fc69…0f81](https://stellar.expert/explorer/testnet/tx/a3b9fc69c983c2824a80588f025e069ea7f0f49a7d6e793a8b767aae53150f81) |
+| A claims refund | [2fb222ac…498f](https://stellar.expert/explorer/testnet/tx/2fb222ac0d7cadb8867786685e0264f1383081e70e393fafba99c9918278498f) |
+| B claims refund | [93343d34…7eb1](https://stellar.expert/explorer/testnet/tx/93343d34b63888fba26de796ba7ab141c7204efb9f4d78381aa463cece9f7eb1) |
+| A buys 20 on the curve | [0d732bad…5342](https://stellar.expert/explorer/testnet/tx/0d732badd2fad21849fa68d879367cd75356856d6ae97e6faf712e87e3d45342) |
+| A sells 5 | [80e59aa0…f541](https://stellar.expert/explorer/testnet/tx/80e59aa0105b507c9fbdcbae8a7b8e752c037ebb6be9b6f7c35cea4e9de0f541) |
+| B redeems 10 against the floor vault | [44efc32a…d9b8](https://stellar.expert/explorer/testnet/tx/44efc32a0e634d551f08cec9d4301050d361c7707d1b62b7955fd82c833bd9b8) |
+| Creator withdraws earnings | [ac865a13…292f](https://stellar.expert/explorer/testnet/tx/ac865a13f4daf63be7aa7459a5a36d11bedd4e331026d50b013f624833b1292f) |
+
+## A tip on Bluesky, claimed by our own test identity
+
+Record [`2026-12-23T21-11-08-434Z-kol.json`](../deployments/e2e/2026-12-23T21-11-08-434Z-kol.json). The account `did:plc:75mfks2lqzzmym2fbpdoelq2` is ours, made for tests. No real Bluesky account has claimed a tip yet.
+
+| Step | Transaction |
+|---|---|
+| Creator: buy USDC with XLM on the DEX (path payment) | [2dd8b671…2369](https://stellar.expert/explorer/testnet/tx/2dd8b67199b15c577c93c9608d7847dc4b5484e9bee6bfd99f71ab6963f12369) |
+| Fan A: buy USDC with XLM on the DEX (path payment) | [c78638de…3223](https://stellar.expert/explorer/testnet/tx/c78638de277faff4220668cdba96e29b26a1aa2cf40813b2c1659a6cc6953223) |
+| Fan B: buy USDC with XLM on the DEX (path payment) | [e036aaf6…376a](https://stellar.expert/explorer/testnet/tx/e036aaf6f6b6c14449921eb26a82cb62a6207f4277bd3202a725e045d3d4376a) |
+| Tip a Bluesky DID 0.75 USDC (synthetic test identity) | [e91eb7bf…c192](https://stellar.expert/explorer/testnet/tx/e91eb7bfcea58952e7314dd48a33df00688fc478cc090eb58e3ec44e0ae5c192) |
+| Bind the DID with an ATProto signed-commit proof (verified on chain) | [699b5e41…95c6](https://stellar.expert/explorer/testnet/tx/699b5e41227e8a334722bf33ad422186367fd230d910a8d3bbc97f1dda1f95c6) |
+| Claim the DID's tips to the bound address | [18b9486d…6138](https://stellar.expert/explorer/testnet/tx/18b9486d4d37970e1c240314b7c2d82539a2afece455395f2d2b6be04ea96138) |
+
+## An agent tips a creator
+
+Record [`2026-12-23T21-54-26-741Z-mcp.json`](../deployments/e2e/2026-12-23T21-54-26-741Z-mcp.json).
+
+| Step | Transaction |
+|---|---|
+| Agent buys USDC with XLM on the DEX (path payment) | [53a71b9a…49b0](https://stellar.expert/explorer/testnet/tx/53a71b9a0584564b007d3b43a02b8664934f3c818c2eea2debb0021f90ec49b0) |
+| Zinuk_pay_bluesky: agent tips @bsky.app 1 USDC through the MCP server | [07c6bbd2…a3ae](https://stellar.expert/explorer/testnet/tx/07c6bbd2cb8a7bad36d7b65b958c858e164794d03bafc679dead19fa6266a3ae) |
+
+## Send, claim and swap, on the page
+
+Record [`2026-12-23T22-23-33-504Z-web-money.json`](../deployments/e2e/2026-12-23T22-23-33-504Z-web-money.json).
+
+| Step | Transaction |
+|---|---|
+| Swap XLM for 5 USDC | [a9879611…b35a](https://stellar.expert/explorer/testnet/tx/a9879611d377489ebf7235fab62424fb87f5e0c5c6300f0dd8c5fba8ba27b35a) |
+| Send 1 USDC | [cb49c238…698d](https://stellar.expert/explorer/testnet/tx/cb49c2388323c57a5f82c829adf7651d95edff7292336bb805d25cb74d86698d) |
+| XLM into 1 USDC for a gift | [82d059cb…b409](https://stellar.expert/explorer/testnet/tx/82d059cba8aa27e1d8d6d7b0aa41c23f4165cb71bc1dc5d15d2241da87e9b409) |
+| Send it | [8e9720c3…febb](https://stellar.expert/explorer/testnet/tx/8e9720c3b49b0dc38cb8b59fde4c29acab4448ed1e1eeda4b4ac099144e9febb) |
+| Claim it to a passkey account, fee paid for them | [b9f406a3…c3a8](https://stellar.expert/explorer/testnet/tx/b9f406a316d6860b90032fd24850de8cc56c948ad711c3df4bea50309617c3a8) |
+
+## Sample raise #1: Lantern Night, a short film
+
+Run by our labelled sample accounts.
+
+| Step | Transaction |
+|---|---|
+| Owl issued the frozen SAFT LNTRN | [893db7ac…34be](https://stellar.expert/explorer/testnet/tx/893db7ac294d5e98349891f4f7a03df5e9090054f9ba836f5a894a4fb54534be) |
+| Owl gave its admin to the launchpad | [b826a9be…e63d](https://stellar.expert/explorer/testnet/tx/b826a9be7829ab66bbca3d8ae50002907db628814da850058e9d54e6b79ee63d) |
+| Owl locked the issuer for good | [04700c57…8f10](https://stellar.expert/explorer/testnet/tx/04700c57c110aa59bc9c1190a5f05faf25e2df4a0e0342760c9f3e1254dd8f10) |
+| Owl opened raise #1 | [1c843b59…0aac](https://stellar.expert/explorer/testnet/tx/1c843b59fb8bba0b100ecb9a09b33586c0d45ab5f2f054e3bd890cbf60010aac) |
+
+## Sample raise #7: Paper Boats, the game
+
+Run by our labelled sample accounts.
+
+| Step | Transaction |
+|---|---|
+| Duck issued the frozen SAFT PBOAT | [0ee0f3d5…df76](https://stellar.expert/explorer/testnet/tx/0ee0f3d5ad258146fdf1b246e37d5213dcd815fd30f3b8d9416ffc6f38cddf76) |
+| Duck gave its admin to the launchpad | [0254dce0…12d8](https://stellar.expert/explorer/testnet/tx/0254dce073d645cf45d2000e2503fc4e9e093209f6cf82780cd5463a334712d8) |
+| Duck locked the issuer for good | [ddd60f0f…44d3](https://stellar.expert/explorer/testnet/tx/ddd60f0fd6798d8176f600dbd12f6474eadfef159833470764f056a879cf44d3) |
+| Duck opened raise #7 | [5c197966…a263](https://stellar.expert/explorer/testnet/tx/5c197966aa8ce46e96bf129189527cdc2c0c8528fd53f2f2077540c73e73a263) |
+| Cat sealed a private ticket | [314f44df…ddae](https://stellar.expert/explorer/testnet/tx/314f44dfe21e748771716f3e298a04dbdcede8b33f1e27043cd7bd45a16bddae) |
+| Cat opened the private ticket: 6 USDC | [f4e67106…dd04](https://stellar.expert/explorer/testnet/tx/f4e67106bd5ce4fbceeb195e11535fac09044466063fb0ecc9f58aa6b0a4dd04) |
+| Fox bought 5 lottery tickets | [42c83fa0…2322](https://stellar.expert/explorer/testnet/tx/42c83fa015105eb356890a6da40f0816f2c03520a08a24daecebcfc23dd92322) |
+| Bunny bought 4 lottery tickets | [8804b823…9ddf](https://stellar.expert/explorer/testnet/tx/8804b823e30cf014574b34743754194a7d30c922fe41c4b7b4c505224d579ddf) |
+| Duck put drand round 35086892 on chain | [529b2f27…1e1f](https://stellar.expert/explorer/testnet/tx/529b2f27316e1ed8656c9e1579668746e4ffd298280438e589bf195f776c1e1f) |
+| Duck drew the lottery | [a51355d0…468c](https://stellar.expert/explorer/testnet/tx/a51355d06a5eca3adf70acf9a2995526f067f3533d4340d5ae98b14fa807468c) |
+| Cat collected the frozen SAFT and any refund | [5431dd15…ec1c](https://stellar.expert/explorer/testnet/tx/5431dd15ee9931fd85b7498b1c0bb642fcbcf7e391fe836325908375d4a1ec1c) |
+| Fox collected the frozen SAFT and any refund | [9016466b…32bb](https://stellar.expert/explorer/testnet/tx/9016466b626120564316b0c9b5fe57c51d8691f5b6b7fbaa42897efd081932bb) |
+| Duck claimed milestone 1 | [e3a1fd34…c94c](https://stellar.expert/explorer/testnet/tx/e3a1fd343b1b6c913558c585937ebd8f564b93f044776398a0a9eea79422c94c) |
+| Duck milestone 1 paid, nobody vetoed | [84fdfcdc…c42e](https://stellar.expert/explorer/testnet/tx/84fdfcdc9d2b67eca78715fdb793323e4eace06189c9816246f2ec477eaec42e) |
+| Duck claimed milestone 2 | [cda347e9…bd17](https://stellar.expert/explorer/testnet/tx/cda347e94bc36a1582616822c3515959c561a43217b55b9827cbff3063babd17) |
+| Duck milestone 2 paid, nobody vetoed | [ba535309…76e2](https://stellar.expert/explorer/testnet/tx/ba535309486a076dcc8bead653762034ae36b88c796b5ffe833a5381dc7176e2) |
+| Duck launched: every SAFT unfroze in one call | [63081a24…b0b8](https://stellar.expert/explorer/testnet/tx/63081a24e799c9cbbc14bf7c11609066b4388ec6a71f1de464324549fe81b0b8) |
+| Bunny collected the token after the launch, free to trade | [0e6666a3…ac67](https://stellar.expert/explorer/testnet/tx/0e6666a371eb6bed90ff568b86f84b99704eb2801558a4bbe5250cc9b3d6ac67) |
+
+## Sample coins
+
+Eight coins posted, bid on and traded by our five labelled sample accounts. Every step is in [`deployments/samples.json`](../deployments/samples.json).
+
+| Coin | Settled |
+|---|---|
+| `$DAWNSWIM` [`CBFWHWMQ…XS7R`](https://stellar.expert/explorer/testnet/contract/CBFWHWMQKTOWTYKW3SOVCPXM3K4YWMZMIXODHFXOHGDPER6CEXMFXS7R) | 0.0035 USDC in [9957a1e0…91b1](https://stellar.expert/explorer/testnet/tx/9957a1e05fba857ec018e73acd303d136b459d94286ae0ab5db42b61cc6291b1) |
+| `$MOONRISE` [`CDGLYNA4…L3BS`](https://stellar.expert/explorer/testnet/contract/CDGLYNA4MYHDT6X3KY4VMA2CUYDUUNLRDCV3VPSDCZB4JN2CSCXBL3BS) | 0.0045 USDC in [b17f9389…e6d1](https://stellar.expert/explorer/testnet/tx/b17f938914bcd68ea1e00c59ead169f887b7eb96a24d3b10faeda6bcf5ebe6d1) |
+| `$BUSWINDOW` [`CDWGC5EH…JVDP`](https://stellar.expert/explorer/testnet/contract/CDWGC5EHBFNPUEY3PCMBJS7NKASRKXDUKFIGF7JK367U45S3APKLJVDP) | 0.0032 USDC in [20b8e3e6…d4a0](https://stellar.expert/explorer/testnet/tx/20b8e3e68614588e98bdd37c4863f77c0d17fdd768e364d089cbd3f83293d4a0) |
+| `$PAPERBOATS` [`CCJ732MI…GHWW`](https://stellar.expert/explorer/testnet/contract/CCJ732MIBOVMVNEP6BSXCFMBE4DH5IEXWOAA6CWWACHKME64J6BYGHWW) | 0.0023 USDC in [663eb6c7…82e4](https://stellar.expert/explorer/testnet/tx/663eb6c7991398262d94a084ed333abf4ab0af91e07212e27273a22c790e82e4) |
+| `$LANTERNS` [`CD7FTK6C…YWLX`](https://stellar.expert/explorer/testnet/contract/CD7FTK6CFGDX6K75KLDTHV2IXFWTQTHCPBGIEQU63AT7KA6XTJGYYWLX) | 0.0037 USDC in [a0448569…bf5a](https://stellar.expert/explorer/testnet/tx/a04485692a0ad9a1ec5b701aef840946adea835e833a6f728b3a06319347bf5a) |
+| `$PUDDLEDOG` [`CDUBGUPS…O3NI`](https://stellar.expert/explorer/testnet/contract/CDUBGUPSM2Z3VO6R3E65ECFCSI4Y3URYKARDPAV5C6OCQYRKCPM2O3NI) | 0.0018 USDC in [37f05a2f…9067](https://stellar.expert/explorer/testnet/tx/37f05a2fc6dae6a04cbc93856e701ed66cdb62a2401c5e6f96ea527ec8959067) |
+| `$WOKFIRE` [`CCHRGWLM…2CNI`](https://stellar.expert/explorer/testnet/contract/CCHRGWLM2NB675O273HWEUYKPJAPQNJ3EVDPBWTK2BJM4E4TXYZ22CNI) | 0.0027 USDC in [77b82a09…c331](https://stellar.expert/explorer/testnet/tx/77b82a09d6ab8875eb1ad0cd77e8222d350bc40bf3b997f7cee6d410c6fbc331) |
+| `$TOASTCAT` [`CBE35JTZ…ZGJX`](https://stellar.expert/explorer/testnet/contract/CBE35JTZWIPREJOOUY3RX7ZFJATDROIWBYU2ZTCUPI7TVEKVQXQ5ZGJX) | 0.0027 USDC in [5b9277cf…785e](https://stellar.expert/explorer/testnet/tx/5b9277cfb9ba8972aa21423a380bc256a665a260d4694d2ab4722b122f4a785e) |
+
+## Earlier contracts (Dec 17 to 23 2026)
+
+These runs were made while Zinuk was called Juno, on contracts the page no longer shows: factory [`CC356IAZ…JNDK`](https://stellar.expert/explorer/testnet/contract/CC356IAZX4LX55EMU33R6WKYTCMEM66DADBWWL26CQCJGPIGGP4YJNDK), tips [`CC2VJ44D…SM26`](https://stellar.expert/explorer/testnet/contract/CC2VJ44DOGSX7CLKQJ6TN3X52XUACQYQUUF2YUPZG2D36W25HQZASM26), raises [`CCBXS2GB…Q4KJ`](https://stellar.expert/explorer/testnet/contract/CCBXS2GBZMRUSSC5FU6RK34XTTXEKK6PNWHC4SNEFV6FC2TGEYPHQ4KJ), [`CAXHNY6G…NVGO`](https://stellar.expert/explorer/testnet/contract/CAXHNY6GTSDOGQJJEHS6DNI425PQSO5CN4LIJHXYDMFA5GV2NABTNVGO). They still stand on testnet with their coins and raises.
+
+### A coin: sealed bids → one price → curve → floor (run `coins`, 2026-12-17)
 
 | Step | Transaction |
 |---|---|
@@ -20,7 +179,7 @@ Every hash below is checked as `successful` on Horizon by `bash scripts/verify.s
 | B redeems 10 against the floor vault | [03a7b12c…596e](https://stellar.expert/explorer/testnet/tx/03a7b12cf99074fd2bf8bb06ff562a3812966f724bf3f6d855c5d3e99bee596e) |
 | Creator withdraws earnings | [d5787dda…5066](https://stellar.expert/explorer/testnet/tx/d5787ddab7b77c1b5b7775e5c5e6a91c1ce06906ea0d2759cd9948deb2895066) |
 
-## Money home with a video, claimed by passkey (run `gifts`)
+### Money home with a video, claimed by passkey (run `gifts`)
 
 | Step | Transaction |
 |---|---|
@@ -34,7 +193,7 @@ Every hash below is checked as `successful` on Horizon by `bash scripts/verify.s
 
 The scripted run signs with a software P-256 key in the WebAuthn format; in the app the same account is created from a real browser passkey. The cash-out spike authenticated with SEP-45 (passkey-signed) and started an interactive SEP-24 withdrawal; finishing it needs a person to fill the anchor's KYC page, which we did not do.
 
-## Bluesky tips with an on-chain ATProto proof (run `kol`)
+### Bluesky tips with an on-chain ATProto proof (run `kol`)
 
 | Step | Transaction |
 |---|---|
@@ -46,7 +205,7 @@ The scripted run signs with a software P-256 key in the WebAuthn format; in the 
 
 Honest scope: the bind above used a **test identity** (`did:plc:75mf…`, a real PLC-format DID and repo we generated, see `packages/sdk/scripts/make-atproto-test-repo.ts`), because binding a real account needs its owner to post the claim line. The real `@bsky.app` account's proof (its live PLC log, signed commit and MST path) passes every signature and hash check on chain and stops at `NoClaimText`, because that post doesn't name an address. A real creator claim needs a real creator to post `juno:<address>`.
 
-## Launchpad (run `raise`, DEMO timings: 60 s veto window; production is 72 h)
+### Launchpad (run `raise`, DEMO timings: 60 s veto window; production is 72 h)
 
 | Step | Transaction |
 |---|---|
@@ -65,7 +224,7 @@ Honest scope: the bind above used a **test identity** (`did:plc:75mf…`, a real
 | Launch: one call re-authorizes every SAFT holder | [b55465ab…d2fa](https://stellar.expert/explorer/testnet/tx/b55465abdcf26fe9018646db4297d1b94852a841e470f8545b03e5543b2ad2fa) |
 | SAFT listed for USDC on the DEX (tradable after launch) | [6b32b9dd…f377](https://stellar.expert/explorer/testnet/tx/6b32b9dde82865a386bd6eceec1b257aca734d157fac8947092c95bc2c03f377) |
 
-## The failed-raise path, driven from the web app (raise #2 "Juno UI raise", DEMO timings)
+### The failed-raise path, driven from the web app (raise #2 "Juno UI raise", DEMO timings)
 
 | Step | Transaction |
 |---|---|
@@ -80,7 +239,7 @@ Honest scope: the bind above used a **test identity** (`did:plc:75mf…`, a real
 | Draw → minimum missed → Refunding | [8e139401…9a03](https://stellar.expert/explorer/testnet/tx/8e13940128f09b658700cf6f202e56d9e82b2996ef3ef539633c0b9939c29a03) |
 | Refund claimed | [6b9e0ff4…f2b9](https://stellar.expert/explorer/testnet/tx/6b9e0ff447b89918ca1fc7a09c0a16fdf3dfdcb1a2b2b2e1a6f4eae5b544f2b9) |
 
-## The phone app, driven in Chrome by Playwright (2026-12-17, 390 × 844)
+### The phone app, driven in Chrome by Playwright (2026-12-17, 390 × 844)
 
 The web export of `apps/app` at `/mobile`, a fresh wallet per flow, each transaction approved on the app's own sheet and then checked `successful` on Horizon by the test itself. All six flow runs (three flows at 390 and at 1440) run at the same time; every run's file is in [`deployments/e2e/`](../deployments/e2e/) (`*-app-post.json`, `*-app-money.json`, `*-app-raise.json`).
 
@@ -125,7 +284,7 @@ Start a raise and run it to launch (DEMO timings, labelled in the app):
 | Release milestone 2 after the 60 s veto window | [90a2dbd5…90da](https://stellar.expert/explorer/testnet/tx/90a2dbd5f48128c0b700689390dd78e04a5b8482d5100f30df7515f6f72590da) |
 | Launch: unfreeze every SAFT holder | [a8f24b1a…0b1c](https://stellar.expert/explorer/testnet/tx/a8f24b1a4cc7218b4b721e823cd57e32aebed30df4a3649bf222a4a3be760b1c) |
 
-## Sample raises (run `seed-raises`, 2026-12-22)
+### Sample raises (run `seed-raises`, 2026-12-22)
 
 | Step | Transaction |
 |---|---|

@@ -1,0 +1,52 @@
+{
+  "note": "Every place taken by its own wallet, on Stellar testnet. Written by packages/sdk/scripts/full-house.ts.",
+  "coin": {
+    "at": "2026-12-23T21:23:31.845Z",
+    "coin": "CBA5LAGVAMXHSZ6CLJ2H3VUWEUJ36UMGLQWL5F4PFQH5XMUKVVBY7PHE",
+    "slug": "FULLMRB78",
+    "launch": "25b14d757673b0b17d4c958c9a3e6a19b2b6d1e6b6610f843027bdf0882a1a5e",
+    "bidders": 64,
+    "winners": 64,
+    "clearingPrice": "20000",
+    "settle": {
+      "tx": "0304a3835f34fe569c86e9a914fa3ed676be42c0f1468cff910e859a9148de84",
+      "ledger": 6407470,
+      "instructions": 36205040,
+      "entries": 130,
+      "written": 129,
+      "writtenBytes": 43632,
+      "eventBytes": 3552,
+      "transactionBytes": 14936
+    }
+  },
+  "raise": {
+    "at": "2026-12-23T22:25:54.100Z",
+    "raise": 6,
+    "launchpad": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+    "code": "FULLTQIQUCZZ",
+    "create": "3c7db73f3d5455091a4fcf9deecb8cbcade28cc962084ee741cdc54fd11bb7d0",
+    "investors": 64,
+    "raised": "270000000",
+    "draw": {
+      "tx": "f8a41f62fa57abfdd80f55574cdda5d4da822032a896b179f9b9f9f61a84e91b",
+      "ledger": 6408167,
+      "instructions": 27313907,
+      "entries": 71,
+      "written": 65,
+      "writtenBytes": 32500,
+      "eventBytes": 192,
+      "transactionBytes": 8360
+    },
+    "launch": {
+      "tx": "65876869571316de39c720b49da8bea31e0d72e5a88cc1289580b3bc02f8cd2a",
+      "ledger": 6408218,
+      "instructions": 23442503,
+      "entries": 136,
+      "written": 67,
+      "writtenBytes": 10160,
+      "eventBytes": 13684,
+      "transactionBytes": 14448
+    },
+    "throwingOutAFrozenToken": "op_invalid_limit"
+  }
+}

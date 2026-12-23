@@ -9,44 +9,47 @@ import { short, txUrl, acctUrl } from "../lib/format";
 import { ThemeSwitch } from "../lib/theme";
 import { SoundSwitch } from "../pond/sound";
 import deployments from "../../../../deployments/testnet.json";
-import coinsRun from "../../../../deployments/e2e/2026-12-17T14-30-32-023Z-coins.json";
+import house from "../../../../deployments/full-house.json";
+import samples from "../../../../deployments/samples.json";
+import coinsRun from "../../../../deployments/e2e/2026-12-23T21-07-37-190Z-coins.json";
 import giftsRun from "../../../../deployments/e2e/2026-12-17T14-35-01-833Z-gifts.json";
-import kolRun from "../../../../deployments/e2e/2026-12-17T14-29-25-111Z-kol.json";
-import raiseRun from "../../../../deployments/e2e/2026-12-17T14-34-15-770Z-raise.json";
+import kolRun from "../../../../deployments/e2e/2026-12-23T21-11-08-434Z-kol.json";
+import stoppedRun from "../../../../deployments/e2e/2026-12-23T22-08-33-965Z-closed-issuer.json";
 import "./landing.css";
 
 const Wall = lazy(() => import("../components/wall"));
 
-/** What each transaction did, in words. The names on the left are the test run's own. */
+/** What each transaction did, in words. The names on the left are the test runs' own. */
 const SAID: [string, string][] = [
   ["launch coin", "A coin launches"],
   ["A commits a sealed", "The first sealed bid"],
   ["B commits a sealed", "The second sealed bid"],
-  ["settle at one", "Everybody pays one price: 0.002 USDC"],
+  ["settle at one", "Both winners pay one price"],
   ["buys 20", "Twenty more coins bought"],
   ["redeems", "Ten coins paid out at the floor"],
   ["sender spends XLM", "A creator tipped 1 USDC, paid in XLM"],
   ["send 2 USDC home", "2 USDC sent home inside a video"],
   ["claim the gift", "The gift collected with a passkey"],
   ["passkey account sends", "0.5 USDC sent, network fee covered"],
-  ["bind the DID", "A Bluesky account proves itself on chain"],
+  ["bind the DID", "Our Bluesky test identity, proved on chain"],
   ["claim the DID", "Its waiting tips paid out"],
-  ["hand the SAC admin", "A startup puts its token on the launchpad"],
-  ["submit drand round", "A public random number, checked on chain"],
-  ["draw the lottery", "The draw decides who gets in"],
-  ["release milestone 1", "First milestone paid, after time to veto"],
-  ["launch: one call", "The startup launches and its tokens unlock"],
-  ["SDEX", "Ten of its tokens go on sale"],
+  ["gave its admin", "A startup hands its token to the launchpad"],
+  ["put drand round", "A public random number, checked on chain"],
+  ["milestone 1 paid", "First step paid, nobody stopped it"],
 ];
-const said = (label: string) => SAID.find(([k]) => label.includes(k))?.[1] ?? label;
-
-type Run = { txs: { label: string; tx: string; note?: string | null }[] };
-const pick = (r: Run, words: string[]) => r.txs.filter((t) => words.some((w) => t.label.includes(w)));
-const PROOF = [
-  ...pick(coinsRun as Run, ["launch coin", "commits a sealed", "settle at one", "buys 20", "redeems"]),
-  ...pick(giftsRun as Run, ["sender spends XLM", "send 2 USDC home", "claim the gift", "passkey account sends"]),
-  ...pick(kolRun as Run, ["bind the DID", "claim the DID"]),
-  ...pick(raiseRun as Run, ["hand the SAC admin", "submit drand round", "draw the lottery", "release milestone 1", "launch: one call", "SDEX"]),
+type Tx = { label: string; tx: string };
+const pick = (r: { txs: Tx[] }, words: string[]) => r.txs.filter((t) => words.some((w) => t.label.includes(w))).map((t) => ({ tx: t.tx, label: SAID.find(([k]) => t.label.includes(k))![1] }));
+const boats = { txs: samples.raises.find((r) => r.code === "PBOAT")!.steps.map((s) => ({ label: s.did, tx: s.tx })) };
+const PROOF: Tx[] = [
+  { label: `${house.coin.winners} winners, one price, one transaction`, tx: house.coin.settle.tx },
+  { label: `${house.raise.investors} investors' tokens unlocked at once`, tx: house.raise.launch.tx },
+  ...stoppedRun.txs.filter((t) => t.label === "Anna stops the money").map((t) => ({ label: "An investor stops a founder's money", tx: t.tx })),
+  ...stoppedRun.txs.filter((t) => t.label === "Anna takes their share back").map((t) => ({ label: "And takes their share back", tx: t.tx })),
+  ...pick(giftsRun, ["claim the gift"]),
+  ...pick(kolRun, ["bind the DID", "claim the DID"]),
+  ...pick(coinsRun, ["launch coin", "commits a sealed", "settle at one", "buys 20", "redeems"]),
+  ...pick(giftsRun, ["sender spends XLM", "send 2 USDC home", "passkey account sends"]),
+  ...pick(boats, ["gave its admin", "put drand round", "milestone 1 paid"]),
 ];
 
 /** How many of each there are on testnet right now. */
@@ -119,7 +122,7 @@ export function Landing() {
           <div className="lp-table" role="table" aria-label="Testnet transactions">
             {(all ? PROOF : PROOF.slice(0, 6)).map((t) => (
               <a key={t.tx} role="row" href={txUrl(t.tx)} target="_blank" rel="noreferrer">
-                <span role="cell">{said(t.label)}</span>
+                <span role="cell">{t.label}</span>
                 <span role="cell" className="mono">{t.tx.slice(0, 8)}…{t.tx.slice(-6)}</span>
               </a>
             ))}
