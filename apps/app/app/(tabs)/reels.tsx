@@ -51,7 +51,7 @@ import { theme } from "../../theme";
  *
  * Shaped like the reels people already know — full-bleed video, the rail on
  * the right, who and what on the left — because the gestures are muscle
- * memory and Juno should not have to teach them. Tap for sound, double tap to
+ * memory and Zinuk should not have to teach them. Tap for sound, double tap to
  * like, hold to pause, swipe for the next one.
  *
  * What is different is the dock under the caption. On any other app the thing
@@ -92,7 +92,7 @@ export default function ReelsScreen() {
   const reels = useApi(async () => {
     if (!once.ready) return null;
     const { posts } = await loadMarkets(once.viewer());
-    // Juno posts are photos or clips, so every post plays here full-bleed; a clip plays as a video.
+    // Zinuk posts are photos or clips, so every post plays here full-bleed; a clip plays as a video.
     return onePerClip([...posts].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)), once.viewer(), start);
   }, [once.ready, start]);
 
@@ -772,7 +772,7 @@ function NightState({
 }) {
   return (
     <View style={styles.state}>
-      {busy ? <ActivityIndicator color={theme.colors.lime} /> : null}
+      {busy ? <ActivityIndicator color={theme.colors.accentText} /> : null}
       {art ? <BrandImage art="empty" alt="" size={168} float="bob" eager /> : null}
       <Text style={styles.stateTitle}>{title}</Text>
       {detail ? <Text style={styles.stateDetail}>{detail}</Text> : null}
@@ -812,10 +812,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: "rgba(214,255,61,0.16)",
+    backgroundColor: "rgba(167,125,255,0.16)",
   },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.lime },
-  liveText: { fontSize: 13, fontWeight: "700", color: theme.colors.lime, letterSpacing: 0.2 },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.accent },
+  liveText: { fontSize: 13, fontWeight: "700", color: theme.colors.accentText, letterSpacing: 0.2 },
   headerButton: {
     width: 36,
     height: 36,
@@ -876,7 +876,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: theme.colors.lime,
+    backgroundColor: theme.colors.accent,
     borderWidth: 2,
     borderColor: theme.colors.night,
   },
@@ -888,9 +888,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#1B1E22",
+    backgroundColor: "#1a1035",
     borderWidth: 7,
-    borderColor: "#2A2E33",
+    borderColor: "#33225f",
   },
   discInner: {
     width: 28,
@@ -898,7 +898,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: theme.colors.lime,
+    borderColor: theme.colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -931,7 +931,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.nightLine,
   },
-  chipStrong: { fontSize: 13, fontWeight: "800", color: theme.colors.lime },
+  chipStrong: { fontSize: 13, fontWeight: "800", color: theme.colors.accentText },
   chipText: { fontSize: 13, fontWeight: "600", color: soft, fontVariant: ["tabular-nums"] },
 
   dock: {
@@ -957,7 +957,7 @@ const styles = StyleSheet.create({
     height: 3,
     backgroundColor: "rgba(255,255,255,0.08)",
   },
-  dockFill: { height: 3, backgroundColor: theme.colors.lime },
+  dockFill: { height: 3, backgroundColor: theme.colors.accent },
   dockWhat: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   dockTitle: { fontSize: 15, fontWeight: "800", color: white, fontVariant: ["tabular-nums"] },
   dockMuted: { fontSize: 13, fontWeight: "600", color: soft },
@@ -976,9 +976,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: theme.colors.lime,
+    backgroundColor: theme.colors.accent,
   },
-  buyText: { fontSize: 15, fontWeight: "800", color: theme.colors.onLime },
+  buyText: { fontSize: 15, fontWeight: "800", color: theme.colors.onAccent },
 
   playTrack: { position: "absolute", left: 0, right: 0, height: 2, backgroundColor: "rgba(255,255,255,0.18)" },
   playFill: { ...FILL },

@@ -30,29 +30,20 @@ import { theme } from "../../theme";
 /**
  * Post — which here means launching a real market on Stellar.
  *
- * Publishing calls `launch` on the Juno factory, which deploys the post's own
+ * Publishing calls `launch` on the Zinuk factory, which deploys the post's own
  * coin contract and initialises it in the same transaction: the post *is*
  * that contract. The new coin opens with a sealed-bid auction (bid window,
  * then a reveal window), then its bonding curve priced in test USDC.
  *
- * Media: a photo, a clip or one of Juno's own pictures is stored by Juno's
+ * Media: a photo, a clip or one of Zinuk's own pictures is stored by Zinuk's
  * API under its sha256, and the coin records that hash (`media_hash`) next
  * to the media URL, so the picture a coin points at can be checked. The
  * caption is kept with the media in the API; the ticker and title live on
  * chain.
  */
 
-/** Juno's own art, served from this app's /art. Square, so it sits in the feed as a photo would. */
-const ART = [
-  "/art/juno-feature-1.webp",
-  "/art/juno-feature-2.webp",
-  "/art/juno-feature-3.webp",
-  "/art/juno-social-square.webp",
-  "/art/juno-object-2.webp",
-  "/art/juno-mobile-hero.webp",
-  "/art/juno-onboard-1.webp",
-  "/art/juno-onboard-2.webp",
-];
+/** Scenes drawn for Zinuk, served from this app's /pond. Square, so they sit in the feed as a photo would. */
+const ART = ["crowd", "leap", "pads", "letter", "above", "dawn-leap", "dawn-pads", "dawn-above"].map((n) => `/pond/sample-${n}.webp`);
 
 const KINDS = [
   { id: "plain", label: "1 minute", commit: 60, reveal: 60 },
@@ -109,7 +100,7 @@ export default function PostScreen() {
   // Known before anyone picks a photo, not after they have written the caption.
   const canLaunch = !!chosen && slugOk && taken !== slug && captionOk && caption.trim().length > 0 && !busy && !!FACTORY;
   const missing = !FACTORY
-    ? "Setup required: the Juno factory address"
+    ? "Setup required: the Zinuk factory address"
     : !chosen
       ? "Add a photo or clip"
       : !slugOk
@@ -158,7 +149,7 @@ export default function PostScreen() {
                 ? `${at.label}: confirming on ${NETWORK_NAME}…`
                 : `${at.label}: successful`,
         );
-      // The media goes to Juno's API first, stored under its sha256; the coin records the same hash.
+      // The media goes to Zinuk's API first, stored under its sha256; the coin records the same hash.
       setStatus(photo ? `Uploading your ${photo.mime.startsWith("video/") ? "clip" : "photo"}…` : "Storing the picture…");
       const source = photo ? { bytes: photo.bytes, mime: photo.mime } : await bytesOf(media ? `${media.startsWith("/") ? APP_URL : ""}${media}` : chosen);
       const stored = await juno.upload(source.bytes, source.mime);
@@ -336,7 +327,7 @@ function titleOf(slug: string): string {
   return slug.replace(/-/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-function CameraGlyph({ size = 28, color = theme.colors.onLime }: { size?: number; color?: string }) {
+function CameraGlyph({ size = 28, color = theme.colors.onAccent }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M4 8.5A2 2 0 0 1 6 6.5h1.8l1.4-2h5.6l1.4 2H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" stroke={color} strokeWidth={1.9} strokeLinejoin="round" />
@@ -345,7 +336,7 @@ function CameraGlyph({ size = 28, color = theme.colors.onLime }: { size?: number
   );
 }
 
-function LibraryGlyph({ size = 20, color = theme.colors.onLime }: { size?: number; color?: string }) {
+function LibraryGlyph({ size = 20, color = theme.colors.onAccent }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Rect x={3.5} y={4.5} width={17} height={15} rx={2.5} stroke={color} strokeWidth={1.9} />
@@ -356,7 +347,7 @@ function LibraryGlyph({ size = 20, color = theme.colors.onLime }: { size?: numbe
 }
 
 /**
- * The photo: take one or choose one (or use Juno's art), then see it as the
+ * The photo: take one or choose one (or use Zinuk's art), then see it as the
  * feed will show it — the picture with its name, ticker and caption over it.
  */
 function MediaPicker({
@@ -412,7 +403,7 @@ function MediaPicker({
         <Text style={styles.dropTitle}>Add your photo or clip</Text>
         <View style={styles.photoRow}>
           <Pressable onPress={() => void choose("camera")} disabled={disabled || !!picking} style={[styles.source, styles.sourceInk]} accessibilityRole="button" accessibilityLabel="Take photo">
-            <CameraGlyph size={20} color={theme.colors.lime} />
+            <CameraGlyph size={20} color={theme.colors.accentText} />
             <Text style={[styles.sourceText, { color: theme.colors.onInk }]}>{picking === "camera" ? "Opening…" : "Take photo"}</Text>
           </Pressable>
           <Pressable onPress={() => void choose("library")} disabled={disabled || !!picking} style={[styles.source, styles.sourceLime]} accessibilityRole="button" accessibilityLabel="Choose photo">
@@ -443,7 +434,7 @@ function MediaPicker({
     <View style={styles.preview}>
       {photo?.mime.startsWith("video/") ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.ink, alignItems: "center", justifyContent: "center" }]}>
-          <CameraGlyph size={44} color={theme.colors.lime} />
+          <CameraGlyph size={44} color={theme.colors.accentText} />
         </View>
       ) : (
         <ExpoImage source={{ uri: photo ? photo.uri : (juno.media(media) ?? undefined) }} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -451,8 +442,8 @@ function MediaPicker({
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
         <Defs>
           <LinearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0.45" stopColor="#07080A" stopOpacity="0" />
-            <Stop offset="1" stopColor="#07080A" stopOpacity="0.82" />
+            <Stop offset="0.45" stopColor="#08040f" stopOpacity="0" />
+            <Stop offset="1" stopColor="#08040f" stopOpacity="0.82" />
           </LinearGradient>
         </Defs>
         <Rect x={0} y={0} width={100} height={100} fill="url(#shade)" />
@@ -543,7 +534,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 8 },
   title: { fontSize: theme.type.screen.size, lineHeight: theme.type.screen.height, letterSpacing: theme.type.screen.tracking, fontWeight: "800", color: c.ink },
   headerChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: c.ink },
-  headerChipText: { fontSize: theme.type.caption.size, fontWeight: "700", color: c.lime },
+  headerChipText: { fontSize: theme.type.caption.size, fontWeight: "700", color: c.accent },
   card: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 14, ...theme.shadow.card },
   cardTitle: { fontSize: theme.type.title.size, fontWeight: "800", color: c.text, letterSpacing: -0.4 },
   fieldLabel: { fontSize: theme.type.label.size, fontWeight: "600", color: c.muted },
@@ -561,14 +552,14 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "center", height: 52, borderRadius: theme.radius.md, backgroundColor: c.surfaceAlt, paddingLeft: 16, paddingRight: 6 },
   nameInput: { flex: 1, minWidth: 0, fontSize: theme.type.body.size, fontWeight: "700", color: c.text, height: 52 },
   ticker: { maxWidth: 150, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: c.surface },
-  tickerOn: { backgroundColor: c.lime },
+  tickerOn: { backgroundColor: c.accent },
   tickerText: { fontSize: theme.type.caption.size, fontWeight: "800", color: c.text },
   caption: { height: 88, paddingTop: 12, textAlignVertical: "top" },
   kinds: { flexDirection: "row", padding: 4, borderRadius: 999, backgroundColor: c.surfaceAlt, gap: 4 },
   kind: { flex: 1, height: 46, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   kindOn: { backgroundColor: c.ink },
   kindText: { fontSize: theme.type.label.size, fontWeight: "700", color: c.muted },
-  kindTextOn: { color: c.lime },
+  kindTextOn: { color: c.accent },
   cost: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 2 },
   costLabel: { fontSize: theme.type.label.size, fontWeight: "600", color: c.muted },
   costValue: { fontSize: theme.type.label.size, fontWeight: "800", color: c.text },
@@ -576,10 +567,10 @@ const styles = StyleSheet.create({
   errorText: { fontSize: theme.type.body.size, color: c.neg, lineHeight: 21 },
   log: { backgroundColor: c.ink, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 14 },
   logRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
-  logTick: { color: c.lime, fontSize: 14, fontWeight: "900" },
+  logTick: { color: c.accent, fontSize: 14, fontWeight: "900" },
   logLabel: { color: c.onInk, fontSize: 14, fontWeight: "700" },
-  logReceipt: { color: "#9FB09A", fontSize: 13, fontFamily: MONO, marginTop: 2 },
-  logTime: { color: "#9FB09A", fontSize: 13, fontFamily: MONO },
+  logReceipt: { color: theme.colors.onInkMuted, fontSize: 13, fontFamily: MONO, marginTop: 2 },
+  logTime: { color: theme.colors.onInkMuted, fontSize: 13, fontFamily: MONO },
   missing: { fontSize: theme.type.label.size, fontWeight: "600", color: c.muted, textAlign: "center" },
   drop: {
     width: "100%",
@@ -597,9 +588,9 @@ const styles = StyleSheet.create({
   photoRow: { flexDirection: "row", gap: 10, alignSelf: "stretch", paddingHorizontal: 16, marginTop: 10 },
   source: { flex: 1, height: 54, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   sourceInk: { backgroundColor: c.ink },
-  sourceLime: { backgroundColor: c.lime },
+  sourceLime: { backgroundColor: c.accent },
   sourceWide: { flexGrow: 0, flexShrink: 0, flexBasis: 54, alignSelf: "stretch", marginHorizontal: 16, backgroundColor: c.surfaceAlt },
-  sourceText: { fontSize: theme.type.body.size, fontWeight: "700", color: c.onLime },
+  sourceText: { fontSize: theme.type.body.size, fontWeight: "700", color: c.onAccent },
   orRow: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch", paddingHorizontal: 16, marginTop: 10 },
   orRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: c.lineStrong },
   orText: { fontSize: theme.type.caption.size, fontWeight: "700", color: c.faint },
@@ -613,8 +604,8 @@ const styles = StyleSheet.create({
   previewFoot: { position: "absolute", left: 16, right: 16, bottom: 16, gap: 6 },
   previewNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   previewName: { flexShrink: 1, fontSize: theme.type.title.size, fontWeight: "800", color: "#FFFFFF", letterSpacing: -0.4 },
-  previewTicker: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: c.lime },
-  previewTickerText: { fontSize: theme.type.caption.size, fontWeight: "800", color: c.onLime },
+  previewTicker: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: c.accent },
+  previewTickerText: { fontSize: theme.type.caption.size, fontWeight: "800", color: c.onAccent },
   previewCaption: { fontSize: theme.type.label.size, lineHeight: 19, color: "rgba(255,255,255,0.86)" },
   previewBy: { fontSize: theme.type.caption.size, fontWeight: "600", color: "rgba(255,255,255,0.72)" },
 });

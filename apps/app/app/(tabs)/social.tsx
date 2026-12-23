@@ -8,7 +8,8 @@ import { CoinArt } from "../../components/art";
 import { CommentsSheet } from "../../components/CommentsSheet";
 import { FeedCard, type Buyers } from "../../components/FeedCard";
 import { Button, Placeholder, Skeleton } from "../../components/kit";
-import { JunoMark } from "../../components/logo";
+import { SchemeSwitch } from "../../components/SchemeSwitch";
+import { ZinukMark } from "../../components/logo";
 import { Tappable } from "../../components/Press";
 import { QuickTrade } from "../../components/QuickTrade";
 import { juno, type Coin } from "../../lib/api";
@@ -137,9 +138,10 @@ export default function SocialScreen() {
   return (
     <SafeAreaView edges={["top"]} style={styles.page}>
       <View style={styles.header}>
-        <JunoMark size={34} />
-        <Text style={styles.wordmark}>juno</Text>
+        <ZinukMark size={34} />
+        <Text style={styles.wordmark}>Zinuk</Text>
         <View style={{ flex: 1 }} />
+        <SchemeSwitch />
         {/* Whose posts, not what kind. Absent without a wallet, because there
             is no following list to have. */}
         {wallet.address ? (
@@ -333,7 +335,7 @@ function ReelRing({ coin, onPress }: { coin: Coin; onPress: () => void }) {
           <Svg width={70} height={70} style={StyleSheet.absoluteFill}>
             <Defs>
               <LinearGradient id={id} x1="0" y1="1" x2="1" y2="0">
-                <Stop offset="0" stopColor={theme.colors.lime} />
+                <Stop offset="0" stopColor={theme.colors.accent} />
                 <Stop offset="1" stopColor={theme.colors.heart} />
               </LinearGradient>
             </Defs>

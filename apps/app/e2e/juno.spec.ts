@@ -3,12 +3,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Juno's phone app, driven end to end in Chrome on Stellar testnet.
+ * Zinuk's phone app, driven end to end in Chrome on Stellar testnet.
  *
  * - post: sign in, post a locally generated TEST FILE photo (its coin is
  *   launched by the factory), seal a bid, reveal it, settle the auction,
  *   claim the refund, buy, sell, redeem against the floor, comment, watch,
- *   ask Juno AI.
+ *   ask Zinuk AI.
  * - raise: start a raise (SAFT issued + launchpad create), seal a private
  *   bid, open it, buy public tickets, bring the drand round on chain, draw,
  *   claim the SAFT, claim and release both milestones, launch.
@@ -24,7 +24,7 @@ const HERE = __dirname;
 const ROOT = join(HERE, "../../..");
 const FIXTURES = join(HERE, "fixtures");
 const HORIZON = "https://horizon-testnet.stellar.org";
-const SHOTS = process.env.JUNO_SHOTS ?? null;
+const SHOTS = process.env.ZINUK_SHOTS ?? null;
 
 type Tx = { label: string; tx: string };
 
@@ -101,7 +101,7 @@ async function approve(page: Page, rec: Run, label: string, screenshot?: string)
 async function signIn(page: Page, rec: Run) {
   await page.goto("/mobile/profile");
   await button(page, "Sign in").click();
-  await expect(page.getByText("Sign in to Juno")).toBeVisible();
+  await expect(page.getByText("Sign in to Zinuk")).toBeVisible();
   await shot(page, "sheet-sign-in");
   await button(page, "Make my testnet wallet").click();
   await expect(page.getByText("Total value")).toBeVisible({ timeout: 180_000 });
@@ -127,7 +127,7 @@ test("post a photo, run its sealed-bid opening, trade, redeem and talk", async (
   await (await chooser).setFiles(join(FIXTURES, "test-photo.png"));
   const slug = `e2e${Date.now().toString(36).slice(-5)}`;
   await page.getByPlaceholder("night-market").fill(slug);
-  await page.getByPlaceholder("Say what this is").fill("TEST FILE: an image generated locally by the Juno e2e run, not a real post.");
+  await page.getByPlaceholder("Say what this is").fill("TEST FILE: an image generated locally by the Zinuk e2e run, not a real post.");
   await shot(page, "post-ready");
   await button(page, "Launch post").click();
   await approve(page, rec, `launch $${slug.toUpperCase()} through the factory (media stored by sha256)`, "sheet-approve");
@@ -196,7 +196,7 @@ test("post a photo, run its sealed-bid opening, trade, redeem and talk", async (
   await page.goto(`/mobile/coin/${coin}`);
   await button(page, "Watch").click();
   await expect(button(page, "Stop watching")).toBeVisible();
-  await page.getByRole("button", { name: "Ask Juno AI" }).first().click();
+  await page.getByRole("button", { name: "Ask Zinuk AI" }).first().click();
   await page.getByRole("button", { name: "How did the opening clear?" }).click();
   await waitForText(page, /read-only, live reads|Setup required/, 90_000);
   await shot(page, "sheet-ask");
@@ -300,7 +300,7 @@ test("swap, post a clip, tip a Bluesky account and send money home", async ({ pa
   await (await chooser).setFiles(join(FIXTURES, "test-clip.mp4"));
   const slug = `clip${Date.now().toString(36).slice(-5)}`;
   await page.getByPlaceholder("night-market").fill(slug);
-  await page.getByPlaceholder("Say what this is").fill("TEST FILE: a clip generated locally by the Juno e2e run, not a real post.");
+  await page.getByPlaceholder("Say what this is").fill("TEST FILE: a clip generated locally by the Zinuk e2e run, not a real post.");
   await button(page, "Launch post").click();
   await approve(page, rec, `launch $${slug.toUpperCase()} with a clip stored by sha256`);
   await page.waitForURL(/\/mobile\/coin\/C[A-Z2-7]{55}/, { timeout: 120_000 });

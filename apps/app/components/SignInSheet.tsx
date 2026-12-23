@@ -7,7 +7,7 @@ import { Button, Caption, Title } from "./kit";
 import type { SignInBridge } from "../lib/wallet";
 
 /**
- * Sign in: Juno makes a Stellar testnet wallet on this device.
+ * Sign in: Zinuk makes a Stellar testnet wallet on this device.
  *
  * One tap makes a keypair here, asks friendbot for test XLM and buys test
  * USDC with 25 of it on the testnet DEX (a real path payment). The secret
@@ -55,7 +55,7 @@ export function SignInSheet({
     <BottomSheet visible={visible} onClose={onClose} dismissable={!busy}>
       <Sheet>
         <Object3D art="wallet" alt="" size={168} eager style={{ alignSelf: "center" }} />
-        <Title style={{ textAlign: "center" }}>Sign in to Juno</Title>
+        <Title style={{ textAlign: "center" }}>Sign in to Zinuk</Title>
         <Button label={busy ? stepText ?? "Making your wallet…" : "Make my testnet wallet"} onPress={() => void create()} loading={busy} disabled={!!bridge.setup} tall />
         {stepText && busy ? <Caption>{stepText}</Caption> : null}
 

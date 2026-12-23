@@ -2,29 +2,29 @@ import { Platform } from "react-native";
 /**
  * The chain the app talks to, and everything that depends on which one it is.
  *
- * Juno on Stellar runs on Stellar testnet. Every post is a coin contract the
- * Juno factory deploys (one Soroban contract per post): it holds the
+ * Zinuk on Stellar runs on Stellar testnet. Every post is a coin contract the
+ * Zinuk factory deploys (one Soroban contract per post): it holds the
  * sealed-bid opening auction, the bonding curve priced in test USDC and the
  * floor vault any holder can redeem against. One place, so no screen
  * hardcodes an explorer, a network name or an RPC.
  */
-import { JunoError, TESTNET } from "@juno/sdk";
+import { ZinukError, TESTNET } from "@zinuk/sdk";
 
 export const RPC_URL = TESTNET.rpcUrl;
 export const HORIZON_URL = TESTNET.horizonUrl;
 /** The coin factory every post is launched from. */
 export const FACTORY: string | null = TESTNET.factory;
 /**
- * Juno's API (apps/api): stores photos and clips by sha256, indexes the
+ * Zinuk's API (apps/api): stores photos and clips by sha256, indexes the
  * contracts' events, keeps comments, likes and follows (each signed by the
  * wallet that wrote it) and sponsors fees for passkey and gift claims.
  * Null means Setup required.
  */
 export const API_BASE: string | null = (() => {
-  const env = process.env.EXPO_PUBLIC_JUNO_API?.replace(/\/$/, "");
+  const env = process.env.EXPO_PUBLIC_ZINUK_API?.replace(/\/$/, "");
   if (env) return env;
   if (typeof window === "undefined" || !window.location?.hostname) return null;
-  // Served at /mobile next to the Juno site: the site's own /api (proxied to apps/api).
+  // Served at /mobile next to the Zinuk site: the site's own /api (proxied to apps/api).
   // Absolute, because the web build prefixes a root-relative image source
   // with its /mobile base, which would send /media/<sha> to the app shell.
   if (window.location.pathname.startsWith("/mobile")) return window.location.origin;
@@ -128,7 +128,7 @@ export function describeTxError(error: unknown): TxFailure {
   if (error instanceof TxError) {
     return { message: error.cancelled ? "" : error.message, cancelled: error.cancelled, reason: error.reason };
   }
-  if (error instanceof JunoError && error.code !== "Network") {
+  if (error instanceof ZinukError && error.code !== "Network") {
     return { message: REASONS[error.code] ?? error.message ?? `The contract refused it (${error.code}).`, cancelled: false, reason: error.code };
   }
   const text = error instanceof Error ? error.message : typeof error === "string" ? error : "The transaction failed";
@@ -145,7 +145,7 @@ export function describeTxError(error: unknown): TxFailure {
 
 /**
  * A file from the app's own `public/` folder. The web build is served under
- * `/mobile` next to the Juno site, so its files are too; native builds load
+ * `/mobile` next to the Zinuk site, so its files are too; native builds load
  * them from the hosted web app (EXPO_PUBLIC_APP_URL), and show nothing when
  * that is not set.
  */

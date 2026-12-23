@@ -400,15 +400,15 @@ const StepArrow = styled.Text`
 const StepChip = styled.View<{ $done: boolean; $active: boolean }>`
   padding: 5px 10px;
   border-radius: ${(p) => p.theme.radius.pill}px;
-  background-color: ${(p) => (p.$done ? p.theme.colors.lime : p.$active ? p.theme.colors.surfaceAlt : "transparent")};
+  background-color: ${(p) => (p.$done ? p.theme.colors.accent : p.$active ? p.theme.colors.surfaceAlt : "transparent")};
   border-width: ${(p) => p.theme.hairline}px;
-  border-color: ${(p) => (p.$done ? p.theme.colors.lime : p.theme.colors.line)};
+  border-color: ${(p) => (p.$done ? p.theme.colors.accent : p.theme.colors.line)};
 `;
 
 const StepText = styled.Text<{ $done: boolean; $active: boolean }>`
   font-size: ${(p) => p.theme.type.caption.size}px;
   font-weight: 800;
-  color: ${(p) => (p.$done ? p.theme.colors.onLime : p.$active ? p.theme.colors.text : p.theme.colors.faint)};
+  color: ${(p) => (p.$done ? p.theme.colors.onAccent : p.$active ? p.theme.colors.text : p.theme.colors.faint)};
 `;
 
 const Scrim = styled.Pressable`
@@ -417,7 +417,7 @@ const Scrim = styled.Pressable`
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(18, 21, 14, 0.45);
+  background-color: rgba(8, 3, 28, 0.55);
 `;
 
 const Sheet = styled.View`
@@ -451,7 +451,7 @@ const SideTap = styled.Pressable<{ $on: boolean; $buy: boolean }>`
   justify-content: center;
   border-radius: ${(p) => p.theme.radius.md}px;
   background-color: ${(p) =>
-    !p.$on ? "transparent" : p.$buy ? p.theme.colors.lime : p.theme.colors.negSoft};
+    !p.$on ? "transparent" : p.$buy ? p.theme.colors.accent : p.theme.colors.negSoft};
 `;
 
 const SideText = styled.Text<{ $on: boolean; $buy: boolean }>`
@@ -459,7 +459,7 @@ const SideText = styled.Text<{ $on: boolean; $buy: boolean }>`
   font-weight: 800;
   letter-spacing: ${(p) => p.theme.type.lead.tracking}px;
   color: ${(p) =>
-    !p.$on ? p.theme.colors.faint : p.$buy ? p.theme.colors.onLime : p.theme.colors.neg};
+    !p.$on ? p.theme.colors.faint : p.$buy ? p.theme.colors.onAccent : p.theme.colors.neg};
 `;
 
 const Close = styled.Pressable`

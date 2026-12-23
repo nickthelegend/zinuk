@@ -1,102 +1,161 @@
-import { StyleSheet } from "react-native";
+import { useSyncExternalStore } from "react";
+import { Appearance, Platform, StyleSheet } from "react-native";
 
 import "styled-components/native";
 
 /**
- * Juno's theme — neon lime on sage.
+ * Zinuk's two themes: the pond at night and the pond at dawn, the same colours
+ * as the web app.
  *
- * Sage canvas, near-white cards, and one electric lime that carries every
- * primary action. A trading app usually reaches for dark; this deliberately
- * does not, because the point of Juno is that a market is a social object and
- * the feed should feel like somewhere people post rather than a terminal.
+ * On the web each colour is a CSS variable, so the switch repaints the page
+ * that is open. A native build reads the phone's own setting when it starts.
  *
- * ## The lime always carries dark ink
- *
- * Measured, not assumed: `#D6FF3D` against `#12150E` is **16.00:1**, and
- * against white it is **1.15:1** — unusable. So `onLime` is ink and there is
- * no white-on-lime variant to reach for by mistake.
- *
- * ## Direction colours were re-picked, not carried over
- *
- * `pos`/`neg` pass all six palette checks against the card surface, including
- * deuteranopia separation at ΔE 9.0. That is above the safe floor but not
- * comfortably clear of it, so direction is always spelled out in text beside
- * the arrow — colour is never the only thing saying which way a price moved.
+ * Amber means the price line or a win, and nothing else.
  */
+export type Scheme = "dark" | "light";
+const NIGHT = {
+  bg: "#0e0720",
+  /** Cards, sheets. */
+  surface: "#1a1035",
+  /** Wells and chips on a card. */
+  surfaceAlt: "#251849",
+  /** A deep block with light text on it, in both themes: the tab bar, the wallet card. */
+  ink: "#2a1a5a",
+  inkSoft: "#3a2478",
+  text: "#f4efff",
+  muted: "#b7a8dd",
+  faint: "#a596cf",
+  onInk: "#f4efff",
+  /** Quieter text on a deep block. */
+  onInkMuted: "#c3b5e6",
+  line: "#33225f",
+  lineStrong: "#4a3585",
+  /** What you press, and what is chosen. */
+  accent: "#7a45f5",
+  accentPress: "#6a35e0",
+  accentSoft: "#2b1b5c",
+  /** The accent as text on a deep block. */
+  accentText: "#cbb8ff",
+  onAccent: "#ffffff",
+  amber: "#ffc043",
+  onAmber: "#2a1600",
+  /** Direction, always beside a word or an arrow. */
+  pos: "#3ddc97",
+  neg: "#ff8f86",
+  posSoft: "rgba(61,220,151,0.14)",
+  negSoft: "rgba(255,122,112,0.15)",
+  buy: "#1fbf7c",
+  onBuy: "#03130c",
+  sell: "#ff6b61",
+  onSell: "#1c0503",
+  lilacSoft: "#2c1d5a",
+  off: "#3a2d63",
+  /** A like, and nothing else. */
+  heart: "#ff4d8d",
+  /** Coins redeemed at the floor: a drop back into the pond. */
+  burnInk: "#cbb8ff",
+  ember: "#b79bff",
+  burnSoft: "rgba(167,125,255,0.18)",
+  focus: "#d9caff",
+  canvas: "#08040f",
+  shade: "rgba(4,1,14,0.5)",
+};
+const DAWN: typeof NIGHT = {
+  bg: "#f1ebff",
+  surface: "#ffffff",
+  surfaceAlt: "#f3eeff",
+  ink: "#2a1566",
+  inkSoft: "#5a35c4",
+  text: "#1a0d3d",
+  muted: "#5f4f8c",
+  faint: "#6a5a97",
+  onInk: "#f7f3ff",
+  onInkMuted: "#cdbff0",
+  line: "#dccffb",
+  lineStrong: "#bda8ee",
+  accent: "#6a35e0",
+  accentPress: "#5726c4",
+  accentSoft: "#e6dbff",
+  accentText: "#cdb9ff",
+  onAccent: "#ffffff",
+  amber: "#ffc043",
+  onAmber: "#2a1600",
+  pos: "#0a6b4b",
+  neg: "#b3261c",
+  posSoft: "rgba(14,159,110,0.13)",
+  negSoft: "rgba(217,45,32,0.10)",
+  buy: "#0a7a51",
+  onBuy: "#ffffff",
+  sell: "#c62a1f",
+  onSell: "#ffffff",
+  lilacSoft: "#e6dbff",
+  off: "#d9cff2",
+  heart: "#e0266a",
+  burnInk: "#4b2fa8",
+  ember: "#b79bff",
+  burnSoft: "rgba(106,53,224,0.12)",
+  focus: "#4418c9",
+  canvas: "#e3d8fb",
+  shade: "rgba(26,13,61,0.42)",
+};
+/** The same in both: a video wants a dark room. */
+const ROOM = {
+  night: "#08040f",
+  nightRaised: "rgba(20,10,46,0.82)",
+  nightLine: "rgba(244,239,255,0.16)",
+  onNight: "#ffffff",
+  onNightMuted: "rgba(255,255,255,0.72)",
+  /** Chart series, in fixed order. */
+  series: ["#a77dff", "#2fbf86", "#5fa8ff", "#ff8fc0"],
+};
+
+const KEY = "zinuk.theme";
+const web = Platform.OS === "web" && typeof document !== "undefined";
+const systemLight = () => (web ? window.matchMedia("(prefers-color-scheme: light)").matches : Appearance.getColorScheme() === "light");
+/** What somebody chose here or in the web app, which keeps it under the same name; else what the system says. */
+function saved(): Scheme | null {
+  try {
+    const v = web ? localStorage.getItem(KEY) : null;
+    return v === "light" || v === "dark" ? v : null;
+  } catch {
+    return null;
+  }
+}
+let current: Scheme = saved() ?? (systemLight() ? "light" : "dark");
+const listeners = new Set<() => void>();
+const sheet = (c: typeof NIGHT) => Object.entries(c).map(([k, v]) => `--z-${k}:${v}`).join(";");
+if (web) {
+  const tag = document.createElement("style");
+  tag.textContent = `:root{${sheet(NIGHT)};color-scheme:dark}:root[data-theme="light"]{${sheet(DAWN)};color-scheme:light}html,body{background:var(--z-bg)}`;
+  document.head.appendChild(tag);
+  document.documentElement.dataset.theme = current;
+}
+export function setScheme(next: Scheme) {
+  current = next;
+  if (web) {
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem(KEY, next);
+    } catch {
+      /* a private window: it holds until the page closes */
+    }
+  }
+  listeners.forEach((f) => f());
+}
+export const useScheme = (): Scheme => useSyncExternalStore((f) => (listeners.add(f), () => void listeners.delete(f)), () => current, () => current);
+/** The switch only works where the colours are live. */
+export const canSwitch = web;
+
+const live = web ? (Object.fromEntries(Object.keys(NIGHT).map((k) => [k, `var(--z-${k})`])) as typeof NIGHT) : current === "light" ? DAWN : NIGHT;
+
 export const theme = {
-  colors: {
-    /** Sage canvas. */
-    bg: "#DCE7D5",
-    /** Cards, sheets, the tab bar. */
-    surface: "#FFFFFF",
-    /** Wells and chips sitting on a card. */
-    surfaceAlt: "#F5F7F2",
-    /** A near-black panel, for the one surface that wants contrast. */
-    ink: "#12150E",
-    inkSoft: "#1C2118",
-
-    text: "#12150E",
-    muted: "#5C6655",
-    faint: "#657060",
-    onInk: "#F3F7EE",
-
-    line: "#E2EADC",
-    lineStrong: "#C4D2BB",
-
-    /** The one action colour. */
-    lime: "#D6FF3D",
-    limePress: "#C2EA2E",
-    limeSoft: "#EEFFB8",
-    onLime: "#12150E",
-
-    /** Direction. */
-    pos: "#0A6B4B",
-    neg: "#A8231A",
-    posSoft: "rgba(14,159,110,0.12)",
-    negSoft: "rgba(217,45,32,0.10)",
-
-    /** A like. Used for the heart and nothing else, so it always means one thing. */
-    heart: "#FF2D6F",
-
-    /**
-     * $WIF leaving supply. Like the heart, it means one thing only: a burn
-     * the contract recorded. `burnInk` is the text tone on light surfaces
-     * (5.71:1 on white, 4.47:1 on sage); `ember` is the flame on the ink
-     * panel (6.47:1 on ink) and is never set as text on white (2.85:1).
-     */
-    burnInk: "#B4400A",
-    ember: "#FF6B1A",
-    burnSoft: "rgba(255,107,26,0.12)",
-
-    /** Reels are the one dark surface: video wants a black room. */
-    night: "#07080A",
-    nightRaised: "rgba(18,21,24,0.78)",
-    nightLine: "rgba(255,255,255,0.14)",
-    onNight: "#FFFFFF",
-    onNightMuted: "rgba(255,255,255,0.72)",
-
-    focus: "#2E5BFF",
-    /** Chart series, in fixed order. Never cycled. */
-    series: ["#2E5BFF", "#0E9F6E", "#C77700", "#8B5CF6"],
-  },
+  colors: { ...live, ...ROOM },
 
   radius: { sm: 10, md: 16, lg: 22, xl: 30, pill: 999 },
 
   space: (n: number) => n * 4,
 
-  /**
-   * One type scale, ratio ~1.15, and every size in the app comes from it.
-   *
-   * Before this the app used fourteen ad-hoc sizes between 11 and 44, which is
-   * what happens when each screen picks its own. A product UI carries more type
-   * elements than a brand surface, so the steps have to be *close* — exaggerated
-   * contrast between a label and the value beside it reads as noise, not
-   * hierarchy. Weight and colour do the separating at the small end; size only
-   * takes over at `title` and above.
-   *
-   * `display` carries negative tracking because the default spacing of a
-   * grotesque at 40px was drawn for 16px text and looks loose at this size.
-   */
+  /** One type scale, ratio about 1.15. Every size in the app comes from it. */
   type: {
     micro: { size: 13, height: 16, tracking: 0.2 },
     caption: { size: 14, height: 18, tracking: 0 },
@@ -109,30 +168,18 @@ export const theme = {
     display: { size: 40, height: 44, tracking: -1.2 },
   },
 
-  /**
-   * The hairline a ledger is ruled with.
-   *
-   * 1px at the device's own scale — a "1px" rule that renders as a 3px grey bar
-   * on a 3× screen is the commonest way a light interface looks cheap. React
-   * Native's StyleSheet.hairlineWidth is the right value; this constant exists
-   * so the intent is named where it is used.
-   */
   hairline: StyleSheet.hairlineWidth,
 
-  /**
-   * Light surfaces need far less shadow spread than dark ones to read as
-   * lifted — a dark theme's 40px blur would look like smoke here.
-   */
   shadow: {
     card: {
-      shadowColor: "#2A3326",
+      shadowColor: "#12063a",
       shadowOpacity: 0.07,
       shadowRadius: 14,
       shadowOffset: { width: 0, height: 5 },
       elevation: 3,
     },
     raised: {
-      shadowColor: "#2A3326",
+      shadowColor: "#12063a",
       shadowOpacity: 0.14,
       shadowRadius: 22,
       shadowOffset: { width: 0, height: 10 },

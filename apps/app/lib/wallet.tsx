@@ -3,7 +3,7 @@ import { Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as SecureStore from "expo-secure-store";
 import { Keypair } from "@stellar/stellar-sdk";
-import { buyUsdc, feeText, friendbot, keypairSigner } from "@juno/sdk";
+import { buyUsdc, feeText, friendbot, keypairSigner } from "@zinuk/sdk";
 
 import { bindSigner, type TxStep } from "./api";
 import { invalidateMarkets } from "./markets";

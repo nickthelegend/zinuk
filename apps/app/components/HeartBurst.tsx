@@ -16,11 +16,11 @@ import { useReducedMotion, nativeDriver } from "../lib/motion";
  * the heart and drops the travel.
  */
 const SPARKS = [
-  { dx: -64, dy: -46, color: "#FF2D6F" },
-  { dx: 60, dy: -58, color: "#D6FF3D" },
+  { dx: -64, dy: -46, color: "#ff4d8d" },
+  { dx: 60, dy: -58, color: "#cbb8ff" },
   { dx: -30, dy: -88, color: "#FFFFFF" },
-  { dx: 34, dy: -92, color: "#FF2D6F" },
-  { dx: -78, dy: 6, color: "#D6FF3D" },
+  { dx: 34, dy: -92, color: "#ff4d8d" },
+  { dx: -78, dy: 6, color: "#cbb8ff" },
   { dx: 74, dy: 2, color: "#FFFFFF" },
 ];
 
@@ -78,13 +78,13 @@ export function HeartBurst({ x, y, onDone }: { x: number; y: number; onDone: () 
           top: y - 55,
           opacity,
           transform: [{ translateY: lift }, { scale }, { rotate: `${tilt}deg` }],
-          shadowColor: "#FF2D6F",
+          shadowColor: "#ff4d8d",
           shadowOpacity: 0.6,
           shadowRadius: 24,
           shadowOffset: { width: 0, height: 0 },
         }}
       >
-        <HeartGlyph size={110} color="#FF2D6F" filled stroke={0} />
+        <HeartGlyph size={110} color="#ff4d8d" filled stroke={0} />
       </Animated.View>
     </View>
   );

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AccessibilityInfo, Easing, Platform } from "react-native";
 
 /**
- * Juno's motion constants, in one place so the app moves as one thing.
+ * Zinuk's motion constants, in one place so the app moves as one thing.
  *
  * The numbers are not taste alone. Three rules decide almost all of them:
  *

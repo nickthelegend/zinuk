@@ -10,15 +10,14 @@ import { ThemeProvider } from "styled-components/native";
 
 import { FloorPanel } from "../components/Floor";
 import { WalletProvider } from "../lib/wallet";
-import { theme } from "../theme";
+import { theme, useScheme } from "../theme";
 import { ScreenFade } from "../components/Motion";
 
 /**
  * The app shell.
  *
- * Light throughout and pinned there: `userInterfaceStyle` is "light" in
- * app.json, so a phone in dark mode does not get a half-inverted version of a
- * palette that was validated against a light surface.
+ * Two themes, both in `theme`: the web build switches live, a native build takes
+ * the phone's setting when it starts.
  *
  * `GestureHandlerRootView` has to be the outermost view, not a wrapper further
  * down: native gesture recognizers are attached relative to it, and a detector
@@ -31,7 +30,7 @@ export default function RootLayout() {
     <PhoneFrame>
       <SafeAreaProvider>
         <WalletProvider>
-          <StatusBar style="dark" />
+          <StatusBar style={useScheme() === "light" ? "dark" : "light"} />
           <Stack
             // Native already slides stack screens in; the web build had no transition at all.
             screenLayout={Platform.OS === "web" ? ScreenFade : undefined}
@@ -63,7 +62,7 @@ export default function RootLayout() {
 /**
  * On web, the app is a phone-width column in the middle of the window.
  *
- * Juno is a phone app. Opened on a laptop, react-native-web stretched every
+ * Zinuk is a phone app. Opened on a laptop, react-native-web stretched every
  * screen to 1500px: a feed image the size of the monitor and a tab bar with
  * five icons a hand-span apart. A judge's first look is usually a laptop, so
  * the web build keeps the proportions the app was designed at — 480pt at most,
@@ -79,16 +78,16 @@ export default function RootLayout() {
 const WEB_CSS = `
   :focus { outline: none; }
   :focus-visible { outline: 3px solid ${theme.colors.focus}; outline-offset: 2px; border-radius: 12px; }
-  ::selection { background: ${theme.colors.lime}; color: ${theme.colors.ink}; }
-  @keyframes juno-bob { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(0, -10px, 0) rotate(-2deg); } }
-  @keyframes juno-drift { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(-6px, -8px, 0) rotate(3deg); } }
-  .juno-float { will-change: transform; }
-  .juno-float-bob { animation: juno-bob 8s ease-in-out infinite; }
-  .juno-float-drift { animation: juno-drift 11s ease-in-out infinite; }
-  @keyframes juno-soft { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -4px, 0); } }
-  .juno-float-soft { animation: juno-soft 6s ease-in-out infinite; }
+  ::selection { background: ${theme.colors.accent}; color: ${theme.colors.onAccent}; }
+  @keyframes zinuk-bob { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(0, -10px, 0) rotate(-2deg); } }
+  @keyframes zinuk-drift { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(-6px, -8px, 0) rotate(3deg); } }
+  .zinuk-float { will-change: transform; }
+  .zinuk-float-bob { animation: zinuk-bob 8s ease-in-out infinite; }
+  .zinuk-float-drift { animation: zinuk-drift 11s ease-in-out infinite; }
+  @keyframes zinuk-soft { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -4px, 0); } }
+  .zinuk-float-soft { animation: zinuk-soft 6s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) {
-    .juno-float { animation: none !important; }
+    .zinuk-float { animation: none !important; }
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   }
 `;
@@ -97,7 +96,7 @@ function useWebCss() {
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     const tag = document.createElement("style");
-    tag.setAttribute("data-juno", "a11y");
+    tag.setAttribute("data-zinuk", "a11y");
     tag.textContent = WEB_CSS;
     document.head.appendChild(tag);
     return () => tag.remove();
@@ -109,7 +108,7 @@ function PhoneFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   useWebCss();
   if (Platform.OS !== "web") return <>{children}</>;
-  // The landing at `/` is a full-width web page, not a phone screen.
+  // The first screen fills the window.
   if (pathname === "/") return <View style={{ flex: 1 }}>{children}</View>;
   // From 1000px there is room for one object beside the phone: the live floor panel.
   return (
@@ -130,14 +129,14 @@ function FloorRail() {
 }
 
 const frame = StyleSheet.create({
-  canvas: { flex: 1, flexDirection: "row", justifyContent: "center", gap: 56, backgroundColor: "#C9D6C1" },
+  canvas: { flex: 1, flexDirection: "row", justifyContent: "center", gap: 56, backgroundColor: theme.colors.canvas },
   phone: {
     flex: 1,
     width: "100%",
     maxWidth: 480,
     overflow: "hidden",
     backgroundColor: theme.colors.bg,
-    boxShadow: "0 0 40px rgba(18,21,14,0.12)",
+    boxShadow: "0 0 40px rgba(8,3,28,0.12)",
   },
   rail: { width: 380, flexGrow: 0, flexShrink: 0 },
   railBody: { flexGrow: 1, justifyContent: "center", paddingVertical: 32 },

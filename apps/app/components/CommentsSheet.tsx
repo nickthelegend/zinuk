@@ -28,7 +28,7 @@ import { theme } from "../theme";
  * What the sheet is a conversation about.
  *
  * Two kinds of rows, one surface. A coin's comments are keyed by its contract
- * id; a post's replies are keyed by a parent id; Juno's API keeps both
+ * id; a post's replies are keyed by a parent id; Zinuk's API keeps both
  * (apps/api/src/social.ts), each write signed by the wallet's own key. They are the same
  * *interaction* — read what people said, say something back — so they get the
  * same drawer rather than one drawer and one whole screen.
@@ -342,12 +342,12 @@ const Field = styled.View`
 const Send = styled.View<{ $busy: boolean }>`
   padding: 10px 16px;
   border-radius: ${(p) => p.theme.radius.pill}px;
-  background-color: ${(p) => p.theme.colors.lime};
+  background-color: ${(p) => p.theme.colors.accent};
   opacity: ${(p) => (p.$busy ? 0.6 : 1)};
 `;
 
 const SendText = styled.Text`
   font-size: ${(p) => p.theme.type.caption.size}px;
   font-weight: 800;
-  color: ${(p) => p.theme.colors.onLime};
+  color: ${(p) => p.theme.colors.onAccent};
 `;

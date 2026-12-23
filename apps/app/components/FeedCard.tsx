@@ -21,7 +21,7 @@ import { CountUp, Pop } from "./Motion";
  *
  * The post is the picture, full width, the way people already read a feed.
  * Under it sits one row that is both social and financial: what it is worth,
- * the heart, the replies, share, and Buy. On Juno those are the same gesture
+ * the heart, the replies, share, and Buy. On Zinuk those are the same gesture
  * at different strengths, and putting them on one line is the product's whole
  * argument in a single row of glyphs.
  *
@@ -324,11 +324,11 @@ function ArtCover({ seed, symbol, name }: { seed: string; symbol: string; name: 
   }
   const pick = (shift: number) => Math.abs(h >> shift);
   const palettes = [
-    ["#1B2A6B", "#2E5BFF", "#D6FF3D"],
-    ["#0B3B2C", "#0E9F6E", "#D6FF3D"],
+    ["#1B2A6B", "#2E5BFF", "#cbb8ff"],
+    ["#0B3B2C", "#0E9F6E", "#cbb8ff"],
     ["#3A1D00", "#C77700", "#FFE3A3"],
-    ["#271247", "#8B5CF6", "#FF2D6F"],
-    ["#12150E", "#2A3326", "#D6FF3D"],
+    ["#271247", "#8B5CF6", "#ff4d8d"],
+    [theme.colors.text, "#3a2478", "#cbb8ff"],
   ];
   const [deep, mid, pop] = palettes[pick(0) % palettes.length];
 
@@ -414,9 +414,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: theme.colors.lime,
+    backgroundColor: theme.colors.accent,
   },
-  buyText: { fontSize: 15, fontWeight: "800", color: theme.colors.onLime },
+  buyText: { fontSize: 15, fontWeight: "800", color: theme.colors.onAccent },
   graduated: {
     height: 44,
     paddingHorizontal: 14,
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: theme.colors.ink,
   },
-  auctionText: { fontSize: 13, fontWeight: "800", color: theme.colors.lime, fontVariant: ["tabular-nums"] },
+  auctionText: { fontSize: 13, fontWeight: "800", color: theme.colors.accentText, fontVariant: ["tabular-nums"] },
 
   buyers: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingTop: 12 },
   stack: { flexDirection: "row" },

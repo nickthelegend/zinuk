@@ -27,7 +27,7 @@ import {
   type CoinView,
   type SampleAccount,
   type Signer,
-} from "@juno/sdk";
+} from "@zinuk/sdk";
 import { Keypair } from "@stellar/stellar-sdk";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { Platform } from "react-native";
@@ -36,13 +36,13 @@ import { API_BASE, explorer, FACTORY, QUOTE, shortAddress } from "./chain";
 import { portfolioHistory, positionAccounting } from "./accounting";
 
 /**
- * The Juno client, on Stellar.
+ * The Zinuk client, on Stellar.
  *
  * Two sources, both real:
  * - **The chain.** Each post's coin contract is read live from Soroban RPC
- *   through `@juno/sdk` (`coinView`: meta, config, state, phase, spot and
+ *   through `@zinuk/sdk` (`coinView`: meta, config, state, phase, spot and
  *   floor price). Every write is a contract call the wallet signs and sends.
- * - **Juno's API** (apps/api). Its `/api/market` is an index of the factory's
+ * - **Zinuk's API** (apps/api). Its `/api/market` is an index of the factory's
  *   launches and every coin's auction, trade, transfer and burn events, read
  *   from RPC `getEvents` and kept on disk; each row carries its ledger, time
  *   and transaction hash. Fills, holders, candles and depth are derived from
@@ -67,7 +67,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Where the app itself is served (share links, Juno's own art). */
+/** Where the app itself is served (share links, Zinuk's own art). */
 export const APP_URL =
   process.env.EXPO_PUBLIC_APP_URL?.replace(/\/$/, "") ??
   (Platform.OS === "web" && typeof window !== "undefined" ? `${window.location.origin}${appBase()}` : "");
@@ -105,15 +105,15 @@ async function guard<T>(promise: Promise<T>): Promise<T> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Juno's API                                                          */
+/* Zinuk's API                                                          */
 /* ------------------------------------------------------------------ */
 
 function requireApi(): string {
-  if (API_BASE === null) throw new ApiError("Setup required: EXPO_PUBLIC_JUNO_API (Juno's API, apps/api)", 503);
+  if (API_BASE === null) throw new ApiError("Setup required: EXPO_PUBLIC_ZINUK_API (Zinuk's API, apps/api)", 503);
   return API_BASE;
 }
 
-const API_DOWN = "Juno's API is not reachable. Start it with pnpm dev, then try again.";
+const API_DOWN = "Zinuk's API is not reachable. Start it with pnpm dev, then try again.";
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const base = requireApi();
@@ -126,10 +126,10 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   const body = (await response.json().catch(() => ({}))) as { error?: string };
   if (!response.ok) {
     if (body.error) throw new ApiError(body.error, response.status, body);
-    // No JSON error from Juno's API: a proxy or gateway answered for it (the
+    // No JSON error from Zinuk's API: a proxy or gateway answered for it (the
     // web app's /api proxy returns a bare 500 when apps/api is not running).
     if (response.status >= 500) throw new ApiError(API_DOWN, 0, body);
-    throw new ApiError(`Juno's API answered ${response.status} for ${path.split("?")[0]}.`, response.status, body);
+    throw new ApiError(`Zinuk's API answered ${response.status} for ${path.split("?")[0]}.`, response.status, body);
   }
   return body as T;
 }
@@ -544,7 +544,7 @@ function titleCase(slug: string): string {
     .join(" ");
 }
 
-/** A stored clip or photo resolves against Juno's API wherever the app runs: the path is its sha256. */
+/** A stored clip or photo resolves against Zinuk's API wherever the app runs: the path is its sha256. */
 function mediaFrom(url: string): string {
   const m = /\/media\/([0-9a-f]{64}\.[a-z0-9]+)$/.exec(url);
   if (m && API_BASE !== null) return `${API_BASE}/media/${m[1]}`;
@@ -1137,14 +1137,14 @@ export const juno = {
     return !!hit;
   },
 
-  /** Upload a photo or clip to Juno's API: stored under its sha256, the hash the coin will record. */
+  /** Upload a photo or clip to Zinuk's API: stored under its sha256, the hash the coin will record. */
   upload: async (bytes: Uint8Array, mime: string) => {
     const base = requireApi();
     let response: Response;
     try {
       response = await fetch(`${base}/api/media`, { method: "POST", headers: { "content-type": mime }, body: bytes as unknown as BodyInit });
     } catch {
-      throw new ApiError("Juno's API is not reachable, so the photo could not be stored.", 0);
+      throw new ApiError("Zinuk's API is not reachable, so the photo could not be stored.", 0);
     }
     const body = (await response.json().catch(() => ({}))) as { hash?: string; url?: string; bytes?: number; error?: string };
     if (!response.ok || !body.hash || !body.url) throw new ApiError(body.error ?? `Upload failed (${response.status})`, response.status);
@@ -1205,7 +1205,7 @@ export const juno = {
     steps: [step("Claim", input.curve, "withdraw_earnings", { To: "the creator" }, null, async (s) => (await withdrawEarnings(s, input.curve)).txHash)],
   }),
 
-  /** Every floor redemption across Juno: coins burned for their share of a vault. */
+  /** Every floor redemption across Zinuk: coins burned for their share of a vault. */
   burns: async (limit = 50): Promise<Burns> => {
     const { raws } = await readAll();
     const events: BurnEvent[] = raws
@@ -1227,7 +1227,7 @@ export const juno = {
     return { total: events.length, coinsBurned: events.reduce((s, e) => s + e.quantity, 0), paid: events.reduce((s, e) => s + e.paid, 0), events: events.slice(0, limit) };
   },
 
-  /* Social (Juno's API; every write signed by the wallet). */
+  /* Social (Zinuk's API; every write signed by the wallet). */
   likes: (coins: string[], viewer?: string | null) =>
     coins.length
       ? request<{ counts: Record<string, { likes: number; comments: number; viewerLiked: boolean | null }> }>(`/api/social/likes?coins=${coins.join(",")}${viewer ? `&viewer=${viewer}` : ""}`)
@@ -1292,7 +1292,7 @@ export const juno = {
   ask: (coin: string, question: string) => request<{ answer: string; reads: { label: string; value: string }[] }>("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin, question }) }),
 
   /**
-   * A URL `<Image>` can load. Juno's own art lives under the app's /art;
+   * A URL `<Image>` can load. Zinuk's own art lives under the app's /art;
    * stored media resolves against the API by its sha256.
    */
   media: (url: string | null | undefined): string | null => {

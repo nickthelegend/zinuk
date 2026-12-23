@@ -16,7 +16,7 @@ import { ScreenFade } from "../../components/Motion";
  *
  * The arrangement is the product in miniature. Social and Trade sit on the
  * left, Reels and Profile on the right, and the thing that *makes* a market
- * sits in the middle where a thumb lands — because Juno's claim is that posting
+ * sits in the middle where a thumb lands — because Zinuk's claim is that posting
  * and launching are the same act, and a bar that buried Post in a menu would be
  * arguing the opposite.
  *
@@ -85,9 +85,9 @@ export default function TabsLayout() {
           paddingHorizontal: 6,
           borderRadius: TAB_PILL / 2,
           borderTopWidth: 0,
-          backgroundColor: night ? "rgba(18,21,14,0.92)" : theme.colors.ink,
+          backgroundColor: night ? "rgba(20,10,46,0.92)" : theme.colors.ink,
           overflow: "visible",
-          shadowColor: "#12150E",
+          shadowColor: theme.colors.text,
           shadowOpacity: 0.28,
           shadowRadius: 22,
           shadowOffset: { width: 0, height: 10 },
@@ -171,14 +171,14 @@ function Slot({
       <Animated.View style={{ transform: [{ scale }], alignItems: "center", justifyContent: "center", width: 48, height: 48 }}>
         <Animated.View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { borderRadius: 24, backgroundColor: theme.colors.lime, opacity: on, transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }]}
+          style={[StyleSheet.absoluteFill, { borderRadius: 24, backgroundColor: theme.colors.accent, opacity: on, transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }]}
         />
         <View style={{ zIndex: 1 }}>
-          <Icon color={active ? theme.colors.onLime : night ? theme.colors.onNightMuted : "rgba(243,247,238,0.62)"} />
+          <Icon color={active ? theme.colors.onAccent : night ? theme.colors.onNightMuted : "rgba(244,239,255,0.62)"} />
         </View>
         <Animated.View
           pointerEvents="none"
-          style={{ position: "absolute", bottom: -7, width: 5, height: 5, borderRadius: 3, backgroundColor: theme.colors.lime, opacity: on, transform: [{ scale: on }] }}
+          style={{ position: "absolute", bottom: -7, width: 5, height: 5, borderRadius: 3, backgroundColor: theme.colors.accent, opacity: on, transform: [{ scale: on }] }}
         />
       </Animated.View>
     </SlotBox>
@@ -266,16 +266,16 @@ const PostDisc = styled.View<{ $night: boolean }>`
   border-radius: 31px;
   border-width: 5px;
   border-color: ${(p) => (p.$night ? p.theme.colors.night : p.theme.colors.bg)};
-  background-color: ${(p) => p.theme.colors.lime};
+  background-color: ${(p) => p.theme.colors.accent};
   align-items: center;
   justify-content: center;
-  shadow-color: #3b4a1a;
+  shadow-color: #1a0b4a;
   shadow-opacity: 0.35;
   shadow-radius: 12px;
   shadow-offset: 0px 6px;
 `;
 
-/* Juno's own glyphs, drawn for a dark bar: a stack of post cards (the feed),
+/* Zinuk's own glyphs, drawn for a dark bar: a stack of post cards (the feed),
    a podium (the leaderboard), a reel frame, and a person. Inline SVG at the
    theme's stroke weight; five glyphs do not justify an icon font. */
 

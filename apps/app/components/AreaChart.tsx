@@ -26,7 +26,7 @@ import { theme } from "../theme";
  * labelled instead of implied.
  *
  * Direction is carried by colour *and* by the signed figure the caller shows
- * beside it — Juno's up/down pair sits only just above the colourblind
+ * beside it — Zinuk's up/down pair sits only just above the colourblind
  * separation floor, so colour is never the only thing saying which way it went.
  */
 

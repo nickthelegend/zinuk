@@ -77,7 +77,7 @@ export function InkPanel({ children, style }: { children: React.ReactNode; style
   return <View style={[m.ink, style]}>{children}</View>;
 }
 
-/** The one picture at the top of a money screen: the object, large, on Juno's lilac, and one line. */
+/** The one picture at the top of a money screen: the object, large, on Zinuk's lilac, and one line. */
 export function Scene({ art, title, chip, children }: { art: ObjectArt; title: string; chip?: string; children?: React.ReactNode }) {
   return (
     <View style={m.scene}>
@@ -97,17 +97,17 @@ export function Scene({ art, title, chip, children }: { art: ObjectArt; title: s
   );
 }
 
-/** "Juno sample" beside a name, once per object. */
+/** "Zinuk sample" beside a name, once per object. */
 export function SampleChip() {
   return (
     <View style={m.sample}>
-      <Text style={m.sampleText}>Juno sample</Text>
+      <Text style={m.sampleText}>Zinuk sample</Text>
     </View>
   );
 }
 
 export function Kicker({ children, night }: { children: React.ReactNode; night?: boolean }) {
-  return <Text style={[m.kicker, night ? { color: "#A9B3A2" } : null]}>{children}</Text>;
+  return <Text style={[m.kicker, night ? { color: theme.colors.onInkMuted } : null]}>{children}</Text>;
 }
 
 export function CardTitle({ children, night }: { children: React.ReactNode; night?: boolean }) {
@@ -115,12 +115,12 @@ export function CardTitle({ children, night }: { children: React.ReactNode; nigh
 }
 
 export function BodyText({ children, night, strong }: { children: React.ReactNode; night?: boolean; strong?: boolean }) {
-  return <Text style={[m.bodyText, night ? { color: "rgba(243,247,238,0.78)" } : null, strong ? { color: night ? c.onInk : c.text, fontWeight: "600" } : null]}>{children}</Text>;
+  return <Text style={[m.bodyText, night ? { color: "rgba(244,239,255,0.78)" } : null, strong ? { color: night ? c.onInk : c.text, fontWeight: "600" } : null]}>{children}</Text>;
 }
 
 export function BigFigure({ children, unit, night }: { children: React.ReactNode; unit?: string; night?: boolean }) {
   return (
-    <Text style={[m.big, night ? { color: c.lime } : null]} numberOfLines={1} adjustsFontSizeToFit>
+    <Text style={[m.big, night ? { color: c.accent } : null]} numberOfLines={1} adjustsFontSizeToFit>
       {children}
       {unit ? <Text style={[m.bigUnit, night ? { color: c.onInk } : null]}> {unit}</Text> : null}
     </Text>
@@ -222,10 +222,10 @@ function ArrowOut({ size = 12, color = c.focus }: { size?: number; color?: strin
 export function TxLink({ hash, label, night }: { hash: string; label?: string; night?: boolean }) {
   return (
     <Pressable testID="tx-link" onPress={() => void Linking.openURL(explorer("tx", hash))} accessibilityRole="link" style={m.txLink}>
-      <Text style={[m.txText, night ? { color: c.lime } : null]}>
+      <Text style={[m.txText, night ? { color: c.accent } : null]}>
         {label ? `${label} on ${EXPLORER_NAME}` : `View on ${EXPLORER_NAME}`}
       </Text>
-      <ArrowOut color={night ? c.lime : c.focus} />
+      <ArrowOut color={night ? c.accent : c.focus} />
     </Pressable>
   );
 }
@@ -292,14 +292,14 @@ const m = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingTop: 4 },
   column: { width: "100%", maxWidth: 640, alignSelf: "center", gap: 14 },
   card: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 12 },
-  cardLime: { borderWidth: 2, borderColor: c.lime },
+  cardLime: { borderWidth: 2, borderColor: c.accent },
   ink: { backgroundColor: c.ink, borderRadius: theme.radius.lg, padding: 18, gap: 12 },
-  scene: { backgroundColor: "#E4D9FF", borderRadius: theme.radius.xl, padding: 20, minHeight: 208, justifyContent: "space-between", alignItems: "flex-start", gap: 12, overflow: "hidden" },
+  scene: { backgroundColor: theme.colors.lilacSoft, borderRadius: theme.radius.xl, padding: 20, minHeight: 208, justifyContent: "space-between", alignItems: "flex-start", gap: 12, overflow: "hidden" },
   sceneArt: { position: "absolute", right: -18, bottom: -10 },
   sceneTitle: { color: c.text, fontSize: 30, lineHeight: 32, fontWeight: "900", letterSpacing: -1, maxWidth: "52%" },
   sceneChip: { backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   sceneChipText: { color: c.text, fontSize: theme.type.caption.size, fontWeight: "700" },
-  sample: { alignSelf: "flex-start", backgroundColor: "#E4D9FF", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  sample: { alignSelf: "flex-start", backgroundColor: theme.colors.lilacSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   sampleText: { color: c.text, fontSize: 14, fontWeight: "700" },
   kicker: { color: c.muted, fontSize: theme.type.label.size, fontWeight: "700" },
   cardTitle: { color: c.text, fontSize: theme.type.title.size, fontWeight: "700", letterSpacing: -0.4 },
@@ -308,7 +308,7 @@ const m = StyleSheet.create({
   bigUnit: { color: c.muted, fontSize: theme.type.lead.size, fontWeight: "700" },
   tiles: { flexDirection: "row", gap: 8 },
   tile: { flex: 1, minWidth: 0, backgroundColor: c.surfaceAlt, borderRadius: theme.radius.md, padding: 12, gap: 2 },
-  tileOn: { backgroundColor: c.limeSoft },
+  tileOn: { backgroundColor: c.accentSoft },
   tileLabel: { color: c.muted, fontSize: theme.type.caption.size, fontWeight: "600" },
   tileValue: { color: c.text, fontSize: theme.type.lead.size, fontWeight: "800", letterSpacing: -0.2, ...tabular },
   field: { borderRadius: theme.radius.md, borderWidth: 1, borderColor: c.lineStrong, paddingHorizontal: 12, paddingVertical: 8, gap: 2, backgroundColor: c.surface },
@@ -317,14 +317,14 @@ const m = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: c.lineStrong, alignItems: "center", justifyContent: "center" },
   chipOn: { backgroundColor: c.ink, borderColor: c.ink },
-  chipNight: { minWidth: 52, borderColor: "rgba(243,247,238,0.28)" },
-  chipNightOn: { backgroundColor: c.lime, borderColor: c.lime },
+  chipNight: { minWidth: 52, borderColor: "rgba(244,239,255,0.28)" },
+  chipNightOn: { backgroundColor: c.accent, borderColor: c.accent },
   chipText: { color: c.text, fontSize: theme.type.label.size, fontWeight: "700", ...tabular },
-  chipTextOn: { color: c.lime },
+  chipTextOn: { color: c.accent },
   notice: { borderRadius: theme.radius.md, padding: 12, backgroundColor: c.surfaceAlt },
-  noticeSetup: { backgroundColor: c.limeSoft },
-  noticeError: { backgroundColor: "#FDECEB" },
-  noticeOk: { backgroundColor: "#DDF1E7" },
+  noticeSetup: { backgroundColor: c.accentSoft },
+  noticeError: { backgroundColor: theme.colors.negSoft },
+  noticeOk: { backgroundColor: theme.colors.posSoft },
   noticeText: { color: c.text, fontSize: theme.type.label.size, lineHeight: 20, fontWeight: "600" },
   txLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44 },
   txText: { color: c.focus, fontSize: theme.type.caption.size, fontWeight: "600", ...tabular },

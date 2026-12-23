@@ -6,7 +6,7 @@ import { manipulateAsync, SaveFormat, type Action } from "expo-image-manipulator
  * A photo for a post, made small enough to keep the feed quick.
  *
  * The photo is cropped square, shrunk and saved as a JPEG of at most
- * {@link MAX_BYTES}. Juno's API stores it under its sha256, and the coin the
+ * {@link MAX_BYTES}. Zinuk's API stores it under its sha256, and the coin the
  * post launches records that same hash (`media_hash`), so anyone can check
  * the image a coin points at is the one that was posted.
  */
@@ -27,7 +27,7 @@ export class PhotoError extends Error {}
 export async function pickPhoto(from: "library" | "camera"): Promise<Photo | null> {
   if (from === "camera") {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) throw new PhotoError("Juno needs the camera to take a photo. Allow it in Settings, or choose one from your photos.");
+    if (!permission.granted) throw new PhotoError("Zinuk needs the camera to take a photo. Allow it in Settings, or choose one from your photos.");
   }
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 1, exif: false };
   const result =
@@ -57,16 +57,16 @@ async function shrink(asset: { uri: string; width: number; height: number }): Pr
   throw new PhotoError(`That photo is too detailed to post (over ${Math.round(MAX_BYTES / 1000)} kB even small). Try another.`);
 }
 
-/** The bytes behind a URL (Juno's own art, or a link someone pasted), for upload by hash. */
+/** The bytes behind a URL (Zinuk's own art, or a link someone pasted), for upload by hash. */
 export async function bytesOf(url: string): Promise<{ bytes: Uint8Array; mime: string }> {
   const response = await fetch(url);
   if (!response.ok) throw new PhotoError(`Could not load that image (${response.status}).`);
   const mime = (response.headers.get("content-type") ?? "").split(";")[0]!.trim();
-  if (!/^image\/(jpeg|png|webp)$|^video\/(mp4|webm|quicktime)$/.test(mime)) throw new PhotoError(`That link is ${mime || "not an image"}; Juno takes JPEG, PNG, WebP or a video clip.`);
+  if (!/^image\/(jpeg|png|webp)$|^video\/(mp4|webm|quicktime)$/.test(mime)) throw new PhotoError(`That link is ${mime || "not an image"}; Zinuk takes JPEG, PNG, WebP or a video clip.`);
   return { bytes: new Uint8Array(await response.arrayBuffer()), mime };
 }
 
-/** The largest clip Juno's API stores (apps/api/src/store.ts MAX_CLIP). */
+/** The largest clip Zinuk's API stores (apps/api/src/store.ts MAX_CLIP). */
 export const MAX_CLIP = 60 * 1024 * 1024;
 
 /** A video clip from the library, as bytes ready to store by hash. */
@@ -77,7 +77,7 @@ export async function pickClip(): Promise<Photo | null> {
   const response = await fetch(asset.uri);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const mime = (asset.mimeType ?? response.headers.get("content-type") ?? "video/mp4").split(";")[0]!;
-  if (!/^video\/(mp4|webm|quicktime)$/.test(mime)) throw new PhotoError(`That file is ${mime}; Juno takes MP4, WebM or MOV clips.`);
+  if (!/^video\/(mp4|webm|quicktime)$/.test(mime)) throw new PhotoError(`That file is ${mime}; Zinuk takes MP4, WebM or MOV clips.`);
   if (bytes.length > MAX_CLIP) throw new PhotoError("That clip is over 60 MB. Trim it and try again.");
   const frame = await posterFrame(asset.uri).catch(() => null);
   return { uri: asset.uri, bytes, size: bytes.length, width: frame?.width ?? asset.width, height: frame?.height ?? asset.height, mime, poster: frame?.poster, seconds: frame?.seconds };

@@ -3,7 +3,7 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@juno/sdk": ["../../packages/sdk/src/index.ts"]
+      "@zinuk/sdk": ["../../packages/sdk/src/index.ts"]
     }
   },
   "include": [

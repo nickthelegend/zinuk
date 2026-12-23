@@ -2,7 +2,7 @@ import * as Clipboard from "expo-clipboard";
 import { Image as ExpoImage } from "expo-image";
 import { useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
-import { atproto } from "@juno/sdk";
+import { atproto } from "@zinuk/sdk";
 
 import { Identicon } from "../components/art";
 import { Object3D } from "../components/art3d";
@@ -17,7 +17,7 @@ import { theme } from "../theme";
 
 /**
  * Creators: tip any Bluesky account in USDC, even one that has never heard of
- * Juno. The tip waits in `contracts/kol` under the account's DID. The author
+ * Zinuk. The tip waits in `contracts/kol` under the account's DID. The author
  * claims by posting `juno:<address>`; the contract re-derives the DID from its
  * PLC log, checks the repo commit's signature and the Merkle path to the
  * post, and pays out. Unclaimed tips go back to the tipper after 30 days.

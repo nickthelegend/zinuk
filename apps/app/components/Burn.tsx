@@ -100,7 +100,7 @@ function useTicking(target: number | null): number | null {
   return shown;
 }
 
-/** The ink panel: coins redeemed against floors across Juno, the USDC paid out, and the newest redemption. */
+/** The ink panel: coins redeemed against floors across Zinuk, the USDC paid out, and the newest redemption. */
 export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSeeAll?: () => void }) {
   const data = burns.data;
   const shown = useTicking(data ? data.coinsBurned : null);
@@ -161,7 +161,7 @@ export function BurnPanel({ burns, onSeeAll }: { burns: AsyncState<Burns>; onSee
       {onSeeAll && data.events.length > 0 ? (
         <Pressable onPress={onSeeAll} accessibilityRole="link" style={s.seeAll} hitSlop={6}>
           <Text style={s.seeAllText}>See them all</Text>
-          <ArrowOut color={c.lime} />
+          <ArrowOut color={c.accent} />
         </Pressable>
       ) : null}
     </View>
@@ -281,7 +281,7 @@ const s = StyleSheet.create({
     alignSelf: "stretch",
   },
   panelLabel: { color: c.onInk, fontSize: theme.type.label.size, fontWeight: "600", letterSpacing: -0.1 },
-  panelDetail: { color: "#A9B3A2", fontSize: theme.type.caption.size, lineHeight: 17 },
+  panelDetail: { color: theme.colors.onInkMuted, fontSize: theme.type.caption.size, lineHeight: 17 },
   livePill: {
     flexDirection: "row",
     alignItems: "center",
@@ -291,33 +291,33 @@ const s = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: c.inkSoft,
   },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.lime },
-  liveText: { color: "#A9B3A2", fontSize: theme.type.micro.size, fontWeight: "600", ...tabular },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.accent },
+  liveText: { color: theme.colors.onInkMuted, fontSize: theme.type.micro.size, fontWeight: "600", ...tabular },
   figure: {
     marginTop: 10,
-    color: c.lime,
+    color: c.accent,
     fontSize: theme.type.display.size,
     lineHeight: theme.type.display.height,
     letterSpacing: theme.type.display.tracking,
     fontWeight: "700",
     ...tabular,
   },
-  figureFrac: { color: "#7C8C55", fontWeight: "600" },
+  figureFrac: { color: theme.colors.onInkMuted, fontWeight: "600" },
   figureUnit: { color: c.onInk, fontSize: theme.type.title.size, fontWeight: "600", letterSpacing: -0.2 },
   split: {
     flexDirection: "row",
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(243,247,238,0.16)",
+    borderTopColor: "rgba(244,239,255,0.16)",
     gap: 12,
   },
-  splitRule: { width: StyleSheet.hairlineWidth, backgroundColor: "rgba(243,247,238,0.16)" },
-  splitLabel: { color: "#A9B3A2", fontSize: theme.type.caption.size },
+  splitRule: { width: StyleSheet.hairlineWidth, backgroundColor: "rgba(244,239,255,0.16)" },
+  splitLabel: { color: theme.colors.onInkMuted, fontSize: theme.type.caption.size },
   splitValue: { color: c.onInk, fontSize: theme.type.body.size, fontWeight: "700", marginTop: 2, ...tabular },
-  splitHint: { color: "#7F8A78", fontSize: theme.type.micro.size, marginTop: 1 },
+  splitHint: { color: theme.colors.onInkMuted, fontSize: theme.type.micro.size, marginTop: 1 },
   seeAll: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 44, marginBottom: -8 },
-  seeAllText: { color: c.lime, fontSize: theme.type.label.size, fontWeight: "600" },
+  seeAllText: { color: c.accent, fontSize: theme.type.label.size, fontWeight: "600" },
 
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {

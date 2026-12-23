@@ -368,8 +368,8 @@ function PostTile({ coin, width, onPress }: { coin: Coin; width: number | null; 
     <Tappable onPress={onPress} to={0.97} style={[styles.tile, width ? { width } : null]} accessibilityRole="button" accessibilityLabel={`${coin.name}, ${stage}`}>
       <View style={[styles.tileMedia, width ? { height: width } : null]}>
         {still ? <ExpoImage source={{ uri: still }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Identicon seed={coin.address} size={64} />}
-        <View style={[styles.stage, live ? { backgroundColor: c.lime } : null]}>
-          <Text style={[styles.stageText, live ? { color: c.onLime } : null]}>{stage}</Text>
+        <View style={[styles.stage, live ? { backgroundColor: c.accent } : null]}>
+          <Text style={[styles.stageText, live ? { color: c.onAccent } : null]}>{stage}</Text>
         </View>
       </View>
       <View style={{ paddingHorizontal: 10, paddingVertical: 8, gap: 1 }}>
@@ -398,7 +398,7 @@ const MORE = [
 
 const styles = StyleSheet.create({
   identity: { flexDirection: "row", alignItems: "center", gap: 14, paddingTop: 10 },
-  avatarRing: { padding: 3, borderRadius: 40, backgroundColor: c.lime },
+  avatarRing: { padding: 3, borderRadius: 40, backgroundColor: c.accent },
   name: { fontSize: theme.type.heading.size, lineHeight: theme.type.heading.height, letterSpacing: theme.type.heading.tracking, fontWeight: "800", color: c.text },
   addressChip: { alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: c.surface },
   addressText: { fontSize: theme.type.caption.size, fontWeight: "700", color: c.text, ...tabular },
@@ -410,11 +410,11 @@ const styles = StyleSheet.create({
   card: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 10, ...theme.shadow.card },
   cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   cardTitle: { fontSize: theme.type.title.size, fontWeight: "800", color: c.text, letterSpacing: -0.4 },
-  tabs: { flexDirection: "row", padding: 4, borderRadius: 999, backgroundColor: "rgba(18,21,14,0.06)", gap: 4 },
+  tabs: { flexDirection: "row", padding: 4, borderRadius: 999, backgroundColor: theme.colors.surfaceAlt, gap: 4 },
   tab: { flex: 1, height: 44, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   tabOn: { backgroundColor: c.ink },
   tabText: { fontSize: theme.type.label.size, fontWeight: "700", color: c.muted },
-  tabTextOn: { color: c.lime },
+  tabTextOn: { color: c.accent },
   list: { backgroundColor: c.surface, borderRadius: theme.radius.lg, paddingHorizontal: 14, paddingVertical: 4, ...theme.shadow.card },
   holding: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   ruled: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.lineStrong },
@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "space-between" },
   tile: { width: 160, borderRadius: theme.radius.lg, overflow: "hidden", backgroundColor: c.surface, ...theme.shadow.card },
   tileMedia: { height: 160, backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
-  stage: { position: "absolute", left: 8, top: 8, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(18,21,14,0.72)" },
+  stage: { position: "absolute", left: 8, top: 8, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(8,3,28,0.72)" },
   stageText: { fontSize: theme.type.micro.size, fontWeight: "800", color: c.onInk },
   body: { fontSize: theme.type.label.size, lineHeight: 20, color: c.muted },
   footer: { gap: 12, paddingTop: 6 },

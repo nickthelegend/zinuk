@@ -5,8 +5,8 @@ import { asset as fileUrl } from "../lib/chain";
 
 
 /**
- * The brand illustrations (hero, post card, flame coin, empty slot), served
- * from `public/brand/` on the web build.
+ * Four of the drawn pieces by what they stand for, served from `public/pond`
+ * on the web build.
  *
  * They are plain `<img>` elements on purpose: react-native-web's `Image`
  * drops `loading`, `decoding`, `alt` and intrinsic `width`/`height`, which is
@@ -18,10 +18,10 @@ import { asset as fileUrl } from "../lib/chain";
  * only, 6 to 12 s, off under reduced motion).
  */
 export const BRAND = {
-  hero: { src: "/brand/hero.webp", width: 1200, height: 800 },
-  postCard: { src: "/brand/post-card.webp", width: 440, height: 440 },
-  flameCoin: { src: "/brand/flame-coin.webp", width: 440, height: 440 },
-  empty: { src: "/brand/empty.webp", width: 480, height: 480 },
+  hero: { src: "/pond/your-leap-tall.webp", width: 1024, height: 1536 },
+  postCard: { src: "/pond/camera.webp", width: 512, height: 512 },
+  flameCoin: { src: "/pond/drop.webp", width: 512, height: 512 },
+  empty: { src: "/pond/bud-closed.webp", width: 512, height: 512 },
 } as const;
 
 export type BrandArt = keyof typeof BRAND;
@@ -55,7 +55,7 @@ export function BrandImage({
     loading: eager ? "eager" : "lazy",
     decoding: "async",
     draggable: false,
-    className: float ? `juno-float juno-float-${float}` : undefined,
+    className: float ? `zinuk-float zinuk-float-${float}` : undefined,
     style: { display: "block", width: size, height, objectFit: "contain", userSelect: "none", pointerEvents: "none", ...style },
   });
 }

@@ -1,8 +1,8 @@
 import { invalidateReads, juno, type Coin } from "./api";
-import { sampleAccount } from "@juno/sdk";
+import { sampleAccount } from "@zinuk/sdk";
 import { money } from "./format";
 
-/** Juno has one product here: posts. Every coin is a post. */
+/** Zinuk has one product here: posts. Every coin is a post. */
 export type MarketKind = "post";
 
 export function marketKind(_coin: Coin): MarketKind {
@@ -34,7 +34,7 @@ export function bigMoney(value: number | null | undefined): string {
 }
 
 /**
- * Every coin, sorted into Juno's two products in one read.
+ * Every coin, sorted into Zinuk's two products in one read.
  *
  * ## Shared for a minute
  *
@@ -81,7 +81,7 @@ async function readMarkets(viewer?: string | null) {
 /**
  * One post per clip for the feed and the reels, so a sample clip that several
  * wallets posted shows once: a post named in `keep` (yours, or the one just
- * opened) first, then Juno's own. The board still lists every coin.
+ * opened) first, then Zinuk's own. The board still lists every coin.
  */
 export function onePerClip(posts: Coin[], ...keep: (string | null | undefined)[]): Coin[] {
   const rank = (c: Coin) => (keep.includes(c.address) || keep.includes(c.creator.wallet) ? 2 : sampleAccount(c.creator.wallet) ? 1 : 0);

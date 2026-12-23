@@ -326,13 +326,13 @@ const styles = StyleSheet.create({
   podiumStep: { alignSelf: "stretch", borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: "center", justifyContent: "flex-start", paddingTop: 10 },
   podiumPlace: { fontSize: theme.type.heading.size, fontWeight: "800" },
   king: { backgroundColor: theme.colors.ink, borderRadius: theme.radius.lg, padding: 18, gap: 16 },
-  kingPill: { backgroundColor: theme.colors.lime, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  kingPill: { backgroundColor: theme.colors.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   kingPillText: { color: theme.colors.ink, fontSize: theme.type.caption.size, fontWeight: "800" },
   kingName: { color: theme.colors.onInk, fontSize: theme.type.heading.size, fontWeight: "800", letterSpacing: -0.6 },
-  kingCap: { color: theme.colors.lime, fontSize: theme.type.title.size, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  kingMeta: { color: "#A9B3A2", fontSize: theme.type.caption.size, fontWeight: "600" },
-  kingTrack: { height: 8, borderRadius: 4, backgroundColor: "rgba(243,247,238,0.14)", overflow: "hidden" },
-  kingFill: { height: 8, borderRadius: 4, backgroundColor: theme.colors.lime },
+  kingCap: { color: theme.colors.accentText, fontSize: theme.type.title.size, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  kingMeta: { color: theme.colors.onInkMuted, fontSize: theme.type.caption.size, fontWeight: "600" },
+  kingTrack: { height: 8, borderRadius: 4, backgroundColor: "rgba(244,239,255,0.14)", overflow: "hidden" },
+  kingFill: { height: 8, borderRadius: 4, backgroundColor: theme.colors.accent },
   company: {
     borderRadius: theme.radius.lg,
     backgroundColor: theme.colors.surface,
@@ -365,9 +365,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: theme.colors.lime,
+    backgroundColor: theme.colors.accent,
   },
-  tradeText: { fontSize: 15, fontWeight: "800", color: theme.colors.onLime },
+  tradeText: { fontSize: 15, fontWeight: "800", color: theme.colors.onAccent },
 
   rowCurve: { flexDirection: "row", alignItems: "center", gap: 10 },
   rowTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: theme.colors.line, overflow: "hidden" },
@@ -478,7 +478,7 @@ function TraderBoard({
                   <Text style={styles.podiumName} numberOfLines={1}><Handle wallet={trader.wallet} /></Text>
                   <Text style={[styles.podiumPnl, { color: pnl >= 0 ? theme.colors.pos : theme.colors.neg }]} numberOfLines={1}>{pnl >= 0 ? "+" : ""}{money(pnl, "USDC")}</Text>
                   <View style={[styles.podiumStep, { height: place === 1 ? 92 : place === 2 ? 66 : 48, backgroundColor: place === 1 ? theme.colors.ink : theme.colors.surface }]}>
-                    <Text style={[styles.podiumPlace, { color: place === 1 ? theme.colors.lime : theme.colors.text }]}>{place}</Text>
+                    <Text style={[styles.podiumPlace, { color: place === 1 ? theme.colors.accentText : theme.colors.text }]}>{place}</Text>
                   </View>
                 </View>
               </Tappable>

@@ -308,7 +308,7 @@ export default function TraderScreen() {
             <Body muted>
               {portfolio.data?.partial
                 ? "Holdings did not load."
-                : "Holds no Juno coins"}
+                : "Holds no Zinuk coins"}
             </Body>
           </Card>
         ) : (

@@ -150,9 +150,9 @@ export function useFollow(target: string) {
 }
 
 /**
- * Where a shared link should open: the Juno app, not its API.
+ * Where a shared link should open: the Zinuk app, not its API.
  *
- * Links used to point at the API host, which serves no Juno pages of its own.
+ * Links used to point at the API host, which serves no Zinuk pages of its own.
  * `EXPO_PUBLIC_APP_URL` names the app; in a browser the page's own origin is
  * already the app. The API host is the last resort and redirects to the app.
  */
@@ -173,7 +173,7 @@ export async function shareCoin(
   coin: Pick<Coin, "address" | "name" | "symbol">,
 ): Promise<"shared" | "copied" | "cancelled" | "failed"> {
   const url = coinLink(appUrl(), coin);
-  const message = `${coin.name} — $${coin.symbol} is live on Juno. Every post is a market.`;
+  const message = `${coin.name} — $${coin.symbol} is live on Zinuk. Every post is a market.`;
   try {
     if (Platform.OS === "web") {
       const nav = globalThis.navigator as Navigator | undefined;

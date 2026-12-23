@@ -105,8 +105,7 @@ export default function CoinScreen() {
   const holding = balances.data?.token ?? null;
 
   /*
-   * Watching, alerts and plans for this wallet on this coin (from Juno's WIF
-   * edition). Kept by Juno's API, signed by the wallet; held locally as well
+   * Watching, alerts and plans for this wallet on this coin . Kept by Zinuk's API, signed by the wallet; held locally as well
    * so a toggle shows at once and rolls back if the write is refused.
    */
   const savedRead = useApi(async () => (wallet.address && wellFormed ? juno.saved(wallet.address, mint) : null), [wallet.address, mint]);

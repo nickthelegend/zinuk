@@ -4,11 +4,11 @@ import styled from "styled-components/native";
 
 import { BottomSheet } from "./BottomSheet";
 import { Button } from "./kit";
-import { JunoMark } from "./logo";
+import { ZinukMark } from "./logo";
 import { NETWORK_NAME, shortAddress } from "../lib/chain";
 import { theme } from "../theme";
 
-/** What the Juno wallet asks its owner to approve: a transaction, or a signature. */
+/** What the Zinuk wallet asks its owner to approve: a transaction, or a signature. */
 export type ApprovalRequest = {
   kind: "tx" | "sign";
   /** What the app is doing, e.g. "Place sealed bid". */
@@ -20,7 +20,7 @@ export type ApprovalRequest = {
 };
 
 /**
- * The wallet's approval sheet. Juno's wallet key lives on this device, so
+ * The wallet's approval sheet. Zinuk's wallet key lives on this device, so
  * nothing would stop it signing silently; instead every transaction shows
  * what it does, the contract and method it calls, the USDC it can take and
  * its fee, and nothing is signed until Approve is tapped. Reject cancels the
@@ -39,10 +39,10 @@ export function ApproveSheet({ request: live, onAnswer }: { request: ApprovalReq
         <Body_>
           <Head>
             <Badge>
-              <JunoMark size={44} />
+              <ZinukMark size={44} />
             </Badge>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: "700", color: theme.colors.text }}>Juno wallet · {shortAddress(request.account)}</Text>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: theme.colors.text }}>Zinuk wallet · {shortAddress(request.account)}</Text>
               <Text style={{ fontSize: 16, color: theme.colors.muted }}>{request.kind === "tx" ? `Transaction on ${NETWORK_NAME}` : "Signature only, no fee"}</Text>
             </View>
           </Head>

@@ -1,25 +1,25 @@
 {
   "expo": {
-    "name": "Juno",
+    "name": "Zinuk",
     "slug": "juno-stellar",
-    "version": "4.0.0",
+    "version": "5.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.launch.junostellar"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#DCE7D5",
+        "backgroundColor": "#6a35e0",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.launch.junostellar",
-      "versionCode": 400
+      "versionCode": 500
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -33,14 +33,14 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Juno uses your photos and videos so you can launch them as a post or a reel."
+          "photosPermission": "Zinuk uses your photos and videos so you can launch them as a post or a reel."
         }
       ],
       "./plugins/withQuotedBundleScript"
     ],
     "scheme": "junostellar",
-    "backgroundColor": "#D3E3CB",
-    "description": "Every post is a market on Stellar: photos and clips launch their own Soroban coin with a sealed-bid opening auction, a bonding curve in USDC and a redeemable floor; plus raises holders can veto, Bluesky tips and USDC sent home by link.",
+    "backgroundColor": "#0e0720",
+    "description": "Fair coin launches on Stellar testnet: a photo or a clip opens with sealed bids at one price, then trades on a curve in USDC with a floor holders can redeem. Also raises backers can veto, Bluesky tips and USDC sent home by link.",
     "experiments": {
       "baseUrl": "/mobile"
     }

@@ -19,7 +19,7 @@ import { theme } from "../theme";
  * Money home: put USDC on a post and share a link. The link's secret (after
  * `#`, never sent to a server) is a one-time key that can only sign a claim
  * for the account that claims; the person who opens it makes a passkey, and
- * Juno's web claim page deploys a Stellar smart account for it with the fee
+ * Zinuk's web claim page deploys a Stellar smart account for it with the fee
  * sponsored. Unclaimed gifts come back after expiry.
  *
  * From apps/web Send.tsx, redrawn in the app's own cards.
@@ -183,7 +183,7 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", gap: 8 },
   picks: { gap: 8 },
   pick: { width: 104, height: 136, borderRadius: theme.radius.md, overflow: "hidden", borderWidth: 3, borderColor: "transparent", backgroundColor: theme.colors.surfaceAlt },
-  pickOn: { borderColor: theme.colors.lime },
+  pickOn: { borderColor: theme.colors.accent },
   sentRow: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: theme.colors.surfaceAlt, borderRadius: theme.radius.md, padding: 12 },
   sentTitle: { color: theme.colors.text, fontSize: theme.type.label.size, fontWeight: "700" },
   sentMeta: { color: theme.colors.muted, fontSize: theme.type.caption.size },

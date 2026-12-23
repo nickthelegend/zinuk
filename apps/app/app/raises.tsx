@@ -1,4 +1,4 @@
-import { isTestRaise } from "@juno/sdk";
+import { isTestRaise } from "@zinuk/sdk";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -74,7 +74,7 @@ function RaiseCard({ r, onPress }: { r: Raise; onPress: () => void }) {
             </Text>
           </View>
           <View style={[s.status, r.status === 4 ? s.statusPos : r.status >= 2 ? s.statusNeg : r.status === 1 ? s.statusLime : null]}>
-            <Text style={[s.statusText, r.status === 0 ? { color: theme.colors.lime } : null]}>{RAISE_LABEL[r.status]}</Text>
+            <Text style={[s.statusText, r.status === 0 ? { color: theme.colors.accentText } : null]}>{RAISE_LABEL[r.status]}</Text>
           </View>
         </View>
         <Progress pct={cap > 0 ? Math.min(100, (usdcOf(total) / cap) * 100) : 0} />
@@ -140,7 +140,7 @@ const s = StyleSheet.create({
   status: { backgroundColor: theme.colors.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   statusPos: { backgroundColor: theme.colors.posSoft },
   statusNeg: { backgroundColor: theme.colors.negSoft },
-  statusLime: { backgroundColor: theme.colors.lime },
+  statusLime: { backgroundColor: theme.colors.accent },
   statusText: { color: theme.colors.text, fontSize: theme.type.caption.size, fontWeight: "800" },
 });
 

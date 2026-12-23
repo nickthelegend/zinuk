@@ -20,7 +20,7 @@ import { useWallet } from "../lib/wallet";
 import { theme } from "../theme";
 
 /**
- * What Juno's coins have that a plain token does not, drawn in the app's
+ * What Zinuk's coins have that a plain token does not, drawn in the app's
  * existing surfaces.
  *
  * - The ink panel in the feed rail: USDC held in every post's redeemable
@@ -150,7 +150,7 @@ function useLive<T>(load: () => Promise<T>) {
   return state;
 }
 
-/** The ink panel: USDC held in post floors across Juno, the auctions running now, and the newest fill. */
+/** The ink panel: USDC held in post floors across Zinuk, the auctions running now, and the newest fill. */
 export function FloorPanel() {
   const markets = useLive(() => loadMarkets());
   const posts = markets.data?.posts ?? null;
@@ -172,7 +172,7 @@ export function FloorPanel() {
       <View style={s.panel}>
         <Object3D art={setup ? "setupPlug" : "rainCloud"} alt="" size={72} float style={{ marginBottom: 6 }} />
         <Row>
-          <FloorGlyph color={c.lime} />
+          <FloorGlyph color={c.accent} />
           <Text style={s.panelLabel}>{setup ? "Setup required" : "Could not read Stellar testnet"}</Text>
         </Row>
         <Text style={s.panelDetail}>{(markets.error ?? "The RPC did not answer.").replace(/^Setup required:\s*/i, "Set ")}</Text>
@@ -189,7 +189,7 @@ export function FloorPanel() {
     <View style={s.panel}>
       <Row justify="space-between">
         <Row>
-          <FloorGlyph color={c.lime} filled />
+          <FloorGlyph color={c.accent} filled />
           <Text style={s.panelLabel}>In floors</Text>
         </Row>
         <View style={s.livePill} accessibilityLabel={markets.error ? "Stale: the last read failed" : "Live from Stellar testnet"}>
@@ -221,8 +221,8 @@ export function FloorChip({ coin, tone = "light" }: { coin: Coin; tone?: "light"
   if (!(coin.chain.floorPerToken > 0)) return null;
   return (
     <View style={[s.floor, tone === "night" ? s.floorNight : null]} accessibilityLabel={`Floor ${coin.chain.floorPerToken} USDC per coin`}>
-      <FloorGlyph size={12} color={tone === "night" ? c.lime : c.pos} filled />
-      <Text style={[s.floorText, tone === "night" ? { color: c.lime } : null]}>Floor {money(coin.chain.floorPerToken, "USDC")}</Text>
+      <FloorGlyph size={12} color={tone === "night" ? c.accent : c.pos} filled />
+      <Text style={[s.floorText, tone === "night" ? { color: c.accent } : null]}>Floor {money(coin.chain.floorPerToken, "USDC")}</Text>
     </View>
   );
 }
@@ -464,7 +464,7 @@ export function AuctionCard({ coin, onChanged, lifecycle }: { coin: Coin; onChan
                   const on = units === q;
                   return (
                     <Pressable key={q} onPress={() => setAmount(String(q))} style={[a.quickChip, on ? a.quickOn : null]} accessibilityRole="button" accessibilityLabel={`${q} coins`}>
-                      <Text style={[a.quickText, on ? { color: c.lime } : null]}>{q}</Text>
+                      <Text style={[a.quickText, on ? { color: c.accent } : null]}>{q}</Text>
                     </Pressable>
                   );
                 })}
@@ -528,7 +528,7 @@ function SumRow({ label, value, tone }: { label: string; value: string; tone?: "
 function Sealed({ title, detail, pending, open }: { title: string; detail: string; pending?: boolean; open?: boolean }) {
   return (
     <View style={a.sealed}>
-      <View style={[a.sealedDisc, open ? { backgroundColor: c.limeSoft } : null]}>
+      <View style={[a.sealedDisc, open ? { backgroundColor: c.accentSoft } : null]}>
         <Object3D art={open ? "openEnvelope" : "envelope"} alt="" size={54} float={pending} />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -548,7 +548,7 @@ export function AuctionBar({ coin }: { coin: Coin }) {
     <View style={{ flex: 1, minHeight: 56, borderRadius: 999, backgroundColor: c.ink, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 18 }}>
       <LiveDot />
       <Text style={{ color: c.onInk, fontSize: theme.type.body.size, fontWeight: "700" }}>{text}</Text>
-      {left !== null && n.phase !== "settle" ? <Text style={{ color: c.lime, fontSize: theme.type.body.size, fontWeight: "800", ...tabular }}>{clock(left)}</Text> : null}
+      {left !== null && n.phase !== "settle" ? <Text style={{ color: c.accent, fontSize: theme.type.body.size, fontWeight: "800", ...tabular }}>{clock(left)}</Text> : null}
     </View>
   );
 }
@@ -560,8 +560,8 @@ export function PhaseSteps({ at, dark = true }: { at: number; dark?: boolean }) 
     <View style={{ flexDirection: "row", gap: 6 }}>
       {steps.map((label, i) => (
         <View key={label} style={{ flex: 1, gap: 6 }}>
-          <View style={{ height: 4, borderRadius: 2, backgroundColor: i < at ? c.lime : i === at ? c.lime : dark ? "rgba(243,247,238,0.16)" : c.line, opacity: i < at ? 0.55 : 1 }} />
-          <Text style={{ fontSize: theme.type.caption.size, fontWeight: i === at ? "800" : "600", color: i === at ? (dark ? c.lime : c.text) : dark ? "#7F8A78" : c.faint }}>{label}</Text>
+          <View style={{ height: 4, borderRadius: 2, backgroundColor: i < at ? c.accent : i === at ? c.accent : dark ? "rgba(244,239,255,0.16)" : c.line, opacity: i < at ? 0.55 : 1 }} />
+          <Text style={{ fontSize: theme.type.caption.size, fontWeight: i === at ? "800" : "600", color: i === at ? (dark ? c.accent : c.text) : dark ? theme.colors.onInkMuted : c.faint }}>{label}</Text>
         </View>
       ))}
     </View>
@@ -570,21 +570,21 @@ export function PhaseSteps({ at, dark = true }: { at: number; dark?: boolean }) 
 
 function LiveDot() {
   const reduced = useReducedMotion();
-  const style = Platform.OS === "web" && !reduced ? ({ animationName: "junoPulse", animationDuration: "1.4s", animationIterationCount: "infinite" } as object) : null;
+  const style = Platform.OS === "web" && !reduced ? ({ animationName: "zinukPulse", animationDuration: "1.4s", animationIterationCount: "infinite" } as object) : null;
   useEffect(() => {
-    if (Platform.OS !== "web" || typeof document === "undefined" || document.getElementById("juno-pulse")) return;
+    if (Platform.OS !== "web" || typeof document === "undefined" || document.getElementById("zinuk-pulse")) return;
     const el = document.createElement("style");
-    el.id = "juno-pulse";
-    el.textContent = "@keyframes junoPulse{0%{box-shadow:0 0 0 0 rgba(214,255,61,.7)}70%{box-shadow:0 0 0 7px rgba(214,255,61,0)}100%{box-shadow:0 0 0 0 rgba(214,255,61,0)}}";
+    el.id = "zinuk-pulse";
+    el.textContent = "@keyframes zinukPulse{0%{box-shadow:0 0 0 0 rgba(167,125,255,.7)}70%{box-shadow:0 0 0 7px rgba(167,125,255,0)}100%{box-shadow:0 0 0 0 rgba(167,125,255,0)}}";
     document.head.appendChild(el);
   }, []);
-  return <View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.lime }, style]} />;
+  return <View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.accent }, style]} />;
 }
 
 function Stat2({ value, label, lit }: { value: string; label: string; lit?: boolean }) {
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
-      <Text style={[a.statValue, lit ? { color: c.lime } : null]} numberOfLines={1}>{value}</Text>
+      <Text style={[a.statValue, lit ? { color: c.accent } : null]} numberOfLines={1}>{value}</Text>
       <Text style={a.statLabel} numberOfLines={1}>{label}</Text>
     </View>
   );
@@ -672,15 +672,15 @@ const s = StyleSheet.create({
   coin: { marginTop: 4, marginBottom: -8, marginRight: -10 },
   panel: { backgroundColor: c.ink, borderRadius: theme.radius.xl, padding: 24, gap: 6, alignSelf: "stretch" },
   panelLabel: { color: c.onInk, fontSize: theme.type.label.size, fontWeight: "600", letterSpacing: -0.1 },
-  panelDetail: { color: "#A9B3A2", fontSize: theme.type.caption.size, lineHeight: 17 },
+  panelDetail: { color: theme.colors.onInkMuted, fontSize: theme.type.caption.size, lineHeight: 17 },
   livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: c.inkSoft },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.lime },
-  liveText: { color: "#A9B3A2", fontSize: theme.type.micro.size, fontWeight: "600", ...tabular },
-  figure: { marginTop: 10, color: c.lime, fontSize: theme.type.display.size, lineHeight: theme.type.display.height, letterSpacing: theme.type.display.tracking, fontWeight: "700", ...tabular },
-  figureFrac: { color: "#7C8C55", fontWeight: "600" },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.accent },
+  liveText: { color: theme.colors.onInkMuted, fontSize: theme.type.micro.size, fontWeight: "600", ...tabular },
+  figure: { marginTop: 10, color: c.accent, fontSize: theme.type.display.size, lineHeight: theme.type.display.height, letterSpacing: theme.type.display.tracking, fontWeight: "700", ...tabular },
+  figureFrac: { color: theme.colors.onInkMuted, fontWeight: "600" },
   figureUnit: { color: c.onInk, fontSize: theme.type.title.size, fontWeight: "600", letterSpacing: -0.2 },
   floor: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: c.posSoft, alignSelf: "flex-start" },
-  floorNight: { backgroundColor: "rgba(214,255,61,0.16)" },
+  floorNight: { backgroundColor: "rgba(167,125,255,0.16)" },
   floorText: { color: c.pos, fontSize: theme.type.caption.size, fontWeight: "700", ...tabular },
 });
 
@@ -689,19 +689,19 @@ const a = StyleSheet.create({
   stageHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   livePill: { flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: c.inkSoft },
   liveText: { color: c.onInk, fontSize: theme.type.caption.size, fontWeight: "700" },
-  clock: { color: c.lime, fontSize: 56, lineHeight: 60, fontWeight: "800", letterSpacing: -2, ...tabular },
+  clock: { color: c.accent, fontSize: 56, lineHeight: 60, fontWeight: "800", letterSpacing: -2, ...tabular },
   clockLabel: { color: c.onInk, fontSize: theme.type.label.size, fontWeight: "600" },
   bar: { height: 6, borderRadius: 3, backgroundColor: c.inkSoft, overflow: "hidden" },
-  fill: { height: 6, borderRadius: 3, backgroundColor: c.lime },
-  stats: { flexDirection: "row", paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(243,247,238,0.16)" },
-  statRule: { width: StyleSheet.hairlineWidth, backgroundColor: "rgba(243,247,238,0.16)", marginHorizontal: 12 },
+  fill: { height: 6, borderRadius: 3, backgroundColor: c.accent },
+  stats: { flexDirection: "row", paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(244,239,255,0.16)" },
+  statRule: { width: StyleSheet.hairlineWidth, backgroundColor: "rgba(244,239,255,0.16)", marginHorizontal: 12 },
   statValue: { color: c.onInk, fontSize: theme.type.heading.size, fontWeight: "800", letterSpacing: -0.5, ...tabular },
-  statLabel: { color: "#A9B3A2", fontSize: theme.type.caption.size, fontWeight: "600" },
+  statLabel: { color: theme.colors.onInkMuted, fontSize: theme.type.caption.size, fontWeight: "600" },
   book: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   bidder: { flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: 5, paddingRight: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: c.inkSoft },
   bidderName: { color: c.onInk, fontSize: theme.type.label.size, fontWeight: "700", maxWidth: 110 },
-  bidderState: { color: "#A9B3A2", fontSize: theme.type.caption.size, fontWeight: "700" },
-  bidderOpen: { color: c.lime },
+  bidderState: { color: theme.colors.onInkMuted, fontSize: theme.type.caption.size, fontWeight: "700" },
+  bidderOpen: { color: c.accent },
   quick: { flexDirection: "row", gap: 8 },
   quickChip: { flex: 1, height: 44, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceAlt },
   quickOn: { backgroundColor: c.ink },
@@ -720,11 +720,11 @@ const f = StyleSheet.create({
   winner: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.surfaceAlt, borderRadius: theme.radius.md, paddingHorizontal: 12, paddingVertical: 9 },
   winnerName: { flex: 1, minWidth: 0, color: c.text, fontSize: theme.type.label.size, fontWeight: "700" },
   winnerFig: { color: c.text, fontSize: theme.type.label.size, fontWeight: "800", ...tabular },
-  dareCard: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 14, alignSelf: "stretch", marginTop: 16, borderWidth: 2, borderColor: c.lime },
+  dareCard: { backgroundColor: c.surface, borderRadius: theme.radius.lg, padding: 16, gap: 14, alignSelf: "stretch", marginTop: 16, borderWidth: 2, borderColor: c.accent },
   darePill: { backgroundColor: c.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
-  darePillText: { color: c.lime, fontSize: theme.type.caption.size, fontWeight: "800" },
+  darePillText: { color: c.accent, fontSize: theme.type.caption.size, fontWeight: "800" },
   dareBig: { color: c.text, fontSize: theme.type.title.size, lineHeight: 27, fontWeight: "800", letterSpacing: -0.5 },
-  proof: { backgroundColor: c.limeSoft, borderRadius: theme.radius.md, padding: 12, gap: 4 },
+  proof: { backgroundColor: c.accentSoft, borderRadius: theme.radius.md, padding: 12, gap: 4 },
   proofText: { color: c.text, fontSize: theme.type.body.size, fontWeight: "600" },
   tally: { flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden", gap: 2 },
   tallyYes: { backgroundColor: c.pos },
@@ -742,11 +742,11 @@ const f = StyleSheet.create({
   mine: { color: c.text, fontSize: theme.type.label.size, lineHeight: 20, fontWeight: "600" },
   tiles: { flexDirection: "row", gap: 8 },
   tile: { flex: 1, minWidth: 0, backgroundColor: c.surfaceAlt, borderRadius: theme.radius.md, padding: 12, gap: 2 },
-  tileOn: { backgroundColor: c.limeSoft },
+  tileOn: { backgroundColor: c.accentSoft },
   tileLabel: { color: c.muted, fontSize: theme.type.caption.size, fontWeight: "600" },
   tileValue: { color: c.text, fontSize: theme.type.lead.size, fontWeight: "800", letterSpacing: -0.2, ...tabular },
   clock: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: c.ink },
-  clockText: { color: c.lime, fontSize: theme.type.caption.size, fontWeight: "700", ...tabular },
+  clockText: { color: c.accent, fontSize: theme.type.caption.size, fontWeight: "700", ...tabular },
   inputs: { flexDirection: "row", gap: 8 },
   field: { flex: 1, minWidth: 0, borderRadius: theme.radius.md, borderWidth: 1, borderColor: c.lineStrong, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
   fieldInput: { color: c.text, fontSize: theme.type.lead.size, fontWeight: "700", ...tabular, padding: 0 },
@@ -755,9 +755,9 @@ const f = StyleSheet.create({
   txText: { color: c.focus, fontSize: theme.type.caption.size, fontWeight: "600", ...tabular },
   moment: { flexDirection: "row", gap: 14, marginTop: 16, padding: 16, borderRadius: theme.radius.lg, backgroundColor: c.ink },
   momentBadge: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.inkSoft, alignItems: "center", justifyContent: "center" },
-  momentFigure: { color: c.lime, fontSize: theme.type.lead.size, fontWeight: "800", letterSpacing: -0.2, ...tabular },
-  momentKicker: { color: "#A9B3A2", fontSize: theme.type.caption.size, ...tabular },
+  momentFigure: { color: c.accent, fontSize: theme.type.lead.size, fontWeight: "800", letterSpacing: -0.2, ...tabular },
+  momentKicker: { color: theme.colors.onInkMuted, fontSize: theme.type.caption.size, ...tabular },
   momentBody: { color: c.onInk, fontSize: theme.type.label.size, lineHeight: 20 },
   momentLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
-  momentLinkText: { color: c.lime, fontSize: theme.type.caption.size, fontWeight: "600" },
+  momentLinkText: { color: c.accent, fontSize: theme.type.caption.size, fontWeight: "600" },
 });

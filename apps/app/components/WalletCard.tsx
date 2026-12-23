@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { buyUsdc, CLASSIC_FEE } from "@juno/sdk";
+import { buyUsdc, CLASSIC_FEE } from "@zinuk/sdk";
 
 import { Button } from "./kit";
 import { juno, type TxStep } from "../lib/api";
@@ -98,8 +98,8 @@ export function WalletCard({
           <Text style={styles.pnlNone}>No trades yet</Text>
         ) : (
           <>
-            <View style={[styles.pnlBadge, { backgroundColor: up ? "rgba(214,255,61,0.16)" : "rgba(217,45,32,0.22)" }]}>
-              <Text style={[styles.pnlBadgeText, { color: up ? theme.colors.lime : "#FF8A80" }]}>
+            <View style={[styles.pnlBadge, { backgroundColor: up ? "rgba(167,125,255,0.16)" : "rgba(217,45,32,0.22)" }]}>
+              <Text style={[styles.pnlBadgeText, { color: up ? theme.colors.accentText : "#ffb0a8" }]}>
                 {up ? "▲ +" : "▼ "}
                 {((pnlPct ?? 0) * 100).toFixed(1)}%
               </Text>
@@ -121,7 +121,7 @@ export function WalletCard({
         </View>
       </View>
 
-      {topError ? <Text style={[styles.hint, { color: "#FF8A80" }]}>{topError}</Text> : null}
+      {topError ? <Text style={[styles.hint, { color: "#ffb0a8" }]}>{topError}</Text> : null}
 
       <View style={styles.actions}>
         <Button label={topping ? "Swapping…" : `Swap ${TOP_UP_XLM} XLM for USDC`} variant="lime" onPress={() => void topUp()} loading={topping} disabled={topping} style={styles.action} />
@@ -135,7 +135,7 @@ function fixed(value: number): string {
   return value < 1 ? value.toFixed(4) : value.toFixed(3);
 }
 
-const ON_INK_MUTED = "#A9B3A2";
+const ON_INK_MUTED = theme.colors.onInkMuted;
 
 const styles = StyleSheet.create({
   card: {
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   kicker: { fontSize: theme.type.label.size, fontWeight: "600", color: ON_INK_MUTED },
   live: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: theme.colors.inkSoft },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.lime },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.accent },
   liveText: { fontSize: theme.type.micro.size, fontWeight: "700", color: ON_INK_MUTED },
   totalRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   total: {
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     lineHeight: theme.type.display.height + 4,
     letterSpacing: theme.type.display.tracking,
     fontWeight: "800",
-    color: theme.colors.lime,
+    color: theme.colors.accentText,
     fontVariant: ["tabular-nums"],
   },
   totalUnit: { fontSize: theme.type.title.size, fontWeight: "700", color: theme.colors.onInk },
@@ -171,15 +171,15 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(243,247,238,0.16)",
+    borderTopColor: "rgba(244,239,255,0.16)",
   },
   cell: { flex: 1, gap: 3 },
   cellLabel: { fontSize: theme.type.caption.size, fontWeight: "600", color: ON_INK_MUTED },
   cellValue: { fontSize: theme.type.title.size, fontWeight: "800", color: theme.colors.onInk, letterSpacing: -0.3, fontVariant: ["tabular-nums"] },
-  rule: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: "rgba(243,247,238,0.16)", marginHorizontal: 14 },
+  rule: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: "rgba(244,239,255,0.16)", marginHorizontal: 14 },
   hint: { fontSize: 13, lineHeight: 18, color: ON_INK_MUTED },
-  error: { fontSize: 13, lineHeight: 18, color: "#FF8A80" },
-  link: { fontWeight: "800", color: theme.colors.lime },
+  error: { fontSize: 13, lineHeight: 18, color: "#ffb0a8" },
+  link: { fontWeight: "800", color: theme.colors.accentText },
   actions: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
   action: { flex: 1 },
 });

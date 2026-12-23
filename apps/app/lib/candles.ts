@@ -4,7 +4,7 @@
  * Pure, with no React Native imports, so it can be tested directly — the rule
  * it encodes is the kind that fails silently in a renderer.
  *
- * Nothing streams OHLC for a Juno pool: there is no exchange behind it and no
+ * Nothing streams OHLC for a Zinuk pool: there is no exchange behind it and no
  * indexer in front of it. What exists is every executed swap, decoded from the
  * pool's vault deltas, and a candle is those swaps grouped by time — first
  * price open, last close, extremes high and low, quote size summed into volume.

@@ -223,10 +223,10 @@ export const Figure = styled.Text<{ tone?: "pos" | "neg" }>`
 type Variant = "lime" | "ink" | "buy" | "sell" | "quiet";
 
 const FILL: Record<Variant, { bg: string; fg: string }> = {
-  lime: { bg: theme.colors.lime, fg: theme.colors.onLime },
+  lime: { bg: theme.colors.accent, fg: theme.colors.onAccent },
   ink: { bg: theme.colors.ink, fg: theme.colors.onInk },
-  buy: { bg: theme.colors.pos, fg: "#FFFFFF" },
-  sell: { bg: theme.colors.neg, fg: "#FFFFFF" },
+  buy: { bg: theme.colors.buy, fg: theme.colors.onBuy },
+  sell: { bg: theme.colors.sell, fg: theme.colors.onSell },
   quiet: { bg: theme.colors.surfaceAlt, fg: theme.colors.text },
 };
 
@@ -269,7 +269,7 @@ export function Button({
 }) {
   const inactive = disabled || loading;
   // Off is dark text on light grey, readable on paper and on ink. Busy keeps its colour.
-  const fill = disabled && !loading ? { bg: "#CBD4C5", fg: theme.colors.text } : FILL[variant];
+  const fill = disabled && !loading ? { bg: theme.colors.off, fg: theme.colors.text } : FILL[variant];
 
   // A button that does not move under a thumb reads as a picture of a button.
   // There is no hover state on a phone to carry the difference, so the press
@@ -331,7 +331,7 @@ export function Pill({
     neutral: { bg: theme.colors.surfaceAlt, fg: theme.colors.muted },
     pos: { bg: theme.colors.posSoft, fg: theme.colors.pos },
     neg: { bg: theme.colors.negSoft, fg: theme.colors.neg },
-    lime: { bg: theme.colors.limeSoft, fg: theme.colors.onLime },
+    lime: { bg: theme.colors.accentSoft, fg: theme.colors.onAccent },
     ink: { bg: theme.colors.ink, fg: theme.colors.onInk },
   }[tone];
 
@@ -585,13 +585,13 @@ const Seg = styled.Pressable<{ $on: boolean }>`
   min-height: 44px;
   justify-content: center;
   border-radius: ${(p) => p.theme.radius.pill}px;
-  background-color: ${(p) => (p.$on ? p.theme.colors.lime : "transparent")};
+  background-color: ${(p) => (p.$on ? p.theme.colors.accent : "transparent")};
 `;
 
 const SegLabel = styled.Text<{ $on: boolean }>`
   font-size: ${(p) => p.theme.type.caption.size}px;
   font-weight: ${(p) => (p.$on ? 700 : 500)};
-  color: ${(p) => (p.$on ? p.theme.colors.onLime : p.theme.colors.muted)};
+  color: ${(p) => (p.$on ? p.theme.colors.onAccent : p.theme.colors.muted)};
 `;
 
 export function Segmented<T extends string>({
@@ -705,7 +705,7 @@ const Fill = styled.View<{ $pct: number }>`
   /* A floor so a real but tiny fraction is still visible as a tick — but only
      above zero, which the caller filters out before this renders. */
   width: ${(p) => Math.max(2, Math.min(100, p.$pct))}%;
-  background-color: ${(p) => (p.$pct > 70 ? p.theme.colors.lime : p.theme.colors.pos)};
+  background-color: ${(p) => (p.$pct > 70 ? p.theme.colors.accent : p.theme.colors.pos)};
 `;
 
 /**

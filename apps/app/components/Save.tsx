@@ -14,13 +14,13 @@ import { Pop } from "./Motion";
 /**
  * The savings half of the app, on a coin's own page.
  *
- * Juno could show you a market and let you trade it once. Nothing let you say
+ * Zinuk could show you a market and let you trade it once. Nothing let you say
  * *keep an eye on this* or *put the same amount in every week*, which is the
  * difference between a launchpad and somewhere you come back to.
  *
  * ## What is real here and what is not
  *
- * The watch and the alert are rows in Juno's API, and the alert resolves against
+ * The watch and the alert are rows in Zinuk's API, and the alert resolves against
  * the price this screen already read from the chain. The plan is also a row —
  * and it does **not** execute itself. Signing a swap on someone's behalf needs
  * a delegate or a session key with spending authority, which this project does

@@ -4,12 +4,12 @@ import { join } from "node:path";
 
 /**
  * Every screen and sheet of the phone app, read live from Stellar testnet,
- * with no sideways scroll at either width. Screens are saved when JUNO_SHOTS
+ * with no sideways scroll at either width. Screens are saved when ZINUK_SHOTS
  * names a folder. The only write here is the sign-in itself (friendbot and
  * the USDC swap); the approval sheet is opened on a swap and rejected.
  */
 
-const SHOTS = process.env.JUNO_SHOTS ?? null;
+const SHOTS = process.env.ZINUK_SHOTS ?? null;
 
 async function snap(page: Page, name: string, settle = 2500) {
   await page.waitForTimeout(settle);
@@ -27,13 +27,13 @@ test("every screen and sheet renders live data without sideways scroll", async (
   page.on("pageerror", (e) => errors.push(e.message));
 
   await page.goto("/mobile/");
-  await expect(page.getByText(/sealed bids/i).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Zinuk" }).or(page.getByRole("link", { name: "Open Zinuk" })).first()).toBeVisible();
   await snap(page, "landing");
 
   await page.goto("/mobile/profile");
   await snap(page, "profile-signed-out");
   await button(page, "Sign in").click();
-  await expect(page.getByText("Sign in to Juno")).toBeVisible();
+  await expect(page.getByText("Sign in to Zinuk")).toBeVisible();
   await snap(page, "sheet-sign-in", 800);
   await button(page, "Make my testnet wallet").click();
   await expect(page.getByText("Total value")).toBeVisible({ timeout: 180_000 });
@@ -83,7 +83,7 @@ test("every screen and sheet renders live data without sideways scroll", async (
   await page.getByRole("button", { name: "5", exact: true }).last().click();
   await snap(page, "sheet-trade", 2500);
   await page.getByRole("button", { name: "Close" }).last().click();
-  await page.getByRole("button", { name: "Ask Juno AI" }).first().click();
+  await page.getByRole("button", { name: "Ask Zinuk AI" }).first().click();
   await snap(page, "sheet-ask", 1000);
   await page.keyboard.press("Escape");
 

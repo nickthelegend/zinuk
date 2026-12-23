@@ -16,8 +16,8 @@ const SUGGESTED = ["Explain this coin", "How did the opening clear?", "Floor vs.
 type AiAnswer = { answer: string; reads: { label: string; value: string }[]; ms: number };
 
 /**
- * Juno AI on a coin (from Juno's Avalanche edition): ask in plain words;
- * Claude Haiku answers on Juno's API from live Stellar testnet reads of this
+ * Zinuk AI on a coin (from Zinuk's Avalanche edition): ask in plain words;
+ * Claude Haiku answers on Zinuk's API from live Stellar testnet reads of this
  * coin's contract (apps/api/src/ask.ts), and each read shows as a chip. It
  * explains; it cannot sign or trade. Without ANTHROPIC_API_KEY the API answers
  * "Setup required" and so does this sheet.
@@ -47,7 +47,7 @@ export function AskSheet({ visible, onClose, coin, symbol }: { visible: boolean;
       const out = await juno.ask(coin, text);
       setAnswer({ ...out, ms: Date.now() - t0 });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Juno AI did not answer.");
+      setError(e instanceof Error ? e.message : "Zinuk AI did not answer.");
     } finally {
       setBusy(false);
     }
@@ -77,9 +77,9 @@ export function AskSheet({ visible, onClose, coin, symbol }: { visible: boolean;
           onSubmitEditing={() => void ask(question)}
           returnKeyType="send"
           maxLength={400}
-          accessibilityLabel="Question for Juno AI"
+          accessibilityLabel="Question for Zinuk AI"
         />
-        <Button label={busy ? "Reading the chain…" : "Ask Juno AI"} variant="lime" loading={busy} disabled={!question.trim()} onPress={() => void ask(question)} />
+        <Button label={busy ? "Reading the chain…" : "Ask Zinuk AI"} variant="lime" loading={busy} disabled={!question.trim()} onPress={() => void ask(question)} />
 
         {answer ? (
           <Landed key={answer.answer}>
@@ -112,16 +112,16 @@ export function AskSheet({ visible, onClose, coin, symbol }: { visible: boolean;
 export function AskRow({ onOpen }: { onOpen: () => void }) {
   return (
     <Tappable onPress={onOpen} to={0.98}>
-      <BagRow accessibilityRole="button" accessibilityLabel="Ask Juno AI">
+      <BagRow accessibilityRole="button" accessibilityLabel="Ask Zinuk AI">
         <BagLock>
           <Svg width={16} height={16} viewBox="0 0 24 24">
-            <Path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z" fill={theme.colors.lime} />
+            <Path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z" fill={theme.colors.accentText} />
           </Svg>
         </BagLock>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <BagTitle>Ask Juno AI</BagTitle>
+          <BagTitle>Ask Zinuk AI</BagTitle>
         </View>
-        <Chevron color={theme.colors.lime} />
+        <Chevron color={theme.colors.accentText} />
       </BagRow>
     </Tappable>
   );
@@ -142,7 +142,7 @@ const BagLock = styled.View`
   border-radius: 18px;
   align-items: center;
   justify-content: center;
-  background-color: rgba(214, 255, 61, 0.12);
+  background-color: rgba(167, 125, 255, 0.12);
 `;
 const BagTitle = styled.Text`
   font-size: ${(p) => p.theme.type.label.size}px;
@@ -171,7 +171,7 @@ const Chip = styled.View<{ $on?: boolean }>`
 const ChipText = styled.Text<{ $on?: boolean }>`
   font-size: ${(p) => p.theme.type.caption.size}px;
   font-weight: 700;
-  color: ${(p) => (p.$on ? p.theme.colors.lime : p.theme.colors.text)};
+  color: ${(p) => (p.$on ? p.theme.colors.accent : p.theme.colors.text)};
 `;
 
 const ToolChip = styled.View`

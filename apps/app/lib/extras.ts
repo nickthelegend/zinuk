@@ -1,9 +1,9 @@
 /**
- * The three things Juno on Stellar does besides coins, as data and as
+ * The three things Zinuk on Stellar does besides coins, as data and as
  * approvable steps: launchpad raises (`contracts/raise`), Bluesky tips
  * (`contracts/kol`) and money-home gifts (`contracts/gifts`).
  *
- * Reads go straight to the contracts through `@juno/sdk`. Every write is a
+ * Reads go straight to the contracts through `@zinuk/sdk`. Every write is a
  * `TxStep`, so it shows on the approval sheet, is signed on this device and
  * is confirmed on Horizon like every other call in the app. Nothing here is
  * simulated or stored on a server except what the API really keeps (moments,
@@ -43,7 +43,7 @@ import {
   type Gift,
   type Position,
   type Raise,
-} from "@juno/sdk";
+} from "@zinuk/sdk";
 import { Asset } from "@stellar/stellar-sdk";
 import * as SecureStore from "expo-secure-store";
 
@@ -206,7 +206,7 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
 const TICKETS = "juno-stellar.tickets.v1";
 type SavedTicket = { id: number; investor: string; amount: string; salt: string };
 
-const SAMPLE_TAG = / ?\(Juno sample\)$/i;
+const SAMPLE_TAG = / ?\(Zinuk sample\)$/i;
 /** Our two sample raises say so in their name on chain. The app shows that as a chip. */
 export const isSampleRaise = (name: string) => SAMPLE_TAG.test(name);
 export const raiseName = (name: string) => name.replace(SAMPLE_TAG, "");
@@ -378,7 +378,7 @@ export type SentGift = { id: string; link: string; amount: string; moment: strin
 export const sentGifts = async (from: string) => (await readJson<SentGift[]>(SENT, [])).filter((g) => g.from === from);
 export const giftStatus = (id: string) => getGift(BigInt(id)).catch(() => undefined);
 
-/** Where the claim page lives: the Juno web app's /claim/:id (passkey account, sponsored fee). */
+/** Where the claim page lives: the Zinuk web app's /claim/:id (passkey account, sponsored fee). */
 export function claimOrigin(): string {
   const env = process.env.EXPO_PUBLIC_CLAIM_ORIGIN?.replace(/\/$/, "");
   if (env) return env;

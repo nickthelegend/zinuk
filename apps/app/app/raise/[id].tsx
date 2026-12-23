@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { roundTime } from "@juno/sdk";
+import { roundTime } from "@zinuk/sdk";
 
 import { Object3D } from "../../components/art3d";
 import { Button, Placeholder, Progress, Skeleton } from "../../components/kit";
@@ -130,7 +130,7 @@ export default function RaiseScreen() {
             {isSampleRaise(p.name) ? <View style={{ marginTop: 8 }}><SampleChip /></View> : null}
           </View>
           <View style={[s.status, r.status === 4 ? s.statusPos : r.status >= 2 ? s.statusNeg : r.status === 1 ? s.statusLime : null]}>
-            <Text style={[s.statusText, r.status === 0 ? { color: theme.colors.lime } : null]}>{RAISE_LABEL[r.status]}</Text>
+            <Text style={[s.statusText, r.status === 0 ? { color: theme.colors.accentText } : null]}>{RAISE_LABEL[r.status]}</Text>
           </View>
         </View>
         {p.demo ? <Notice tone="setup">Test timings: minutes.</Notice> : null}
@@ -154,7 +154,7 @@ export default function RaiseScreen() {
       <View style={s.strip} accessibilityLabel={`Stage: ${STAGES[stage]}`}>
         {STAGES.map((label, i) => (
           <View key={label} style={[s.stripCell, i === stage ? s.stripOn : i < stage ? s.stripDone : null]}>
-            <Text style={[s.stripText, i === stage ? { color: theme.colors.lime } : null]}>{label}</Text>
+            <Text style={[s.stripText, i === stage ? { color: theme.colors.accentText } : null]}>{label}</Text>
             <Text style={[s.stripSub, i === stage ? { color: theme.colors.onInk } : null]}>
               {i === 0 && stage === 0 ? clock(Number(p.private_end) - now, true) : i === 1 && stage === 1 ? clock(Number(p.public_start) - now, true) : i === 2 && stage === 2 ? clock(Number(p.public_end) - now, true) : " "}
             </Text>
@@ -332,13 +332,13 @@ const s = StyleSheet.create({
   status: { backgroundColor: theme.colors.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   statusPos: { backgroundColor: theme.colors.posSoft },
   statusNeg: { backgroundColor: theme.colors.negSoft },
-  statusLime: { backgroundColor: theme.colors.lime },
+  statusLime: { backgroundColor: theme.colors.accent },
   statusText: { color: theme.colors.text, fontSize: theme.type.caption.size, fontWeight: "800" },
   link: { color: theme.colors.focus, fontSize: theme.type.label.size, fontWeight: "700" },
   strip: { flexDirection: "row", gap: 4 },
   stripCell: { flex: 1, minWidth: 0, backgroundColor: theme.colors.surface, borderRadius: theme.radius.md, paddingVertical: 8, paddingHorizontal: 4, alignItems: "center", gap: 2 },
   stripOn: { backgroundColor: theme.colors.ink },
-  stripDone: { backgroundColor: theme.colors.limeSoft },
+  stripDone: { backgroundColor: theme.colors.accentSoft },
   stripText: { color: theme.colors.text, fontSize: theme.type.caption.size, fontWeight: "800" },
   stripSub: { color: theme.colors.muted, fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
   milestone: { backgroundColor: theme.colors.surfaceAlt, borderRadius: theme.radius.md, padding: 12, gap: 8 },

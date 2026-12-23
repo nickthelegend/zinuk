@@ -9,7 +9,7 @@ import { theme } from "../theme";
 /**
  * A candlestick chart, built from the pool's own trades.
  *
- * Nothing streams OHLC for a Juno pool — there is no exchange behind it and no
+ * Nothing streams OHLC for a Zinuk pool — there is no exchange behind it and no
  * indexer in front of it. What exists is every executed swap, decoded from the
  * pool's vault deltas, and a candle is just those swaps grouped by time: first
  * price open, last price close, extremes high and low, quote size summed into
@@ -168,14 +168,14 @@ export function Candles({
           width={AXIS_W - 6}
           height={16}
           rx={8}
-          fill={theme.colors.lime}
+          fill={theme.colors.accent}
         />
         <SvgText
           x={PLOT_W + 9}
           y={Math.max(0, liveY - 8) + 11}
           fontSize={13}
           fontWeight="700"
-          fill={theme.colors.onLime}
+          fill={theme.colors.onAccent}
         >
           {format(livePrice)}
         </SvgText>

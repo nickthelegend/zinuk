@@ -296,7 +296,7 @@ export function BottomSheet({
 }
 
 const styles = StyleSheet.create({
-  scrim: { backgroundColor: "rgba(18, 21, 14, 0.42)" },
+  scrim: { backgroundColor: "rgba(8, 3, 28, 0.55)" },
   sheet: {
     position: "absolute",
     left: 0,

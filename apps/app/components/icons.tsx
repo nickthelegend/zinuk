@@ -1,3 +1,4 @@
+import { theme } from "../theme";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 /**
@@ -58,7 +59,7 @@ export function SendGlyph({ size = 28, color = "#FFFFFF", stroke = 2 }: Glyph) {
 }
 
 /** An upload tray — the feed's share, where a plane would be louder than the card. */
-export function ShareGlyph({ size = 22, color = "#12150E", stroke = 1.9 }: Glyph) {
+export function ShareGlyph({ size = 22, color = theme.colors.text, stroke = 1.9 }: Glyph) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" />
@@ -97,7 +98,7 @@ export function PauseGlyph({ size = 22, color = "#FFFFFF" }: Glyph) {
   );
 }
 
-export function PlusGlyph({ size = 12, color = "#12150E", stroke = 3 }: Glyph) {
+export function PlusGlyph({ size = 12, color = theme.colors.text, stroke = 3 }: Glyph) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M12 4v16M4 12h16" stroke={color} strokeWidth={stroke} strokeLinecap="round" />
@@ -105,7 +106,7 @@ export function PlusGlyph({ size = 12, color = "#12150E", stroke = 3 }: Glyph) {
   );
 }
 
-export function CheckGlyph({ size = 12, color = "#12150E", stroke = 3 }: Glyph) {
+export function CheckGlyph({ size = 12, color = theme.colors.text, stroke = 3 }: Glyph) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="m4.5 12.5 5 5 10-11" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" />
@@ -122,7 +123,7 @@ export function TriangleGlyph({ size = 10, color, up }: { size?: number; color: 
   );
 }
 
-export function SparkGlyph({ size = 14, color = "#12150E" }: Glyph) {
+export function SparkGlyph({ size = 14, color = theme.colors.text }: Glyph) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Circle cx={12} cy={12} r={4} fill={color} />

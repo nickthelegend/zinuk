@@ -61,7 +61,7 @@ export function CurvePreview({
 
   const line = `M${points.join(" L")}`;
   const area = `${line} L${W},${H} L0,${H} Z`;
-  const stroke = active ? theme.colors.onLime : theme.colors.muted;
+  const stroke = active ? theme.colors.onAccent : theme.colors.muted;
 
   return (
     <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>

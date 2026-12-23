@@ -1,12 +1,12 @@
-import { sampleAccount } from "@juno/sdk";
+import { sampleAccount } from "@zinuk/sdk";
 import { shortAddress as shortAccount } from "./chain";
 
 /**
  * Display names for Stellar accounts.
  *
  * A Stellar account is a G… (or C…) strkey with no name service behind it in
- * Juno, so a handle is the shortened key, the same everywhere it appears.
- * Nothing is invented: no generated nicknames. The accounts Juno runs as
+ * Zinuk, so a handle is the shortened key, the same everywhere it appears.
+ * Nothing is invented: no generated nicknames. The accounts Zinuk runs as
  * samples say so instead, so nobody takes them for users.
  */
 
@@ -14,7 +14,7 @@ export function rememberName(_wallet: string, _name: string) {}
 
 export function shortAddress(wallet: string): string {
   const s = sampleAccount(wallet);
-  return s ? `${s.name} (Juno sample)` : shortAccount(wallet);
+  return s ? `${s.name} (Zinuk sample)` : shortAccount(wallet);
 }
 
 export function useName(wallet: string | null | undefined): string | null {
