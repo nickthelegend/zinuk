@@ -8,7 +8,7 @@ import "./components/motion.css";
 import { Landing } from "./pages/Landing";
 import { MotionRoot, RouteFade } from "./components/motion";
 
-const Home = lazy(() => import("./pages/Home"));
+const Launches = lazy(() => import("./pages/Launches"));
 const Reels = lazy(() => import("./pages/Reels"));
 const Post = lazy(() => import("./pages/Post"));
 const Trade = lazy(() => import("./pages/Trade"));
@@ -17,7 +17,6 @@ const Me = lazy(() => import("./pages/Me"));
 const Send = lazy(() => import("./pages/Send"));
 const Claim = lazy(() => import("./pages/Claim"));
 const Kol = lazy(() => import("./pages/Kol"));
-const Launchpad = lazy(() => import("./pages/Launchpad"));
 const Raise = lazy(() => import("./pages/Raise"));
 const Share = lazy(() => import("./pages/Share"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -30,10 +29,10 @@ function Shell() {
     <div className={inApp ? `app has-rail${dark ? " is-reels" : ""}` : ""}>
       {inApp && <Rail />}
       <Suspense fallback={<div className="page"><Spinner label="Loading…" /></div>}>
-        <RouteFade id={loc.pathname}>
+        <RouteFade id={loc.pathname === "/app/launch" ? "/app" : loc.pathname}>
         <Routes location={loc}>
           <Route path="/" element={<Landing />} />
-          <Route path="/app" element={<Home />} />
+          <Route path="/app" element={<Launches />} />
           <Route path="/app/reels" element={<Reels />} />
           <Route path="/app/post" element={<Post />} />
           <Route path="/app/trade" element={<Trade />} />
@@ -41,7 +40,7 @@ function Shell() {
           <Route path="/app/me" element={<Me />} />
           <Route path="/app/send" element={<Send />} />
           <Route path="/app/kol" element={<Kol />} />
-          <Route path="/app/launch" element={<Launchpad />} />
+          <Route path="/app/launch" element={<Launches startups />} />
           <Route path="/app/launch/:id" element={<Raise />} />
           <Route path="/claim/:id" element={<Claim />} />
           <Route path="/share/:id" element={<Share />} />

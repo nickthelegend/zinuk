@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { txUrl } from "../lib/format";
 import { AnimatePresence, m, Pill, SPRING } from "./motion";
 import { useReducedMotion } from "motion/react";
@@ -67,26 +67,27 @@ export const I = {
 };
 
 export function TabBar({ dark = false }: { dark?: boolean }) {
+  const { pathname } = useLocation();
   const tabs: [string, string, string][] = [
-    ["/app", I.home, "Home"],
+    ["/app", I.home, "Launches"],
     ["/app/trade", I.chart, "Trade"],
-    ["/app/post", I.plus, "Post a moment"],
-    ["/app/reels", I.play, "Reels"],
-    ["/app/me", I.user, "Me"],
+    ["/app/post", I.plus, "Launch"],
+    ["/app/reels", I.play, "Feed"],
+    ["/app/me", I.user, "You"],
   ];
   return (
-    <nav className={`tabbar has-pill ${dark ? "dark" : ""}`} aria-label="Juno">
-      {tabs.map(([to, d, label]) => (
-        <NavLink key={to} to={to} end={to === "/app"} className={to === "/app/post" ? "plus" : ""} aria-label={label}>
-          {({ isActive }) => (
-            <>
-              {isActive && to !== "/app/post" && <Pill id="tabbar-pill" />}
-              <Icon d={d} size={to === "/app/post" ? 26 : 22} stroke={to === "/app/post" ? 2.8 : 2.2} />
-              {to !== "/app/post" && <span className="tab-label">{label}</span>}
-            </>
-          )}
-        </NavLink>
-      ))}
+    <nav className={`tabbar has-pill ${dark ? "dark" : ""}`} aria-label="Zinuk">
+      {tabs.map(([to, d, label]) => {
+        const plus = to === "/app/post";
+        const here = to === "/app" ? pathname === to || pathname.startsWith("/app/launch") || pathname.startsWith("/app/coin") : pathname.startsWith(to);
+        return (
+          <Link key={to} to={to} className={plus ? "plus" : ""} aria-label={label} aria-current={here ? "page" : undefined}>
+            {here && !plus && <Pill id="tabbar-pill" />}
+            <Icon d={d} size={plus ? 26 : 22} stroke={plus ? 2.8 : 2.2} />
+            {!plus && <span className="tab-label">{label}</span>}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

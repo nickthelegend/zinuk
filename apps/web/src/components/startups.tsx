@@ -1,17 +1,17 @@
 /**
- * Launchpad: every raise on the contract, and a form to start one. Starting a
+ * Startups: every raise on the contract, and a form to start one. Starting a
  * raise issues a fresh SAFT asset (frozen by its auth flags), hands its admin
  * to the launchpad and locks the issuer, then opens the raise.
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createRaise, getRaise, issueSaft, raiseCount, roundAt, isTestRaise, toUnits, TESTNET, type Raise } from "@juno/sdk";
-import { Art, ErrorBox, Sheet, Skeleton, Spinner, State } from "../components/ui";
-import { SegmentBar, UiArtImg, type Seg } from "../components/kit";
+import { ErrorBox, Sheet, Skeleton, Spinner, State } from "./ui";
+import { SegmentBar, UiArtImg, type Seg } from "./kit";
 import { useAsync } from "../lib/data";
 import { usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";
-import { CountUp, MLink, reveal, tap } from "../components/motion";
+import { CountUp, MLink, reveal, tap } from "./motion";
 
 export async function loadRaises(): Promise<Raise[]> {
   const n = await raiseCount();
@@ -47,10 +47,11 @@ export function RaiseCard({ r, index = 0 }: { r: Raise; index?: number }) {
   return (
     <MLink {...reveal(index)} {...tap} to={`/app/launch/${r.id}`} className="card raise-card">
       <div className="coinrow-top">
-        <Art name="launch-rocket" size={64} float={false} />
+        {/* Amber lamps mean one thing here: this one launched. */}
+        <img src={r.status === 4 ? "/pond/launch-pad.webp" : "/pond/launch-pad-dim.webp"} width={72} height={72} alt="" loading="lazy" />
         <div className="raise-name">
           <b>{raiseName(r.params.name)}</b>
-          {(isSampleRaise(r.params.name) || r.params.demo) && <span className="chip chip-lilac">{isSampleRaise(r.params.name) ? "sample" : "demo"}</span>}
+          {(isSampleRaise(r.params.name) || r.params.demo) && <span className="chip chip-lilac">{isSampleRaise(r.params.name) ? "Sample" : "Demo"}</span>}
         </div>
         <span className={`chip ${r.status === 4 ? "chip-pos" : r.status === 3 || r.status === 2 ? "chip-neg" : r.status === 1 ? "chip-lime" : "chip-ink"}`}>{STATUS[r.status]}</span>
       </div>
@@ -98,7 +99,7 @@ function NewRaise({ onDone }: { onDone: (id: number) => void }) {
   }
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <span className="chip chip-lilac" style={{ justifySelf: "start" }}>Demo raise: minutes, not days</span>
+      <span className="chip chip-lilac" style={{ justifySelf: "start" }}>Demo: minutes, not days</span>
       <label className="field"><span>Project name</span><input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></label>
       <label className="field"><span>Token code</span><input className="input mono" value={code} maxLength={12} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></label>
       <label className="field"><span>Who can join privately</span><textarea className="textarea mono" style={{ fontSize: 14 }} value={allow} onChange={(e) => setAllow(e.target.value)} placeholder="G… addresses" /></label>
@@ -115,36 +116,38 @@ function NewRaise({ onDone }: { onDone: (id: number) => void }) {
   );
 }
 
-export default function Launchpad() {
+/** The button that starts one: a wallet first, if there isn't one. */
+export function StartRaise() {
   const w = useWallet();
   const nav = useNavigate();
-  const raises = useAsync(loadRaises, [], 20_000);
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      {w.address ? (
+        <button className="btn btn-lime" onClick={() => setOpen(true)}>Start a raise</button>
+      ) : (
+        <button className="btn btn-lime" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : "Make a wallet to raise"}</button>
+      )}
+      <ErrorBox error={w.error} />
+      <Sheet open={open} onClose={() => setOpen(false)} title="Start a raise">
+        <NewRaise onDone={(id) => { setOpen(false); nav(`/app/launch/${id}`); }} />
+      </Sheet>
+    </>
+  );
+}
+
+export function Startups() {
+  const raises = useAsync(loadRaises, [], 20_000);
   const [tests, setTests] = useState(false);
   const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name)).length;
   const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));
   return (
-    <main className="page wide">
-      <div className="page-head">
-        <h1>Launchpad</h1>
-      </div>
-      <section className="scene scene-ink launch-scene">
-        <img src="/art/scenes/launch-scene.webp" alt="" aria-hidden="true" />
-        <div>
-          <h2>Launches holders can veto.</h2>
-          {w.address ? (
-            <button className="btn btn-lime btn-huge" onClick={() => setOpen(true)}>Start a raise</button>
-          ) : (
-            <button className="btn btn-lime btn-huge" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : "Make a wallet"}</button>
-          )}
-          <ErrorBox error={w.error} />
-        </div>
-      </section>
+    <>
       <ErrorBox error={raises.error} />
       {raises.loading && !raises.data ? (
-        <Skeleton h={180} />
+        <div className="raise-grid"><Skeleton h={220} /><Skeleton h={220} /><Skeleton h={220} /></div>
       ) : raises.data && shown.length === 0 ? (
-        <div className="card"><State media={<UiArtImg name="coin-stack" size={120} />} title="No raises yet" /></div>
+        <div className="card"><State media={<img src="/pond/launch-pad-dim.webp" alt="" />} title="No raises yet" /></div>
       ) : (
         <div className="raise-grid">{shown.map((r, i) => <RaiseCard key={r.id} r={r} index={i} />)}</div>
       )}
@@ -153,9 +156,6 @@ export default function Launchpad() {
           <button type="button" aria-pressed={tests} onClick={() => setTests(!tests)}>{tests ? "Hide test runs" : `Show ${hidden} test runs`}</button>
         </div>
       )}
-      <Sheet open={open} onClose={() => setOpen(false)} title="Start a raise" art={<UiArtImg name="rocket-rest" size={52} float={false} />}>
-        <NewRaise onDone={(id) => { setOpen(false); nav(`/app/launch/${id}`); }} />
-      </Sheet>
-    </main>
+    </>
   );
 }

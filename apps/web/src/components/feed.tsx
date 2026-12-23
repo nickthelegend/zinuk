@@ -64,64 +64,6 @@ export function InlineVideo({ m, className = "", controls = false }: { m: Moment
   );
 }
 
-export function FeedCard({ item, onTip, index = 0 }: { item: FeedItem; onTip: (m: Moment) => void; index?: number }) {
-  const now = useNow();
-  const { moment: m, coin: c } = item;
-  const author = m?.author ?? c?.state.creator ?? "";
-  const title = m?.title ?? c?.meta.title ?? "";
-  const ph = c ? phaseLine(c, now) : null;
-  const href = c ? `/app/coin/${c.id}` : undefined;
-  return (
-    <mm.article className="fc" {...reveal(index)}>
-      <header className="fc-head">
-        <Avatar address={author} />
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <b className="ellipsis" style={{ display: "block", fontSize: 17 }}>{nameOf(author)}{sampleAccount(author) && <em className="sample">Juno sample</em>}</b>
-          <span className="muted" style={{ fontSize: 14, fontWeight: 600 }}>
-            {m ? ago(m.createdAt) : c ? ago(Number(c.state.opened_at)) : ""} ago
-          </span>
-        </div>
-        {ph && !c?.state.settled && <span className={`chip chip-${ph.tone}`}>{ph.chip}</span>}
-      </header>
-      {m ? (
-        <Link to={href ?? "/app/reels"} className="fc-media" aria-label={`Open ${title}`}>
-          <InlineVideo m={m} />
-        </Link>
-      ) : (
-        <Link to={href!} className="fc-media fc-nomedia">
-          <span className="label">No clip</span>
-          <b>{c?.meta.title}</b>
-        </Link>
-      )}
-      <div className="fc-actions">
-        <div style={{ minWidth: 0 }}>
-          <b className="fc-price">{c ? (c.state.settled ? `${price(c.spot)}` : `${c.config.auction_units}`) : "—"}</b>
-          <span className="muted" style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{c ? (c.state.settled ? "USDC" : "coins") : "no coin yet"}</span>
-        </div>
-        {m && (
-          <button className="icon-btn" style={{ background: "transparent" }} onClick={() => onTip(m)} aria-label="Tip this moment">
-            <Icon d={I.heart} />
-          </button>
-        )}
-        {m && (
-          <Link className="icon-btn" style={{ background: "transparent" }} to={`/app/send?moment=${m.id}`} aria-label="Send money home with this moment">
-            <Icon d={I.gift} />
-          </Link>
-        )}
-        {href && (
-          <Link to={href} className="btn btn-ink" style={{ marginLeft: "auto" }}>
-            <span className="lime">{c?.state.settled ? "Trade" : "Place a bid"}</span>
-          </Link>
-        )}
-      </div>
-      <div className="fc-body">
-        <h3>{title}</h3>
-        {m && <p>{m.caption}</p>}
-      </div>
-    </mm.article>
-  );
-}
-
 export function TipSheet({ moment, onClose }: { moment: Moment | null; onClose: () => void }) {
   const w = useWallet();
   const [amt, setAmt] = useState("1");

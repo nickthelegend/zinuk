@@ -11,7 +11,7 @@ import { Art, ErrorBox, I, Icon, Skeleton, Spinner, State, Tx } from "../compone
 import { useAsync } from "../lib/data";
 import { acctUrl, countdown, usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";
-import { isSampleRaise, raised, RaiseBar, raiseName, STATUS } from "./Launchpad";
+import { isSampleRaise, raised, RaiseBar, raiseName, STATUS } from "../components/startups";
 import { PhaseStrip, Slider, UiArtImg, type UiArt } from "../components/kit";
 import "./coin.css";
 import { m as mm, reveal } from "../components/motion";
@@ -97,7 +97,7 @@ export default function Raise() {
                 <h1>{raiseName(p.name)}</h1>
                 <div className="coin-chips">
                   <span className={`chip ${r.status === 4 ? "chip-pos" : r.status >= 2 ? "chip-neg" : "chip-ink"}`}>{STATUS[r.status]}</span>
-                  {isSampleRaise(p.name) ? <span className="chip chip-lilac">Juno sample</span> : p.demo && <span className="chip chip-lilac">demo</span>}
+                  {isSampleRaise(p.name) ? <span className="chip chip-lilac">Sample</span> : p.demo && <span className="chip chip-lilac">Demo</span>}
                 </div>
               </div>
             </div>

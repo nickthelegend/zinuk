@@ -1,6 +1,6 @@
 /**
- * Juno's signature components, taken from the UI redo references
- * (design-references/picks/juno-stellar.md): Zora's coin list and coin page,
+ * Zinuk's signature components, taken from the UI redo references
+ * : Zora's coin list and coin page,
  * a time strip with the live cell inverted, a segmented progress bar, a framed
  * money card with an amount well, a slider, rows that open in place, a
  * reaction tray, a profile header and a sticky CTA dock.
@@ -9,11 +9,14 @@
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
 import { avatarOf, curve } from "@juno/sdk";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { ErrorBox, I, Icon, Spinner } from "./ui";
 import { AnimatePresence, CountUp, EASE_OUT, m, Pill } from "./motion";
 import { short } from "../lib/format";
+import { ThemeSwitch } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
+import { SoundSwitch } from "../pond/sound";
+import { Brand } from "./mark";
 
 /* ---------- art ---------- */
 export type UiArt = "coin-face" | "sealed-envelope" | "coin-stack" | "randomness-orb" | "veto-shield" | "empty-stage" | "empty-wallet" | "split-ticket"
@@ -285,31 +288,37 @@ export function StickyDock({ children }: { children: ReactNode }) {
 }
 
 /* ---------- desktop rail (Zora) ---------- */
+/** Startups live on the Launches page, at the address they always had. */
+export const onLaunches = (path: string) => path === "/app" || path.startsWith("/app/launch") || path.startsWith("/app/coin");
 export function Rail() {
+  const { pathname } = useLocation();
   const items: [string, string, string][] = [
-    ["/app", I.home, "Home"],
+    ["/app", I.home, "Launches"],
     ["/app/trade", I.chart, "Trade"],
-    ["/app/reels", I.play, "Reels"],
-    ["/app/send", I.gift, "Send home"],
-    ["/app/kol", I.bsky, "Bluesky tips"],
-    ["/app/launch", I.rocket, "Launchpad"],
-    ["/app/me", I.user, "Me"],
+    ["/app/reels", I.play, "Feed"],
+    ["/app/send", I.gift, "Send"],
+    ["/app/kol", I.bsky, "Tips"],
+    ["/app/me", I.user, "You"],
   ];
   return (
-    <nav className="rail has-pill" aria-label="Juno">
-      <NavLink to="/" className="rail-logo" aria-label="Juno home page"><img src="/art/juno-mark.webp" width={48} height={48} alt="" /></NavLink>
-      <NavLink to="/app/post" className="rail-plus" aria-label="Post a moment"><Icon d={I.plus} size={24} stroke={2.8} /></NavLink>
-      {items.map(([to, d, label]) => (
-        <NavLink key={to} to={to} end={to === "/app"} className="rail-item">
-          {({ isActive }) => (
-            <>
-              {isActive && <Pill id="rail-pill" />}
-              <Icon d={d} size={22} />
-              <span>{label}</span>
-            </>
-          )}
-        </NavLink>
-      ))}
+    <nav className="rail has-pill" aria-label="Zinuk">
+      <Link to="/" className="rail-logo" aria-label="Zinuk home page"><Brand /></Link>
+      <NavLink to="/app/post" className="btn btn-lime rail-plus"><Icon d={I.plus} size={20} stroke={3} /> Launch</NavLink>
+      {items.map(([to, d, label]) => {
+        const here = to === "/app" ? onLaunches(pathname) : pathname.startsWith(to);
+        return (
+          <Link key={to} to={to} className="rail-item" aria-current={here ? "page" : undefined}>
+            {here && <Pill id="rail-pill" />}
+            <Icon d={d} size={22} />
+            <span>{label}</span>
+          </Link>
+        );
+      })}
+      <div className="rail-foot">
+        <span className="chip chip-lilac">Stellar testnet</span>
+        <SoundSwitch />
+        <ThemeSwitch />
+      </div>
     </nav>
   );
 }
