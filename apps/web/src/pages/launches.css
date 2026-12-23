@@ -10,7 +10,7 @@
 .lx-dock { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; gap: 14px; padding: 64px 16px 20px; color: #fff; background: linear-gradient(transparent, rgba(21, 6, 66, 0.66) 62%); pointer-events: none; }
 .lx-dock > * { pointer-events: auto; }
 .lx-dock h1 { margin: 2px 0 0; font-size: 38px; line-height: 0.98; font-weight: 600; letter-spacing: -0.015em; }
-.lx-star { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; text-decoration: none; }
+.lx-star { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 7px; border-radius: 999px; background: rgba(20, 8, 52, 0.62); font-weight: 600; text-decoration: none; }
 .lx-star:hover .mono { text-decoration: underline; text-underline-offset: 4px; }
 .lx-star .chip { background: #fff; color: #3f17a8; }
 .lx-acts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }

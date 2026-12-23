@@ -8,9 +8,9 @@ import { useState } from "react";
 import { sampleAccount, type CoinKind } from "@juno/sdk";
 import { Link } from "react-router-dom";
 import { phaseLine, useNow } from "../components/feed";
-import { KitAvatar, MiniCurve, UiArtImg } from "../components/kit";
+import { KitAvatar, MiniCurve } from "../components/kit";
 import { nameOf } from "../components/opening";
-import { ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
+import { Art, ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
 import { loadFeed, onePerClip, useAsync, type FeedItem } from "../lib/data";
 import { isPhoto, mediaUrl } from "../lib/api";
 import { price, usd } from "../lib/format";
@@ -44,7 +44,7 @@ function Row({ it, index }: { it: FeedItem; index: number }) {
         )}
         <span className="crow-name">
           <b className="ellipsis">{c.meta.title}</b>
-          <span><span className="ellipsis">{nameOf(c.state.creator)}</span></span>
+          {!sampleAccount(c.state.creator) && <span><span className="ellipsis">{nameOf(c.state.creator)}</span></span>}
         </span>
         <span className="crow-curve">
           {c.state.settled ? (
@@ -92,7 +92,7 @@ export default function Trade() {
       {feed.loading && !feed.data ? (
         <><Skeleton h={76} /><Skeleton h={76} /><Skeleton h={76} /></>
       ) : coins.length === 0 ? (
-        <div className="card"><State media={<UiArtImg name="coin-face" size={120} />} title="No coins yet"><Link to="/app/post" className="btn btn-lime">Launch the first</Link></State></div>
+        <div className="card"><State media={<Art name="coin-face" size={120} />} title="No coins yet"><Link to="/app/post" className="btn btn-lime">Launch the first</Link></State></div>
       ) : (
         <section className="card crows-card">
           <div className="crow crow-head" aria-hidden="true"><span>Coin</span><span /><span>Price <small>USDC</small></span><span className="crow-vol">Volume <small>USDC</small></span></div>

@@ -11,8 +11,8 @@ import { useNavigate } from "react-router-dom";
 import { Buffer } from "buffer";
 import { factory, launchMoment, practiceSlug, sampleAccount } from "@juno/sdk";
 import { Recorder, framesOf, type Clip } from "../components/recorder";
-import { ErrorBox, Spinner, Tx } from "../components/ui";
-import { More, PhaseStrip, StickyDock, UiArtImg } from "../components/kit";
+import { Art, ErrorBox, Spinner, Tx } from "../components/ui";
+import { More, PhaseStrip, StickyDock } from "../components/kit";
 import { API, api, isPhoto, mediaUrl, type Moment } from "../lib/api";
 import { useAsync } from "../lib/data";
 import { useWallet } from "../lib/wallet";
@@ -216,8 +216,8 @@ export default function Post() {
               <h2 className="sec-h">Words</h2>
               <span className="chip chip-lilac">{writing === "busy" ? "Claude Haiku is writing" : writing === "idle" && words ? "drafted by Claude Haiku" : fallback.current ? "from the sample clip" : "your own words"}</span>
             </div>
-            {writing === "busy" && <div className="art-line"><UiArtImg name="pencil-sparkle" size={56} /><Spinner label="Looking at three frames…" /></div>}
-            {writing === "setup" && <div className="setup-box art-line"><UiArtImg name="setup-plug" size={52} float={false} /><span>{writeErr}{fallback.current ? "" : " Write your own below."}</span></div>}
+            {writing === "busy" && <div className="art-line"><Art name="quill" size={56} /><Spinner label="Looking at three frames…" /></div>}
+            {writing === "setup" && <div className="setup-box art-line"><Art name="plug" size={52} float={false} /><span>{writeErr}{fallback.current ? "" : " Write your own below."}</span></div>}
             {writing === "error" && <ErrorBox error={writeErr} />}
             {words && (
               <>

@@ -104,7 +104,7 @@ export function Recorder({ onClip }: { onClip: (c: Clip) => void }) {
           drawCover(ctx, small, px, py, pw, ph, !sw);
           ctx.restore();
           ctx.lineWidth = 6;
-          ctx.strokeStyle = "#D6FF3D";
+          ctx.strokeStyle = "#b79bff";
           ctx.beginPath();
           ctx.roundRect(px, py, pw, ph, 28);
           ctx.stroke();
@@ -158,7 +158,7 @@ export function Recorder({ onClip }: { onClip: (c: Clip) => void }) {
       <video ref={front} muted playsInline hidden />
       {status === "idle" && (
         <div className="rec-idle">
-          <img src="/art/new/dual-cam.png" width={260} height={260} alt="A camera next to a mirror showing its other side" className="float" />
+          <img src="/pond/camera-two.webp" width={260} height={260} alt="" aria-hidden="true" className="float" />
           <h2>Up to {MAX_SECS} seconds</h2>
           {err && <div className="error-box" role="alert" style={{ textAlign: "left" }}>{err}</div>}
           <button className="btn btn-lime btn-huge" onClick={start}>

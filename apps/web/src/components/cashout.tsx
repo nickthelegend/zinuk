@@ -9,8 +9,7 @@ import { Asset, Horizon, Keypair, Memo, Operation, TransactionBuilder, nativeToS
 import { anchor, TESTNET, toUnits } from "@juno/sdk";
 import { api } from "../lib/api";
 import { b64, passkeySign, type StoredPasskey } from "../lib/passkey";
-import { ErrorBox, Spinner, Tx } from "./ui";
-import { UiArtImg } from "./kit";
+import { Art, ErrorBox, Spinner, Tx } from "./ui";
 import { Landed } from "./motion";
 
 type Who = { kind: "classic"; keypair: Keypair } | { kind: "passkey"; pk: StoredPasskey & { accountId: string } };
@@ -114,7 +113,7 @@ export function CashOut({ who, max }: { who: Who; max: number }) {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <div className="art-line cash-head">
-        <UiArtImg name="anchor-bank" size={84} float={false} />
+        <Art name="bank-dock" size={84} float={false} />
         <span>Stellar's test anchor. It pays no real money.</span>
       </div>
       {phase === "idle" && (

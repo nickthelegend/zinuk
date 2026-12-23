@@ -13,12 +13,12 @@ import {
 import { CurveStage } from "../components/curve-stage";
 import { PriceStage } from "../components/price-stage";
 import { InlineVideo, useNow } from "../components/feed";
-import { GetUsdc, KitAvatar, More, QuickChips, Slider, UiArtImg } from "../components/kit";
+import { GetUsdc, KitAvatar, More, QuickChips, Slider } from "../components/kit";
 import { nameOf, OpeningResult, useOpening } from "../components/opening";
 import { ShareButton } from "../components/share";
 import { StartOpening } from "../components/start";
 import { Stepper } from "../components/stepper";
-import { ErrorBox, I, Icon, Sheet, Skeleton, Spinner, State, Tx } from "../components/ui";
+import { Art, ErrorBox, I, Icon, Sheet, Skeleton, Spinner, State, Tx } from "../components/ui";
 import { api, mediaUrl, isPhoto, type HouseRun, type Moment } from "../lib/api";
 import { bidFor, loadHouse, saveBid, useAsync, type SavedBid } from "../lib/data";
 import { priceSteps } from "../lib/history";
@@ -91,7 +91,7 @@ function Launch({ id }: { id: string }) {
   }, [c, watching]);
 
   if (opening.loading && !c) return <main className="page wide"><Skeleton h={560} /></main>;
-  if (!c) return <main className="page"><div className="card"><State media={<UiArtImg name="lost-compass" size={132} />} title="Launch not found" body={opening.error ?? "No coin at this address on testnet."}><Link className="btn btn-lime" to="/app/trade">All coins</Link></State></div></main>;
+  if (!c) return <main className="page"><div className="card"><State media={<Art name="foggy-pond" size={132} />} title="Launch not found" body={opening.error ?? "No coin at this address on testnet."}><Link className="btn btn-lime" to="/app/trade">All coins</Link></State></div></main>;
 
   const refresh = () => { void opening.reload(); void bal.reload(); void run.reload(); void w.refresh(); };
   const kind = coinKind(c.meta);
@@ -132,7 +132,7 @@ function Launch({ id }: { id: string }) {
 
 /** The coin's clip as its face. */
 function Thumb({ m }: { m: Moment | null }) {
-  if (!m) return <span className="launch-thumb"><UiArtImg name="coin-face" size={34} float={false} /></span>;
+  if (!m) return <span className="launch-thumb"><Art name="coin-face" size={34} float={false} /></span>;
   return isPhoto(m) ? <img className="launch-thumb" src={mediaUrl(m)} alt="" /> : <video className="launch-thumb" src={mediaUrl(m)} poster={m.poster} muted playsInline preload="metadata" aria-hidden="true" />;
 }
 

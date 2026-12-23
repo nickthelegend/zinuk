@@ -50,7 +50,7 @@ export default function Share() {
         <Link to="/app" className="chip chip-tall">Open Zinuk</Link>
       </div>
       {data.error && !d ? (
-        <div className="card"><State art="safe-ticket" title="No coin to share" body={data.error}><Link className="btn btn-lime" to="/app/trade">All coins</Link></State></div>
+        <div className="card"><State art="foggy-pond" title="No coin to share" body={data.error}><Link className="btn btn-lime" to="/app/trade">All coins</Link></State></div>
       ) : (
         <div className="share-grid">
           <div className="share-card">
