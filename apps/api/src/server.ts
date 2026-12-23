@@ -229,6 +229,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const coin = url.searchParams.get("coin");
     if (coin && !isAddr(coin)) throw new HttpError(400, "coin must be a Stellar contract id");
     try {
+      if (url.searchParams.get("only") === "prices") return send(res, 200, { events: (await market()).events.filter((e) => e.kind === "settle" || e.kind === "buy" || e.kind === "sell") });
       if (!coin && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
         const { tag, gz } = await marketPacked();
         const head = { etag: tag, "cache-control": "no-cache", vary: "accept-encoding" };

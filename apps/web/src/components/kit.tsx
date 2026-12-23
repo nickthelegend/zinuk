@@ -13,6 +13,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { ErrorBox, I, Icon, Spinner } from "./ui";
 import { AnimatePresence, CountUp, EASE_OUT, m, Pill } from "./motion";
 import { short } from "../lib/format";
+import { timeline, type Step } from "../lib/history";
 import { ThemeSwitch } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
 import { SoundSwitch } from "../pond/sound";
@@ -313,6 +314,20 @@ export function CurveChart({ base, supply, sold, fmt }: { base: number; supply: 
 }
 
 /** A tiny curve for list rows: where this coin sits on its own bonding curve (not a price history). */
+/** A coin's price after each of its own trades. Between two trades the price stays, so the line is made of steps. */
+export function PriceLine({ steps, now, w = 84, h = 34 }: { steps: Step[]; now: number; w?: number; h?: number }) {
+  const { at } = timeline(steps.map((x) => x.at), now);
+  const lo = Math.min(...steps.map((x) => x.price)), span = Math.max(...steps.map((x) => x.price)) - lo || 1;
+  const x = (i: number) => (2 + at[i]! * (w - 9)).toFixed(1), y = (i: number) => (h - 5 - ((steps[i]!.price - lo) / span) * (h - 10)).toFixed(1);
+  const last = steps.length - 1;
+  const d = steps.map((_, i) => (i ? `H${x(i)}V${y(i)}` : `M${x(0)},${y(0)}`)).join("") + `H${w - 6}`;
+  return (
+    <svg className="priceline" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={w - 6} cy={y(last)} r="3.6" fill="var(--accent)" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
 export function MiniCurve({ base, supply, sold, w = 84, h = 34 }: { base: number; supply: number; sold: number; w?: number; h?: number }) {
   const pts = curve.curvePoints(base || 1, Math.max(1, supply));
   const maxY = pts[pts.length - 1][1];

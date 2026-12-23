@@ -94,6 +94,8 @@ export const api = {
   inviteBidders: (coin: string) => post<HouseRun>("/api/house/bid", { coin }),
   houseRun: (coin: string) => call<{ run: HouseRun | null }>(`/api/house/run/${coin}`).then((r) => r.run),
   market: () => call<{ coins: { id: string; slug: string; launchTx: string | null; launchedAt: string; creator: string }[]; events: MarketEvent[] }>("/api/market"),
+  /** Every settled opening and every buy and sale: what a price is made of. */
+  prices: () => call<{ events: MarketEvent[] }>("/api/market?only=prices").then((r) => r.events),
   /** One coin's own events, oldest first. */
   coinEvents: (coin: string) => call<{ events: MarketEvent[] }>(`/api/market?coin=${coin}`).then((r) => r.events),
   deployAccount: (publicKey: string) => post<{ contractId: string; txHash: string }>("/api/accounts", { publicKey }),

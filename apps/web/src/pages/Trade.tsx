@@ -1,19 +1,20 @@
 /**
  * Trade, on Zora's explore layout: Trending / Top / New tabs over one ranked
- * list. Each row shows the clip, the coin, where it sits on its own bonding
- * curve (or which step its opening is in), price and volume, all read from the
- * coin contracts on testnet.
+ * list. Each row shows the clip, the coin, its price after each of its own
+ * trades (or which step its opening is in), price and volume, all read from the
+ * coin contracts on testnet. A coin nobody traded has no line.
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { sampleAccount, type CoinKind } from "@zinuk/sdk";
 import { Link } from "react-router-dom";
 import { phaseLine, useNow } from "../components/feed";
-import { KitAvatar, MiniCurve } from "../components/kit";
+import { KitAvatar, PriceLine } from "../components/kit";
 import { nameOf } from "../components/opening";
 import { Art, ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
 import { loadFeed, onePerClip, useAsync, type FeedItem } from "../lib/data";
-import { isPhoto, mediaUrl } from "../lib/api";
+import { api, isPhoto, mediaUrl, type MarketEvent } from "../lib/api";
 import { price, usd } from "../lib/format";
+import { dayMove, priceSteps } from "../lib/history";
 import { useWallet } from "../lib/wallet";
 import { m, Pill, reveal, tap } from "../components/motion";
 import { useReducedMotion } from "motion/react";
@@ -25,11 +26,14 @@ const SORT: Record<Tab, (a: FeedItem, b: FeedItem) => number> = {
   new: (a, b) => Number(b.coin!.state.opened_at - a.coin!.state.opened_at),
 };
 
-function Row({ it, index }: { it: FeedItem; index: number }) {
+function Row({ it, index, events }: { it: FeedItem; index: number; events: MarketEvent[] | undefined }) {
   const now = useNow();
   const still = useReducedMotion();
   const c = it.coin!;
   const ph = phaseLine(c, now);
+  const steps = useMemo(() => (events && c.state.settled ? priceSteps(c, events) : []), [events, c]);
+  const move = dayMove(steps, now * 1000), moved = move === null ? 0 : Math.round(move * 1000) / 10;
+  const line = steps.length > 1 && <PriceLine steps={steps} now={now * 1000} />;
   return (
     <m.li layout={still ? false : "position"} {...reveal(index)} {...tap}>
       <Link to={`/app/coin/${c.id}`} className="crow">
@@ -47,13 +51,14 @@ function Row({ it, index }: { it: FeedItem; index: number }) {
           {!sampleAccount(c.state.creator) && <span><span className="ellipsis">{nameOf(c.state.creator)}</span></span>}
         </span>
         <span className="crow-curve">
-          {c.state.settled ? (
-            <MiniCurve base={Number(c.state.curve_base)} supply={c.config.curve_units} sold={c.state.curve_sold} />
-          ) : (
+          {c.state.settled ? line : (
             <span className="crow-env"><Icon d={I.lock} size={14} stroke={2.6} /> {ph.chip}</span>
           )}
         </span>
-        <span className="crow-num"><b>{c.state.settled ? price(c.spot) : price(c.config.base_price)}</b></span>
+        <span className="crow-num">
+          <b>{c.state.settled ? price(c.spot) : price(c.config.base_price)}</b>
+          {(line || move !== null) && <span className="crow-move">{line}{move !== null && <em className={moved > 0 ? "pos" : moved < 0 ? "neg" : ""}>{moved > 0 ? "+" : ""}{moved}%</em>}</span>}
+        </span>
         <span className="crow-num crow-vol"><b>{usd(c.state.volume)}</b></span>
       </Link>
     </m.li>
@@ -63,6 +68,12 @@ function Row({ it, index }: { it: FeedItem; index: number }) {
 export default function Trade() {
   const { address: me } = useWallet();
   const feed = useAsync(loadFeed, [], 20_000);
+  const prices = useAsync(api.prices, [], 60_000);
+  const byCoin = useMemo(() => {
+    const m = new Map<string, MarketEvent[]>();
+    for (const e of prices.data ?? []) m.set(e.coin, [...(m.get(e.coin) ?? []), e]);
+    return m;
+  }, [prices.data]);
   const [tab, setTab] = useState<Tab>("trending");
   const [also, setAlso] = useState<CoinKind[]>([]);
   const [full, setFull] = useState(false);
@@ -97,9 +108,9 @@ export default function Trade() {
         <section className="card crows-card">
           <div className="crow crow-head" aria-hidden="true"><span>Coin</span><span /><span>Price <small>USDC</small></span><span className="crow-vol">Volume <small>USDC</small></span></div>
           <ol className="crows" aria-label={`Coins, ${tab}. Price and volume in USDC.`}>
-            {theirs.map((it, i) => <Row key={it.coin!.id} it={it} index={i} />)}
+            {theirs.map((it, i) => <Row key={it.coin!.id} it={it} index={i} events={byCoin.get(it.coin!.id)} />)}
             {theirs.length > 0 && ours.length > 0 && <li className="crows-split"><span className="chip chip-lilac">Samples</span></li>}
-            {ours.map((it, i) => <Row key={it.coin!.id} it={it} index={theirs.length + i} />)}
+            {ours.map((it, i) => <Row key={it.coin!.id} it={it} index={theirs.length + i} events={byCoin.get(it.coin!.id)} />)}
           </ol>
           {coins.length > shown.length && <button type="button" className="btn btn-ghost crows-all" onClick={() => setFull(true)}>All {coins.length}</button>}
         </section>

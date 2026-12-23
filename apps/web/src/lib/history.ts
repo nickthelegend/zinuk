@@ -45,3 +45,12 @@ export function priceSteps(c: Pick<CoinView, "config" | "state">, events: Market
   }
   return out;
 }
+
+const DAY = 86_400_000;
+/** How far the price moved in the last 24 hours, as a fraction. Null when nobody traded in them. */
+export function dayMove(steps: Step[], now: number): number | null {
+  const today = steps.filter((x) => x.at > now - DAY);
+  if (!today.some((x) => x.kind !== "open")) return null;
+  const from = steps.filter((x) => x.at <= now - DAY).at(-1) ?? today[0]!;
+  return from.price > 0 ? steps.at(-1)!.price / from.price - 1 : null;
+}

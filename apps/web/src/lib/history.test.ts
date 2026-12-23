@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { curve } from "@zinuk/sdk";
 import type { MarketEvent } from "./api";
-import { priceSteps, timeline } from "./history";
+import { dayMove, priceSteps, timeline } from "./history";
 
 const c = { config: { curve_units: 800 }, state: { curve_base: 20_000n } } as unknown as Parameters<typeof priceSteps>[0];
 const ev = (n: number, kind: MarketEvent["kind"], quantity?: string): MarketEvent => ({ id: String(n).padStart(4, "0"), coin: "C", kind, quantity, at: new Date(1_800_000_000_000 + n * 1000).toISOString(), txHash: "" });
@@ -24,5 +24,13 @@ describe("the price over time", () => {
   });
   it("says nothing rather than something wrong when an event is missing", () => {
     expect(priceSteps(c, [ev(1, "settle"), ev(2, "sell", "5")])).toEqual([]);
+  });
+  it("tells the last day's move from its trades, and nothing without one", () => {
+    const h = 3_600_000, now = 100 * h, at = (hours: number, price: number, kind: "open" | "buy" = "buy") => ({ at: hours * h, price, kind, quantity: 1 });
+    expect(dayMove([at(10, 100, "open"), at(20, 200), at(90, 300)], now)).toBeCloseTo(0.5);
+    expect(dayMove([at(80, 100, "open"), at(90, 110)], now)).toBeCloseTo(0.1);
+    expect(dayMove([at(10, 100, "open"), at(20, 200)], now)).toBeNull();
+    expect(dayMove([at(99, 100, "open")], now)).toBeNull();
+    expect(dayMove([], now)).toBeNull();
   });
 });

@@ -201,10 +201,13 @@
 .crow-name > span { display: flex; align-items: center; min-width: 0; font-size: 15px; color: var(--muted); font-weight: 600; }
 .crow-name .sample { flex: none; }
 .crow-curve { display: flex; justify-content: center; }
-.crow-curve .minicurve { width: 116px; height: 44px; }
+.crow-curve .priceline { width: 116px; height: 47px; }
 .crow-env { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 600; background: var(--panel); color: var(--accent-text); padding: 6px 12px; border-radius: 99px; white-space: nowrap; }
 .crow-num { text-align: right; }
 .crow-num b { font-size: 21px; font-weight: 600; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
+.crow-move { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 15px; font-weight: 600; }
+.crow-move em { font-style: normal; font-variant-numeric: tabular-nums; }
+.crow-move .priceline { display: none; }
 .crows-all { margin-top: 10px; }
 @media (max-width: 899px) {
   .crows-card { padding: 4px 14px 14px; }
@@ -213,6 +216,7 @@
   .crow-head span:nth-child(2) { display: none; }
   .crow-thumb { width: 64px; height: 64px; }
   .crow-name b, .crow-num b { font-size: 18px; }
+  .crow-move .priceline { display: block; width: 58px; height: 23px; }
 }
 
 /* Post */
