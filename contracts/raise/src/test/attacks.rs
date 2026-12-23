@@ -418,9 +418,12 @@ fn account(t: &T, n: u32) -> Address {
             ext: xdr::AccountEntryExt::V0,
         }),
     );
-    for sac in [&t.usdc_sac, &t.saft_sac] {
-        let xdr::Asset::CreditAlphanum4(a) = sac.asset() else { panic!("a four-letter code") };
-        let asset = xdr::TrustLineAsset::CreditAlphanum4(a);
+    for asset in t.assets.clone() {
+        let asset = match asset {
+            xdr::Asset::CreditAlphanum4(a) => xdr::TrustLineAsset::CreditAlphanum4(a),
+            xdr::Asset::CreditAlphanum12(a) => xdr::TrustLineAsset::CreditAlphanum12(a),
+            xdr::Asset::Native => panic!("not a token"),
+        };
         put(
             xdr::LedgerKey::Trustline(xdr::LedgerKeyTrustLine { account_id: id.clone(), asset: asset.clone() }),
             xdr::LedgerEntryData::Trustline(xdr::TrustLineEntry { account_id: id.clone(), asset, balance: 0, limit: i64::MAX, flags: 1, ext: xdr::TrustLineEntryExt::V0 }),
@@ -454,8 +457,10 @@ fn a_full_raise_fits_the_networks_limits() {
             "{what:>8}: {:>4}% cpu, {:>4}% memory, {:>3} of 200 disk reads, {:>3} of 200 writes, {:>3} of 400 entries, {:>6} of 132096 bytes written, {:>5} of 16384 bytes of events",
             r.instructions / 4_000_000, r.mem_bytes * 100 / 41_943_040, r.disk_read_entries, r.write_entries, r.disk_read_entries + r.memory_read_entries, r.write_bytes, r.contract_events_size_bytes
         );
-        // With room to spare: nothing takes more than three quarters of what the network allows.
-        let ok = r.instructions <= 300_000_000 && r.mem_bytes <= 31_457_280 && r.disk_read_entries <= 150 && r.write_entries <= 150 && r.write_bytes <= 99_072 && r.contract_events_size_bytes <= 12_288;
+        // With room to spare: nothing takes more than three quarters of what the network allows. The events of a launch
+        // may take 85%, because their size is fixed: one event of the same length a holder, here with the longest code.
+        let events = if what == "launch" { 13_926 } else { 12_288 };
+        let ok = r.instructions <= 300_000_000 && r.mem_bytes <= 31_457_280 && r.disk_read_entries <= 150 && r.write_entries <= 150 && r.write_bytes <= 99_072 && r.contract_events_size_bytes <= events;
         assert!(ok, "{what} is too close to a network limit");
     };
     let id = t.lp.create(&t.founder, &p, &vips);
@@ -622,6 +627,71 @@ fn whoever_the_launch_passed_over_can_be_unfrozen_later() {
     assert!(t.saft_mint.authorized(&vip));
     // A stranger, or somebody who hasn't claimed, has nothing to unfreeze.
     assert_eq!(t.lp.try_unfreeze(&id, &t.founder), Err(Ok(Error::NothingToClaim)));
+}
+
+/// Everything a raise leaves behind, once everybody has their tokens and can trade them.
+fn after_the_end(one_by_one: bool) -> std::vec::Vec<i128> {
+    let t = setup();
+    let (id, vip, mut all) = drawn(&t);
+    all.push(vip);
+    for a in &all {
+        t.lp.claim(&id, a);
+    }
+    paid_out(&t, id);
+    t.at(t.env.ledger().timestamp() - 1 + (7 + 30) * DAY);
+    let holders: std::vec::Vec<&Address> = all.iter().filter(|a| t.lp.position(&id, a).saft > 0).collect();
+    if one_by_one {
+        t.lp.launch_one_by_one(&id);
+        for a in &holders {
+            t.lp.unfreeze(&id, a);
+        }
+    } else {
+        assert_eq!(t.lp.launch(&id), holders.len() as u32);
+    }
+    // Once ended, neither way works again.
+    assert_eq!(t.lp.try_launch(&id), Err(Ok(Error::NotLaunchable)));
+    assert_eq!(t.lp.try_launch_one_by_one(&id), Err(Ok(Error::NotLaunchable)));
+    let r = t.lp.raise(&id).unwrap();
+    assert_eq!(all.iter().map(|a| t.saft.balance(a)).sum::<i128>(), r.saft_total);
+    assert!(holders.iter().all(|a| t.saft_mint.authorized(a)));
+    let mut end = std::vec![r.status as i128, r.escrow, r.released, r.owed, r.saft_total];
+    for a in all.iter().chain([&t.founder, &t.lp.address]) {
+        end.extend([t.usdc.balance(a), t.saft.balance(a)]);
+    }
+    end
+}
+#[test]
+fn both_ways_to_launch_end_the_same() {
+    assert_eq!(after_the_end(true), after_the_end(false));
+}
+
+#[test]
+fn if_the_big_launch_never_comes_holders_free_themselves() {
+    let t = setup();
+    let (id, vip, pubs) = drawn(&t);
+    t.lp.claim(&id, &vip);
+    let too_early = t.env.ledger().timestamp() + 90 * DAY;
+    t.at(too_early);
+    assert_eq!(t.lp.try_launch_one_by_one(&id), Err(Ok(Error::NotLaunchable)));
+    t.at(DRAWN);
+    paid_out(&t, id);
+    let before = t.usdc.balance(&t.founder);
+    let due = t.env.ledger().timestamp() - 1 + (7 + 30) * DAY;
+    t.at(due - 1);
+    assert_eq!(t.lp.try_launch_one_by_one(&id), Err(Ok(Error::Window)));
+    t.at(due);
+    t.lp.launch_one_by_one(&id);
+    assert_eq!(t.usdc.balance(&t.founder), before + 50 * USDC);
+    // Over once: neither launch a second time, nor a second bonus.
+    assert_eq!(t.lp.try_launch(&id), Err(Ok(Error::NotLaunchable)));
+    assert_eq!(t.lp.try_launch_one_by_one(&id), Err(Ok(Error::NotLaunchable)));
+    // Whoever has their tokens frees them. Whoever claims now gets them free.
+    assert!(!t.saft_mint.authorized(&vip));
+    t.lp.unfreeze(&id, &vip);
+    t.saft.transfer(&vip, &pubs[0], &SAFT_UNIT);
+    let other = pubs.iter().find(|a| t.lp.position(&id, a).saft > 0).unwrap();
+    t.lp.claim(&id, other);
+    assert!(t.saft_mint.authorized(other));
 }
 
 #[test]

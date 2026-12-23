@@ -1,4 +1,4 @@
-//! Juno gifts: money inside a moment.
+//! Zinuk gifts: money inside a moment.
 //!
 //! * **Send money home with a video.** A sender locks any SEP-41 token (USDC,
 //!   a creator's coin, ...) against a moment and a one-time *claim key*. The

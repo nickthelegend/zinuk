@@ -1,0 +1,57 @@
+{
+  "started": "2026-12-23T21:11:08.434Z",
+  "finished": "2026-12-23T21:12:10.748Z",
+  "which": "kol",
+  "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF",
+  "accounts": {
+    "creator": "GA2L7FNM2A3RCXMIMLAUWAVVD2WTESUDGT5MGKOEVXWOZLIRUWNEA24B",
+    "a": "GBO7NLCKPQ3J2MD4DQ5MAUMK2PAMYK64SZVQK47ICRRCTVAHCZ5DPVK3",
+    "b": "GD6QGWA5IJVRB6KTC3XKYOEGCKRZFF7VYWGVA2R237CHIBN6TW46BRS4",
+    "sponsor": "GAQIL6TWSIR4W5SER7OTZT33UA7PUKLCWUDIJ4RWTG52BW5WZXT5SDFS"
+  },
+  "txs": [
+    {
+      "label": "creator: buy USDC with XLM on the DEX (path payment)",
+      "tx": "2dd8b67199b15c577c93c9608d7847dc4b5484e9bee6bfd99f71ab6963f12369",
+      "note": "121.8615686 USDC"
+    },
+    {
+      "label": "fan A: buy USDC with XLM on the DEX (path payment)",
+      "tx": "c78638de277faff4220668cdba96e29b26a1aa2cf40813b2c1659a6cc6953223",
+      "note": "121.8599875 USDC"
+    },
+    {
+      "label": "fan B: buy USDC with XLM on the DEX (path payment)",
+      "tx": "e036aaf6f6b6c14449921eb26a82cb62a6207f4277bd3202a725e045d3d4376a",
+      "note": "121.8552242 USDC"
+    },
+    {
+      "label": "tip a Bluesky DID 0.75 USDC (synthetic test identity)",
+      "tx": "e91eb7bfcea58952e7314dd48a33df00688fc478cc090eb58e3ec44e0ae5c192",
+      "note": "did:plc:75mfks2lqzzmym2fbpdoelq2"
+    },
+    {
+      "label": "bind the DID with an ATProto signed-commit proof (verified on chain)",
+      "tx": "699b5e41227e8a334722bf33ad422186367fd230d910a8d3bbc97f1dda1f95c6"
+    },
+    {
+      "label": "claim the DID's tips to the bound address",
+      "tx": "18b9486d4d37970e1c240314b7c2d82539a2afece455395f2d2b6be04ea96138"
+    }
+  ],
+  "facts": {
+    "realBlueskyVerify": {
+      "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+      "ops": 5,
+      "nodes": 6,
+      "cpu": 0,
+      "mem": 0,
+      "ok": false,
+      "error": "NoClaimText",
+      "note": "expected NoClaimText: every signature/hash/Merkle check passed, the post doesn't name an address"
+    },
+    "syntheticDid": "did:plc:75mfks2lqzzmym2fbpdoelq2",
+    "pendingBefore": 1,
+    "boundTo": "GD6QGWA5IJVRB6KTC3XKYOEGCKRZFF7VYWGVA2R237CHIBN6TW46BRS4"
+  }
+}

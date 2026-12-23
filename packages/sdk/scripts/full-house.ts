@@ -116,7 +116,7 @@ async function raiseHouse() {
   const vips = people.slice(0, 20);
   const t = now();
   const p: RaiseParams = {
-    name: "E2E full house", saft: saft.sac, quote: TESTNET.usdcSac, price: toUnits("0.01"), soft_cap: toUnits("5"), hard_cap: toUnits("60"), private_cap: toUnits("20"), private_lot: toUnits("0.5"),
+    name: "E2E full house", saft: saft.sac, quote: TESTNET.usdcSac, price: toUnits("0.01"), soft_cap: toUnits("4"), hard_cap: toUnits("60"), private_cap: toUnits("20"), private_lot: toUnits("0.5"),
     private_end: BigInt(t + 180), public_start: BigInt(t + 330), public_end: BigInt(t + 690), ticket_size: toUnits("0.1"), max_tickets: 5, lottery_round: BigInt(roundAt(t + 690) + 5),
     milestones: [{ bps: 5000, title: "First half" }, { bps: 5000, title: "Second half" }], veto_secs: 60n, veto_bps: 3000, refund_bonus: toUnits("0.5"), demo: true,
   };

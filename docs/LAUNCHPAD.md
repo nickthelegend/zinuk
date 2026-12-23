@@ -6,7 +6,7 @@ Contract: `contracts/raise` (deployed as [`CAXHNY6G…TNVGO`](https://stellar.ex
 
 ## Coin openings and raises have a fixed number of places
 
-One Stellar transaction settles a whole coin opening, and one unfreezes every holder of a raise. So a coin opening takes 64 bids and a raise takes 70 investors, first come, first served. "Highest bids win, not fastest" holds among the bids that got a place: no later bid pushes one out, because a bid could then be thrown out in the last second with no time to answer. The app shows how many places are taken before anybody signs, and says so when all are.
+One Stellar transaction settles a whole coin opening, and one unfreezes every holder of a raise. So a coin opening takes 64 bids and a raise takes 64 investors, first come, first served. "Highest bids win, not fastest" holds among the bids that got a place: no later bid pushes one out, because a bid could then be thrown out in the last second with no time to answer. The app shows how many places are taken before anybody signs, and says so when all are.
 
 You never pay more than your bid. The price can rise up to it, and a coin's creator may bid like anybody else. So bid what a coin is worth to you, not what you hope it will cost.
 
@@ -47,6 +47,7 @@ Raised USDC stays in the contract. The founder lists milestones (percent of the 
 - Otherwise anyone can `release` the milestone after the window. If the founder's account can't take the money (they closed their USDC line, say), the release and the launch still go through: the money is owed to them, and `pay_founder` sends it once the account can take it.
 - A founder who stops: 90 days after the draw or the last release, holders may veto the next milestone although it was never claimed.
 - A founder who never launches: seven days after the last window anyone may call `launch`. The bonus still goes to the founder.
+- If that one big transaction should ever stop fitting, because the network changed its limits, say: 30 days later anyone may call `launch_one_by_one`. It ends the raise without unfreezing anybody, and `unfreeze` frees each holder in a transaction of their own.
 
 **Production vs demo.** `PROD_VETO_SECS` is 72 hours. A raise may use a shorter window only with `demo: true`, which the contract stores and the app shows as a "Demo" label. Raises started in the app are demo raises (3 minutes per step), so that a whole raise fits in one sitting.
 
@@ -56,7 +57,7 @@ The founder deposits `refund_bonus` at creation. If the minimum (`soft_cap`) isn
 
 ## Limits
 
-- At most 70 investors in one raise, because one Stellar transaction has to unfreeze them all, and 8 milestones. {{measured}}
+- At most 64 investors in one raise, because one Stellar transaction has to unfreeze them all, and 8 milestones. {{measured}}
 - A sale lasts 90 days at most and a veto window 30 days. If nobody has drawn 30 days after the lottery's drand round, anyone can call the raise off (`cancel`): every deposit comes back, and the bonus goes back to the founder. Nobody can bring that about alone. The round is public, the beacon takes it from anyone and keeps no owner, and `draw` asks for nobody's signature, so whoever would lose by a call-off can draw. After a draw a raise can't be called off, and after a call-off it can't be drawn.
 - `create` refuses numbers that could lock or cheat somebody later: a minimum closer than one ticket to the maximum, a minimum that one ticket in every place doesn't reach, a price that makes more tokens than a Stellar balance can hold, a token that can't be frozen.
 - A raise that runs longer than 120 days without anybody touching it has its positions archived by the network. They come back by themselves for a claim or a veto; before a launch with many holders anyone can restore them in several transactions.

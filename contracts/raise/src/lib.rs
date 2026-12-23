@@ -42,11 +42,11 @@ const BUMP: u32 = 60 * DAY_LEDGERS;
 pub const DRAND_GENESIS: u64 = 1_692_803_367;
 pub const DRAND_PERIOD: u64 = 3;
 pub const PROD_VETO_SECS: u64 = 72 * 3_600;
-/// Measured, not guessed: with every place taken, `draw` and `launch` stay under
-/// three quarters of each network limit (`a_full_raise_fits_the_networks_limits`).
-/// It was 100 until Dec 23 2026, and a full raise could never have launched:
-/// unfreezing 100 holders writes more events than one transaction may.
-pub const MAX_INVESTORS: u32 = 70;
+/// Measured, not guessed: with every place taken, `draw` and `launch` stay clear
+/// of every network limit (`a_full_raise_fits_the_networks_limits`). It was 100
+/// until Dec 23 2026, and a full raise could never have launched: unfreezing 100
+/// holders writes more events than one transaction may.
+pub const MAX_INVESTORS: u32 = 64;
 pub const MAX_MILESTONES: u32 = 8;
 /// Deposits wait for the draw, so the sale has to end, and so does a veto window.
 pub const MAX_SALE_SECS: u64 = 90 * 86_400;
@@ -61,6 +61,8 @@ pub const MAX_TITLE: u32 = 100;
 pub const MAX_EVIDENCE: u32 = 500;
 /// After this long past the last veto window, anyone may launch.
 pub const LAUNCH_GRACE_SECS: u64 = 7 * 86_400;
+/// If nobody could launch for this long after that, holders unfreeze themselves one by one.
+pub const ONE_BY_ONE_SECS: u64 = 30 * 86_400;
 pub const SAFT_UNIT: i128 = 10_000_000; // classic assets have 7 decimals
 
 #[contracterror]
@@ -282,6 +284,40 @@ fn pay_or_owe(env: &Env, r: &mut Raise, amount: i128) {
     if r.owed > 0 && matches!(token::Client::new(env, &r.params.quote).try_transfer(&env.current_contract_address(), &r.founder, &r.owed), Ok(Ok(()))) {
         r.owed = 0;
     }
+}
+
+/// Both ways to end a raise that has paid every milestone. They differ in one
+/// thing: whether the holders are unfrozen here, or later one by one.
+fn finish(env: &Env, id: u32, all_at_once: bool) -> Result<u32, Error> {
+    let mut r = load(env, id)?;
+    if r.status != 1 || r.milestones.iter().any(|m| !m.released) {
+        return Err(Error::NotLaunchable);
+    }
+    let anyone = r.milestones.last().ok_or(Error::NotLaunchable)?.claimed_at + r.params.veto_secs + LAUNCH_GRACE_SECS;
+    if !all_at_once && now(env) < anyone + ONE_BY_ONE_SECS {
+        return Err(Error::Window);
+    }
+    if now(env) < anyone {
+        r.founder.require_auth();
+    }
+    let mut holders = 0u32;
+    if all_at_once {
+        let list: Vec<Address> = env.storage().persistent().get(&Key::Investors(id)).unwrap_or(Vec::new(env));
+        let sac = token::StellarAssetClient::new(env, &r.params.saft);
+        for a in list.iter() {
+            let p = pos(env, id, &a);
+            // One holder's trouble never stops the others.
+            if p.saft > 0 && p.claimed && matches!(sac.try_set_authorized(&a, &true), Ok(Ok(()))) {
+                holders += 1;
+            }
+        }
+    }
+    r.status = 4;
+    let bonus = r.params.refund_bonus;
+    pay_or_owe(env, &mut r, bonus);
+    persist(env, &Key::Raise(id), &r);
+    Launched { id, holders }.publish(env);
+    Ok(holders)
 }
 
 fn add_investor(env: &Env, id: u32, r: &mut Raise, who: &Address, p: &Position) -> Result<(), Error> {
@@ -753,30 +789,15 @@ impl Launchpad {
     /// seven days after the last veto window the moment is the founder's; then
     /// anyone may launch, and the bonus is still the founder's.
     pub fn launch(env: Env, id: u32) -> Result<u32, Error> {
-        let mut r = load(&env, id)?;
-        let last_window = r.milestones.last().ok_or(Error::NotLaunchable)?.claimed_at + r.params.veto_secs;
-        if r.status != 1 || r.milestones.iter().any(|m| !m.released) {
-            return Err(Error::NotLaunchable);
-        }
-        if now(&env) < last_window + LAUNCH_GRACE_SECS {
-            r.founder.require_auth();
-        }
-        let list: Vec<Address> = env.storage().persistent().get(&Key::Investors(id)).unwrap_or(Vec::new(&env));
-        let sac = token::StellarAssetClient::new(&env, &r.params.saft);
-        let mut holders = 0u32;
-        for a in list.iter() {
-            let p = pos(&env, id, &a);
-            // One holder's trouble never stops the others.
-            if p.saft > 0 && p.claimed && matches!(sac.try_set_authorized(&a, &true), Ok(Ok(()))) {
-                holders += 1;
-            }
-        }
-        r.status = 4;
-        let bonus = r.params.refund_bonus;
-        pay_or_owe(&env, &mut r, bonus);
-        persist(&env, &Key::Raise(id), &r);
-        Launched { id, holders }.publish(&env);
-        Ok(holders)
+        finish(&env, id, true)
+    }
+
+    /// The way out if the one big launch should ever stop fitting into a
+    /// transaction, because the network changed its limits, say. 30 days after
+    /// anyone could have launched, this ends the raise without touching a
+    /// holder, and `unfreeze` frees them one by one. Anyone may call it.
+    pub fn launch_one_by_one(env: Env, id: u32) -> Result<(), Error> {
+        finish(&env, id, false).map(|_| ())
     }
 
     /// Unfreezes one holder after the launch, should the launch have had to pass

@@ -10,6 +10,8 @@
 # from it, which everything else reads. Every transaction is also appended to
 # deployments/testnet-runs.jsonl. No contract here can be upgraded in place, so
 # coins and raises on an earlier address stay there.
+# Only files whose hash stands in contracts/wasm/SHA256SUMS go out, and at the end
+# the code is read back from the chain and compared with the same list.
 # Needs a funded identity (default juno-deployer: `stellar keys generate
 # juno-deployer --network testnet --fund`) and wasm from scripts/build-contracts.sh.
 set -euo pipefail
@@ -32,7 +34,12 @@ if(old)((d.earlier??={})[key]??=[]).unshift({...old,until:now});
 d[key]={...(contract?{contract}:{}),wasmHash,uploadTx,...(deployTx?{deployTx}:{}),since:now};
 fs.writeFileSync(f,JSON.stringify(d,null,2)+"\n");' "$D" "$@"
 }
-upload() { run_tx "upload juno_$1 wasm" contract upload --wasm "$W/juno_$1.wasm" --source "$SRC" --network $NET; HASH="$TX_RESULT"; UP="$TX_HASH"; }
+sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
+listed() { awk -v f="juno_$1.wasm" '$2==f{print $1}' "$ROOT/contracts/wasm/SHA256SUMS"; }
+# same <what> <hash>: stops unless it is the listed one
+same() { [[ -n "$2" && "$2" == "$(listed "$1")" ]] || { echo "juno_$1.wasm is ${2:-missing}, the list says $(listed "$1"). Nothing else is deployed." >&2; exit 1; }; }
+for p in coin account gifts kol factory raise; do if wants $p; then same $p "$(sum "$W/juno_$p.wasm")"; fi; done
+upload() { run_tx "upload juno_$1 wasm" contract upload --wasm "$W/juno_$1.wasm" --source "$SRC" --network $NET; HASH="$TX_RESULT"; UP="$TX_HASH"; same "$1" "$HASH"; }
 # deploy <package> <key> [constructor args…]
 deploy() {
   local p="$1" key="$2"; shift 2
@@ -51,5 +58,18 @@ if wants factory; then
   deploy factory factory -- --settings "$SETTINGS"
 fi
 if wants raise; then deploy raise launchpad -- --beacon "$(get beacon.contract)"; fi
+
+# What the chain runs now, read back.
+BACK="$(mktemp)"
+onchain() {
+  stellar contract fetch --network $NET --out-file "$BACK" "${@:2}" >/dev/null 2>&1 || { echo "the chain didn't hand out juno_$1" >&2; exit 1; }
+  same "$1" "$(sum "$BACK")"; echo "  on chain: juno_$1 $(listed "$1")"
+}
+if wants coin; then onchain coin --wasm-hash "$(get coinWasm.wasmHash)"; fi
+if wants account; then onchain account --wasm-hash "$(get accountWasm.wasmHash)"; fi
+if wants gifts; then onchain gifts --id "$(get gifts.contract)"; fi
+if wants kol; then onchain kol --id "$(get kol.contract)"; fi
+if wants factory; then onchain factory --id "$(get factory.contract)"; fi
+if wants raise; then onchain raise --id "$(get launchpad.contract)"; fi
 
 node "$ROOT/scripts/lib/write-deployment.mjs"

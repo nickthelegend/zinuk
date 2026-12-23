@@ -46,6 +46,7 @@ fn setup() -> T {
         base_price: BASE,
         escrow_lot: LOT,
         max_bids: 64,
+        kol: Address::generate(&env),
     };
     let id = env.register(Coin, (factory, creator.clone(), meta, config));
     let coin = CoinClient::new(&env, &id);
@@ -227,7 +228,9 @@ fn late_reveal_is_refused_and_unrevealed_bid_pays_one_percent() {
     assert_eq!(t.coin.balance(&b), 0);
     let penalty = 9 * LOT / 100;
     assert_eq!(t.coin.claim(&b), 9 * LOT - penalty);
-    assert_eq!(t.coin.state().creator_earnings, penalty + (10 * 100_000 - 10 * 100_000 / 2));
+    // The penalty goes to the holders, not to the creator.
+    let s = t.coin.state();
+    assert_eq!((s.creator_earnings, s.floor_vault), (500_000, 500_000 + penalty));
 }
 
 #[test]
@@ -395,6 +398,7 @@ fn bad_config_is_refused() {
         base_price: BASE,
         escrow_lot: LOT,
         max_bids: 64,
+        kol: Address::generate(&env),
     };
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         env.register(Coin, (Address::generate(&env), Address::generate(&env), meta, config));
@@ -427,5 +431,388 @@ fn floor_arbitrage_after_a_rich_auction_is_unprofitable() {
         let out = t.coin.quote_sell(&q);
         t.coin.sell(&arb, &q, &out);
         assert!(t.usdc.balance(&arb) < start, "q={q} profited");
+    }
+}
+
+// ------------------------------------------------------------- a full book
+
+#[test]
+fn a_full_book_of_winners_settles() {
+    // Tests run under the network's limits. One event for each winner took
+    // `settle` past 16 KB of events near 54 winners, and with it every escrow.
+    let t = setup();
+    let who: std::vec::Vec<Address> = (0..64).map(|_| t.funded(LOT)).collect();
+    for (i, a) in who.iter().enumerate() {
+        t.bid(a, 3, BASE + 64 - i as i128, i as u8, LOT);
+    }
+    t.to_reveal();
+    for (i, a) in who.iter().enumerate() {
+        t.coin.reveal(a, &3, &(BASE + 64 - i as i128), &salt(&t.env, i as u8));
+    }
+    assert_eq!(t.coin.settle(), BASE + 1);
+    let r = t.env.cost_estimate().resources();
+    std::println!("settle, 64 winners: {} bytes of events, {} entries written, {} bytes written", r.contract_events_size_bytes, r.write_entries, r.write_bytes);
+    assert!(r.contract_events_size_bytes < 8_192 && r.write_entries < 150);
+    for a in &who {
+        assert_eq!((t.coin.balance(a), t.coin.claim(a)), (3, LOT - 3 * (BASE + 1)));
+    }
+    let s = t.coin.state();
+    assert_eq!((s.supply, s.auction_sold), (192, 192));
+    assert_eq!(t.usdc.balance(&t.coin.address), 192 * (BASE + 1));
+}
+
+#[test]
+fn a_creator_who_opens_one_of_many_bids_pays_for_the_others() {
+    let t = setup();
+    let fan = t.funded(100 * LOT);
+    t.bid(&fan, 100, 500_000, 1, 5 * LOT);
+    let mine: std::vec::Vec<Address> = (0..5).map(|_| t.funded(100 * LOT)).collect();
+    for (i, a) in mine.iter().enumerate() {
+        t.bid(a, 100, 90_000 * (i as i128 + 1), 10 + i as u8, 5 * LOT);
+    }
+    t.to_reveal();
+    t.coin.reveal(&fan, &100, &500_000, &salt(&t.env, 1));
+    t.coin.reveal(&mine[4], &100, &450_000, &salt(&t.env, 14));
+    t.to_settle();
+    t.coin.settle();
+    // 4 closed bids x 5 USDC x 1%: into the floor, none of it to the creator.
+    let s = t.coin.state();
+    assert_eq!(s.creator_earnings, 200 * 450_000 / 2);
+    assert_eq!(s.floor_vault, 200 * 450_000 / 2 + 4 * 5 * LOT / 100);
+}
+
+#[test]
+fn penalties_go_to_the_creator_when_nobody_holds_a_coin() {
+    let t = setup();
+    let a = t.funded(LOT);
+    t.bid(&a, 10, BASE, 1, LOT);
+    t.to_settle();
+    t.coin.settle();
+    let s = t.coin.state();
+    assert_eq!((s.creator_earnings, s.floor_vault, s.supply), (LOT / 100, 0, 0));
+}
+
+#[test]
+fn long_texts_that_would_leave_no_room_for_bids_are_refused() {
+    let t = setup();
+    for (title, media) in [(201, 0), (0, 301), (0, 60_000)] {
+        let env = &t.env;
+        let meta = Meta {
+            slug: String::from_str(env, "X"),
+            title: String::from_str(env, &"t".repeat(title)),
+            media: String::from_str(env, &"m".repeat(media)),
+            media_hash: BytesN::from_array(env, &[0u8; 32]),
+            kind: 0,
+        };
+        let c = t.coin.config();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            env.register(Coin, (Address::generate(env), Address::generate(env), meta, c));
+        }));
+        assert!(r.is_err());
+    }
+}
+
+// ------------------------------------------------- the floor against the curve
+
+const RICH: i128 = 1_000_000 * LOT;
+
+/// An opening of `sold` coins at `price`, all to one bidder, who has collected.
+fn opened(sold: u32, price: i128) -> (T, Address) {
+    let t = setup();
+    t.env.cost_estimate().budget().reset_unlimited();
+    let a = t.funded(RICH);
+    let lots = sold as i128 * price / LOT + 1;
+    t.bid(&a, sold, price, 1, lots * LOT);
+    t.to_reveal();
+    t.coin.reveal(&a, &sold, &price, &salt(&t.env, 1));
+    t.coin.settle();
+    t.coin.claim(&a);
+    (t, a)
+}
+
+/// The same, but somebody else sealed a bid and never opened it, and nobody has
+/// collected yet. With `sold` 0 that sealed bid is the only one.
+fn opened_with_a_sealed_bid(sold: u32, price: i128) -> (T, [Address; 2]) {
+    let t = setup();
+    t.env.cost_estimate().budget().reset_unlimited();
+    let (a, b) = (t.funded(RICH), t.funded(LOT));
+    t.bid(&b, 1, BASE, 2, LOT);
+    if sold > 0 {
+        t.bid(&a, sold, price, 1, (sold as i128 * price / LOT + 1) * LOT);
+    }
+    t.to_reveal();
+    if sold > 0 {
+        t.coin.reveal(&a, &sold, &price, &salt(&t.env, 1));
+    }
+    t.to_settle();
+    t.coin.settle();
+    (t, [a, b])
+}
+
+#[test]
+fn a_page_can_show_every_part_of_a_buy() {
+    let (t, _) = opened(200, BASE);
+    let a = t.funded(RICH);
+    // Right after an opening the floor part is the coins' share of the floor,
+    // half the opening price; far up the curve it is a fifth of the price.
+    let first = t.coin.quote_buy_parts(&1);
+    assert!(first.price > BASE && first.price < BASE + BASE / 20);
+    assert_eq!((first.floor, first.fee), (BASE / 2, first.price / 100));
+    let mut a_fifth = false;
+    for q in [1u32, 30, 200, 400, 1, 168] {
+        let parts = t.coin.quote_buy_parts(&q);
+        assert_eq!(parts.total, parts.price + parts.floor + parts.fee);
+        assert_eq!(parts.total, t.coin.quote_buy(&q));
+        a_fifth |= parts.floor == parts.price / 5;
+        assert_eq!(t.coin.buy(&a, &q, &parts.total), parts.total);
+        assert_eq!(t.coin.quote_sell(&q), parts.back);
+        assert!(parts.back < parts.total);
+    }
+    assert!(a_fifth);
+    assert!(t.coin.try_quote_buy_parts(&1).is_err(), "the curve is sold out");
+    let q = 100;
+    t.coin.sell(&a, &q, &0);
+    let parts = t.coin.quote_buy_parts(&q);
+    t.coin.buy(&a, &q, &parts.total);
+    assert_eq!(t.coin.sell(&a, &q, &parts.back), parts.back);
+}
+
+#[test]
+fn the_last_two_cannot_gain_from_the_reserve_that_a_redeem_releases() {
+    for held in [1u32, 20, 300] {
+        let (t, fan) = opened(200, BASE);
+        let (a, b) = (t.funded(RICH), t.funded(RICH));
+        t.coin.buy(&a, &held, &RICH);
+        t.coin.redeem(&fan, &200);
+        // `a` holds every coin there is, all from the curve. Whoever buys and
+        // redeems now leaves the curve with fewer coins than it sold.
+        for q in [1u32, 5, 150, 500] {
+            for who in [&b, &a] {
+                let before = (t.usdc.balance(who), t.coin.balance(who), t.coin.state());
+                t.coin.buy(who, &q, &RICH);
+                t.coin.redeem(who, &(q as i128));
+                let s = sound(&t, &before.2);
+                assert_eq!((t.coin.balance(who), s.curve_sold), (before.1, held));
+                assert!(t.usdc.balance(who) < before.0, "{q} coins, {held} held");
+            }
+        }
+        t.coin.redeem(&a, &(held as i128));
+        t.coin.withdraw_earnings();
+        assert_eq!(t.usdc.balance(&t.coin.address), 0);
+    }
+}
+
+#[test]
+fn an_opening_nobody_won_still_trades_and_empties() {
+    let (t, [a, late]) = opened_with_a_sealed_bid(0, 0);
+    let s = t.coin.state();
+    assert_eq!((s.clearing_price, s.supply, s.floor_vault, s.creator_earnings), (0, 0, 0, LOT / 100));
+    assert_eq!(t.coin.floor_price(), 0);
+    assert!(t.coin.try_quote_sell(&1).is_err());
+    assert!(t.coin.try_redeem(&a, &1).is_err());
+    // The first buy meets a supply of 0.
+    let parts = t.coin.quote_buy_parts(&7);
+    assert_eq!(parts.floor, parts.price / 5);
+    assert_eq!(t.coin.buy(&a, &7, &parts.total), parts.total);
+    sound(&t, &s);
+    t.coin.sell(&a, &3, &0);
+    t.coin.redeem(&a, &4);
+    let s = sound(&t, &s);
+    assert_eq!((s.supply, s.curve_sold, s.floor_vault, s.curve_reserve), (0, 0, 0, 0));
+    t.coin.withdraw_earnings();
+    assert_eq!(t.coin.claim(&late), LOT - LOT / 100);
+    assert_eq!(t.usdc.balance(&t.coin.address), 0);
+}
+
+#[test]
+fn after_a_rise_and_a_fall_nobody_drains_the_floor() {
+    let (t, fan) = opened(200, BASE);
+    let crowd = t.funded(RICH);
+    for _ in 0..32 {
+        t.coin.buy(&crowd, &25, &RICH);
+    }
+    for _ in 0..30 {
+        t.coin.sell(&crowd, &25, &0);
+    }
+    let s = t.coin.state();
+    let share = s.floor_vault * 200 / s.supply;
+    // The floor per coin is above the curve's price now: the place to buy
+    // cheap and sell to the floor, in small steps, in a block, or by redeeming.
+    let thief = t.funded(RICH);
+    for q in [1u32, 7, 40, 250, 750] {
+        let q = q.min(800 - t.coin.state().curve_sold);
+        let cost = t.coin.quote_buy(&q);
+        assert_eq!(t.coin.buy(&thief, &q, &cost), cost);
+        for i in 0..q {
+            if i % 2 == 0 && t.coin.state().curve_sold > 0 {
+                t.coin.sell(&thief, &1, &0);
+            } else {
+                t.coin.redeem(&thief, &1);
+            }
+        }
+        assert!(t.usdc.balance(&thief) < RICH, "{q} coins at once made money");
+    }
+    let s = t.coin.state();
+    assert!(s.floor_vault * 200 / s.supply >= share);
+    assert!(t.coin.redeem(&fan, &200) >= share - share / 100 - 1);
+}
+
+#[test]
+fn when_everybody_leaves_nothing_stays_behind() {
+    for last_redeems in [false, true] {
+        let (t, fan) = opened(200, BASE);
+        let crowd = t.funded(RICH);
+        for _ in 0..20 {
+            t.coin.buy(&crowd, &25, &RICH);
+        }
+        if last_redeems {
+            t.coin.redeem(&crowd, &500);
+            t.coin.redeem(&fan, &200);
+        } else {
+            t.coin.redeem(&fan, &200);
+            while t.coin.balance(&crowd) > 0 {
+                t.coin.sell(&crowd, &25, &0);
+            }
+        }
+        t.coin.withdraw_earnings();
+        let s = t.coin.state();
+        assert_eq!((s.supply, s.curve_sold, s.floor_vault, s.curve_reserve), (0, 0, 0, 0));
+        assert_eq!(t.usdc.balance(&t.coin.address), 0);
+        // And the coin still trades: the next buyer pays the curve from its start.
+        t.coin.buy(&crowd, &10, &RICH);
+        assert_eq!(t.coin.state().supply, 10);
+    }
+}
+
+/// Known, and written into SECURITY.md: whoever holds every coin there is gets
+/// more by redeeming than by selling. `sell` pays the curve's price and leaves
+/// the floor, which then goes to the creator; `redeem` pays out both.
+#[test]
+fn the_holder_of_every_coin_gets_more_by_redeeming_than_by_selling() {
+    let leave = |redeem: bool| {
+        let (t, [a, _]) = opened_with_a_sealed_bid(0, 0);
+        t.coin.buy(&a, &5, &RICH);
+        let s = t.coin.state();
+        let (all, quoted) = (s.floor_vault + s.curve_reserve, t.coin.quote_sell(&5));
+        let paid = if redeem { t.coin.redeem(&a, &5) } else { t.coin.sell(&a, &5, &0) };
+        let to_creator = t.coin.state().creator_earnings - s.creator_earnings;
+        assert_eq!(paid + to_creator, all, "nothing is lost, it only goes elsewhere");
+        (paid, all, quoted)
+    };
+    let ((sold, all, quoted), (redeemed, ..)) = (leave(false), leave(true));
+    assert_eq!(sold, quoted);
+    assert_eq!(redeemed, all - all / 100);
+    assert!(redeemed > sold);
+}
+
+/// xorshift: the same runs every time.
+struct Dice(u64);
+impl Dice {
+    fn roll(&mut self, n: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0 % n
+    }
+}
+
+/// What every step must keep, whoever makes it.
+fn sound(t: &T, before: &State) -> State {
+    let s = t.coin.state();
+    assert!(s.floor_vault >= 0 && s.curve_reserve >= 0 && s.supply >= s.curve_sold as i128);
+    let owed: i128 = t.coin.book().iter().map(|b| b.refund).sum();
+    assert_eq!(t.usdc.balance(&t.coin.address), s.floor_vault + s.curve_reserve + s.creator_earnings + owed);
+    if s.supply > 0 && before.supply > 0 {
+        assert!(s.floor_vault * before.supply >= before.floor_vault * s.supply, "the floor per coin fell");
+    }
+    s
+}
+
+/// One random step of one of `who`. 0-3 buy, 4-5 sell, 6 redeem, 7 transfer, 8 burn.
+fn step(t: &T, d: &mut Dice, who: &[Address], burns: bool) {
+    let a = &who[d.roll(who.len() as u64) as usize];
+    let s = t.coin.state();
+    let have = t.coin.balance(a);
+    let size = [1u32, 2, 9, 40, 160, 400][d.roll(6) as usize];
+    match d.roll(if burns { 9 } else { 8 }) {
+        0..=3 => {
+            let q = size.min(800 - s.curve_sold);
+            if q > 0 {
+                let cost = t.coin.quote_buy(&q);
+                assert_eq!(t.coin.buy(a, &q, &cost), cost);
+            }
+        }
+        4..=5 => {
+            let q = size.min(s.curve_sold).min(have as u32);
+            if q > 0 {
+                let out = t.coin.quote_sell(&q);
+                assert_eq!(t.coin.sell(a, &q, &out), out);
+            }
+        }
+        6 if have > 0 => {
+            t.coin.redeem(a, &have.min(size as i128));
+        }
+        7 if have > 0 => t.coin.transfer(a, &who[0], &have.min(size as i128)),
+        8 if have > 0 => t.coin.burn(a, &have.min(size as i128)),
+        _ => {}
+    }
+}
+
+/// Everybody in `who` leaves, by whatever pays more for the next coin.
+fn leave(t: &T, d: &mut Dice, who: &[Address]) {
+    for a in who {
+        while t.coin.balance(a) > 0 {
+            let (s, have) = (t.coin.state(), t.coin.balance(a));
+            let q = (1 + d.roll(60) as i128).min(have);
+            if s.curve_sold > 0 && t.coin.quote_sell(&1) >= t.coin.floor_price() - t.coin.floor_price() / 100 - 1 {
+                t.coin.sell(a, &(q as u32).min(s.curve_sold), &0);
+            } else {
+                t.coin.redeem(a, &q);
+            }
+            sound(t, &s);
+        }
+    }
+}
+
+/// Why no round trip can pay: no call lowers floor_vault / supply (a buy brings
+/// at least its share, a sale or redeem takes at most its share), and a sale
+/// takes from the reserve what the curve says and no more. So once somebody
+/// who came with no coins has left with none, supply is what it was, and both
+/// the vault and the reserve hold at least what they held.
+///
+/// The rule this replaced, "a fifth, or the share minus the curve price", lost
+/// up to 28.49 USDC to one attacker in 60,000 random runs of a copy of this
+/// maths, and the floor per coin fell in 657 of them. This one: never.
+#[test]
+fn no_round_trip_pays_and_everything_can_be_taken_out() {
+    for seed in 1..=60u64 {
+        let mut d = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let price = [BASE, 12_345, 500_000][d.roll(3) as usize];
+        let (t, [fan, late]) = opened_with_a_sealed_bid([0, 1, 3, 50, 200][d.roll(5) as usize], price);
+        let crowd = [fan, t.funded(RICH), t.funded(RICH)];
+        for _ in 0..d.roll(25) {
+            let before = t.coin.state();
+            step(&t, &mut d, &crowd, true);
+            sound(&t, &before);
+        }
+        // One attacker, two accounts, nobody in between.
+        let bad = [t.funded(RICH), t.funded(RICH)];
+        let start = t.coin.state();
+        for _ in 0..1 + d.roll(20) {
+            let before = t.coin.state();
+            step(&t, &mut d, &bad, false);
+            sound(&t, &before);
+        }
+        leave(&t, &mut d, &bad);
+        sound(&t, &start);
+        assert!(t.usdc.balance(&bad[0]) + t.usdc.balance(&bad[1]) <= 2 * RICH, "seed {seed}: a round trip paid");
+        leave(&t, &mut d, &crowd);
+        // The refunds of the opening, collected last of all.
+        t.coin.claim(&late);
+        if t.coin.bid_of(&crowd[0]).is_some() {
+            t.coin.claim(&crowd[0]);
+        }
+        t.coin.withdraw_earnings();
+        assert_eq!(t.usdc.balance(&t.coin.address), 0, "seed {seed}: money stayed behind");
     }
 }

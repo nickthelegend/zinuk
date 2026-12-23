@@ -1,8 +1,8 @@
-//! Juno passkey account: a smart wallet controlled by the phone's passkey.
+//! Zinuk passkey account: a smart wallet controlled by the phone's passkey.
 //!
 //! The recipient of "money home" opens the claim link, makes a passkey (Face
 //! ID / fingerprint) and gets this contract as their Stellar account, with no
-//! extension, no seed phrase and no XLM: Juno's fee sponsor submits the
+//! extension, no seed phrase and no XLM: Zinuk's fee sponsor submits the
 //! transactions, and every spend still needs a fresh passkey signature
 //! checked here with secp256r1_verify. The WebAuthn check is reused from
 //! Pitayon.

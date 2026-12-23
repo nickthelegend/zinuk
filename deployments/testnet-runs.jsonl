@@ -97,3 +97,29 @@
 {"at":"2026-12-17T14:42:46.033Z","label":"vip lists 10 SAFT for USDC on SDEX (tradable after launch)","tx":"6b32b9dde82865a386bd6eceec1b257aca734d157fac8947092c95bc2c03f377","note":null}
 {"at":"2026-12-22T00:15:58.400Z","label":"upload juno_coin wasm v2","tx":"2d4ac2b4863fe2e07d160efeab5bccb1cbf64da800bc7a6bb92341c91cdc36ad","result":"9a2c889ea77f7f6ca3f5921702f585ac8784e44face1440574474144d8ae8abd"}
 {"at":"2026-12-22T00:16:02.000Z","label":"factory set_coin_wasm v2","tx":"5ffb3fad91dc3c607ee6cf54ec2134a1a4d004bccfe7a69ac1c94457cd81c1bc","result":""}
+{"at":"2026-12-23T21:06:51.386Z","label":"upload juno_coin wasm","tx":"dc0cbc9fc423af2ea81205c9047ab5179883daceac4a1bc5f26eef95357d8d8a","result":"cbcae33516e75933de14ca468de3db1739a527493b23719d7143b43d994bdae1"}
+{"at":"2026-12-23T21:07:00.507Z","label":"upload juno_kol wasm","tx":"c196ee056756a9d9f0180ac356b70041f13620b6dc19d816fb9cf702e89c78d2","result":"361e689241cfa3c92bb1c6f4ce8713ce30609cb474090c2bfea1d95086ca8c00"}
+{"at":"2026-12-23T21:07:04.675Z","label":"deploy kol","tx":"7768923f7d812d24c0b9ea2ece020c80e9342464c7fa6ee6fd0b25a307ee1854","result":"CAWZDAJRPE73RCEE72PGMT3FVTOVX64XYLEGDAI3PAQCYZYSGBE3P57W"}
+{"at":"2026-12-23T21:07:10.625Z","label":"upload juno_factory wasm","tx":"a11b33bb1323d44e2aae26995fcd6be478ac913a9ada5c9a789f25bbc00a0792","result":"15c1ea977483995feb6a05b4b480a65170c504954ffbc28bbfb96d9d84b6570c"}
+{"at":"2026-12-23T21:07:14.315Z","label":"deploy factory","tx":"38c191329e269ad6c70efdf9e94b1d34876f251fbeb2e0f926b94eaf08c41020","result":"CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF"}
+{"at":"2026-12-23T21:07:45.054Z","label":"creator: buy USDC with XLM on the DEX (path payment)","tx":"17eedd92a295c8998fc256e4fcb02a257cd689ec6af300ab37c03178090776f2","note":"121.8658550 USDC"}
+{"at":"2026-12-23T21:08:00.077Z","label":"fan A: buy USDC with XLM on the DEX (path payment)","tx":"37d3dfaccc3cc957ab74d75379eafae30a0d1ac73af3a63d718c688d2f0cb63b","note":"121.8655915 USDC"}
+{"at":"2026-12-23T21:08:10.297Z","label":"fan B: buy USDC with XLM on the DEX (path payment)","tx":"2dfa6f1d9d1ad47089c9b248f500cd1bee953686947bd8600bb9255bb3acb588","note":"121.8653279 USDC"}
+{"at":"2026-12-23T21:08:20.037Z","label":"launch coin E2E0MK0JW via factory","tx":"57ebde794f40cf93ad509d47fc7445d77924bda8d96aefce966e335dc870aa2e","note":"CC7OGCKCGH7I2MPG52IRTILDR6SRONVLN63IWLD6OZTSMMYVZQ75QDZ6"}
+{"at":"2026-12-23T21:08:30.255Z","label":"A commits a sealed bid","tx":"810b705eb6533ba54c79eb6302a55a0ea2c82a3c0ed5ca272b2a51c7c7c34812","note":null}
+{"at":"2026-12-23T21:08:34.817Z","label":"B commits a sealed bid","tx":"21e9b994aeda7b4453e40c4f587195fbc61e2aa98faf6ec692b274aba6f56ec5","note":null}
+{"at":"2026-12-23T21:09:30.334Z","label":"A reveals","tx":"ffe6165aa8a64ec8e5cf09464300e47678a371201dfaac9405f8fdda90c16fe2","note":null}
+{"at":"2026-12-23T21:09:34.978Z","label":"B reveals","tx":"9ae165d3e4f93c10d2d88f5dce63950093855c9717ad5f8738e6e8d5dbc79381","note":null}
+{"at":"2026-12-23T21:10:30.413Z","label":"settle at one clearing price","tx":"a3b9fc69c983c2824a80588f025e069ea7f0f49a7d6e793a8b767aae53150f81","note":"clearing 0.0020 USDC"}
+{"at":"2026-12-23T21:10:34.965Z","label":"A claims refund","tx":"2fb222ac0d7cadb8867786685e0264f1383081e70e393fafba99c9918278498f","note":null}
+{"at":"2026-12-23T21:10:39.539Z","label":"B claims refund","tx":"93343d34b63888fba26de796ba7ab141c7204efb9f4d78381aa463cece9f7eb1","note":null}
+{"at":"2026-12-23T21:10:44.946Z","label":"A buys 20 on the curve","tx":"0d732badd2fad21849fa68d879367cd75356856d6ae97e6faf712e87e3d45342","note":"0.0762 USDC"}
+{"at":"2026-12-23T21:10:50.023Z","label":"A sells 5","tx":"80e59aa0105b507c9fbdcbae8a7b8e752c037ebb6be9b6f7c35cea4e9de0f541","note":"0.0169 USDC"}
+{"at":"2026-12-23T21:10:55.031Z","label":"B redeems 10 against the floor vault","tx":"44efc32a0e634d551f08cec9d4301050d361c7707d1b62b7955fd82c833bd9b8","note":null}
+{"at":"2026-12-23T21:10:59.619Z","label":"creator withdraws earnings","tx":"ac865a13f4daf63be7aa7459a5a36d11bedd4e331026d50b013f624833b1292f","note":null}
+{"at":"2026-12-23T21:11:20.311Z","label":"creator: buy USDC with XLM on the DEX (path payment)","tx":"2dd8b67199b15c577c93c9608d7847dc4b5484e9bee6bfd99f71ab6963f12369","note":"121.8615686 USDC"}
+{"at":"2026-12-23T21:11:30.300Z","label":"fan A: buy USDC with XLM on the DEX (path payment)","tx":"c78638de277faff4220668cdba96e29b26a1aa2cf40813b2c1659a6cc6953223","note":"121.8599875 USDC"}
+{"at":"2026-12-23T21:11:40.309Z","label":"fan B: buy USDC with XLM on the DEX (path payment)","tx":"e036aaf6f6b6c14449921eb26a82cb62a6207f4277bd3202a725e045d3d4376a","note":"121.8552242 USDC"}
+{"at":"2026-12-23T21:11:55.481Z","label":"tip a Bluesky DID 0.75 USDC (synthetic test identity)","tx":"e91eb7bfcea58952e7314dd48a33df00688fc478cc090eb58e3ec44e0ae5c192","note":"did:plc:75mfks2lqzzmym2fbpdoelq2"}
+{"at":"2026-12-23T21:12:01.089Z","label":"bind the DID with an ATProto signed-commit proof (verified on chain)","tx":"699b5e41227e8a334722bf33ad422186367fd230d910a8d3bbc97f1dda1f95c6","note":null}
+{"at":"2026-12-23T21:12:10.747Z","label":"claim the DID's tips to the bound address","tx":"18b9486d4d37970e1c240314b7c2d82539a2afece455395f2d2b6be04ea96138","note":null}

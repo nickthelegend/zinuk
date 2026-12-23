@@ -22,8 +22,8 @@ export const DRAND_GENESIS = 1_692_803_367;
 export const DRAND_PERIOD = 3;
 export const SAFT_UNIT = 10_000_000n;
 const DAY = 86_400;
-/** The contract's own limits (contracts/raise). One transaction has to unfreeze every investor at the launch, and 70 fit with room to spare. */
-export const MAX_INVESTORS = 70;
+/** The contract's own limits (contracts/raise). One transaction has to unfreeze every investor at the launch, and 64 fit with room to spare. */
+export const MAX_INVESTORS = 64;
 export const IDLE_SECS = 90 * DAY;
 export const NO_DRAW_SECS = 30 * DAY;
 export const LAUNCH_GRACE_SECS = 7 * DAY;
@@ -224,6 +224,10 @@ export async function payFounder(signer: Signer, id: number) {
 /** For a holder the launch had to pass over. */
 export async function unfreezeHolder(signer: Signer, id: number, holder: string) {
   return (await launchpad(signer)).write<void>("unfreeze", { id, holder });
+}
+/** Ends a raise whose one big launch no longer fits into a transaction, 37 days after the last veto window. `unfreezeHolder` then frees each holder. */
+export async function launchOneByOne(signer: Signer, id: number) {
+  return (await launchpad(signer)).write<void>("launch_one_by_one", { id });
 }
 export async function getRaise(id: number): Promise<Raise | undefined> {
   return (await launchpad()).read<Raise | undefined>("raise", { id });
