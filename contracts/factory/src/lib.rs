@@ -3,7 +3,7 @@
 //! The factory pins the coin wasm, the quote token (USDC) and the bounds a
 //! creator may pick for the opening auction, then deploys a fresh `juno-coin`
 //! per moment with its constructor. Slugs are unique, and only capital letters,
-//! digits and dashes, so that no two of them can look the same.
+//! digits and dashes: no invisible signs, no letters of another alphabet.
 #![no_std]
 
 #[cfg(test)]
