@@ -18,10 +18,14 @@ The founder (in the app: one button, four transactions):
 
 1. creates an issuer account with `AUTH_REVOCABLE`,
 2. deploys the asset's Stellar Asset Contract (SAC),
-3. makes the launchpad the SAC admin,
+3. hands the token over with `take_token`: the launchpad makes itself the SAC admin and remembers for which founder, so nobody else can open a raise with that token,
 4. sets the issuer's master weight to 0, so nobody (the founder included) can mint or unfreeze outside the contract.
 
-The launchpad mints every SAFT itself and freezes each holder (`set_authorized(false)`) in the same call. A frozen SAFT can't be sent or sold. At `launch` one call re-authorizes every holder at once, so nobody can sell before the others, and the SAFT trades on Stellar's DEX. Who claims after the launch gets theirs unfrozen. A token belongs to one raise: a second raise with the same one is refused. In the first e2e run the SAFT was listed for USDC right after launch ([6b32b9dd…f377](https://stellar.expert/explorer/testnet/tx/6b32b9dde82865a386bd6eceec1b257aca734d157fac8947092c95bc2c03f377)).
+The contract can't see step 4. A founder who opens a raise without our app can skip it, and then print more tokens, unfreeze friends or switch freezing off. So the app looks at the issuer on Stellar before it shows a raise (master weight 0, no other signer, freezing switched on), doesn't list one that fails, and says why on its page. The same goes for a raise whose money isn't Circle's testnet USDC.
+
+**The money never waits for the token.** `claim` pays back what wasn't accepted first. If the token can't arrive, because you haven't added it to your account or the founder broke it, you claim it again later, after the launch at the latest.
+
+The launchpad mints every SAFT itself and freezes each holder (`set_authorized(false)`) in the same call. A frozen SAFT can't be sent or sold. At `launch` one call re-authorizes every holder at once, so nobody can sell before the others, and the SAFT trades on Stellar's DEX. Who claims after the launch gets theirs unfrozen. A token belongs to one raise: a second raise with the same one is refused. On the earlier contract a SAFT was listed for USDC right after its launch ([6b32b9dd…f377](https://stellar.expert/explorer/testnet/tx/6b32b9dde82865a386bd6eceec1b257aca734d157fac8947092c95bc2c03f377)).
 
 ## 2. Private round: hidden until close
 
@@ -59,7 +63,8 @@ The founder deposits `refund_bonus` at creation. If the minimum (`soft_cap`) isn
 
 - At most 64 investors in one raise, because one Stellar transaction has to unfreeze them all, and 8 milestones. {{measured}}
 - A sale lasts 90 days at most and a veto window 30 days. If nobody has drawn 30 days after the lottery's drand round, anyone can call the raise off (`cancel`): every deposit comes back, and the bonus goes back to the founder. Nobody can bring that about alone. The round is public, the beacon takes it from anyone and keeps no owner, and `draw` asks for nobody's signature, so whoever would lose by a call-off can draw. After a draw a raise can't be called off, and after a call-off it can't be drawn.
-- `create` refuses numbers that could lock or cheat somebody later: a minimum closer than one ticket to the maximum, a minimum that one ticket in every place doesn't reach, a price that makes more tokens than a Stellar balance can hold, a token that can't be frozen.
+- **A founder can buy their own tokens under other names.** With enough of them, the others can't reach the veto. No vote weighed by tokens can prevent that.
+- `create` refuses numbers that could lock or cheat somebody later: a ticket that buys less than 0.001 token, a minimum closer than one ticket to the maximum, a minimum that one ticket in every place doesn't reach, a price that makes more tokens than a Stellar balance can hold, a token that can't be frozen.
 - A raise that runs longer than 120 days without anybody touching it has its positions archived by the network. They come back by themselves for a claim or a veto; before a launch with many holders anyone can restore them in several transactions.
 - A founder who buys most of their own raise from other wallets can't be outvoted, and nobody can tell from the chain.
 - The shuffle takes `x % i` from 32 random bits, a bias below 1 in 40 million for 100 entries.

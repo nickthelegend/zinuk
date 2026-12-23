@@ -93,6 +93,9 @@ export interface Position {
   /** What the raise took. If it missed its minimum, what it would have taken: that decides the share of the bonus. */
   accepted: bigint;
   saft: bigint;
+  /** What wasn't accepted has been paid back. */
+  refunded: boolean;
+  /** The token has arrived too, or there is none. */
   claimed: boolean;
   vetoed_refund: boolean;
 }
@@ -163,10 +166,11 @@ export async function issueSaft(founder: Keypair, code: string, net: ZinukNetwor
   ));
   const t2 = await step("asset contract", () => sorobanOp(founder, Operation.createStellarAssetContract({ asset }), net));
   const sac = asset.contractId(net.passphrase);
+  // The launchpad makes itself the token's admin and remembers for whom, so nobody else can open a raise with it.
   const t3 = await step("launchpad as admin", () =>
-    sorobanOp(issuer, Operation.invokeContractFunction({ contract: sac, function: "set_admin", args: [nativeToScVal(Address.fromString(launchpadId))] }), net, ISSUER_MARGIN),
+    sorobanOp(issuer, Operation.invokeContractFunction({ contract: launchpadId, function: "take_token", args: [sac, founder.publicKey()].map((a) => nativeToScVal(Address.fromString(a))) }), net, ISSUER_MARGIN),
   );
-  // Lock the issuer: from now on only the launchpad (as SAC admin) can mint.
+  // Lock the issuer: from now on only the launchpad can mint. No contract can check this, so raise-check.ts does before a raise is shown.
   const t4 = await step("issuer lock", () => classic(net, issuer, (b) => b.addOperation(Operation.setOptions({ masterWeight: 0 })), [issuer]));
   return { code, issuer: issuer.publicKey(), sac, txs: { issuer: t1, sac: t2, admin: t3, lock: t4 } };
 }

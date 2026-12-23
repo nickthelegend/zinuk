@@ -16,6 +16,7 @@ import {
   factory,
   launchMoment,
   momentFor,
+  quoteBuy,
   redeem as redeemCoin,
   revealBid,
   sealBid,

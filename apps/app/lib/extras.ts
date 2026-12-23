@@ -140,7 +140,7 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
     {
       label: `Issue the ${input.code} SAFT`,
       receiverId: "Stellar testnet",
-      methodName: "create_account, set_options, create_stellar_asset_contract, set_admin",
+      methodName: "create_account, set_options, create_stellar_asset_contract, take_token",
       args: { Code: input.code, Admin: "the launchpad", Issuer: "locked after setup" },
       spend: "4 XLM",
       fee: async () => (await saftFee(input.founder, input.code)).simulated,
@@ -286,7 +286,7 @@ export function buildDraw(r: Raise): TxStep {
 export function buildClaimRaise(r: Raise, me: Position, investor: string, token: { code: string; issuer: string } | null): TxStep {
   const saft = me.saft > 0n ? token : null;
   return {
-    label: me.saft > 0n ? "Claim my SAFT and any refund" : "Claim my refund",
+    label: me.saft === 0n ? "Claim my refund" : me.refunded ? "Collect my SAFT" : "Claim my SAFT and any refund",
     receiverId: TESTNET.launchpad,
     methodName: "claim",
     args: { Raise: `#${r.id}`, ...(saft ? { Adds: `${saft.code} to your wallet` } : {}) },
@@ -294,11 +294,11 @@ export function buildClaimRaise(r: Raise, me: Position, investor: string, token:
     // The trustline is signed first; the claim itself is asked about again if it costs over 1 XLM.
     ...(saft ? { fee: async () => CLASSIC_FEE } : {}),
     run: async (signer) => {
-      if (me.saft > 0n) {
-        if (!saft) throw new Error("This raise's token isn't a real Stellar asset.");
+      if (saft) {
         const kp = await deviceKeypair();
         if (!kp) throw new Error("Sign in to continue.");
-        await ensureTrustline(kp, new Asset(saft.code, saft.issuer));
+        // Only the token needs this. If it fails, the claim still pays the USDC back, and the token can be claimed again.
+        await ensureTrustline(kp, new Asset(saft.code, saft.issuer)).catch((e) => { if (me.refunded) throw e; });
       }
       return (await claimRaise(signer, r.id, investor)).txHash;
     },

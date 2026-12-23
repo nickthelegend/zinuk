@@ -229,8 +229,9 @@ export default function RaiseScreen() {
                 {r.status === 1 ? `${usdcOf(r.escrow - r.released).toFixed(2)} USDC is still locked.` : r.status === 2 ? "It missed the minimum. Everyone gets refunded." : "Holders vetoed it. Locked USDC goes back."}
               </BodyText>
             )}
+            {me?.refunded && !me.claimed ? <BodyText night>{d.problems.length ? "Your USDC is back. The founder changed the token, so yours may only come after the launch." : "Your USDC is back. Your SAFT isn't here yet."}</BodyText> : null}
             {me && !me.claimed && (me.accepted > 0n || me.private_escrow > 0n || me.public_paid > 0n) ? (
-              <Button label={me.saft > 0n ? "Claim my SAFT and any refund" : "Claim my refund"} variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Claiming", () => [buildClaimRaise(r, me, wallet.address!, d.saft)])} />
+              <Button label={me.saft === 0n ? "Claim my refund" : me.refunded ? "Collect my SAFT" : "Claim my SAFT and any refund"} variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Claiming", () => [buildClaimRaise(r, me, wallet.address!, d.saft)])} />
             ) : null}
             {r.status === 3 && me && !me.vetoed_refund && me.saft > 0n ? (
               <Button label="Take my share back" variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Refunding", () => [buildRefundVetoed(r)])} />

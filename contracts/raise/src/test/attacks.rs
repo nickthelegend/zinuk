@@ -1,6 +1,7 @@
-//! What a founder, a bidder or a stranger could try against a raise. Each of
-//! these was red against the first version of the contract (deployed Dec 17 to
-//! 23, 2026) before it was closed here.
+//! What a founder, a bidder or a stranger could try against a raise. Twenty of
+//! these 31 failed against the first version of the contract (on testnet from
+//! Dec 17 to 23, 2026); two passed there too, and nine test functions and rules that
+//! came with the fixes, so they never ran against it. TESTING.md lists the twenty.
 use super::*;
 use soroban_sdk::{testutils::MockAuth, testutils::MockAuthInvoke, xdr, IntoVal, TryFromVal};
 

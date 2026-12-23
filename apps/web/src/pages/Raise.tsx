@@ -259,16 +259,21 @@ export default function Raise() {
                   {r.status === 2 && <p>{total > 0n ? "Everyone gets USDC back. Open bids and tickets share the bonus." : "Everyone gets USDC back."}</p>}
                   {r.status === 3 && <p>Everyone gets USDC back, plus a bonus.</p>}
                 </div>
+                {me?.refunded && !me.claimed && (
+                  <div className="mybid"><b>Your USDC is back</b><span>{problems.length ? "The founder changed the token, so yours may only come after the launch." : "Your tokens aren't here yet. Collect them below."}</span></div>
+                )}
                 {me && !me.claimed && (me.accepted > 0n || me.private_escrow > 0n || me.public_paid > 0n) && (
                   <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Claiming…", async () => {
-                    // Without a trustline the tokens can't arrive, so the token is looked up here if the page doesn't have it yet.
+                    // Without a trustline the tokens can't arrive. That never holds up the USDC: if this fails, the claim still pays it back.
                     if (me.saft > 0n) {
-                      const its = token ?? (await checkRaise(r)).token;
-                      if (!its) throw new Error("This raise's token isn't a real Stellar asset.");
-                      await ensureTrustline(w.keypair!, new Asset(its.code, its.issuer));
+                      const add = async () => {
+                        const its = token ?? (await checkRaise(r)).token;
+                        if (its) await ensureTrustline(w.keypair!, new Asset(its.code, its.issuer));
+                      };
+                      await add().catch((e) => { if (me.refunded) throw e; });
                     }
                     return claimRaise(s, rid, w.address!);
-                  })}>{busy ? <Spinner label={busy} /> : me.saft > 0n ? "Claim my tokens" : "Claim my refund"}</button>
+                  })}>{busy ? <Spinner label={busy} /> : me.saft === 0n ? "Claim my refund" : me.refunded ? "Collect my tokens" : "Claim my tokens"}</button>
                 )}
                 {r.status === 3 && me && !me.vetoed_refund && me.saft > 0n && (
                   <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Refunding…", () => refundVetoed(s, rid))}>{busy ? <Spinner label={busy} /> : "Take my share back"}</button>

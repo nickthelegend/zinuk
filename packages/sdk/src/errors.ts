@@ -19,6 +19,7 @@ export const RAISE_ERRORS: Record<number, string> = {
   8: "HashMismatch", 9: "TooManyInvestors", 10: "TicketLimit", 11: "RoundNotPublished", 12: "AlreadyDrawn",
   13: "NotDrawn", 14: "AlreadyClaimed", 15: "NothingToClaim", 16: "BadMilestone", 17: "MilestoneState", 18: "Vetoed",
   19: "AlreadyVoted", 20: "NoWeight", 21: "NotLaunchable", 22: "Failed", 23: "NotVetoed", 24: "SaftTaken",
+  25: "BadToken", 26: "TokenNotReady",
 };
 export const ACCOUNT_ERRORS: Record<number, string> = { 1: "BadWebAuthn", 2: "UnknownKey", 3: "LastKey", 4: "TooManyKeys" };
 export const BEACON_ERRORS: Record<number, string> = {
@@ -53,7 +54,9 @@ const HINTS: Record<string, string> = {
   TooManyBids: "All places in this opening are taken.",
   TooManyInvestors: "All places in this raise are taken.",
   SlugTaken: "That coin name is taken.",
-  SaftTaken: "This token already belongs to another raise.",
+  SaftTaken: "This token already belongs to another founder or another raise.",
+  BadToken: "A raise needs a real Stellar asset as its token.",
+  TokenNotReady: "The token can't arrive yet. Add it to your account, or collect it after the launch.",
 };
 
 export class ZinukError extends Error {

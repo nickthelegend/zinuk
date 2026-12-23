@@ -23,14 +23,14 @@ Report a problem by opening an issue on the repository. Please don't post a work
 - Escrow is posted in fixed lots, so the deposit doesn't give the bid away.
 - Commits after the window, early reveals and curve buys before settlement are refused (snipe tests in `contracts/coin/src/test.rs`).
 - An unopened bid loses 1%, and that goes to the holders' floor. It must not go to the creator: a creator who bids from many addresses and opens only the most useful bid would get the 1% back.
-- `settle` publishes one event for everybody. With one event for each winner it went past the network's 16 KB of events near 54 winners, and an opening that can't settle keeps every escrow. A test runs a full book of 64 against testnet's limits.
+- `settle` publishes one event for everybody. With one event for each winner it went past the network's 16 KB of events with 55 winners, and an opening that can't settle keeps every escrow. A test runs a full book of 64 against testnet's limits.
 - A coin settles before the reveal window ends only when every bid is open, so nobody can cut a bidder out by settling early.
 - Curve buys round up and sells round down, so a buy/sell round trip can't profit. A sell never pays below the floor.
 - **The floor can't be drained.** A buy pays into the floor a fifth of the curve price, and never less than the share of the floor those coins could take out at once. A sale takes the curve price from the curve's own reserve and only the rest from the floor. So no call lowers the floor per coin, and somebody who comes with no coins and leaves with none can't take anything along, as long as nobody else trades in between.
 - Don't simplify that to "a fifth, or the share minus the curve price". We tried it on paper: in 60,000 random runs of a copy of the maths it lost up to 28 USDC to one attacker, because it judges a block of coins by its average while each coin leaves by the better exit. With the rule above no run paid. The contract's own random test also checks after every step that the USDC it holds is exactly floor + curve reserve + creator's earnings + refunds not collected.
 - Nothing is left behind: money kept for coins that no longer exist moves to the floor, and when the last coin goes, what is left goes to the creator.
 - The Bluesky mark on a coin needs the creator's signature and the Kol contract that the factory set at launch.
-- Texts have a longest length, so nobody can make an entry too big to be changed again. Slugs are capital letters, digits and dashes only, so two of them can't look the same.
+- Texts have a longest length, so nobody can make an entry too big to be changed again. Slugs are capital letters, digits and dashes only, so nobody can copy a name with an invisible sign or a letter from another alphabet. O and 0 still look alike.
 
 **Gifts.** Claims need the link key's ed25519 signature over the recipient; double claims and claims after expiry are refused; an expired gift can only go back to its sender.
 
@@ -44,20 +44,23 @@ Report a problem by opening an issue on the repository. Please don't post a work
 - Unclaimed tips go back to the tipper after 30 days; anyone can call `refund`.
 
 **Raise.**
+- **The money never waits for the token.** `claim` pays back what wasn't accepted first, once. A founder who breaks the token after the draw, by switching freezing off or closing the issuer's account, holds up the token and nobody's USDC, also after a veto. Before the launch nobody gets a token that can't be frozen; after it, whoever is still waiting can claim theirs.
+- A token is handed over with `take_token`, signed by whoever runs it, for one founder. Only that founder can open a raise with it, so nobody can step in between and raise money under a startup's real token. Only a Stellar asset's own contract is taken: a token contract somebody wrote could make every claim fail.
 - A token belongs to one raise for good. "Only the contract mints" was true before as well, and not enough: until Dec 23 2026 anybody could open a second raise with another startup's token and have it minted for next to nothing. `create` now refuses a token that already has a raise.
 - The veto weighs what the raise sold a holder, not what lies in their wallet, so tokens from anywhere else have no vote.
 - Tokens are frozen until `launch`. Who claims later gets them unfrozen.
+- A ticket buys at least 0.001 token, and a private bid that buys nothing is refused. Otherwise somebody would pay, get nothing and have no vote.
 - Taking every place with one small ticket each can't make a raise fail: `create` only accepts numbers where that already reaches the minimum.
 - A full raise fits into one transaction with room to spare, for the draw and for the launch. A test runs both with every place taken and the longest texts, against the network's limits. (With 100 places, the limit until Dec 23 2026, the launch would never have gone through.) One holder whose token can't be unfrozen doesn't stop the others, and neither does a founder who can't be paid: a milestone's money or the bonus is then owed to them, and can be fetched later.
-- No deposit is ever stuck. If a draw doesn't come for 30 days, anyone can call the raise off. If a founder stops, holders can veto the missing milestone after 90 days. If a founder never launches, anyone can, seven days after the last window.
+- No deposit is ever stuck. If a draw doesn't come for 30 days, anyone can call the raise off. If a founder stops, holders can veto the missing milestone after 90 days. If a founder never launches, anyone can, seven days after the last window. If that one big transaction should ever stop fitting, because the network changed its limits, say, then 30 days later anyone can end the raise with `launch_one_by_one`, and every holder is unfrozen in a transaction of their own.
 - The bonus of a missed minimum goes to those whose money was at risk: opened bids as far as the private cap would have taken them, and tickets. Never a bid that stayed sealed.
 - The drand round is fixed at creation, must come after the sale and is BLS-verified by the beacon.
 - Veto windows shorter than 72 h are refused unless the raise is flagged `demo`, and the app shows that flag.
-- Each attack above is a test in `contracts/raise/src/test/attacks.rs`.
+- Each attack above is a test in `contracts/raise/src/test/attacks.rs`. 20 of those tests failed against the contract that was on testnet until Dec 23 2026.
 
-What the raise contract can't see, the app checks before it lists a raise (`packages/sdk/src/raise-check.ts`): the money is Circle's testnet USDC, the token is a real Stellar asset, its issuing account is locked, and no tokens exist that the raise didn't make. A raise that fails isn't in the list, and its page says why and takes no money.
+**What the raise contract can't see: whether the issuer is locked.** Our app locks it; the contract can't demand that. A founder who opens a raise without our app and doesn't lock it can print more tokens and unfreeze friends. So before the app lists a raise it looks on Stellar itself (`packages/sdk/src/raise-check.ts`): the issuing account has master weight 0 and no other signer, freezing is switched on, no tokens exist that the raise didn't make, and the money is Circle's testnet USDC. A raise that fails isn't in the list, and its page says why and takes no money.
 
-What nobody can check: a founder who buys most of their own raise, from other wallets, can't be outvoted. And because a veto pays the founder's bonus out, holders gain a little by using it. Both follow from letting the money vote. See [docs/LAUNCHPAD.md](docs/LAUNCHPAD.md) for the numbers.
+What nobody can check: a founder can buy their own tokens under other names, and with enough of them the others can't reach the veto. No vote by tokens prevents that. And because a veto pays the founder's bonus out, holders gain a little by using it. Both follow from letting the money vote. See [docs/LAUNCHPAD.md](docs/LAUNCHPAD.md) for the numbers.
 
 **Account.**
 - The WebAuthn check requires the challenge to be the Soroban auth payload and the user-presence flag to be set.
@@ -73,13 +76,14 @@ What nobody can check: a founder who buys most of their own raise, from other wa
 ## Known gaps
 
 - No audit.
-- **An opening has 64 places, first come, first served, so somebody can fill it.** Whoever sends 64 small bids from 64 accounts first keeps everybody else out of that opening. With today's smallest deposit of 0.10 USDC that ties up 6.40 USDC until the opening ends and costs 0.064 USDC if none of them is ever opened, plus network fees. If they are opened, the coins go to that one person at the lowest price. The curve opens to everybody after it. We don't let a larger deposit push out a smaller one: then somebody could wait for the last second and push out every bid at once, with no time left to answer.
+- **An opening has 64 places, first come, first served, so somebody can fill it.** Whoever sends 64 small bids from 64 accounts first keeps everybody else out of that opening. With today's smallest deposit of 0.10 USDC that ties up 6.40 USDC until the opening ends and costs 0.064 USDC if none of them is ever opened, plus network fees. If they are opened, the coins go to that one person at the lowest price. The curve opens to everybody after it. A raise has 64 places as well; there a place costs a stranger one ticket, and that money comes back if it doesn't win. We don't let a larger deposit push out a smaller one: then somebody could wait for the last second and push out every bid at once, with no time left to answer.
 - **Envelopes are opened one by one, not all at once.** Nobody ever pays more than their own bid. But the price can rise up to it, and the creator can bid too: somebody with several bids can wait, see what others opened, and open only the one that suits them. In our test a fan then paid 4.90 USDC instead of 1.00, with a bid of 5.00. Each bid left closed costs 1% of its deposit, and a part of that comes back to them if they hold coins. The real fix is bids that open by themselves, locked to a drand round; that is for a later version.
 - Auction winners may sell into the curve's reserve. If they do, the last curve buyers find fewer coins to sell back to the curve and can only redeem at the floor.
 - Whoever holds every coin there is should redeem, not sell. Selling pays the curve's price only, and the floor then goes to the creator; redeeming pays both. The page has to ask both ways and take the better one. A test holds the difference fixed.
 - The Bluesky mark on a coin says who the account belonged to when the mark was set. It stays when the account is bound to somebody else later.
 - An account's list of tips only grows, because a paid tip leaves its place empty. Listing 3,000 tips takes 100 calls that only read and cost nothing but time. It never blocks a claim: a claim names its tips itself.
 - Kol can't see whether a PLC log goes on after the last entry it was given. A signing key the account has replaced since can still make a proof with a shortened log, for a post it signs itself.
+- A claim post counts as long as it is in the account's history, and anyone may hand it in. Somebody who once posted `zinuk:` or `juno:` with an address they no longer use should post the new one and bind it before anything else. Until then somebody can bind the old post, and tips would go to the old address.
 - Bluesky accounts from its first months, whose log starts with a `create` entry, can't claim tips yet. The contract says so (`EarlyAccount`); tips to them go back after 30 days.
 - The browser wallet is a hot key in `localStorage`, which is acceptable for testnet only.
 - Private-round amounts are hidden only until close.

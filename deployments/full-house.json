@@ -1,0 +1,22 @@
+{
+  "note": "Every place taken by its own wallet, on Stellar testnet. Written by packages/sdk/scripts/full-house.ts.",
+  "coin": {
+    "at": "2026-12-23T21:23:31.845Z",
+    "coin": "CBA5LAGVAMXHSZ6CLJ2H3VUWEUJ36UMGLQWL5F4PFQH5XMUKVVBY7PHE",
+    "slug": "FULLMRB78",
+    "launch": "25b14d757673b0b17d4c958c9a3e6a19b2b6d1e6b6610f843027bdf0882a1a5e",
+    "bidders": 64,
+    "winners": 64,
+    "clearingPrice": "20000",
+    "settle": {
+      "tx": "0304a3835f34fe569c86e9a914fa3ed676be42c0f1468cff910e859a9148de84",
+      "ledger": 6407470,
+      "instructions": 36205040,
+      "entries": 130,
+      "written": 129,
+      "writtenBytes": 43632,
+      "eventBytes": 3552,
+      "transactionBytes": 14936
+    }
+  }
+}

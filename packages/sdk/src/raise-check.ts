@@ -64,7 +64,12 @@ export async function checkRaise(r: Raise, net: ZinukNetwork = TESTNET): Promise
   // Anybody can write a contract that calls itself "ABC:G…". Only the real one sits at the address the network derives from that name.
   if (asset?.contractId(net.passphrase) !== r.params.saft) return { token: null, problems: [...problems, "Its token isn't a real Stellar asset."] };
   const server = horizonFor(net);
-  problems.push(...issuerProblems(await askAgain(() => server.loadAccount(issuer))));
+  // An issuer that closed its account is a finding, not an error: it must not take the whole list down.
+  const account = await askAgain(() => server.loadAccount(issuer)).catch((e: { response?: { status?: number } }) => {
+    if (e.response?.status === 404) return null;
+    throw e;
+  });
+  problems.push(...(account ? issuerProblems(account) : ["The token's issuer closed its account."]));
   const supply = async () => {
     const [found] = (await server.assets().forCode(code).forIssuer(issuer).call()).records as unknown as SupplyFacts[];
     return found ? supplyOf(found) : 0n;
