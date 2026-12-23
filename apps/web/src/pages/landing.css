@@ -70,12 +70,12 @@
 .lp-contracts .lp-table { margin: 0 -20px; border-radius: 0; }
 
 .lp-foot { padding: 72px 0 0; }
-.lp-leap { position: relative; overflow: hidden; min-height: 620px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 56px 20px 40px; text-align: center; background: #0b0420 url(/pond/pond-night-tall.webp) 50% 100% / cover no-repeat; }
-:root[data-theme="light"] .lp-leap { background: #ece2ff url(/pond/pond-dawn-tall.webp) 50% 100% / cover no-repeat; }
+/* The leap is in the picture itself; the words stand in its open sky. */
+.lp-leap { --scene: url(/pond/your-leap-tall.webp); min-height: 640px; display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 60px 20px 40px; text-align: center; background: linear-gradient(var(--bg), transparent 180px), var(--scene) 50% 100% / cover no-repeat; }
+:root[data-theme="light"] .lp-leap { --scene: url(/pond/your-leap-light-tall.webp); }
 .lp-leap h2 { margin: 0; font-size: clamp(62px, 11vw, 168px); line-height: 0.9; font-weight: 600; letter-spacing: -0.03em; }
-.lp-leap img { position: absolute; width: min(82vw, 620px); left: 50%; top: 54%; translate: -50% -50%; }
 .lp-head .chip { vertical-align: middle; letter-spacing: 0; }
-.lp-leap .btn { position: relative; z-index: 1; padding: 0 40px; }
+.lp-leap .btn { padding: 0 40px; }
 .lp-foot-row { max-width: 1280px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 24px 16px; }
 .lp-foot-row nav { display: flex; flex-wrap: wrap; gap: 4px 24px; width: 100%; }
 .lp-foot-row nav a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; font-weight: 600; text-decoration: none; }
@@ -115,11 +115,8 @@
   .t-count dd { font-size: 128px; }
   .t-count dl > div { gap: 18px; }
   .lp-foot { padding-top: 120px; }
-  .lp-leap { min-height: min(900px, 100dvh); padding: 90px 32px 80px; }
-  :root[data-theme="light"] .lp-leap { background-image: url(/pond/pond-dawn-wide.webp); }
-  /* At night the leap is in the picture itself, and the words stand in its open sky. */
-  :root:not([data-theme="light"]) .lp-leap { justify-content: flex-start; align-items: flex-start; gap: 36px; padding: clamp(80px, 13vh, 130px) clamp(32px, 6vw, 96px); background-image: linear-gradient(var(--bg), transparent 180px), url(/pond/your-leap-wide.webp); background-position: 50% 0, 50% 100%; background-size: auto, cover; background-repeat: no-repeat; }
-  :root:not([data-theme="light"]) .lp-leap img { display: none; }
+  .lp-leap { --scene: url(/pond/your-leap-wide.webp); min-height: min(900px, 100dvh); align-items: flex-start; gap: 36px; padding: clamp(80px, 13vh, 130px) clamp(32px, 6vw, 96px); text-align: left; }
+  :root[data-theme="light"] .lp-leap { --scene: url(/pond/your-leap-light-wide.webp); }
   .lp-foot-row { padding: 26px 32px; }
   .lp-foot-row nav { width: auto; margin-left: auto; }
 }

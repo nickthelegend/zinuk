@@ -161,7 +161,6 @@ export function Landing() {
         <div className="lp-leap">
           <h2>Your leap.</h2>
           <Link to="/app" className="btn btn-lime btn-huge">Open the app</Link>
-          <img src="/pond/frog-leap.webp" alt="" />
         </div>
         <div className="lp-foot-row">
           <Link to="/" className="lp-logo" aria-label="Zinuk home"><Brand size={38} /></Link>
