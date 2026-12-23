@@ -7,7 +7,7 @@
   "seconds": 6,
   "dual": false,
   "author": "GAGWOEZSZVQ4L6B7ITPIHNBO4XX2YT5GXAXEHLMDS37AZV6GCS47XGS6",
-  "note": "Sample made by Juno",
+  "note": "Sample made by Zinuk",
   "title": "The cat stole my toast",
   "caption": "He looked me in the eye the whole time.",
   "summary": "An orange cat stands at the breakfast table with a slice of toast in its mouth.",
@@ -17,10 +17,11 @@
    "crime"
   ],
   "ticker": "TOASTCAT",
-  "createdAt": "2026-12-22T00:33:48.359Z",
-  "coin": "CB7Q6C6URQ2T32HDCGZVRVWRJCIJM7UUF7C4T26H5HZYHOAKA5Q3CZG4",
+  "createdAt": "2026-12-23T21:32:00.163Z",
+  "coin": "CBE35JTZWIPREJOOUY3RX7ZFJATDROIWBYU2ZTCUPI7TVEKVQXQ5ZGJX",
   "tipKey": "6926a3bc4cc72415",
-  "poster": "/media/fba8ceedceb1a0d37b34d37350b6f64b9bcfbfc1269e555ffdd0b8972caf2e6e.jpg"
+  "poster": "/media/fba8ceedceb1a0d37b34d37350b6f64b9bcfbfc1269e555ffdd0b8972caf2e6e.jpg",
+  "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF"
  },
  {
   "id": "93bdbfdfea1929eb",
@@ -30,7 +31,7 @@
   "seconds": 6,
   "dual": false,
   "author": "GCJJSNAR4FQHHEBF6NLQ4PZISY4OGPXY2J77DKTKJ6RG4RFQEHGYB5U2",
-  "note": "Sample made by Juno",
+  "note": "Sample made by Zinuk",
   "title": "Night market wok toss",
   "caption": "One pan, one flame, forty plates an hour.",
   "summary": "Noodles fly out of a flaming wok at a night market stall.",
@@ -40,10 +41,11 @@
    "market"
   ],
   "ticker": "WOKFIRE",
-  "createdAt": "2026-12-22T00:33:58.257Z",
-  "coin": "CCHX7GEN4JUI7DBQVW2S54ITWMBGOV6OPFIWP64XPDA723J7V3UKPG7F",
+  "createdAt": "2026-12-23T21:31:49.258Z",
+  "coin": "CCHRGWLM2NB675O273HWEUYKPJAPQNJ3EVDPBWTK2BJM4E4TXYZ22CNI",
   "tipKey": "93bdbfdfea1929eb",
-  "poster": "/media/b7b2b1f742c3e4d944fdf4d43de215f650817250cb28a8e106c860f9755e370c.jpg"
+  "poster": "/media/b7b2b1f742c3e4d944fdf4d43de215f650817250cb28a8e106c860f9755e370c.jpg",
+  "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF"
  },
  {
   "id": "54948fbaf49f8af9",
@@ -53,7 +55,7 @@
   "seconds": 6,
   "dual": false,
   "author": "GAGFN62BUIHWCBHXJT6JY5XYXGH4GJFXNIPM5AWRYQX75O7TBLC7XU7T",
-  "note": "Sample made by Juno",
+  "note": "Sample made by Zinuk",
   "title": "He waited until I was close",
   "caption": "Every single drop of that puddle.",
   "summary": "A wet dog shakes itself dry in a puddle at sunset.",
@@ -63,10 +65,11 @@
    "sunset"
   ],
   "ticker": "PUDDLEDOG",
-  "createdAt": "2026-12-22T00:30:33.911Z",
-  "coin": "CAMW4CXF7AEATIQITUHPELTOHDD5JYXGVECC26GXQDTSNUUPIA37LFGS",
+  "createdAt": "2026-12-23T21:28:25.195Z",
+  "coin": "CDUBGUPSM2Z3VO6R3E65ECFCSI4Y3URYKARDPAV5C6OCQYRKCPM2O3NI",
   "tipKey": "54948fbaf49f8af9",
-  "poster": "/media/d5afd0dfd1fab9fe295c7c3a1720325e4b62126b7018c9a01a99e99b1c93f43f.jpg"
+  "poster": "/media/d5afd0dfd1fab9fe295c7c3a1720325e4b62126b7018c9a01a99e99b1c93f43f.jpg",
+  "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF"
  },
  {
   "id": "2f9e93a31decb7ea",
@@ -76,7 +79,7 @@
   "seconds": 7,
   "dual": false,
   "author": "GAGWOEZSZVQ4L6B7ITPIHNBO4XX2YT5GXAXEHLMDS37AZV6GCS47XGS6",
-  "note": "Sample made by Juno",
+  "note": "Sample made by Zinuk",
   "title": "Lantern night on the river",
   "caption": "Everyone let go at the same time.",
   "summary": "Paper lanterns rise over a dark river while one floats past on the water.",
@@ -86,10 +89,11 @@
    "festival"
   ],
   "ticker": "LANTERNS",
-  "createdAt": "2026-12-22T00:30:23.241Z",
-  "coin": "CA2M372QADQPTKEJSYVTV6FWNRKMJZ2ZIW5VH3FDYIK5TXGK4HT4AOUW",
+  "createdAt": "2026-12-23T21:28:40.417Z",
+  "coin": "CD7FTK6CFGDX6K75KLDTHV2IXFWTQTHCPBGIEQU63AT7KA6XTJGYYWLX",
   "tipKey": "2f9e93a31decb7ea",
-  "poster": "/media/e0c70ac222bd1f48f26dafce5b877d00fceabd3a9989e1ee94e2175fa5ee35dd.jpg"
+  "poster": "/media/e0c70ac222bd1f48f26dafce5b877d00fceabd3a9989e1ee94e2175fa5ee35dd.jpg",
+  "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF"
  },
  {
   "id": "1c5a43183db3db7a",
@@ -99,7 +103,7 @@
   "seconds": 6,
   "dual": false,
   "author": "GCJJSNAR4FQHHEBF6NLQ4PZISY4OGPXY2J77DKTKJ6RG4RFQEHGYB5U2",
-  "note": "Sample made by Juno",
+  "note": "Sample made by Zinuk",
   "title": "Paper boat race",
   "caption": "Red had the inside line. Yellow never recovered.",
   "summary": "Three paper boats ride the rainwater down a street gutter.",
@@ -109,10 +113,11 @@
    "paper"
   ],
   "ticker": "PAPERBOATS",
-  "createdAt": "2026-12-22T00:30:43.816Z",
-  "coin": "CCWIW4NLYQWIMYZMU4K2MPIFKVBKFTKI5VJ24K3OUIENJVYPK5O76DGW",
+  "createdAt": "2026-12-23T21:28:30.864Z",
+  "coin": "CCJ732MIBOVMVNEP6BSXCFMBE4DH5IEXWOAA6CWWACHKME64J6BYGHWW",
   "tipKey": "1c5a43183db3db7a",
-  "poster": "/media/796c41269d6ba1cdce568ab57fd3544904a5f90d2b975eebf70be90a4adcf782.jpg"
+  "poster": "/media/796c41269d6ba1cdce568ab57fd3544904a5f90d2b975eebf70be90a4adcf782.jpg",
+  "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF"
  },
  {
   "id": "b70a17dcf3519a37",
@@ -122,7 +127,7 @@
   "seconds": 7,
   "dual": false,
   "author": "GAGFN62BUIHWCBHXJT6JY5XYXGH4GJFXNIPM5AWRYQX75O7TBLC7XU7T",
-  "note": "Sample made by Juno",
+  "note": "Sample made by Zinuk",
   "title": "Rain on the last bus home",
   "caption": "Best seat is the one by the fogged-up window.",
   "summary": "City lights blur behind raindrops running down a bus window at night.",
@@ -132,10 +137,11 @@
    "night"
   ],
   "ticker": "BUSWINDOW",
-  "createdAt": "2026-12-22T00:27:47.000Z",
-  "coin": "CDB63CDMLOK6IJINX3LB4XKGZERNALBDKQPVLJYZOVKOLIJSIE5RSROP",
+  "createdAt": "2026-12-23T21:25:06.157Z",
+  "coin": "CDWGC5EHBFNPUEY3PCMBJS7NKASRKXDUKFIGF7JK367U45S3APKLJVDP",
   "tipKey": "b70a17dcf3519a37",
-  "poster": "/media/67c0c3b8911c4c6723fec5e9228f58e5d71b7d6470bc81e13c6df724ef0f5f50.jpg"
+  "poster": "/media/67c0c3b8911c4c6723fec5e9228f58e5d71b7d6470bc81e13c6df724ef0f5f50.jpg",
+  "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF"
  },
  {
   "id": "93a6762508816dc3",
@@ -145,7 +151,7 @@
   "seconds": 6,
   "dual": false,
   "author": "GDNC75LPC7PFANJXH5EIQWIY2JQKSWOA777GZMCCWFPDHANZ4E7Z7QZG",
-  "note": "Sample made by Juno",
+  "note": "Sample made by Zinuk",
   "title": "Moon over the tin roofs",
   "caption": "Came out to get the laundry. Stayed an hour.",
   "summary": "A huge orange moon rises behind a hillside of small houses with lit windows.",
@@ -155,10 +161,11 @@
    "home"
   ],
   "ticker": "MOONRISE",
-  "createdAt": "2026-12-22T00:27:27.750Z",
-  "coin": "CC3AXXDBELUFD2B7VMTHQVUWP2RXDFFMXBKY4J5WHNGMYXZYVH5ZFLSH",
+  "createdAt": "2026-12-23T21:25:19.651Z",
+  "coin": "CDGLYNA4MYHDT6X3KY4VMA2CUYDUUNLRDCV3VPSDCZB4JN2CSCXBL3BS",
   "tipKey": "93a6762508816dc3",
-  "poster": "/media/2d362306deaf0841eeded0ddb2dd6e76ea81f467401c8bd8713e857fcf853ba1.jpg"
+  "poster": "/media/2d362306deaf0841eeded0ddb2dd6e76ea81f467401c8bd8713e857fcf853ba1.jpg",
+  "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF"
  },
  {
   "id": "b93116945fce88c5",
@@ -168,7 +175,7 @@
   "seconds": 7,
   "dual": false,
   "author": "GDBVHPR34Q7DKI3TUV5NVWULKWO2CCB5ZNNHVILMO4WX36VQYXBEZUGU",
-  "note": "Sample made by Juno",
+  "note": "Sample made by Zinuk",
   "title": "First swim of the day",
   "caption": "Water's cold for exactly one minute.",
   "summary": "Low waves at sunrise, filmed from the water, with three birds crossing the sky.",
@@ -178,10 +185,11 @@
    "swim"
   ],
   "ticker": "DAWNSWIM",
-  "createdAt": "2026-12-22T00:27:38.723Z",
-  "coin": "CDR45MSONSFPKPDAJQZ5DZQA4XDHARVZ77YR7ZC3PT2D5GLDJWAL52KQ",
+  "createdAt": "2026-12-23T21:25:09.432Z",
+  "coin": "CBFWHWMQKTOWTYKW3SOVCPXM3K4YWMZMIXODHFXOHGDPER6CEXMFXS7R",
   "tipKey": "b93116945fce88c5",
-  "poster": "/media/806dd6d2098c254392d28e7edac7cfc3888c3655c15fd9ef479092b501b431f3.jpg"
+  "poster": "/media/806dd6d2098c254392d28e7edac7cfc3888c3655c15fd9ef479092b501b431f3.jpg",
+  "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF"
  },
  {
   "id": "a85fd82a6fae4031",
