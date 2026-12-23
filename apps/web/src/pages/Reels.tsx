@@ -50,7 +50,7 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <KitAvatar address={m.author} size={36} />
           <b>{nameOf(m.author)}</b>
-          {it.sample && <span className="chip reel-chip">Juno sample</span>}
+          {it.sample && <span className="chip reel-chip">Sample</span>}
         </div>
         <h2>{m.title}</h2>
       </div>
@@ -108,7 +108,7 @@ export default function Reels() {
   return (
     <main className="reels">
       <div className="reel-top" style={{ position: "fixed" }}>
-        <h1>Reels</h1>
+        <h1>Feed</h1>
       </div>
       {feed.loading && !feed.data ? (
         <div style={{ height: "100%", display: "grid", placeItems: "center" }}><Spinner label="Loading moments…" /></div>
@@ -116,7 +116,7 @@ export default function Reels() {
         <div style={{ height: "100%", display: "grid", placeItems: "center", padding: 24, textAlign: "center" }}><p>{feed.error}</p></div>
       ) : reels.length === 0 ? (
         <div style={{ height: "100%", display: "grid", placeItems: "center", padding: 24, textAlign: "center", gap: 12, alignContent: "center" }}>
-          <img src="/art/ui/empty-stage.webp" width={140} height={140} alt="An empty little stage under a lime spotlight" className="float-s" />
+          <img src="/pond/bud-closed.webp" width={160} height={160} alt="" />
           <p style={{ fontWeight: 600, fontSize: 20, margin: 0 }}>No moments yet</p>
           <Link to="/app/post" className="btn btn-lime">Record the first one</Link>
         </div>

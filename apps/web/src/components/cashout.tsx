@@ -73,7 +73,7 @@ export function CashOut({ who, max }: { who: Who; max: number }) {
       }
       const w = await anchor.startWithdraw(a, jwt, { account, amount, assetCode: "USDC" });
       job.current = { a, jwt, id: w.id };
-      window.open(w.url, "juno-anchor", "popup,width=480,height=760");
+      window.open(w.url, "zinuk-anchor", "popup,width=480,height=760");
       setPhase("form");
       poll();
     } catch (e) {

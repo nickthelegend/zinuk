@@ -1,5 +1,5 @@
 /**
- * Me, redone after the Nov 14 review: a social profile header (ring avatar,
+ * You: a social profile header (ring avatar,
  * three real counts, earned badges only), the Venmo-style money card, then
  * one tabbed area for moments (3-column grid), coins held and sealed bids.
  */
@@ -21,7 +21,7 @@ function Onboard() {
   const w = useWallet();
   return (
     <main className="page wide">
-      <div className="page-head"><h1>Me</h1></div>
+      <div className="page-head"><h1>You</h1></div>
       <section className="scene scene-lilac scene-tall">
         <img className="scene-obj" src="/art/3d/juno-3d-wallet.webp" alt="" aria-hidden="true" />
         <div>
@@ -77,7 +77,7 @@ export default function Me() {
   return (
     <main className="page wide me">
       <div className="page-head">
-        <h1>Me</h1>
+        <h1>You</h1>
         <button className="btn btn-ghost btn-sm" onClick={() => confirm("Remove this wallet's key from this browser? Its testnet funds stay on chain but you lose access.") && w.forget()}>
           Remove wallet
         </button>

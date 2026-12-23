@@ -5,12 +5,11 @@
  * coin contracts on testnet.
  */
 import { useState } from "react";
-import { phaseAt, sampleAccount, type CoinKind } from "@juno/sdk";
+import { sampleAccount, type CoinKind } from "@juno/sdk";
 import { Link } from "react-router-dom";
 import { phaseLine, useNow } from "../components/feed";
 import { KitAvatar, MiniCurve, UiArtImg } from "../components/kit";
 import { nameOf } from "../components/opening";
-import { StartOpening } from "../components/start";
 import { ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
 import { loadFeed, useAsync, type FeedItem } from "../lib/data";
 import { isPhoto, mediaUrl } from "../lib/api";
@@ -67,38 +66,27 @@ export default function Trade() {
   const [full, setFull] = useState(false);
   const all = (feed.data ?? []).filter((x) => x.coin);
   const count = (k: CoinKind) => all.filter((x) => x.kind === k).length;
-  // Something to bid on first, then one whose envelopes are opening.
-  const live = all.filter((x) => !x.coin!.state.settled && x.coin!.state.bids > 0 && x.kind !== "test").concat(all.filter((x) => phaseAt(x.coin!) === "bidding" && x.coin!.state.bids === 0 && x.kind !== "test")).sort((a, b) => Number(phaseAt(b.coin!) === "bidding") - Number(phaseAt(a.coin!) === "bidding"));
-  const bidding = !!live[0] && phaseAt(live[0].coin!) === "bidding";
   const coins = all.filter((x) => x.kind === "moment" || also.includes(x.kind)).sort(SORT[tab]);
-  const shown = full ? coins : coins.slice(0, 6);
+  const shown = full ? coins : coins.slice(0, 10);
   const allSamples = shown.length > 0 && shown.every((x) => sampleAccount(x.coin!.state.creator));
   return (
     <main className="page wide">
       <div className="page-head">
         <h1>Trade</h1>
-        <Link to="/app/launch" className="btn btn-ink btn-sm"><Icon d={I.rocket} size={16} /> <span className="lime">Launchpad</span></Link>
       </div>
-      <section className="scene scene-ink slim trade-open">
-        <UiArtImg name={live[0] && !bidding ? "open-envelope" : "sealed-envelope"} size={360} float={false} />
-        <div>
-          <h2>{live[0] ? `$${live[0].coin!.meta.slug} ${bidding ? "takes sealed bids" : "is opening"}` : <>Bid blind.<br />Pay one price.</>}</h2>
-          {live[0] ? <Link to={`/app/coin/${live[0].coin!.id}`} className="btn btn-lime btn-huge">{bidding ? "Place a bid" : "Watch it"}</Link> : <div><StartOpening /></div>}
-        </div>
-      </section>
       <div className="list-head">
         <div className="seg has-pill on-sage" role="tablist" aria-label="Sort coins">
           {(["trending", "top", "new"] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} aria-pressed={tab === t} onClick={() => setTab(t)}>{tab === t && <Pill id="trade-seg" />}{t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
-        {allSamples && <span className="chip chip-lilac">Juno samples</span>}
+        {allSamples && <span className="chip chip-lilac">Samples</span>}
       </div>
       <ErrorBox error={feed.error} />
       {feed.loading && !feed.data ? (
         <><Skeleton h={76} /><Skeleton h={76} /><Skeleton h={76} /></>
       ) : coins.length === 0 ? (
-        <div className="card"><State media={<UiArtImg name="coin-face" size={120} />} title="No coins yet"><Link to="/app/post" className="btn btn-lime">Post a moment</Link></State></div>
+        <div className="card"><State media={<UiArtImg name="coin-face" size={120} />} title="No coins yet"><Link to="/app/post" className="btn btn-lime">Launch the first</Link></State></div>
       ) : (
         <section className="card crows-card">
           <div className="crow crow-head" aria-hidden="true"><span>Coin</span><span /><span>Price</span><span className="crow-vol">Volume</span></div>

@@ -1,5 +1,5 @@
 /**
- * The page a gift link opens. No wallet, no app, no XLM: make a passkey, Juno
+ * The page a gift link opens. No wallet, no app, no XLM: make a passkey, Zinuk
  * deploys a Stellar smart account for it (fee sponsored), and the link's key
  * signs the claim for that account only.
  */
@@ -9,6 +9,7 @@ import { ContractHandle, claimKeyFromSecret, getGift, signClaim, TESTNET } from 
 import { Buffer } from "buffer";
 import { InlineVideo } from "../components/feed";
 import { CashOut } from "../components/cashout";
+import { Brand } from "../components/mark";
 import { nameOf } from "../components/opening";
 import { Art, ErrorBox, I, Icon, Skeleton, Spinner, Tx } from "../components/ui";
 import { KitAvatar, UiArtImg, type UiArt } from "../components/kit";
@@ -59,7 +60,7 @@ export default function Claim() {
       let p = pk;
       if (!p) {
         setBusy("Making your passkey…");
-        p = await createPasskey(`Juno ${new Date().toLocaleDateString()}`);
+        p = await createPasskey(`Zinuk ${new Date().toLocaleDateString()}`);
         savePasskey(p);
         setPk(p);
       }
@@ -85,7 +86,7 @@ export default function Claim() {
   }
 
   if (gift.loading && !g) return <main className="claim"><Mark /><div className="claim-card"><Skeleton h={520} /></div></main>;
-  if (!g) return <Lost title="No gift here." to="/" label="What is Juno?" />;
+  if (!g) return <Lost title="No gift here." to="/" label="What is Zinuk?" />;
 
   const claimedByMe = g.status === 1 && pk?.accountId && g.claimed_by === pk.accountId;
   const badLink = !secret ? "This link lost its key. Open the full link." : !keyOk ? "This link's key belongs to another gift." : null;
@@ -137,7 +138,7 @@ export default function Claim() {
   );
 }
 
-const Mark = () => <Link to="/" className="lost-logo" aria-label="Juno home page"><img src="/art/juno-mark.webp" width={52} height={52} alt="" /></Link>;
+const Mark = () => <Link to="/" className="lost-logo" aria-label="Zinuk home page"><Brand /></Link>;
 
 function Ended({ art, title, line }: { art: UiArt; title: string; line?: string }) {
   return (

@@ -1,5 +1,5 @@
 /**
- * "Start an opening": one tap makes a wallet if there isn't one, asks the API
+ * One tap makes a wallet if there isn't one, asks the API
  * to launch a practice coin on testnet, and goes to it. The wallet and the
  * launch run side by side, so the bidding window isn't spent waiting.
  */
@@ -10,7 +10,7 @@ import { isPost, loadFeed } from "../lib/data";
 import { useWallet } from "../lib/wallet";
 import { ErrorBox, Spinner } from "./ui";
 
-export function StartOpening({ label = "Start an opening", moment, className = "btn btn-lime btn-huge" }: { label?: string; moment?: string; className?: string }) {
+export function StartOpening({ label = "Start a practice launch", moment, className = "btn btn-lime btn-huge" }: { label?: string; moment?: string; className?: string }) {
   const nav = useNavigate();
   const w = useWallet();
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,7 @@ export function StartOpening({ label = "Start an opening", moment, className = "
       if (!id) {
         const pool = (await loadFeed()).filter((x) => isPost(x) && x.sample && x.moment);
         id = pool[Math.floor(Math.random() * pool.length)]?.moment?.id;
-        if (!id) throw new Error("No sample moment to open. Check that Juno's API is running.");
+        if (!id) throw new Error("No sample moment to open. Check that the API is running.");
       }
       const r = await api.openPractice(id);
       nav(`/app/coin/${r.coin}`);

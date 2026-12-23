@@ -105,7 +105,7 @@ export default function Send() {
               <button className="btn btn-lime btn-huge" onClick={async () => { await navigator.clipboard?.writeText(done.link); setCopied(true); }}>
                 <Icon d={copied ? I.check : I.copy} size={18} /> {copied ? "Copied" : "Copy link"}
               </button>
-              <button className="btn btn-ink btn-huge" onClick={() => navigator.share?.({ title: "Money with a video, on Juno", url: done.link }).catch(() => undefined)} disabled={!("share" in navigator)}>
+              <button className="btn btn-ink btn-huge" onClick={() => navigator.share?.({ title: "Money with a video, on Zinuk", url: done.link }).catch(() => undefined)} disabled={!("share" in navigator)}>
                 <Icon d={I.send} size={18} /> Share
               </button>
             </div>

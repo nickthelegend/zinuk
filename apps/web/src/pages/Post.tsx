@@ -57,7 +57,7 @@ export default function Post() {
       const r = await fetch(mediaUrl(m));
       if (!r.ok) throw new Error(`The sample clip did not load (${r.status}).`);
       fallback.current = { title: m.title, caption: m.caption, summary: m.summary ?? "", tags: m.tags ?? [], ticker: practiceSlug(m.ticker).replace("-", "").slice(0, 12) };
-      setNote("A Juno sample clip, not my own");
+      setNote("A sample clip, not my own");
       setWin(60);
       await take({ blob: new Blob([await r.arrayBuffer()], { type: m.mime }), seconds: m.seconds ?? 0, dual: false });
     } catch (e) {
