@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Asset } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import {
-  ContractHandle, claimMilestone, claimRaise, commitPrivate, draw, drand, enterSale, ensureTrustline, getRaise, launchSaft, position, refundVetoed, release, revealPrivate,
+  ContractHandle, claimMilestone, claimRaise, commitPrivate, draw, drand, enterSale, ensureTrustline, getRaise, investors, launchSaft, position, refundVetoed, release, revealPrivate,
   roundTime, sealTicket, toUnits, veto,
 } from "@zinuk/sdk";
 import { useNow } from "../components/feed";
@@ -38,6 +38,15 @@ export default function Raise() {
   const saft = useAsync(async () => (r ? saftName(r.params.saft) : null), [r?.params.saft], 30_000);
   const pos = useAsync(async () => (w.address ? position(rid, w.address) : null), [rid, w.address], 10_000);
   const beaconHas = useAsync(async () => (r ? !!(await drand.beaconRandomness(Number(r.params.lottery_round))) : false), [r?.params.lottery_round, r?.status], 15_000);
+  /** Holders who haven't claimed: the launch unfreezes only those who have. Read for the founder, once every milestone is released. */
+  const canLaunch = !!r && r.status === 1 && r.founder === w.address && r.milestones.every((m) => m.released);
+  const late = useAsync(async () => {
+    if (!canLaunch) return null;
+    const all = await investors(rid);
+    const at = await Promise.all(all.map((who) => position(rid, who)));
+    return all.filter((_, i) => at[i]!.saft > 0n && !at[i]!.claimed);
+  }, [rid, canLaunch], 20_000);
+  const [told, setTold] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tx, setTx] = useState<string | null>(null);
@@ -143,7 +152,7 @@ export default function Raise() {
               {r.milestones.map((m, i) => {
                 const spec = p.milestones[i];
                 const ends = Number(m.claimed_at) + Number(p.veto_secs);
-                const inWindow = m.claimed_at > 0n && !m.released && now < ends;
+                const inWindow = r.status === 1 && m.claimed_at > 0n && !m.released && now < ends;
                 const vetoPct = r.saft_total > 0n ? Number((m.veto_weight * 10000n) / r.saft_total) / 100 : 0;
                 return (
                   <mm.div key={i} {...reveal(i)} className="ms-row">
@@ -155,7 +164,7 @@ export default function Raise() {
                         {m.evidence && <a href={m.evidence} target="_blank" rel="noreferrer">See the proof <Icon d={I.ext} size={14} /></a>}
                       </div>
                       <span className={`chip ${m.released ? "chip-pos" : inWindow ? "chip-ink" : ""}`}>
-                        {m.released ? "Released" : m.claimed_at === 0n || r.status === 0 ? "Locked" : inWindow ? countdown(ends - now) : "Ready"}
+                        {m.released ? "Released" : r.status === 3 && i === nextMilestone ? "Vetoed" : m.claimed_at === 0n || r.status === 0 ? "Locked" : inWindow ? countdown(ends - now) : "Ready"}
                       </span>
                     </div>
                     {inWindow && <span className="muted">{vetoPct}% have vetoed. It stops at {p.veto_bps / 100}%.</span>}
@@ -175,7 +184,20 @@ export default function Raise() {
                 );
               })}
               {r.status === 1 && isFounder && nextMilestone === -1 && (
-                <button className="btn btn-lime btn-block" disabled={!!busy} onClick={() => run("Launching…", () => launchSaft(s, rid))}>Launch: unfreeze every holder</button>
+                <>
+                  {!!late.data?.length && <p className="muted">{late.data.length} {late.data.length === 1 ? "holder hasn't" : "holders haven't"} claimed yet. What they claim after the launch stays frozen, so Zinuk tries to claim for them first.</p>}
+                  <button className="btn btn-lime btn-block" disabled={!!busy || !late.data} onClick={() => run("Launching…", async () => {
+                    // Anyone may claim for a holder. It is refused for one whose wallet can't hold the token yet.
+                    const refused: string[] = [];
+                    for (const who of late.data!) await claimRaise(s, rid, who).catch(() => refused.push(who));
+                    void late.reload();
+                    if (refused.length && refused.length !== told) {
+                      setTold(refused.length);
+                      throw new Error(`${refused.length} ${refused.length === 1 ? "holder" : "holders"} must claim in person. Wait for them, or press again to launch without them.`);
+                    }
+                    return launchSaft(s, rid);
+                  })}>Launch: unfreeze every holder</button>
+                </>
               )}
             </section>
           )}
@@ -253,13 +275,14 @@ export default function Raise() {
                 {me && !me.claimed && (me.accepted > 0n || me.private_escrow > 0n || me.public_paid > 0n) && (
                   <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Claiming…", async () => {
                     // Without a trustline the tokens can't arrive, so the name is read here if the page doesn't have it yet.
-                    if (r.status === 1) {
+                    if (me.saft > 0n) {
                       const token = saft.data ?? (await saftName(p.saft));
                       await ensureTrustline(w.keypair!, new Asset(token.code, token.issuer));
                     }
                     return claimRaise(s, rid, w.address!);
-                  })}>{busy ? <Spinner label={busy} /> : r.status === 1 ? "Claim my tokens" : "Claim my refund"}</button>
+                  })}>{busy ? <Spinner label={busy} /> : me.saft > 0n ? "Claim my tokens" : "Claim my refund"}</button>
                 )}
+                {r.status === 4 && me && !me.claimed && me.saft > 0n && <p className="opening-small">The launch came first, so these tokens stay frozen.</p>}
                 {r.status === 3 && me && !me.vetoed_refund && me.saft > 0n && (
                   <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Refunding…", () => refundVetoed(s, rid))}>{busy ? <Spinner label={busy} /> : "Take my share back"}</button>
                 )}
