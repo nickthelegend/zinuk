@@ -1,28 +1,32 @@
 /**
- * A moment's coin, on Zora's coin-page layout (media and curve left, one
- * action card right). Redone opening (Nov 14 review): one stage that always says which of the
- * four steps the coin is in (sealed bids, reveal, one price, curve), a sealed
- * envelope for each bid (its contents are a hash, so the page can't show them),
- * and one composer for the action that step allows. Once it settles, the same
- * stage shows how the bids cleared at one price.
+ * One launch. Until it settles the pond is the screen: set your bud's height,
+ * hold to seal it, watch every bud open and the water rise to the one price.
+ * After that it is a trading page, with the price large and the order beside it.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Buffer } from "buffer";
 import {
   bytesToHex, buy, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, quoteBuy, quoteSell, redeem, revealBid, sampleAccount, sealBid, sell, settle,
   toUnits, windows, withdrawEarnings, type Bid, type CoinView,
 } from "@juno/sdk";
+import { CurveStage } from "../components/curve-stage";
 import { InlineVideo, useNow } from "../components/feed";
-import { CurveChart, GetUsdc, KitAvatar, More, PhaseStrip, QuickChips, Slider, UiArtImg } from "../components/kit";
-import { nameOf, OpeningResult, OpeningStage, useOpening } from "../components/opening";
+import { GetUsdc, KitAvatar, More, QuickChips, Slider, UiArtImg } from "../components/kit";
+import { nameOf, OpeningResult, useOpening } from "../components/opening";
 import { ShareButton } from "../components/share";
 import { StartOpening } from "../components/start";
-import { ErrorBox, I, Icon, Skeleton, Spinner, State, Tx } from "../components/ui";
-import { api, type HouseRun, type Moment } from "../lib/api";
-import { bidFor, loadHouse, saveBid, useAsync } from "../lib/data";
+import { Stepper } from "../components/stepper";
+import { ErrorBox, I, Icon, Sheet, Skeleton, Spinner, State, Tx } from "../components/ui";
+import { api, mediaUrl, isPhoto, type HouseRun, type Moment } from "../lib/api";
+import { bidFor, loadHouse, saveBid, useAsync, type SavedBid } from "../lib/data";
 import { acctUrl, countdown, price, txUrl, usd } from "../lib/format";
+import { ThemeSwitch } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
+import { HoldButton, Pond, type PondEvent, type PondHandle } from "../pond/pond";
+import { nudge } from "../pond/rules";
+import { buzz, sound, SoundSwitch } from "../pond/sound";
+import { pondView, type Mine } from "../pond/view";
 import "./coin.css";
 
 function useAction() {
@@ -37,8 +41,10 @@ function useAction() {
       const r = await f();
       setTx(r.txHash);
       after?.();
+      return true;
     } catch (e) {
       setErr((e as Error).message);
+      return false;
     } finally {
       setBusy(null);
     }
@@ -46,170 +52,146 @@ function useAction() {
   return { busy, err, tx, run };
 }
 
-const STEPS = ["Sealed bids", "Reveal", "One price", "Curve"];
+const PHASES = ["Bid", "Open", "One price", "Trade"];
+const plain = (units: bigint) => (Number(units) / 1e7).toFixed(7).replace(/\.?0+$/, "");
+const units = (text: string) => {
+  try {
+    return toUnits(text || "0");
+  } catch {
+    return 0n;
+  }
+};
 
 export default function Coin() {
   const { id = "" } = useParams();
+  // A new address is a new launch, with nothing carried over from the last one.
+  return <Launch key={id} id={id} />;
+}
+
+function Launch({ id }: { id: string }) {
   const nav = useNavigate();
   const w = useWallet();
   const now = useNow();
   const opening = useOpening(id);
   const c = opening.data?.view;
-  const bids = opening.data?.bids ?? [];
+  const bids = useMemo(() => opening.data?.bids ?? [], [opening.data]);
   const settled = !!c?.state.settled;
   const hash = c ? bytesToHex(c.meta.media_hash) : "";
   const moment = useAsync(async () => (hash ? momentFor(await api.moments().catch(() => [] as Moment[]), id, hash) : null), [id, hash]);
   const bal = useAsync(async () => (w.address && settled ? coinBalance(id, w.address) : 0n), [id, w.address, settled], 12_000);
   const house = useAsync(loadHouse, []);
   const run = useAsync(() => api.houseRun(id).catch(() => null), [id], settled ? 15_000 : 3_000);
+  const [about, setAbout] = useState(false);
+  // Came while it was open: the pond stays the whole screen until you go on to trade.
+  const [watching, setWatching] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (c && watching === null) setWatching(!c.state.settled);
+  }, [c, watching]);
 
-  if (opening.loading && !c) return <main className="page wide"><Skeleton h={300} /><Skeleton h={220} /></main>;
-  if (!c) return <main className="page"><div className="card"><State art="safe-ticket" title="Coin not found" body={opening.error ?? "No Juno coin at this address on testnet."}><Link className="btn btn-lime" to="/app/trade">All coins</Link></State></div></main>;
+  if (opening.loading && !c) return <main className="page wide"><Skeleton h={560} /></main>;
+  if (!c) return <main className="page"><div className="card"><State media={<UiArtImg name="lost-compass" size={132} />} title="Launch not found" body={opening.error ?? "No coin at this address on testnet."}><Link className="btn btn-lime" to="/app/trade">All coins</Link></State></div></main>;
 
-  const win = windows(c, now);
-  const step = { bidding: 0, revealing: 1, settling: 2, trading: 3 }[phaseAt(c, now)];
-  const kind = coinKind(c.meta);
-  const mine = w.address ? (bids.find((b) => b.bidder === w.address) ?? null) : null;
   const refresh = () => { void opening.reload(); void bal.reload(); void run.reload(); void w.refresh(); };
-
-  return (
-    <main className="page coin wide">
-      <div className="page-head">
-        <button className="icon-btn" onClick={() => nav(-1)} aria-label="Back"><Icon d={I.back} /></button>
-        <div style={{ display: "flex", gap: 8 }}>
-          <ShareButton id={c.id} />
-          <a className="chip chip-tall" href={acctUrl(c.id)} target="_blank" rel="noreferrer">On chain <Icon d={I.ext} size={15} /></a>
-        </div>
+  const kind = coinKind(c.meta);
+  const title = c.meta.title.replace(/ \(practice opening\)$/, "");
+  const label = kind === "practice" ? "Practice" : kind === "test" ? "Test coin" : sampleAccount(c.state.creator) ? "Sample" : null;
+  const full = watching ?? !settled;
+  const bar = (
+    <header className="launch-bar">
+      <button className="icon-btn" onClick={() => (history.length > 1 ? nav(-1) : nav("/app"))} aria-label="Back"><Icon d={I.back} /></button>
+      <button className="launch-id" onClick={() => setAbout(true)} aria-label={`About ${title}`}>
+        <Thumb m={moment.data} />
+        <span><b>{title}</b><span className="mono">${c.meta.slug}</span></span>
+      </button>
+      {label && <span className="chip chip-lilac">{label}</span>}
+      <div className="launch-tools">
+        <SoundSwitch />
+        <ThemeSwitch />
+        <Link to={`/share/${c.id}`} className="icon-btn" aria-label="Share"><Icon d={I.send} size={20} /></Link>
       </div>
+    </header>
+  );
+  const facts = <About c={c} bids={bids} me={w.address} moment={moment.data} run={run.data} label={label} />;
 
-      <div className={`coin-grid${step === 0 ? " bidding" : ""}${mine ? " mine" : ""}`}>
-      <div className="coin-main">
-      <section className="coin-hero">
-        {moment.data ? <InlineVideo m={moment.data} className="coin-video" /> : <div className="coin-video coin-novideo"><UiArtImg name="coin-face" size={110} /></div>}
-        <div className="coin-name">
-          <div className="coin-chips">
-            <span className="chip chip-lime mono">${c.meta.slug}</span>
-            {kind === "practice" ? <span className="chip chip-lilac">practice opening</span>
-              : kind === "test" ? <span className="chip">test coin</span>
-              : sampleAccount(c.state.creator) && <span className="chip chip-lilac">Juno sample</span>}
-          </div>
-          <h1>{c.meta.title.replace(/ \(practice opening\)$/, "")}</h1>
-          <span className="coin-by"><KitAvatar address={c.state.creator} size={36} /> {nameOf(c.state.creator, w.address)}</span>
-          {c.state.verified_did && <span className="chip chip-lilac"><Icon d={I.bsky} size={14} /> Bluesky verified</span>}
-        </div>
-      </section>
-
-      {step < 3 && (
-        <PhaseStrip
-          label="Where this coin is"
-          now={step}
-          cells={STEPS.map((s, i) => ({ label: s, sub: i === 0 && step === 0 ? countdown(win.commitLeft) : i === 1 && step === 1 ? countdown(win.revealLeft) : undefined }))}
-        />
-      )}
-      <section className="ink-panel stage-card">
-        <h2>{stageTitle(c, step)}</h2>
-        <OpeningStage view={c} bids={bids} me={w.address} />
-        {settled && bids.length > 0 && <More label="Who paid what"><OpeningResult view={c} bids={bids} me={w.address} /></More>}
-      </section>
-      </div>
-
-      <div className="coin-side">
-        {step < 3 ? (
-          <Opening c={c} step={step} win={win} bid={mine} run={run.data} house={house.data?.state ?? null} onDone={refresh} />
-        ) : (
-          <>
-            {mine && <YourResult c={c} bids={bids} bid={mine} practice={kind === "practice"} onDone={refresh} />}
-            <Trading c={c} bal={bal.data ?? 0n} onDone={refresh} />
-          </>
-        )}
-        {(step === 3 || !!run.data?.steps.length) && (
-          <section className="card more-card">
-            {step === 3 && (
-              <More label="Numbers" start={window.matchMedia("(min-width: 1200px)").matches}>
-                <CurveChart base={Number(c.state.curve_base) / 1e7} supply={c.config.curve_units} sold={c.state.curve_sold} fmt={(n) => n.toLocaleString("en-US", { maximumSignificantDigits: 3 })} />
-                <div className="stat-row four">
-                  <div><b>{String(c.state.supply)}</b><span>coins out</span></div>
-                  <div><b>{usd(c.state.floor_vault)}</b><span>floor vault</span></div>
-                  <div><b>{usd(c.state.volume)}</b><span>volume</span></div>
-                  <div><b>{c.state.trades}</b><span>trades</span></div>
-                </div>
-              </More>
-            )}
-            {!!run.data?.steps.length && <More label="Sample bidders"><Steps run={run.data} /></More>}
-          </section>
-        )}
-      </div>
-      </div>
+  return full ? (
+    <main className="launch full">
+      <Opening c={c} bids={bids} now={now} run={run.data} house={house.data?.state ?? null} practice={kind === "practice"} bar={bar} onDone={refresh} onTrade={() => { setWatching(false); window.scrollTo(0, 0); }} />
+      <Sheet open={about} onClose={() => setAbout(false)} title={title}>{facts}</Sheet>
+    </main>
+  ) : (
+    <main className="launch">
+      {bar}
+      <Market c={c} bids={bids} bal={bal.data ?? 0n} practice={kind === "practice"} onDone={refresh} />
+      <section className="card launch-about">{facts}</section>
+      <Sheet open={about} onClose={() => setAbout(false)} title={title}>{moment.data ? <InlineVideo m={moment.data} className="about-clip" controls /> : <p className="muted">This coin has no clip.</p>}<ShareButton id={c.id} /></Sheet>
     </main>
   );
 }
 
-function stageTitle(c: CoinView, step: number) {
-  const { bids, revealed } = c.state;
-  if (step === 0) return bids === 0 ? "No bids yet" : `${bids} sealed ${bids === 1 ? "bid" : "bids"}`;
-  if (step === 1) return `${revealed} of ${bids} envelopes open`;
-  if (step === 2) return bids === 0 ? "Bidding is over" : "Next, one price";
-  return c.state.auction_sold > 0 ? "Opened at one price" : "No winning bid";
+/** The coin's clip as its face. */
+function Thumb({ m }: { m: Moment | null }) {
+  if (!m) return <span className="launch-thumb"><UiArtImg name="coin-face" size={34} float={false} /></span>;
+  return isPhoto(m) ? <img className="launch-thumb" src={mediaUrl(m)} alt="" /> : <video className="launch-thumb" src={mediaUrl(m)} poster={m.poster} muted playsInline preload="metadata" aria-hidden="true" />;
 }
 
-/** The transactions of Juno's own sample bidders in this opening, as they land. */
-function Steps({ run }: { run: HouseRun }) {
-  return (
-    <ol className="steps-list">
-      {[...run.steps].reverse().map((s, i) => (
-        <li key={`${s.at}-${i}`} className={s.kind === "error" ? "neg" : ""}>
-          <b>{s.who}</b> <span>{s.text}</span>
-          {s.txHash && <a href={txUrl(s.txHash)} target="_blank" rel="noreferrer">transaction <Icon d={I.ext} size={14} /></a>}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** Your side of a settled opening: what you won, what it cost, what comes back. */
-function YourResult({ c, bids, bid, practice, onDone }: { c: CoinView; bids: Bid[]; bid: Bid; practice: boolean; onDone: () => void }) {
-  const w = useWallet();
-  const a = useAction();
-  const row = ladder(bids, c.config.auction_units).rows.find((r) => r.bidder === bid.bidder);
-  const won = row?.won ?? 0;
-  const back = row?.back ?? bid.refund;
-  return (
-    <section className="card yours">
-      <h2>{won ? <>You won <b>{won} coins</b></> : bid.revealed ? "Outbid this time" : "Your bid was never opened"}</h2>
-      {bid.revealed ? (
-        <div className="stat-row">
-          <div><b>{price(bid.max_price)}</b><span>your top price</span></div>
-          <div><b>{price(c.state.clearing_price)}</b><span>{won ? "paid each" : "one price"}</span></div>
-          <div><b>{usd(back, 4)}</b><span>USDC back</span></div>
-        </div>
-      ) : <p className="muted">It lost 1% of its escrow.</p>}
-      <ErrorBox error={a.err} />
-      {!bid.claimed ? (
-        <button className="btn btn-lime btn-block btn-huge" disabled={!!a.busy} onClick={() => a.run("Collecting…", () => claimRefund(w.signer!, c.id, w.address!), onDone)}>
-          {a.busy ? <Spinner label={a.busy} /> : `Collect ${usd(back, 4)} USDC`}
-        </button>
-      ) : (
-        <div className="ok-box">Refund collected</div>
-      )}
-      <Tx hash={a.tx} />
-      {practice && bid.claimed && <StartOpening label="Run another opening" className="btn btn-ghost btn-block" />}
-    </section>
-  );
-}
-
-function Opening({ c, step, win, bid, run, house, onDone }: { c: CoinView; step: number; win: ReturnType<typeof windows>; bid: Bid | null; run: HouseRun | null; house: string | null; onDone: () => void }) {
+/* ---------- until it settles ---------- */
+function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: { c: CoinView; bids: Bid[]; now: number; run: HouseRun | null; house: string | null; practice: boolean; bar: React.ReactNode; onDone: () => void; onTrade: () => void }) {
   const w = useWallet();
   const a = useAction();
   const invite = useAction();
-  const [qty, setQty] = useState(60);
-  const [max, setMax] = useState(() => (Number(c.config.base_price) / 1e7 * 6).toString());
-  const maxUnits = (() => { try { return toUnits(max || "0"); } catch { return 0n; } })();
-  const escrow = maxUnits > 0n ? escrowFor(qty, maxUnits, c.config.escrow_lot) : 0n;
+  const pond = useRef<PondHandle>(null);
+  const settled = c.state.settled;
+  const base = c.config.base_price, all = c.config.auction_units;
+  const win = windows(c, now);
+  const step = { bidding: 0, revealing: 1, settling: 2, trading: 3 }[phaseAt(c, now)];
+  const bid = w.address ? (bids.find((b) => b.bidder === w.address) ?? null) : null;
   const saved = w.address ? bidFor(c.id, w.address) : null;
-  const left = step === 0 ? win.commitLeft : step === 1 ? win.revealLeft : 0;
+
+  const [amount, setAmount] = useState(Math.min(60, all));
+  const [text, setText] = useState(() => plain(base * 4n));
+  const [sent, setSent] = useState<"draft" | "sending" | "sealed">("draft");
+  const [over, setOver] = useState(settled);
+  const top = units(text);
+  const setTop = useCallback((p: bigint) => setText(plain(p)), []);
+  const escrow = top > 0n && amount > 0 ? escrowFor(amount, top, c.config.escrow_lot) : 0n;
   const funds = w.balances?.usdc ? toUnits(w.balances.usdc) : 0n;
-  const open = () => a.run("Opening your envelope…", () => revealBid(w.signer!, c.id, w.address!, saved!.amount, BigInt(saved!.maxPrice), Buffer.from(saved!.salt, "hex"), 40_000), onDone);
-  // Your envelope opens itself once bidding closes, if this browser holds its secret. The button stays for a retry.
+
+  const drawing = step === 0 && !bid;
+  const mine: Mine | null = drawing || (sent !== "draft" && !bid)
+    ? { price: top, amount, state: sent }
+    : saved ? { price: BigInt(saved.maxPrice), amount: saved.amount, state: "sealed" } : null;
+  const view = useMemo(
+    () => pondView(c, bids, w.address, (x) => nameOf(x, w.address), mine),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [c, bids, w.address, mine?.price, mine?.amount, mine?.state],
+  );
+  const draft = useMemo(() => ({ price: top, amount }), [top, amount]);
+
+  const seal = async () => {
+    if (sent !== "draft" || !w.signer || !w.address) return;
+    setSent("sending");
+    const ok = await a.run("Sealing", async () => {
+      const s = sealBid(w.address!, amount, top);
+      saveBid({ coin: c.id, bidder: w.address!, amount, maxPrice: top.toString(), salt: Buffer.from(s.salt).toString("hex"), escrow: escrow.toString(), at: Date.now() });
+      return commitBid(w.signer!, c.id, s.commitment, escrow);
+    }, onDone);
+    if (ok) {
+      sound.sealed();
+      buzz([12, 30, 12]);
+      setSent("sealed");
+    } else {
+      sound.refused();
+      pond.current?.reset();
+      setSent("draft");
+    }
+  };
+  const onEvent = (e: PondEvent) => {
+    if (e === "closed") void seal();
+    if (e === "over") setOver(true);
+  };
+
+  // Your bid opens itself once bidding closes, if this browser holds its secret. The button stays for a retry.
+  const open = () => a.run("Opening", () => revealBid(w.signer!, c.id, w.address!, saved!.amount, BigInt(saved!.maxPrice), Buffer.from(saved!.salt, "hex"), 40_000), onDone);
   const tried = useRef(false);
   const mustOpen = step === 1 && !!bid && !bid.revealed && !!saved && !!w.signer;
   useEffect(() => {
@@ -219,96 +201,149 @@ function Opening({ c, step, win, bid, run, house, onDone }: { c: CoinView; step:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mustOpen]);
 
+  const left = step === 0 ? win.commitLeft : step === 1 ? win.revealLeft : 0;
+  const beep = useRef(0);
+  useEffect(() => {
+    if (step > 1 || left > 5 || left < 1 || beep.current === left) return;
+    beep.current = left;
+    sound.tick(left === 1);
+  }, [left, step]);
+
+  // The pond keeps clear of whatever floats over its foot.
+  const dock = useRef<HTMLDivElement>(null);
+  const [foot, setFoot] = useState(230);
+  useEffect(() => {
+    if (!dock.current) return;
+    const ro = new ResizeObserver(([e]) => { const h = Math.round(e!.target.getBoundingClientRect().height); if (h > 40) setFoot(h + 28); });
+    ro.observe(dock.current);
+    return () => ro.disconnect();
+  }, []);
+
+  const l = view.ladder;
+  const row = l.rows.find((r) => r.bidder === w.address);
+  const words = settled
+    ? l.sold > 0 ? `Every bud opened. One price, ${price(l.price)} USDC. ${l.rows.map((r) => `${nameOf(r.bidder, w.address)} bid up to ${price(r.maxPrice)} and ${r.won ? `won ${r.won}` : "went under"}`).join("; ")}.` : "It settled without a winning bid."
+    : `A pond with ${view.buds.length} lotus buds, one for each bid. ${c.state.bids} sealed, ${c.state.revealed} opened.${mine ? ` Yours stands at ${price(mine.price)} USDC.` : ""}`;
+  const said = settled ? (row ? (row.won ? `Settled at ${price(l.price)}. You won ${row.won} coins.` : `Settled at ${price(l.price)}. Your bid went under; your USDC comes back.`) : `Settled at ${price(l.price)}.`) : step === 1 ? `${c.state.revealed} of ${c.state.bids} opened.` : sent === "sealed" || bid ? "Your bid is sealed." : sent === "sending" ? "Sealing your bid." : "";
+
   return (
-    <section className="ink-panel opening">
-      <div className="opening-top">
-        <div>
-          <span className="opening-lead">{step === 0 ? "Bidding closes in" : step === 1 ? "Reveal closes in" : "Bidding is over"}</span>
-          <div className="countdown mono">{step < 2 ? countdown(left) : run && !run.done ? "Settling" : "Settle"}</div>
-        </div>
-        <UiArtImg name={step === 0 ? "sealed-envelope" : step === 1 ? "open-envelope" : "balance-scale"} size={96} />
+    <Pond view={view} draft={draft} onPrice={drawing && sent === "draft" ? setTop : undefined} onEvent={onEvent} handle={pond} top={150} bottom={foot} label={words} loud>
+      {bar}
+      <div className="launch-clock" data-hide={settled}>
+        <ol aria-label="Where this launch is">{PHASES.map((p, i) => <li key={p} className={i < step ? "past" : i === step ? "now" : ""} aria-current={i === step ? "step" : undefined}><span className="sr-only">{p}</span></li>)}</ol>
+        <b className="mono" data-soon={step < 2 && left <= 10}>{step < 2 ? countdown(Math.max(0, left)) : "…"}</b>
+        <span>{step === 0 ? "to bid" : step === 1 ? `${c.state.revealed} of ${c.state.bids} open` : "settling"}</span>
       </div>
-      {step === 1 && <p className="opening-copy">Bids left sealed lose 1%.</p>}
-      <div className="stat-row dark two">
-        <div><b>{c.config.auction_units}</b><span>on offer</span></div>
-        <div><b>{price(c.config.base_price)}</b><span>lowest bid</span></div>
-      </div>
+      <p className="sr-only" aria-live="polite">{said}</p>
 
-      {!w.address && !w.creating && step < 2 ? (
-        <>
-          <button className="btn btn-lime btn-block btn-huge" onClick={() => void w.create()}>Make a wallet to bid</button>
-          <p className="opening-small">Free test USDC included.</p>
-          <ErrorBox error={w.error} />
-        </>
-      ) : step === 0 && !bid ? (
-        <div className="composer">
-          <label className="field">
-            <span className="qty">Coins <b>{qty}</b></span>
-            <QuickChips options={[...new Set([1, 5, 10, 20, c.config.auction_units].filter((n) => n <= c.config.auction_units))]} value={qty} onPick={setQty} fmt={(n) => (n === c.config.auction_units ? `All ${n}` : String(n))} />
-            <Slider max={c.config.auction_units} value={qty} onChange={setQty} label="How many coins" />
-          </label>
-          <label className="field">
-            <span>Top price, USDC each</span>
-            <QuickChips options={[1, 2, 5]} value={Number(max) / (Number(c.config.base_price) / 1e7)} onPick={(m) => setMax(String((Number(c.config.base_price) / 1e7) * m))} fmt={(m) => (m === 1 ? "Lowest" : `${m}x`)} />
-            <input className="input mono" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value.replace(/[^0-9.]/g, ""))} aria-label="Most you'd pay per coin, USDC" />
-          </label>
-          <p className="opening-small">Locks {usd(escrow, 4)} USDC. What's unused comes back.</p>
-          <ErrorBox error={a.err ?? w.error} />
-          <button
-            className="btn btn-lime btn-block btn-huge"
-            disabled={!!a.busy || !w.signer || !!w.creating || funds < escrow || maxUnits < c.config.base_price}
-            onClick={() =>
-              a.run("Sealing…", async () => {
-                const s = sealBid(w.address!, qty, maxUnits);
-                saveBid({ coin: c.id, bidder: w.address!, amount: qty, maxPrice: maxUnits.toString(), salt: Buffer.from(s.salt).toString("hex"), escrow: escrow.toString(), at: Date.now() });
-                return commitBid(w.signer!, c.id, s.commitment, escrow);
-              }, onDone)
-            }
-          >
-            {a.busy ? <Spinner label={a.busy} /> : w.creating ? <Spinner label="Getting your test USDC…" /> : <><Icon d={I.lock} size={18} /> Seal my bid</>}
-          </button>
-          {!w.creating && w.balances && funds < escrow && <TopUp need={escrow} />}
-          {maxUnits > 0n && maxUnits < c.config.base_price && <p className="opening-small">The lowest bid is {price(c.config.base_price)} USDC per coin.</p>}
-        </div>
-      ) : bid ? (
-        <div className="composer">
-          <div className="mybid">
-            <span>Your bid</span>
-            <b>{saved ? `${saved.amount} coins · up to ${price(saved.maxPrice)} USDC` : "Sealed from another browser"}</b>
-            <span>{bid.revealed ? "Opened" : "Sealed"}, {usd(bid.escrow, 4)} USDC locked</span>
-          </div>
-          {step === 1 && !bid.revealed && (
-            saved ? (
-              <button className="btn btn-lime btn-block" disabled={!!a.busy} onClick={() => void open()}>
-                {a.busy ? <Spinner label={a.busy} /> : "Open my bid"}
-              </button>
+      <div className={`launch-dock${settled && !over ? " away" : ""}`}>
+        <div ref={dock} className="launch-dock-in">
+          {settled ? (
+            <Ending c={c} bids={bids} bid={bid} practice={practice} onDone={onDone} onTrade={onTrade} onReplay={() => { setOver(false); pond.current?.play(); }} />
+          ) : drawing || (sent !== "draft" && !bid) ? (
+            sent === "draft" ? (
+              <>
+                <div className="bid-row">
+                  <Stepper label="Top price" unit="USDC each" decimal value={text} onType={setText} onStep={(by) => { const next = nudge(top, by, base); setTop(next); sound.notch(Number(next) / Number(base) / 8); }} />
+                  <Stepper label="Coins" value={String(amount || "")} onType={(v) => setAmount(Math.min(all, Number(v)))} onStep={(by) => { setAmount((n) => Math.min(all, Math.max(1, n + by * 5 - (by > 0 && n === 1 ? 1 : 0)))); sound.press(); }} />
+                </div>
+                <div className="bid-row quick">
+                  <QuickChips options={[1, 3, 6]} value={Number(top) / Number(base)} onPick={(m) => { setTop(base * BigInt(m)); sound.notch(m / 8); }} fmt={(m) => (m === 1 ? "Lowest" : `${m}×`)} />
+                  <QuickChips options={[...new Set([5, 20, 100, all].filter((n) => n <= all))]} value={amount} onPick={(n) => { setAmount(n); sound.press(); }} fmt={(n) => (n === all ? "All" : String(n))} />
+                </div>
+                <ErrorBox error={a.err ?? w.error} />
+                {!w.address && !w.creating ? (
+                  <button className="btn btn-lime btn-block btn-huge" onClick={() => void w.create()}>Make a wallet to bid</button>
+                ) : !w.creating && w.balances && funds < escrow ? (
+                  <TopUp need={escrow} />
+                ) : (
+                  <HoldButton pond={pond} onDirect={() => void seal()} disabled={!w.signer || !!w.creating || amount < 1 || top < base || funds < escrow}>
+                    {w.creating ? <Spinner label="Getting your test USDC" /> : <><Icon d={I.lock} size={20} /> Hold to seal</>}
+                  </HoldButton>
+                )}
+                <p className="bid-note">{top < base ? `The lowest bid is ${price(base)}` : <>Locks <b>{usd(escrow, 4)} USDC</b></>}</p>
+                {!run && house && win.commitLeft > 30 && (
+                  <button className="btn btn-block btn-ghost" disabled={!!invite.busy} onClick={() => invite.run("Sending them in", async () => { await api.inviteBidders(c.id); return { txHash: "" }; }, onDone)}>
+                    {invite.busy ? <Spinner label={invite.busy} /> : "Invite sample bidders"}
+                  </button>
+                )}
+                <ErrorBox error={invite.err} />
+              </>
             ) : (
-              <div className="error-box">Another browser holds this bid's secret.</div>
+              <Sealed saved={saved} bid={null} sending={sent === "sending"} tx={a.tx} />
             )
-          )}
-          {step === 0 && <p className="opening-small">Keep this page open. It holds your bid's secret.</p>}
-          <ErrorBox error={a.err} />
+          ) : bid ? (
+            <>
+              <Sealed saved={saved} bid={bid} sending={false} tx={a.tx} opening={step === 1 && !bid.revealed && a.busy !== null} />
+              {step === 1 && !bid.revealed && !a.busy && (saved ? <button className="btn btn-lime btn-block btn-huge" onClick={() => void open()}>Open my bid</button> : <div className="error-box">Another browser holds this bid's secret.</div>)}
+              <ErrorBox error={a.err} />
+            </>
+          ) : step === 1 ? (
+            <p className="bid-note big">Bidding is over</p>
+          ) : null}
+          {step === 2 && !settled && !(run && !run.done) && (w.signer ? (
+            <button className="btn btn-lime btn-block btn-huge" disabled={!!a.busy} onClick={() => a.run("Settling", () => settle(w.signer!, c.id, 20_000), onDone)}>{a.busy ? <Spinner label={a.busy} /> : "Settle at one price"}</button>
+          ) : (
+            <button className="btn btn-lime btn-block btn-huge" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : "Make a wallet to settle it"}</button>
+          ))}
         </div>
-      ) : step === 1 ? (
-        <p className="opening-small">You didn't bid on this one.</p>
-      ) : null}
+      </div>
+    </Pond>
+  );
+}
 
-      {step === 0 && !run && house && win.commitLeft > 30 && (
-        <button className="btn btn-block panel-ghost" disabled={!!invite.busy} onClick={() => invite.run("Sending them in…", async () => { await api.inviteBidders(c.id); return { txHash: "" }; }, onDone)}>
-          {invite.busy ? <Spinner label={invite.busy} /> : "Invite Juno's sample bidders"}
-        </button>
-      )}
-      <ErrorBox error={invite.err} />
+function Sealed({ saved, bid, sending, opening = false, tx }: { saved: SavedBid | null; bid: Bid | null; sending: boolean; opening?: boolean; tx: string | null }) {
+  return (
+    <div className="sealed">
+      <span className="sealed-mark" data-busy={sending || opening}>{sending || opening ? <span className="spinner" aria-hidden="true" /> : <Icon d={bid?.revealed ? I.check : I.lock} size={22} />}</span>
+      <div>
+        <b>{sending ? "Sealing" : opening ? "Opening" : bid?.revealed ? "Opened" : "Sealed"}</b>
+        <span>{saved ? <>{saved.amount} coins, up to <span className="mono">{price(saved.maxPrice)}</span></> : "From another browser"}</span>
+      </div>
+      <Tx hash={tx} />
+      {!sending && !bid?.revealed && <p className="bid-note">Keep this page open</p>}
+    </div>
+  );
+}
 
-      {step === 2 && run && !run.done && <p className="opening-small"><Spinner label="Settling…" /></p>}
-      {step === 2 && !(run && !run.done) && (w.signer ? (
-        <button className="btn btn-lime btn-block btn-huge" disabled={!!a.busy} onClick={() => a.run("Settling…", () => settle(w.signer!, c.id, 20_000), onDone)}>
-          {a.busy ? <Spinner label={a.busy} /> : "Settle at one price"}
+/** How it ended for you, over the pond. */
+function Ending({ c, bids, bid, practice, onDone, onTrade, onReplay }: { c: CoinView; bids: Bid[]; bid: Bid | null; practice: boolean; onDone: () => void; onTrade: () => void; onReplay: () => void }) {
+  return (
+    <>
+      {bid ? <Result c={c} bids={bids} bid={bid} onDone={onDone} /> : <div className="result"><h2>{c.state.auction_sold > 0 ? "All at one price" : "No winning bid"}</h2></div>}
+      <div className="result-next">
+        <button className="btn btn-ghost" onClick={onReplay}><Icon d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5" size={18} stroke={2.6} /> Replay</button>
+        <button className={`btn ${bid && !bid.claimed ? "btn-ghost" : "btn-lime"}`} onClick={onTrade}>Trade</button>
+        {practice && (!bid || bid.claimed) && <StartOpening label="Again" className="btn btn-ghost" />}
+      </div>
+      <More label="Who paid what"><OpeningResult view={c} bids={bids} me={bid?.bidder} /></More>
+    </>
+  );
+}
+
+/** Your side of a settled opening: what you won, what it cost, what comes back. */
+function Result({ c, bids, bid, onDone }: { c: CoinView; bids: Bid[]; bid: Bid; onDone: () => void }) {
+  const w = useWallet();
+  const a = useAction();
+  const row = ladder(bids, c.config.auction_units).rows.find((r) => r.bidder === bid.bidder);
+  const won = row?.won ?? 0;
+  const back = row?.back ?? bid.refund;
+  return (
+    <section className="result" data-won={won > 0}>
+      <h2>{won ? <>You won <b>{won} coins</b></> : bid.revealed ? "Under water" : "Never opened"}</h2>
+      <p>
+        {won ? <><span className="mono">{price(c.state.clearing_price)}</span> each, you bid <span className="mono">{price(bid.max_price)}</span></>
+          : bid.revealed ? <>You bid <span className="mono">{price(bid.max_price)}</span>, the price was <span className="mono">{price(c.state.clearing_price)}</span></>
+          : "It lost 1% of what it locked."}
+      </p>
+      <ErrorBox error={a.err} />
+      {!bid.claimed ? (
+        <button className="btn btn-lime btn-block btn-huge" disabled={!!a.busy} onClick={async () => (await a.run("Collecting", () => claimRefund(w.signer!, c.id, w.address!), onDone)) && sound.collect()}>
+          {a.busy ? <Spinner label={a.busy} /> : won ? `Collect, ${usd(back, 4)} USDC back` : `Collect ${usd(back, 4)} USDC`}
         </button>
       ) : (
-        <button className="btn btn-lime btn-block" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : "Make a wallet to settle it"}</button>
-      ))}
-      <Tx hash={a.tx} />
+        <div className="ok-box">Collected, {usd(back, 4)} USDC back <Tx hash={a.tx} /></div>
+      )}
     </section>
   );
 }
@@ -319,12 +354,47 @@ function TopUp({ need }: { need: bigint }) {
   return (
     <div className="topup">
       <span>You need {usd(need, 4)} USDC and have {w.balances?.usdc ? usd(toUnits(w.balances.usdc)) : "0.00"}.</span>
-      <button className="btn btn-sm btn-lime" disabled={!!w.creating} onClick={() => void w.topUp()}>Get test USDC</button>
+      <button className="btn btn-lime" disabled={!!w.creating} onClick={() => void w.topUp()}>Get test USDC</button>
     </div>
   );
 }
 
-function Trading({ c, bal, onDone }: { c: CoinView; bal: bigint; onDone: () => void }) {
+/* ---------- after the leap ---------- */
+function Market({ c, bids, bal, practice, onDone }: { c: CoinView; bids: Bid[]; bal: bigint; practice: boolean; onDone: () => void }) {
+  const w = useWallet();
+  const [stage, setStage] = useState<"price" | "pond">("price");
+  const [order, setOrder] = useState(0);
+  const pond = useRef<PondHandle>(null);
+  const bid = w.address ? (bids.find((b) => b.bidder === w.address) ?? null) : null;
+  const view = useMemo(() => pondView(c, bids, w.address, (x) => nameOf(x, w.address), null), [c, bids, w.address]);
+  return (
+    <div className="market">
+      <section className="market-stage">
+        <div className="market-top">
+          <div><b className="bigprice mono">{price(c.spot)}</b><span className="label">USDC</span></div>
+          <div className="seg" role="group" aria-label="Show">
+            <button aria-pressed={stage === "price"} onClick={() => setStage("price")}>Price</button>
+            <button aria-pressed={stage === "pond"} onClick={() => setStage("pond")}>Launch</button>
+          </div>
+        </div>
+        {stage === "price" ? <CurveStage c={c} order={order} /> : (
+          <div className="market-pond">
+            <Pond view={view} handle={pond} top={36} bottom={26} loud label={view.ladder.sold > 0 ? `The opening: one price, ${price(view.ladder.price)} USDC, for ${view.ladder.sold} coins.` : "The opening had no winning bid."}>
+              {bids.length > 0 && <button className="btn btn-ghost btn-sm market-replay" onClick={() => pond.current?.play()}><Icon d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5" size={16} stroke={2.6} /> Replay</button>}
+            </Pond>
+          </div>
+        )}
+      </section>
+      <aside className="market-side">
+        {bid && !bid.claimed && <div className="card"><Result c={c} bids={bids} bid={bid} onDone={onDone} /></div>}
+        <Trading c={c} bal={bal} onDone={onDone} onOrder={setOrder} />
+        {practice && <StartOpening label="Run another opening" className="btn btn-ghost btn-block" />}
+      </aside>
+    </div>
+  );
+}
+
+function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone: () => void; onOrder: (coins: number) => void }) {
   const w = useWallet();
   const a = useAction();
   const [side, setSide] = useState<"buy" | "sell">("buy");
@@ -346,22 +416,17 @@ function Trading({ c, bal, onDone }: { c: CoinView; bal: bigint; onDone: () => v
   }, [c.id, side, qty, c.state.trades]);
   // The curve buys back at most what it has sold. Past that (coins won in the opening), the floor vault pays.
   const viaFloor = side === "sell" && qty > c.state.curve_sold;
+  useEffect(() => onOrder(side === "buy" ? qty : viaFloor || bal === 0n ? 0 : -qty), [side, qty, viaFloor, bal, onOrder]);
   useEffect(() => {
     if (side === "sell") setQty((q) => Math.min(q, Math.max(1, Number(bal))));
   }, [side, bal]);
   const shown = viaFloor ? c.floor * BigInt(qty) : quote;
   const isCreator = w.address === c.state.creator;
   const short = side === "buy" && !!w.balances && shown !== null && toUnits(w.balances.usdc || "0") < shown;
-  const floorPct = c.spot > 0n ? Math.min(100, Number((c.floor * 100n) / c.spot)) : 0;
 
   return (
     <>
-      <section className="card trade">
-        <div className="trade-nums">
-          <div><span className="label">Price</span><div className="bigprice">{price(c.spot)} <small>USDC</small></div></div>
-          <div><span className="label">Floor</span><b>{price(c.floor)}</b></div>
-        </div>
-        <div className="floorbar" role="img" aria-label={`Floor is ${floorPct}% of the price`}><i><div style={{ width: `${Math.max(floorPct, 3)}%` }} /></i></div>
+      <section className="card trade" data-side={side}>
         <div className="seg seg-wide" role="group" aria-label="Side">
           <button aria-pressed={side === "buy"} onClick={() => setSide("buy")}>Buy</button>
           <button aria-pressed={side === "sell"} onClick={() => setSide("sell")}>Sell</button>
@@ -383,12 +448,14 @@ function Trading({ c, bal, onDone }: { c: CoinView; bal: bigint; onDone: () => v
           <GetUsdc tone="lime" />
         ) : (
           <button
-            className="btn btn-lime btn-block btn-huge"
+            className={`btn btn-block btn-huge ${side === "buy" ? "btn-buy" : "btn-sell"}`}
             disabled={!!a.busy || shown === null || (side === "sell" && bal < BigInt(qty))}
-            onClick={() =>
-              a.run(side === "buy" ? "Buying…" : viaFloor ? "Redeeming…" : "Selling…", () =>
-                viaFloor ? redeem(w.signer!, c.id, BigInt(qty)) : side === "buy" ? buy(w.signer!, c.id, qty, (quote! * 102n) / 100n) : sell(w.signer!, c.id, qty, (quote! * 98n) / 100n), onDone)
-            }
+            onClick={async () => {
+              const ok = await a.run(side === "buy" ? "Buying" : viaFloor ? "Redeeming" : "Selling", () =>
+                viaFloor ? redeem(w.signer!, c.id, BigInt(qty)) : side === "buy" ? buy(w.signer!, c.id, qty, (quote! * 102n) / 100n) : sell(w.signer!, c.id, qty, (quote! * 98n) / 100n), onDone);
+              if (ok) sound.collect();
+              else sound.refused();
+            }}
           >
             {a.busy ? <Spinner label={a.busy} /> : side === "buy" ? `Buy ${qty} $${c.meta.slug}` : bal === 0n ? "Nothing to sell" : viaFloor ? `Redeem ${qty} at the floor` : `Sell ${qty} $${c.meta.slug}`}
           </button>
@@ -401,22 +468,70 @@ function Trading({ c, bal, onDone }: { c: CoinView; bal: bigint; onDone: () => v
         <section className="card you-card">
           {bal > 0n && (
             <div className="you-row">
-              <UiArtImg name="flame-vault" size={64} float={false} />
               <div><b>{String(bal)} ${c.meta.slug}</b><span className="muted">{usd(c.floor * bal)} USDC at the floor</span></div>
+              <button className="btn btn-ghost" disabled={!!a.busy} onClick={() => a.run("Redeeming", () => redeem(w.signer!, c.id, bal < 5n ? bal : 5n), onDone)}>Redeem {String(bal < 5n ? bal : 5n)}</button>
             </div>
           )}
-          {bal > 0n && (
-            <button className="btn btn-ghost btn-block" disabled={!!a.busy} onClick={() => a.run("Redeeming…", () => redeem(w.signer!, c.id, bal < 5n ? bal : 5n), onDone)}>
-              Redeem {String(bal < 5n ? bal : 5n)} at the floor
-            </button>
-          )}
           {isCreator && c.state.creator_earnings > 0n && (
-            <button className="btn btn-lime btn-block" disabled={!!a.busy} onClick={() => a.run("Withdrawing…", () => withdrawEarnings(w.signer!, c.id), onDone)}>
+            <button className="btn btn-lime btn-block" disabled={!!a.busy} onClick={() => a.run("Withdrawing", () => withdrawEarnings(w.signer!, c.id), onDone)}>
               Withdraw {usd(c.state.creator_earnings)} USDC earned
             </button>
           )}
         </section>
       )}
     </>
+  );
+}
+
+/* ---------- everything else there is to know ---------- */
+function About({ c, bids, me, moment, run, label }: { c: CoinView; bids: Bid[]; me: string | null; moment: Moment | null; run: HouseRun | null; label: string | null }) {
+  const settled = c.state.settled;
+  return (
+    <div className="about">
+      <div className="about-who">
+        {moment && <InlineVideo m={moment} className="about-clip" />}
+        <div>
+          <span className="coin-by"><KitAvatar address={c.state.creator} size={36} /> {nameOf(c.state.creator, me)}</span>
+          <div className="coin-chips">
+            {label && <span className="chip chip-lilac">{label}</span>}
+            {c.state.verified_did && <span className="chip chip-lilac"><Icon d={I.bsky} size={14} /> Bluesky verified</span>}
+            <a className="chip chip-tall" href={acctUrl(c.id)} target="_blank" rel="noreferrer">On chain <Icon d={I.ext} size={15} /></a>
+          </div>
+        </div>
+      </div>
+      <div className="stat-row four">
+        {settled ? (
+          <>
+            <div><b>{String(c.state.supply)}</b><span>coins out</span></div>
+            <div><b>{usd(c.state.floor_vault)}</b><span>floor vault</span></div>
+            <div><b>{usd(c.state.volume)}</b><span>volume</span></div>
+            <div><b>{c.state.trades}</b><span>trades</span></div>
+          </>
+        ) : (
+          <>
+            <div><b>{c.config.auction_units}</b><span>on offer</span></div>
+            <div><b>{price(c.config.base_price)}</b><span>lowest bid</span></div>
+            <div><b>{c.state.bids}</b><span>bids</span></div>
+            <div><b>{c.state.revealed}</b><span>opened</span></div>
+          </>
+        )}
+      </div>
+      {settled && bids.length > 0 && <More label="Who paid what"><OpeningResult view={c} bids={bids} me={me} /></More>}
+      {!!run?.steps.length && <More label="Sample bidders"><Steps run={run} /></More>}
+    </div>
+  );
+}
+
+/** The transactions of the sample bidders in this opening, as they land. */
+function Steps({ run }: { run: HouseRun }) {
+  return (
+    <ol className="steps-list">
+      {[...run.steps].reverse().map((s, i) => (
+        <li key={`${s.at}-${i}`} className={s.kind === "error" ? "neg" : ""}>
+          <b>{s.who}</b> <span>{s.text}</span>
+          {s.txHash && <a href={txUrl(s.txHash)} target="_blank" rel="noreferrer">transaction <Icon d={I.ext} size={14} /></a>}
+        </li>
+      ))}
+    </ol>
   );
 }
