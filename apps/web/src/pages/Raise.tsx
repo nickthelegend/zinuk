@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Asset } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
@@ -64,6 +64,18 @@ export default function Raise() {
     }
   }
 
+  /** The amount and the salt stay in this browser until now: this is the call that makes them public. */
+  const openBid = (mine: SavedTicket) => run("Opening…", () => revealPrivate(w.signer!, rid, w.address!, BigInt(mine.amount), Buffer.from(mine.salt, "hex")));
+  const mine = loadTickets().find((x) => x.id === rid && x.investor === w.address);
+  // The window to open a private bid is short, so an open page does it by itself, once. If that fails, the button is there.
+  const tried = useRef(false);
+  useEffect(() => {
+    if (tried.current || busy || !mine || !w.signer || !r || r.status !== 0 || !pos.data?.commitment || pos.data.private_amount) return;
+    if (now < Number(r.params.private_end) || now >= Number(r.params.public_start)) return;
+    tried.current = true;
+    void openBid(mine);
+  });
+
   if (raise.loading && !r) return <main className="page"><Skeleton h={260} /></main>;
   if (!r) return <main className="page"><div className="card"><State art="foggy-pond" title="No such raise" body={raise.error ?? undefined}><Link to="/app/launch" className="btn btn-lime">All raises</Link></State></div></main>;
 
@@ -71,7 +83,6 @@ export default function Raise() {
   const t = { privEnd: Number(p.private_end), pubStart: Number(p.public_start), pubEnd: Number(p.public_end), lottery: roundTime(Number(p.lottery_round)) };
   const isFounder = w.address === r.founder;
   const me = pos.data;
-  const saved = loadTickets().find((x) => x.id === rid && x.investor === w.address);
   const stage = r.status !== 0 ? 4 : now < t.privEnd ? 0 : now < t.pubStart ? 1 : now < t.pubEnd ? 2 : 3;
   const nextMilestone = r.milestones.findIndex((m) => !m.released);
   const total = raised(r);
@@ -174,7 +185,7 @@ export default function Raise() {
               <>
                 <Clock art="sealed-letter" label="Private round closes in" time={countdown(t.privEnd - now)} />
                 {me?.commitment ? (
-                  <div className="mybid"><b>Your bid is sealed</b><span>{usd(me.private_escrow)} USDC locked. Open it from this browser.</span></div>
+                  <div className="mybid"><b>Your bid is sealed</b><span>{usd(me.private_escrow)} USDC locked. Keep this page open: it opens by itself.</span></div>
                 ) : w.address ? (
                   <>
                     <label className="field composer"><span>Your bid, USDC</span><input className="input mono" inputMode="decimal" value={privAmt} onChange={(e) => setPrivAmt(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
@@ -195,8 +206,8 @@ export default function Raise() {
             {stage === 1 && (
               <>
                 <Clock art="bud-bloom" label="Public sale starts in" time={countdown(t.pubStart - now)} />
-                {me?.commitment && !me.private_amount && saved ? (
-                  <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Opening…", () => revealPrivate(s, rid, w.address!, BigInt(saved.amount), Buffer.from(saved.salt, "hex")))}>{busy ? <Spinner label={busy} /> : "Open my private bid"}</button>
+                {me?.commitment && !me.private_amount && mine ? (
+                  <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => void openBid(mine)}>{busy ? <Spinner label={busy} /> : "Open my private bid"}</button>
                 ) : me?.private_amount ? (
                   <div className="mybid"><b>{usd(me.private_amount)} USDC</b><span>Your bid is open</span></div>
                 ) : null}

@@ -10,7 +10,8 @@
  * open in between. One call does whatever can be done now and closes the browser:
  *
  *   ZINUK_WEB_URL=http://localhost:5190 node e2e/raise.mjs [folder]          one visit
- *   ZINUK_WEB_URL=http://localhost:5190 node e2e/raise.mjs [folder] --wait   until both are through
+ *   ZINUK_WEB_URL=http://localhost:5190 node e2e/raise.mjs [folder] --for 170   stay that many seconds
+ *   ZINUK_WEB_URL=http://localhost:5190 node e2e/raise.mjs [folder] --wait      until both are through
  *
  * Every transaction is looked up on Horizon. The result is written to
  * deployments/e2e/<time>-web-raise-<which>.json. The folder holds the browser's
@@ -21,7 +22,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const args = process.argv.slice(2);
-const dir = resolve(args.find((a) => !a.startsWith("--")) ?? "e2e/.raise");
+const after = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const dir = resolve(args.find((a, i) => !a.startsWith("--") && !["--for", "--only"].includes(args[i - 1])) ?? "e2e/.raise");
+const until = Date.now() + Number(after("--for") ?? 0) * 1000;
 const base = process.env.ZINUK_WEB_URL ?? "http://localhost:5190";
 mkdirSync(dir, { recursive: true });
 
@@ -41,15 +44,19 @@ async function visit(which) {
     writeFileSync(file, JSON.stringify(run, null, 2) + "\n");
   };
   /** Presses a button, approves the network cost when the page asks, and waits for the page's own link to the transaction. */
+  const link = page.locator(".raise-act .txlink").first(), cost = page.getByRole("dialog", { name: "Network cost" });
+  const unseen = async () => {
+    const hash = (await link.isVisible()) ? (await link.getAttribute("href"))?.match(/[0-9a-f]{64}/)?.[0] : undefined;
+    return hash && !run.txs.some((t) => t.tx === hash) ? hash : undefined;
+  };
   const act = async (label, name) => {
-    await button(name).click();
-    const link = page.locator(".raise-act .txlink").first(), alert = page.getByRole("alert").first(), cost = page.getByRole("dialog", { name: "Network cost" });
+    if (name) await button(name).click();
+    const alert = page.getByRole("alert").first();
     for (const end = Date.now() + 150_000; Date.now() < end; await page.waitForTimeout(400)) {
       if (await cost.isVisible()) await cost.getByRole("button", { name: "Approve" }).click().catch(() => undefined);
       if (await alert.isVisible()) throw new Error(`${label}: the page says "${await alert.innerText()}"`);
-      const href = (await link.isVisible()) ? await link.getAttribute("href") : null;
-      const hash = href?.match(/[0-9a-f]{64}/)?.[0];
-      if (!hash || run.txs.some((t) => t.tx === hash)) continue;
+      const hash = await unseen();
+      if (!hash) continue;
       const seen = await (await fetch(`https://horizon-testnet.stellar.org/transactions/${hash}`)).json();
       if (seen.successful !== true) throw new Error(`${label}: ${hash} is not successful on Horizon`);
       run.txs.push({ label, tx: hash, successful: true });
@@ -88,6 +95,7 @@ async function visit(which) {
     const steps = [
       ["seal a private bid", /^Seal a private bid/, async () => page.getByLabel("Your bid, USDC").fill("10")],
       ["open the private bid", /^Open my private bid/],
+      ["claim the refund", /^Claim my refund/],
       ["enter the public round with 5 tickets", /^Enter with/, async () => page.getByRole("slider", { name: "Tickets" }).press("End")],
       ["bring the drand round on chain", /^Bring in the drand round/],
       ["draw the lottery", /^Draw the lottery/],
@@ -100,6 +108,12 @@ async function visit(which) {
     ];
     for (let again = true; again; ) {
       again = false;
+      // An open page opens its own private bid once the private round has closed.
+      if ((await unseen()) || (await page.getByText("Opening…").isVisible())) {
+        await act("the page opens the private bid");
+        again = true;
+        continue;
+      }
       for (const [label, name, before, only] of steps) {
         if (only && only !== which) continue;
         const b = button(name);
@@ -113,9 +127,14 @@ async function visit(which) {
         again = true;
         break;
       }
+      const last = run.txs.at(-1)?.label ?? "";
+      if (!again && Date.now() < until && !/^(launch:|take the locked|claim the refund)/.test(last)) {
+        await page.waitForTimeout(3000);
+        again = true;
+      }
     }
     const last = run.txs.at(-1)?.label ?? "";
-    run.over = which === "launch" ? last.startsWith("launch:") : last.startsWith("take the locked");
+    run.over = /^(launch:|take the locked|claim the refund)/.test(last);
     run.stands = (await page.locator(".raise-act").innerText()).replace(/\s+/g, " ").trim().slice(0, 140);
     run.errors = [...(run.errors ?? []), ...errors];
     const [wide, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
@@ -139,7 +158,7 @@ async function visit(which) {
   return run;
 }
 
-const which = args.includes("--only") ? [args[args.indexOf("--only") + 1]] : ["launch", "veto"];
+const which = after("--only") ? [after("--only")] : ["launch", "veto"];
 for (;;) {
   const runs = await Promise.all(which.map(visit));
   if (!args.includes("--wait") || runs.every((r) => r.over) || process.exitCode) break;

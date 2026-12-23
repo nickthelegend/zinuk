@@ -85,7 +85,7 @@ function NewRaise({ onDone }: { onDone: (id: number) => void }) {
       const r = await createRaise(w.signer, {
         name, saft: saft.sac, quote: TESTNET.usdcSac, price: toUnits("0.01"),
         soft_cap: toUnits("20"), hard_cap: toUnits("40"), private_cap: toUnits("10"), private_lot: toUnits("1"),
-        private_end: BigInt(now + 240), public_start: BigInt(now + 300), public_end: BigInt(now + 600),
+        private_end: BigInt(now + 180), public_start: BigInt(now + 300), public_end: BigInt(now + 600),
         ticket_size: toUnits("2"), max_tickets: 5, lottery_round: BigInt(roundAt(now + 600) + 10),
         milestones: [{ bps: 4000, title: "Testnet beta" }, { bps: 6000, title: "Mainnet launch" }],
         veto_secs: 180n, veto_bps: 3000, refund_bonus: toUnits("2"), demo: true,
