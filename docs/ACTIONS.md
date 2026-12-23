@@ -1,7 +1,7 @@
 # What a person can do
 
-Written on Dec 23 2026, before the app changed its name from Juno to Zinuk and got a new design. It lists every action on `main` at `735abaa`.
-Nothing on it may disappear. **Goes to** says where the action lives in the new design, and **Check** names what proves it still works: a browser test, or `owed` until one passes.
+Written on Dec 23 2026, before the app changed its name from Juno to Zinuk and got a new design. It lists every action on `main` at `735abaa`; the Check column follows the branch `zinuk`.
+Nothing on it may disappear. **Goes to** says where the action lives in the new design, and **Check** names what proves it still works: a browser test (`apps/web/e2e`), a look at the finished page (`by eye`), or `owed` until something does.
 
 An address in brackets is one that keeps working after its page moves.
 
@@ -15,16 +15,16 @@ An address in brackets is one that keeps working after its page moves.
 | W2 | Get more test USDC when short | next to the button that needs it, Me | same places | owed |
 | W3 | See a call's network cost, and approve or cancel it from 1 XLM up | sheet or line, before signing | same | `cost.ts` |
 | W4 | Open the transaction behind any result | "On chain" links | same | `opening.spec` |
-| W5 | Go to Home, Trade, Reels, Send home, Bluesky tips, Launchpad, Me, Post | rail and tab bar | Launches, Trade, Feed, Send, Tips, You, Launch | owed |
+| W5 | Go to Home, Trade, Reels, Send home, Bluesky tips, Launchpad, Me, Post | rail and tab bar | Launches, Trade, Feed, Send, Tips, You, Launch | `opening.spec` (every page) |
 
 ### Landing `/`
 
 | # | Action | Goes to | Check |
 |---|---|---|---|
 | W6 | Open the app, open the phone app, jump to the proof | same | `opening.spec` |
-| W7 | See live counts of coins, gifts and raises, read from testnet | same | owed |
-| W8 | Replay a real settled opening | the pond, with a real opening in it | owed |
-| W9 | Open 6 or all proof transactions, and the contracts | same | owed |
+| W7 | See live counts of coins, gifts and raises, read from testnet | same | by eye |
+| W8 | Replay a real settled opening | the pond, with a real opening in it | `opening.spec` (the try-out) |
+| W9 | Open 6 or all proof transactions, and the contracts | same | by eye |
 
 ### Home `/app`
 
@@ -35,13 +35,13 @@ An address in brackets is one that keeps working after its page moves.
 | W12 | Tip a moment 0.5, 1, 2 or 5 USDC | Feed | owed |
 | W13 | Send money home with a moment | Feed | owed |
 | W14 | Open a moment's coin | Feed | owed |
-| W15 | See the last opening, top coins and the latest transactions | Launches | owed |
+| W15 | See the last opening, top coins and the latest transactions | Launches | by eye |
 
 ### Trade `/app/trade`
 
 | # | Action | Goes to | Check |
 |---|---|---|---|
-| W16 | Go to a coin that takes bids now, or start an opening | Launches | owed |
+| W16 | Go to a coin that takes bids now, or start an opening | Launches | by eye |
 | W17 | Sort coins by trending, top or new, and show all | Trade | owed |
 | W18 | Also show practice coins, copies and test coins | Trade | owed |
 
@@ -55,15 +55,15 @@ An address in brackets is one that keeps working after its page moves.
 | W22 | Seal the bid | the pond, hold to close | `opening.spec` |
 | W23 | Have the bid open by itself, or open it by hand if that failed | the pond | `opening.spec` |
 | W24 | Invite the sample bidders to a coin that has none | the pond | `post.spec` |
-| W25 | Settle the opening | the pond | owed |
+| W25 | Settle the opening | the pond | `no-inputs.test` (kit), `opening.spec` (the sample host) |
 | W26 | See who bid what, who won and what came back; replay it | the pond | `opening.spec` |
 | W27 | Collect coins won and USDC left over | the pond | `opening.spec` |
 | W28 | Run another opening after a practice one | the pond | owed |
-| W29 | Buy and sell on the curve, with a quote first | after the leap | owed |
+| W29 | Buy and sell on the curve, with a quote first | after the leap | `opening.spec` (buy); sell owed |
 | W30 | Redeem at the floor | after the leap | owed |
-| W31 | Withdraw creator earnings | after the leap | owed |
-| W32 | See the curve, supply, floor, volume and trades | after the leap | owed |
-| W33 | See the sample bidders' transactions as they land | the pond | owed |
+| W31 | Withdraw creator earnings | after the leap | `no-inputs.test` (kit); button owed |
+| W32 | See the curve, supply, floor, volume and trades | after the leap | by eye |
+| W33 | See the sample bidders' transactions as they land | the pond | by eye |
 | W34 | Play the coin's clip, share the coin, open its contract | the pond | `opening.spec` |
 
 ### Share `/share/:id`, Reels `/app/reels`, Post `/app/post`
@@ -96,7 +96,7 @@ An address in brackets is one that keeps working after its page moves.
 
 | # | Action | Goes to | Check |
 |---|---|---|---|
-| W51 | See every raise, with test runs on request | Launches, filter Startups [`/app/launch`] | owed |
+| W51 | See every raise, with test runs on request | Launches, filter Startups [`/app/launch`] | by eye |
 | W52 | Start a raise: name, token code, who can join privately | Launches | owed |
 | W53 | Seal a private bid, and open it later | the raise | owed |
 | W54 | Enter the public round with 1 to 5 tickets | the raise | owed |
