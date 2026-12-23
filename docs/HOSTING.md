@@ -23,7 +23,7 @@ Measured on Dec 23 on a Mac, to be measured again on the server.
 |---|---|---|
 | Memory, idle | 61 MB | 300 MB for the container, 160 MB for the Node heap |
 | Seed clips and records | 11 MB | part of the image |
-| Uploads | no limit | 2 GB and 2,000 files in all |
+| Uploads | 20 MB a clip | 2 GB and 2,000 files in all |
 | Log | no limit | 3 files of 10 MB |
 | Processor | mostly waiting for testnet | 0.5 of one CPU |
 
@@ -42,10 +42,10 @@ Friendbot gives each account 10,000 XLM once. The host pays about 0.4 XLM a laun
 
 ## Before strangers may use it
 
-- [ ] **Uploads go to disk as they arrive.** Today a clip of up to 60 MB is held in memory, so five at once would pass the limit. New: 20 MB a clip, 5 MB a picture, two at a time.
-- [ ] **Uploads have a total.** 10 an hour for each visitor, 2 GB in all. An upload that never became a launch is deleted after a day. When it is full: "No room for new clips today. Pick a sample clip."
-- [ ] **A visitor is counted by their own address.** Behind the proxy everybody has the proxy's, so all visitors would share one budget. The server trusts only the address Traefik adds.
-- [ ] **Every route that costs something has a limit**, for each visitor and for the day. Today uploads, new posts, AI words and `accounts/submit` have none.
+- [x] **Uploads go to disk as they arrive.** Until now a clip of up to 60 MB was held in memory, so five at once would have passed the limit. Now: 20 MB a clip, 5 MB a picture, two at a time.
+- [x] **Uploads have a total.** 10 an hour for each visitor, 2 GB in all. An upload that never became a launch is deleted after a day. When it is full: "There is no room for new clips here today. Pick a sample clip."
+- [x] **A visitor is counted by their own address.** Behind the proxy everybody has the proxy's, so all visitors would share one budget. Set `JUNO_PROXY_HEADER=x-real-ip`, which Traefik overwrites; without the setting the header is ignored.
+- [x] **Every route that costs something has a limit**, for each visitor and for the day. The numbers are in `apps/api/src/guard.ts`.
 - [ ] **One person alone can always finish a launch.** Today the fourth practice launch at the same time is refused. New: several casts of sample accounts, a short line with the real waiting time, and sample bidders that come to a visitor's own launch by themselves.
 - [ ] **A restart loses no launch.** The sample bidders' sealed bids live in memory, so a restart leaves them unopened. New: kept on disk and picked up again.
 - [ ] **Bluesky look-ups stay outside.** The claim fetches from an address that the visitor's own Bluesky record names. New: `https` only, public addresses only, 10 seconds, 2 MB.

@@ -2,10 +2,13 @@
  * Moment storage on the API's disk: the clip under its sha256 (the same hash
  * the coin contract stores as media_hash), a poster frame, and a JSON index.
  */
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Transform, type Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { DATA } from "./env.js";
+import { Refusal } from "./guard.js";
 
 export interface Moment {
   id: string;
@@ -40,7 +43,86 @@ export const EXT: Record<string, string> = {
   "image/webp": "webp",
 };
 export const MEDIA_TYPES: Record<string, string> = Object.fromEntries(Object.entries(EXT).map(([type, ext]) => [ext, type]));
-export const MAX_CLIP = 60 * 1024 * 1024;
+const MB = 1024 * 1024;
+export const MAX_CLIP = 20 * MB;
+export const MAX_PICTURE = 5 * MB;
+/** Everything people may put on this disk together. */
+const ROOM = { bytes: Number(process.env.JUNO_MEDIA_MB || 2048) * MB, files: 2000 };
+const AT_ONCE = 2;
+
+/** What the media folder holds, counted once and kept up to date from then on. */
+let held: { bytes: number; files: number } | null = null;
+function space() {
+  if (held) return held;
+  held = { bytes: 0, files: 0 };
+  for (const f of readdirSync(MEDIA)) {
+    // A half-written file from before a restart never becomes a clip.
+    if (f.endsWith(".part")) rmSync(join(MEDIA, f), { force: true });
+    else (held.bytes += statSync(join(MEDIA, f)).size), held.files++;
+  }
+  return held;
+}
+function roomFor(bytes: number) {
+  const s = space();
+  if (s.files + 1 > ROOM.files || s.bytes + bytes > ROOM.bytes) throw new Refusal(507, "There is no room for new clips here today. Pick a sample clip.");
+}
+
+let arriving = 0;
+/** Writes an upload to disk as it arrives, so its size never sits in memory. */
+export async function receiveMedia(body: Readable, mime: string, declared = 0): Promise<{ hash: string; file: string; bytes: number }> {
+  const type = mime.split(";")[0]!;
+  const ext = EXT[type];
+  if (!ext) throw new Error(`unsupported media type ${mime}`);
+  const most = type.startsWith("image/") ? MAX_PICTURE : MAX_CLIP;
+  const tooBig = new Refusal(413, `That file is over ${most / MB} MB.`);
+  // Said before the file is sent: once the upload is cut off, the answer can no longer reach the browser.
+  if (declared > most) throw tooBig;
+  if (arriving >= AT_ONCE) throw new Refusal(503, "Two clips are arriving right now. Try again in a few seconds.");
+  roomFor(most * (arriving + 1));
+  arriving++;
+  const part = join(MEDIA, `${randomBytes(8).toString("hex")}.part`);
+  const sum = createHash("sha256");
+  let bytes = 0;
+  try {
+    const count = new Transform({
+      transform(chunk: Buffer, _enc, done) {
+        bytes += chunk.length;
+        if (bytes > most) return done(tooBig);
+        sum.update(chunk);
+        done(null, chunk);
+      },
+    });
+    await pipeline(body, count, createWriteStream(part));
+    if (bytes < (type.startsWith("image/") ? 200 : 1000)) throw new Refusal(400, "empty file");
+    const hash = sum.digest("hex");
+    const file = `${hash}.${ext}`;
+    if (!existsSync(join(MEDIA, file))) {
+      renameSync(part, join(MEDIA, file));
+      space().bytes += bytes;
+      space().files++;
+    }
+    return { hash, file, bytes };
+  } finally {
+    arriving--;
+    rmSync(part, { force: true });
+  }
+}
+
+/** Deletes uploads older than a day that no post uses. Returns how many. */
+export function sweepMedia(now = Date.now()): number {
+  const used = new Set(listMoments().flatMap((m) => [`${m.mediaHash}.${EXT[m.mime.split(";")[0]!]}`, m.poster?.split("/").pop() ?? ""]));
+  let gone = 0;
+  for (const f of readdirSync(MEDIA)) {
+    if (used.has(f) || f.endsWith(".part")) continue;
+    const s = statSync(join(MEDIA, f));
+    if (now - s.mtimeMs < 86_400_000) continue;
+    rmSync(join(MEDIA, f), { force: true });
+    space().bytes -= s.size;
+    space().files--;
+    gone++;
+  }
+  return gone;
+}
 
 export function sha256(b: Buffer) {
   return createHash("sha256").update(b).digest("hex");
@@ -53,8 +135,11 @@ export function saveMedia(body: Buffer, mime: string): { hash: string; file: str
   const file = `${hash}.${ext}`;
   const path = join(MEDIA, file);
   if (!existsSync(path)) {
+    roomFor(body.length);
     writeFileSync(path + ".part", body);
     renameSync(path + ".part", path);
+    space().bytes += body.length;
+    space().files++;
   }
   return { hash, file };
 }

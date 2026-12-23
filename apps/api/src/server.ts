@@ -13,18 +13,15 @@ import {
 } from "@juno/sdk";
 import { PORT, sponsorKey, sponsorNow } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
-import { addMoment, listMoments, mediaPath, saveMedia, updateMoment, EXT, MAX_CLIP, MEDIA_TYPES, type Moment } from "./store.js";
+import { addMoment, listMoments, mediaPath, receiveMedia, saveMedia, sweepMedia, updateMoment, EXT, MEDIA_TYPES, type Moment } from "./store.js";
+import { Limit, Refusal, limits, visitor } from "./guard.js";
 import { market, startIndexer } from "./indexer.js";
 import { ask, askReady } from "./ask.js";
 import * as social from "./social.js";
 import { serveWeb } from "./static.js";
 import { HouseBusy, houseInfo, inviteBidders, openPractice, prepareHouse, runOf } from "./house.js";
 
-class HttpError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
+class HttpError extends Refusal {}
 
 function send(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -50,15 +47,7 @@ const json = async <T>(req: IncomingMessage, limit = 2 * 1048576): Promise<T> =>
   }
 };
 
-// A small per-IP budget for sponsored transactions (testnet XLM is free, but not infinite).
-const budget = new Map<string, { n: number; reset: number }>();
-function spend(req: IncomingMessage, max = 40) {
-  const ip = req.socket.remoteAddress ?? "?";
-  const now = Date.now();
-  const b = budget.get(ip);
-  if (!b || b.reset < now) budget.set(ip, { n: 1, reset: now + 3_600_000 });
-  else if (++b.n > max) throw new HttpError(429, "sponsored transaction limit reached for this hour");
-}
+const spend = (req: IncomingMessage, on: Limit = limits.sponsored) => on.take(visitor(req));
 
 const isHex = (s: unknown, bytes: number) => typeof s === "string" && new RegExp(`^[0-9a-f]{${bytes * 2}}$`).test(s);
 const isAddr = (s: unknown) => typeof s === "string" && /^[GC][A-Z2-7]{55}$/.test(s);
@@ -105,11 +94,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   // ---- media + moments -------------------------------------------------
   if (req.method === "POST" && p === "/api/media") {
     const mime = String(req.headers["content-type"] ?? "");
-    const body = await readBody(req, MAX_CLIP);
     if (!EXT[mime.split(";")[0]]) throw new HttpError(415, `unsupported media type ${mime || "(none)"}: send video/webm, video/mp4, video/quicktime, image/jpeg, image/png or image/webp`);
-    if (body.length < (mime.startsWith("image/") ? 200 : 1000)) throw new HttpError(400, "empty file");
-    const { hash, file } = saveMedia(body, mime);
-    return send(res, 200, { hash, url: `/media/${file}`, bytes: body.length });
+    spend(req, limits.uploads);
+    const { hash, file, bytes } = await receiveMedia(req, mime, Number(req.headers["content-length"] ?? 0));
+    return send(res, 200, { hash, url: `/media/${file}`, bytes });
   }
   let r = m(/^\/media\/([0-9a-f]{64}\.(?:webm|mp4|mov|jpg|png|webp))$/);
   if (req.method === "GET" && r) {
@@ -127,6 +115,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (range) {
       const start = range[1] ? Number(range[1]) : 0;
       const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start > end) return void res.writeHead(416, { "content-range": `bytes */${size}` }).end();
       res.writeHead(206, { ...headers, "content-range": `bytes ${start}-${end}/${size}`, "content-length": end - start + 1 });
       createReadStream(path, { start, end }).pipe(res);
     } else {
@@ -141,6 +130,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (!Array.isArray(b.frames) || b.frames.length === 0) throw new HttpError(400, "send 1 to 3 frames");
     const ready = haikuReady();
     if (ready) throw new HttpError(503, ready);
+    spend(req, limits.words);
     return send(res, 200, await writeMoment(b.frames, b.note ?? "", b.seconds ?? 0));
   }
   if (req.method === "POST" && p === "/api/moments") {
@@ -150,6 +140,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (!clipPath || !existsSync(clipPath)) throw new HttpError(400, "upload the clip first");
     if (!isAddr(b.author)) throw new HttpError(400, "author must be a Stellar address");
     if (!b.title || !b.caption) throw new HttpError(400, "a moment needs a title and caption");
+    spend(req, limits.posts);
     if (b.poster) {
       const pm = /^data:image\/jpeg;base64,(.+)$/.exec(b.poster);
       if (pm) saveMedia(Buffer.from(pm[1], "base64"), "image/jpeg");
@@ -217,6 +208,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return send(res, 200, { id, toSign: call.toSign });
   }
   if (req.method === "POST" && p === "/api/accounts/submit") {
+    spend(req);
     const b = await json<{ id: string; assertions: { authenticatorData: string; clientDataJSON: string; signature: string }[] }>(req);
     const pc = pending.get(b.id);
     if (!pc) throw new HttpError(404, "that call expired; start again");
@@ -244,14 +236,14 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   // ---- the house: sample bidders for a solo opening -------------------------
   if (req.method === "GET" && p === "/api/house") return send(res, 200, houseInfo());
   if (req.method === "POST" && p === "/api/house/open") {
-    spend(req);
+    spend(req, limits.launches);
     const b = await json<{ moment: string }>(req);
     const mom = listMoments().find((x) => x.id === b.moment);
     if (!mom) throw new HttpError(404, "no such moment");
     return send(res, 200, await openPractice(mom, `${mom.title.slice(0, 40)} (practice opening)`));
   }
   if (req.method === "POST" && p === "/api/house/bid") {
-    spend(req);
+    spend(req, limits.launches);
     const b = await json<{ coin: string }>(req);
     if (!isAddr(b.coin) || !(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
     return send(res, 200, await inviteBidders(b.coin));
@@ -261,7 +253,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
 
   // ---- ask Juno (Claude Haiku over live reads) -----------------------------
   if (req.method === "POST" && p === "/api/ask") {
-    spend(req, 30);
+    spend(req, limits.questions);
     const b = await json<{ coin: string; question: string }>(req);
     if (!isAddr(b.coin) || !b.coin.startsWith("C")) throw new HttpError(400, "coin must be a Stellar contract id");
     if (typeof b.question !== "string" || !b.question.trim()) throw new HttpError(400, "ask a question");
@@ -297,7 +289,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return send(res, 200, { ...prof, did, pending: tips, bound: bound ?? null });
   }
   if (req.method === "POST" && p === "/api/kol/claim") {
-    spend(req, 10);
+    spend(req, limits.claims);
     const b = await json<{ post: string; claimant: string }>(req);
     if (!isAddr(b.claimant)) throw new HttpError(400, "claimant must be a Stellar address");
     const pm = /bsky\.app\/profile\/([^/]+)\/post\/([a-z0-9]+)/i.exec(b.post ?? "") ?? /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([a-z0-9]+)$/i.exec(b.post ?? "");
@@ -369,7 +361,7 @@ export const server = createServer((req, res) => {
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
   route(req, res).catch((e) => {
     const noHandle = e instanceof atproto.HandleError;
-    const known = e instanceof HttpError || e instanceof social.SocialError || e instanceof HouseBusy || noHandle;
+    const known = e instanceof Refusal || e instanceof social.SocialError || e instanceof HouseBusy || noHandle;
     const status = e instanceof HouseBusy ? 409 : noHandle ? (e.unknown ? 404 : 502) : known ? (e as HttpError).status : 502;
     const msg = (e as Error).message ?? String(e);
     if (!known) console.error(`${req.method} ${req.url}: ${msg.slice(0, 300)}`);
@@ -380,6 +372,8 @@ export const server = createServer((req, res) => {
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()!)) {
   startIndexer();
+  sweepMedia();
+  setInterval(sweepMedia, 3_600_000).unref();
   // Funds the sample bidders while you read the first page, so an opening starts at once.
   prepareHouse().then(
     () => console.log("juno api: sample bidders ready"),
