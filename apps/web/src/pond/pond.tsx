@@ -1,0 +1,366 @@
+/**
+ * The pond on a page: the picture (3D, or drawn), the numbers that stand on it
+ * as real text, and the bud you can take hold of. Everything per frame goes
+ * through refs; React only hears about events.
+ */
+import { Component, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useReducedMotion } from "motion/react";
+import { price as fmt } from "../lib/format";
+import { useTheme } from "../lib/theme";
+import { FRONT, headOf, heightAt, PondEngine, project, type Bud, type BudView, type PondEvent, type PondView } from "./engine";
+import { drawFlat } from "./flat";
+import { heightOf, nudge, priceAt, ticksFor } from "./rules";
+import { buzz, sound } from "./sound";
+import "./pond.css";
+
+const Scene = lazy(() => import("./scene"));
+
+export interface PondHandle {
+  press: () => void;
+  letGo: () => void;
+  /** Runs the opening again. */
+  play: () => void;
+  /** Opens your bud again, after a refusal. */
+  reset: () => void;
+  progress: () => number;
+}
+export interface PondProps {
+  view: PondView;
+  /** The bid being drawn. Changing it moves your bud. */
+  draft?: { price: bigint; amount: number };
+  /** Given, your bud can be dragged and moved with the arrow keys. */
+  onPrice?: (price: bigint) => void;
+  onEvent?: (e: PondEvent) => void;
+  /** Pixels covered by what floats over the pond, above and below. */
+  top?: number;
+  bottom?: number;
+  /** What the picture says, in words. */
+  label: string;
+  /** Sounds for what happens in the pond. */
+  loud?: boolean;
+  handle?: Ref<PondHandle>;
+  children?: ReactNode;
+}
+
+/** Can this machine draw it at all, and is it worth trying? */
+function can3d() {
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  if ((nav.deviceMemory ?? 8) <= 2 || nav.hardwareConcurrency <= 2 || nav.connection?.saveData) return false;
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
+class Net extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.warn("The 3D pond could not start; the drawn one stays.", e);
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+const NO_DRAFT = { price: 0n, amount: 60 };
+
+export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, bottom = 40, label, loud = false, handle, children }: PondProps) {
+  const theme = useTheme();
+  const still = !!useReducedMotion();
+  const box = useRef<HTMLDivElement>(null), flat = useRef<HTMLCanvasElement>(null), grip = useRef<HTMLDivElement>(null), line = useRef<HTMLDivElement>(null), low = useRef<HTMLDivElement>(null), shore = useRef<HTMLElement>(null);
+  const tags = useRef(new Map<string, HTMLDivElement>()), marks = useRef(new Map<number, HTMLElement>());
+  const engine = useMemo(() => new PondEngine(view, { ...draft }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [mode, setMode] = useState<"flat" | "loading" | "3d">("flat");
+  const [awake, setAwake] = useState(true);
+  const [sized, setSized] = useState(false);
+  const dirty = useRef(true);
+  const owner = useRef<"flat" | "3d">("flat");
+  engine.still = still;
+  dirty.current = true;
+
+  const event = useRef(onEvent);
+  event.current = onEvent;
+  engine.on = (e) => {
+    if (loud) {
+      if (e === "closed") (sound.closed(), buzz(18));
+      else if (e === "arrive") sound.arrive();
+      else if (e === "open") (sound.open(), buzz(12));
+      else if (e === "rise") sound.rise();
+      else if (e === "stop") (sound.stop(), buzz(30));
+      else if (e === "win") (sound.win(), buzz([20, 40, 20]));
+      else if (e === "leap") sound.leap();
+    }
+    event.current?.(e);
+  };
+
+  useEffect(() => engine.show(view), [engine, view]);
+  engine.draft.price = draft.price;
+  engine.draft.amount = draft.amount;
+
+  /** One frame: the engine, then every number that stands on the picture. */
+  const drive = useCallback((dt: number) => {
+    engine.step(dt);
+    const { frame: f, camera: c } = engine;
+    const put = (el: HTMLElement | null | undefined, x: number, y: number) => {
+      if (el) el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    };
+    for (const b of f.buds) {
+      const el = tags.current.get(b.id);
+      if (!el) continue;
+      // A sealed bud's name hangs under the surface, a sleeper's numbers under its foot, the rest stand on the flower.
+      const sleeps = b.asleep > 0.5;
+      const hangs = !f.beat && !b.me;
+      const [x, y] = hangs ? project(c, b.x, f.level, FRONT) : project(c, b.x, sleeps ? b.y : b.y + 0.1 + headOf(b.w) * (1.02 - 0.36 * b.open), 0);
+      put(el, x, hangs ? y + 9 : sleeps ? y + 6 : y - 7);
+      const way = hangs || sleeps ? "1" : "0";
+      if (el.dataset.hang !== way) el.dataset.hang = way;
+      const room = Math.round(b.w * c.u);
+      const size = b.me ? "me" : room < 40 ? "none" : room < 58 ? "num" : "all";
+      if (el.dataset.size !== size) el.dataset.size = size;
+      const show = !f.beat || f.beat.stand > 0.55 ? "1" : "0";
+      if (el.dataset.show !== show) el.dataset.show = show;
+      if (b.me && grip.current) {
+        put(grip.current, x, project(c, b.x, b.y + headOf(b.w) * 0.5, 0)[1]);
+      }
+    }
+    const [, edge] = project(c, 0, f.level, FRONT);
+    put(line.current, 0, edge);
+    if (line.current && line.current.dataset.on !== String(f.line)) line.current.dataset.on = String(f.line);
+    put(low.current, 0, edge);
+    // The far bank rests where the water ends, and rises with it.
+    put(shore.current, 0, project(c, 0, f.level, -17)[1] + 14);
+    marks.current.forEach((el, v) => put(el, 0, project(c, 0, heightOf(v, f.scale), FRONT)[1]));
+  }, [engine]);
+
+  // the size of the picture
+  useEffect(() => {
+    const el = box.current!;
+    const fit = () => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      engine.resize({ w: r.width, h: r.height, top, bottom });
+      // The moon hangs over the launch pad, so the frog leaps across it.
+      el.style.setProperty("--moon", `${(r.width / 2 + engine.camera.span * 0.33 * engine.camera.u * 0.94).toFixed(0)}px`);
+      el.style.setProperty("--moon-top", `${Math.round(top * 0.62)}px`);
+      dirty.current = true;
+      setSized(true);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    const io = new IntersectionObserver(([e]) => setAwake(e!.isIntersecting), { rootMargin: "80px" });
+    io.observe(el);
+    return () => (ro.disconnect(), io.disconnect());
+  }, [engine, top, bottom]);
+
+  // the drawn pond, until the 3D one has shown itself
+  useEffect(() => {
+    if (mode === "3d" || !awake) return;
+    let id = 0, last = performance.now();
+    const frame = (t: number) => {
+      id = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      if (still && !dirty.current && !engine.pressed && engine.holding.p === 0) return;
+      dirty.current = false;
+      if (owner.current === "flat") drive(dt);
+      if (flat.current) drawFlat(flat.current, engine, theme);
+    };
+    id = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(id);
+  }, [mode, awake, still, theme, engine, drive, sized]);
+
+  // 3D comes after the first paint, and never for people who asked for no motion
+  useEffect(() => {
+    if (still) {
+      owner.current = "flat";
+      setMode("flat");
+      return;
+    }
+    if (!can3d()) return;
+    const go = () => setMode((m) => (m === "flat" ? "loading" : m));
+    const id = window.requestIdleCallback ? window.requestIdleCallback(go, { timeout: 900 }) : window.setTimeout(go, 250);
+    return () => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : clearTimeout(id));
+  }, [still]);
+  const failed = useCallback(() => {
+    owner.current = "flat";
+    setMode("flat");
+  }, []);
+  const ready = useCallback(() => {
+    owner.current = "3d";
+    setMode("3d");
+  }, []);
+  const drive3d = useCallback((dt: number) => owner.current === "3d" && drive(dt), [drive]);
+
+  const letGo = () => {
+    if (engine.pressed && !engine.holding.done && engine.holding.p > 0.02 && loud) sound.letGo();
+    engine.pressed = false;
+    dirty.current = true;
+  };
+  useImperativeHandle(handle, () => ({
+    press: () => {
+      if (engine.holding.done) return;
+      engine.pressed = true;
+      if (loud) (sound.closing(), buzz(8));
+    },
+    letGo,
+    play: () => (engine.play(), (dirty.current = true)),
+    reset: () => (engine.release(), (dirty.current = true)),
+    progress: () => (engine.holding.done ? 1 : engine.holding.p),
+  }));
+
+  // taking hold of your bud
+  const mine = view.buds.find((b) => b.me);
+  const free = !!onPrice && mine?.state === "draft";
+  const from = useRef<{ dy: number } | null>(null);
+  const move = (next: bigint) => {
+    if (!onPrice || next === engine.draft.price) return;
+    engine.draft.price = next;
+    if (loud) sound.notch(heightOf(next, engine.frame.scale) / 6.4);
+    buzz(4);
+    onPrice(next);
+  };
+  const toPrice = (e: React.PointerEvent) => {
+    const r = box.current!.getBoundingClientRect();
+    return heightAt(engine.camera, e.clientY - r.top - from.current!.dy);
+  };
+
+  const ticks = ticksFor(engine.frame.scale);
+  const sold = view.settled && view.ladder.sold > 0;
+  return (
+    <div className="pond" ref={box} data-mode={mode} data-theme-look={theme}>
+      <div className="pond-sky" aria-hidden="true"><i className="pond-moon" /><i className="pond-shore" ref={shore} /></div>
+      <canvas ref={flat} className="pond-flat" hidden={mode === "3d"} aria-hidden="true" />
+      {mode !== "flat" && sized && (
+        <Net onFail={failed}>
+          <Suspense fallback={null}>
+            <div className={`pond-gl${mode === "3d" ? " on" : ""}`}><Scene engine={engine} drive={drive3d} theme={theme} awake={awake} onReady={ready} onLost={failed} /></div>
+          </Suspense>
+        </Net>
+      )}
+      <p className="sr-only" role="img" aria-label={label} />
+
+      <div className="pond-over" aria-hidden="true" data-lit={view.settled}>
+        {ticks.map((v) => <span key={v} className="pond-tick mono" ref={(el) => void (el ? marks.current.set(v, el) : marks.current.delete(v))}><i />{fmt(BigInt(v))}</span>)}
+        {!view.settled && <div className="pond-low" ref={low}><span className="mono">{fmt(view.base)}</span> lowest</div>}
+        <div className="pond-line" ref={line} data-on="false">{sold && <span><b className="mono">{fmt(view.ladder.price)}</b> each</span>}</div>
+        {view.buds.map((b) => (
+          <div key={b.id} className={`pond-tag${b.me ? " me" : ""}`} data-state={b.state} ref={(el) => void (el ? tags.current.set(b.id, el) : tags.current.delete(b.id))}>
+            <Tag b={b} view={view} draft={draft} />
+          </div>
+        ))}
+      </div>
+      {free && (
+        <div
+          ref={grip}
+          className="pond-grip"
+          role="slider"
+          tabIndex={0}
+          aria-label="Your top price"
+          aria-orientation="vertical"
+          aria-valuemin={Number(view.base) / 1e7}
+          aria-valuemax={Number(engine.frame.scale.top) / 1e7}
+          aria-valuenow={Number(draft.price) / 1e7}
+          aria-valuetext={`${fmt(draft.price)} USDC a coin`}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            const r = box.current!.getBoundingClientRect();
+            const foot = project(engine.camera, 0, heightOf(engine.draft.price, engine.frame.scale), 0)[1];
+            from.current = { dy: e.clientY - r.top - foot };
+            if (loud) sound.press();
+            buzz(6);
+          }}
+          onPointerMove={(e) => from.current && move(priceAt(toPrice(e), engine.frame.scale, view.base))}
+          onPointerUp={() => (from.current = null)}
+          onPointerCancel={() => (from.current = null)}
+          onKeyDown={(e) => {
+            const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+            if (by) (e.preventDefault(), move(nudge(engine.draft.price, by, view.base)));
+            else if (e.key === "Home") (e.preventDefault(), move(view.base));
+          }}
+        />
+      )}
+      {children}
+    </div>
+  );
+}
+
+function Tag({ b, view, draft }: { b: BudView; view: PondView; draft: { price: bigint; amount: number } }) {
+  if (view.settled) {
+    const row = view.ladder.rows.find((r) => r.bidder === b.id);
+    return <>{row ? <b className="mono">{fmt(row.maxPrice)}</b> : null}<span>{b.name}</span></>;
+  }
+  if (b.me) return <b className="mono">{b.state === "draft" && <svg width="10" height="18" viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 6 5 2l3.5 4M1.5 12 5 16l3.5-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}{fmt(b.state === "draft" ? draft.price : (b.price ?? 0n))}</b>;
+  return <span>{b.name}</span>;
+}
+
+/** Hold it to close your bud; letting go early sends nothing. Enter and Space hold too. */
+export function HoldButton({ pond, disabled, children, onDirect }: { pond: React.RefObject<PondHandle | null>; disabled?: boolean; children: ReactNode; /** For tools that click without a press. */ onDirect: () => void }) {
+  const btn = useRef<HTMLButtonElement>(null);
+  const [hint, setHint] = useState(false);
+  const raf = useRef(0), key = useRef(false), at = useRef(0);
+  const paint = () => {
+    const p = pond.current?.progress() ?? 0;
+    btn.current?.style.setProperty("--p", p.toFixed(3));
+    raf.current = p > 0 || at.current ? requestAnimationFrame(paint) : 0;
+  };
+  const down = () => {
+    if (disabled || at.current) return;
+    at.current = performance.now();
+    setHint(false);
+    pond.current?.press();
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(paint);
+  };
+  const up = () => {
+    if (!at.current) return;
+    at.current = 0;
+    if ((pond.current?.progress() ?? 0) < 1) setHint(true);
+    pond.current?.letGo();
+  };
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => setHint(false), 1600);
+    return () => clearTimeout(t);
+  }, [hint]);
+  useEffect(() => {
+    if (disabled) at.current = 0;
+  }, [disabled]);
+  return (
+    <button
+      ref={btn}
+      type="button"
+      className="btn btn-lime btn-block btn-huge hold"
+      disabled={disabled}
+      onPointerDown={(e) => e.button === 0 && down()}
+      onPointerUp={up}
+      onPointerLeave={up}
+      onPointerCancel={up}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        key.current = true;
+        if (!e.repeat) down();
+      }}
+      onKeyUp={(e) => {
+        if (e.key === "Enter" || e.key === " ") (e.preventDefault(), up());
+      }}
+      onBlur={up}
+      onClick={(e) => {
+        // A screen reader's click carries no press before it.
+        if (e.detail === 0 && !key.current) onDirect();
+        key.current = false;
+      }}
+    >
+      <i aria-hidden="true" />
+      <span>{hint ? "Keep holding" : children}</span>
+    </button>
+  );
+}
+export type { Bud, BudView, PondEvent, PondView };
