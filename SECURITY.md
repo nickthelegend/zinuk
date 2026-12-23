@@ -64,7 +64,7 @@ Report a problem by opening an issue on the repository. Please don't post a work
 ## Known gaps
 
 - No audit.
-- **An opening has 64 places, first come, first served.** Somebody who fills them all with small bids (0.10 USDC each, plus 1% of it if they never open them) keeps everybody else out of that opening. The curve opens to all after it.
+- **An opening has 64 places, first come, first served, so somebody can fill it.** Whoever sends 64 small bids from 64 accounts first keeps everybody else out of that opening. With today's smallest deposit of 0.10 USDC that ties up 6.40 USDC until the opening ends and costs 0.064 USDC if none of them is ever opened, plus network fees. The curve opens to everybody after it. We don't let a larger deposit push out a smaller one: then somebody could wait for the last second and push out every bid at once, with no time left to answer.
 - **Envelopes are opened one by one, not all at once.** Somebody with several bids can wait, see what others opened, and open only the one that suits them. Each bid left closed costs 1% of its deposit.
 - Auction winners may sell into the curve's reserve. If they do, the last curve buyers find fewer coins to sell back to the curve and can only redeem at the floor.
 - Kol can't see whether a PLC log goes on after the last entry it was given. A signing key the account has replaced since can still make a proof with a shortened log, for a post it signs itself.
