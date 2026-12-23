@@ -55,7 +55,8 @@ export default function Launches({ startups = false }: { startups?: boolean }) {
           <Link to="/" aria-label="Zinuk home page"><Brand size={40} /></Link>
           <span><SoundSwitch /><ThemeSwitch /></span>
         </header>
-        {star ? <Hero key={star.coin!.id} id={star.coin!.id} slug={star.coin!.meta.slug} sample={!!star.sample} onBusy={setStarting} />
+        {startups ? <div className="room room-pads-rising lx-pads"><h1>Startups you can veto.</h1></div>
+          : star ? <Hero key={star.coin!.id} id={star.coin!.id} slug={star.coin!.meta.slug} sample={!!star.sample} onBusy={setStarting} />
           : feed.error ? <div className="lx-wait"><ErrorBox error={feed.error} /></div>
           : <EmptyPond>{quiet && <img src="/pond/frog-sleep.webp" alt="" />}</EmptyPond>}
       </section>

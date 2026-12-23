@@ -18,3 +18,4 @@ e2e/.results/
 # Per-machine pnpm settings (a store path only exists on one computer).
 /.npmrc
 apps/web/e2e/.results/
+apps/web/e2e/.raise/

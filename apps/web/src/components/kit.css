@@ -46,8 +46,8 @@
 .ink-panel .segbar-cells > em { background: var(--accent); }
 
 /* framed money card */
-.mframe { background: var(--lilac); border-radius: 34px; padding: 6px; }
-.mframe-in { background: var(--surface); border-radius: 29px; padding: 18px; display: grid; gap: 14px; }
+.mframe { background: var(--surface); border-radius: 32px; }
+.mframe-in { padding: 20px; display: grid; gap: 14px; }
 .mframe-in > * { min-width: 0; }
 .mframe-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mframe-head h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }

@@ -15,7 +15,10 @@
   .halves { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 20px; }
   .halves > .room { min-height: clamp(560px, calc(100dvh - 56px), 860px); }
   .halves > .mframe { display: grid; align-self: stretch; }
-  .halves .mframe-in { align-content: space-between; padding: 26px; gap: 18px; }
+  /* the head stays at the top, what you press at the bottom, the amount between */
+  .halves .mframe-in { display: flex; flex-direction: column; padding: 28px; gap: 18px; }
+  .halves .mframe-head { margin-bottom: auto; }
+  .halves .mframe-in > .btn-huge { margin-top: auto; }
   .halves .awell { min-height: 190px; align-content: center; padding: 14px 26px; }
   .halves .awell-in { font-size: clamp(84px, 8vw, 118px); line-height: 0.95; }
 }
@@ -30,7 +33,7 @@
 .clip video, .clip img { width: 100%; height: 100%; object-fit: cover; }
 .clip[aria-checked="true"] { opacity: 1; translate: 0 -4px; box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--accent); }
 .clip-new { display: grid; place-items: center; opacity: 1; background: #fff; color: #4b22b8; }
-.clips > b { font-size: 19px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
+.clips > b { justify-self: start; max-width: 100%; padding: 6px 14px; border-radius: 999px; background: rgba(20, 8, 52, 0.72); color: #fff; font-size: 17px; line-height: 1.3; font-weight: 600; }
 @media (min-width: 1000px) {
   .send-pond { padding: 40px 36px 30px; background-position: 50% 50%; }
   .clips-row { margin: 0 -36px; padding: 8px 36px; }

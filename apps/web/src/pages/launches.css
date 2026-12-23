@@ -52,3 +52,8 @@
 .cc b { padding: 0 8px; font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
 .cc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; padding: 0 8px; font-size: 15px; font-weight: 600; color: var(--muted); }
 .cc-foot .minicurve { color: var(--accent-line); }
+
+/* the startups' side of the page */
+.lx-pads { position: absolute; inset: 0; display: grid; align-content: end; padding: 110px 20px 40px; border-radius: 0; background-position: 72% 50%; }
+.lx-pads h1 { max-width: 7.5em; font-size: clamp(44px, 6vw, 92px); }
+@media (min-width: 1000px) { .lx-pads { padding: 90px 36px 44px; } }
