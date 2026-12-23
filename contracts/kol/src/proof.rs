@@ -118,8 +118,12 @@ pub fn check_plc(env: &Env, did: &[u8], ops: &soroban_sdk::Vec<Bytes>, signers: 
     let mut unsigned = Vec::new();
     for i in 0..ops.len() {
         let op = to_vec(&ops.get_unchecked(i));
-        if text_field(&op, b"type")? != b"plc_operation" {
-            return Err(Error::BadPlc);
+        match text_field(&op, b"type")? {
+            b"plc_operation" => {}
+            // The older first entry, from Bluesky's first months: other fields,
+            // not read yet, so these accounts can't claim.
+            b"create" if i == 0 => return Err(Error::EarlyAccount),
+            _ => return Err(Error::BadPlc),
         }
         // prev link
         let (prev_r, _, _) = find(&op, b"prev").map_err(|_| Error::BadCbor)?.ok_or(Error::BadCbor)?;
@@ -246,16 +250,42 @@ pub fn check_repo(
     Err(Error::NotInRepo)
 }
 
-/// The record must contain `juno:<claimant strkey>`.
-pub fn names(record: &[u8], claimant: &Address) -> bool {
+/// Whether the post's own `text` holds `zinuk:<claimant strkey>`, or `juno:` as
+/// in the posts made before the new name. Only that field counts: a link card
+/// carries the title and description of somebody else's web page.
+pub fn names(record: &[u8], claimant: &Address) -> Result<bool, Error> {
+    let (mut r, _, _) = find(record, b"text").map_err(|_| Error::BadCbor)?.ok_or(Error::NoClaimText)?;
+    let text = r.text().map_err(|_| Error::BadCbor)?;
     let s: String = claimant.to_string();
     let n = s.len() as usize;
     if n == 0 || n > 69 {
-        return false;
+        return Ok(false);
     }
-    let mut needle = [0u8; 5 + 69];
-    needle[..5].copy_from_slice(b"juno:");
-    s.copy_into_slice(&mut needle[5..5 + n]);
-    let needle = &needle[..5 + n];
-    record.windows(needle.len()).any(|w| w == needle)
+    let mut who = [0u8; 69];
+    s.copy_into_slice(&mut who[..n]);
+    let who = &who[..n];
+    let line = |tag: &[u8]| text.windows(tag.len() + n).any(|w| w[..tag.len()] == *tag && w[tag.len()..] == *who);
+    Ok(line(b"zinuk:") || line(b"juno:"))
+}
+
+/// The time inside a TID, in seconds: 13 characters of base32-sortable, 53
+/// bits of microseconds and 10 bits of clock id under a zero top bit. Repo
+/// revs and post keys are TIDs.
+pub fn tid_secs(tid: &[u8]) -> Option<u64> {
+    if tid.len() != 13 {
+        return None;
+    }
+    let mut v = 0u128;
+    for c in tid {
+        let d = match c {
+            b'2'..=b'7' => c - b'2',
+            b'a'..=b'z' => c - b'a' + 6,
+            _ => return None,
+        };
+        v = (v << 5) | d as u128;
+    }
+    if v >> 63 != 0 {
+        return None;
+    }
+    Some((v >> 10) as u64 / 1_000_000)
 }
