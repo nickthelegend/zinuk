@@ -1,0 +1,72 @@
+{
+  "started": "2026-12-23T22:45:13.200Z",
+  "finished": "2026-12-23T23:26:28.174Z",
+  "which": "web-raise-launch",
+  "via": "apps/web in Chrome (Playwright)",
+  "viewport": "1440x900 dark",
+  "raise": 10,
+  "token": "Z0Q0Z31",
+  "txs": [
+    {
+      "label": "seal a private bid",
+      "tx": "ade592123c82b896f0c476a55aed5b6e475ae2c734d89860bafcdf48b4bbfe67",
+      "successful": true,
+      "at": "2026-12-23T22:46:12.345Z"
+    },
+    {
+      "label": "enter the public round with 5 tickets",
+      "tx": "c153ac961b221808db4f2b8b536fdfba2da7de77c25c8e139ca3d070b36b6f84",
+      "successful": true,
+      "at": "2026-12-23T22:54:21.261Z"
+    },
+    {
+      "label": "bring the drand round on chain",
+      "tx": "930953a5f75ce05ab1c5a73ea1677a4d15f065ba9acafc688b9ebca016c600f3",
+      "successful": true,
+      "at": "2026-12-23T23:01:25.577Z"
+    },
+    {
+      "label": "draw the lottery",
+      "tx": "65f39fad2939992183eb5ee18af4cae4252b8e9b86c17c230aa4ab586480a1a8",
+      "successful": true,
+      "at": "2026-12-23T23:01:42.395Z"
+    },
+    {
+      "label": "claim the tokens",
+      "tx": "d6e87c2adbb348e11d8f1c608eef9eef90ed8294a3c306c95bccbd8c9d0ffeee",
+      "successful": true,
+      "at": "2026-12-23T23:02:01.146Z"
+    },
+    {
+      "label": "claim the milestone",
+      "tx": "c748eb9c484e8bfd52a2e7ec8cec862712cca6711b8be6d1b3acc26942bd5355",
+      "successful": true,
+      "at": "2026-12-23T23:02:16.399Z"
+    },
+    {
+      "label": "release the milestone",
+      "tx": "909d5cb271e62bee8eb182821b8de935a22a6dff37bf723dd617ad49fc0435e1",
+      "successful": true,
+      "at": "2026-12-23T23:08:06.069Z"
+    },
+    {
+      "label": "claim the milestone",
+      "tx": "ea01f98bf61206a03780ef1a4254197ddd087eb3027824aa9395a6e76072677e",
+      "successful": true,
+      "at": "2026-12-23T23:08:21.127Z"
+    },
+    {
+      "label": "release the milestone",
+      "tx": "3ab2fe80df7acf89353734e4bf882dc69f04d395a9cc81228e4e69fcdfa0ecc6",
+      "successful": true,
+      "at": "2026-12-23T23:26:05.782Z"
+    },
+    {
+      "label": "launch: unfreeze every holder",
+      "tx": "e24ddbbc1955c134f0a83c837adf563b89fdddacb2f7739a6b4f104e0f6c7478",
+      "successful": true,
+      "at": "2026-12-23T23:26:20.734Z"
+    }
+  ],
+  "pageErrors": []
+}
