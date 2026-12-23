@@ -18,6 +18,7 @@ import { useWide } from "../components/wide";
 import { api, type MarketEvent } from "../lib/api";
 import { isPost, loadFeed, loadHouse, onePerClip, useAsync, type FeedItem } from "../lib/data";
 import { ago, countdown, price, ticker, txUrl } from "../lib/format";
+import { useWaiting } from "../lib/quiet";
 import { ThemeSwitch } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
 import { Pond, type PondHandle } from "../pond/pond";
@@ -41,6 +42,7 @@ export default function Launches({ startups = false }: { startups?: boolean }) {
   const next = live ?? done.find((x) => x.sample) ?? done[0];
   // While your own launch starts, the stage stays as it is: somebody else's would take the button away under your finger.
   const [starting, setStarting] = useState(false);
+  const quiet = useWaiting();
   const kept = useRef(next);
   if (!starting) kept.current = next;
   const star = kept.current;
@@ -55,7 +57,7 @@ export default function Launches({ startups = false }: { startups?: boolean }) {
         </header>
         {star ? <Hero key={star.coin!.id} id={star.coin!.id} slug={star.coin!.meta.slug} sample={!!star.sample} onBusy={setStarting} />
           : feed.error ? <div className="lx-wait"><ErrorBox error={feed.error} /></div>
-          : <div className="lx-wait" aria-busy="true"><span className="sr-only">Reading testnet</span></div>}
+          : <div className="lx-wait" aria-busy="true"><span className="sr-only">Reading testnet</span>{quiet && <img src="/pond/frog-sleep.webp" alt="" />}</div>}
       </section>
 
       <div className="page wide lx-body">

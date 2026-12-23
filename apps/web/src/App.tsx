@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { WalletProvider } from "./lib/wallet";
-import { TabBar, Spinner } from "./components/ui";
+import { Quiet, TabBar, Spinner } from "./components/ui";
 import { Rail } from "./components/kit";
 import "./components/kit.css";
 import "./components/motion.css";
@@ -49,6 +49,7 @@ function Shell() {
         </RouteFade>
       </Suspense>
       {inApp && <TabBar dark={dark} />}
+      <Quiet />
     </div>
   );
 }

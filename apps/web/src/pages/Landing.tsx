@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { factory, gifts, raiseCount, TESTNET } from "@juno/sdk";
 import { More, Ticker } from "../components/kit";
 import { Brand } from "../components/mark";
 import { TryOut } from "../components/try-out";
+import { useAsync } from "../lib/data";
 import { short, txUrl, acctUrl } from "../lib/format";
 import { ThemeSwitch } from "../lib/theme";
 import { SoundSwitch } from "../pond/sound";
@@ -48,25 +49,15 @@ const PROOF = [
   ...pick(raiseRun as Run, ["hand the SAC admin", "submit drand round", "draw the lottery", "release milestone 1", "launch: one call", "SDEX"]),
 ];
 
-function useCounters() {
-  const [c, setC] = useState<{ coins: number; gifts: number; raises: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    (async () => {
-      try {
-        const [f, g, raises] = await Promise.all([factory(), gifts(), raiseCount()]);
-        const [coins, next] = await Promise.all([f.read<number>("count"), g.read<bigint>("next_id")]);
-        setC({ coins: Number(coins), gifts: Number(next) - 1, raises: Number(raises) });
-      } catch (e) {
-        setErr((e as Error).message);
-      }
-    })();
-  }, []);
-  return { c, err };
-}
+/** How many of each there are on testnet right now. */
+const count = async () => {
+  const [f, g, raises] = await Promise.all([factory(), gifts(), raiseCount()]);
+  const [coins, next] = await Promise.all([f.read<number>("count"), g.read<bigint>("next_id")]);
+  return { coins: Number(coins), gifts: Number(next) - 1, raises: Number(raises) };
+};
 
 export function Landing() {
-  const { c, err } = useCounters();
+  const { data: c, error: err } = useAsync(count, []);
   const [all, setAll] = useState(false);
   const [samples, setSamples] = useState(false);
   return (

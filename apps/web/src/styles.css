@@ -214,6 +214,15 @@ button { font: inherit; color: inherit; }
 .state h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.015em; }
 .state p { margin: 0; color: var(--muted); max-width: 34ch; }
 .error-box { background: var(--neg-soft); color: var(--neg-ink); border-radius: var(--r-md); padding: 12px 14px; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.quiet { position: fixed; z-index: 90; left: 50%; translate: -50% 0; top: calc(14px + env(safe-area-inset-top)); width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
+.app.has-rail .quiet { left: calc(50% + 116px); }
+@media (max-width: 899px) {
+  .app.has-rail .quiet { left: 50%; }
+  .quiet { top: auto; bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .app .quiet { bottom: calc(104px + env(safe-area-inset-bottom)); }
+  .app:has(.launch.full) .quiet { top: calc(168px + env(safe-area-inset-top)); bottom: auto; }
+}
+.quiet span { display: block; padding: 11px 20px; border-radius: 999px; background: #1d0f45; color: #fff; font-weight: 600; font-size: 15px; text-align: center; box-shadow: 0 10px 30px rgba(12, 4, 40, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.14); }
 .ink-panel .error-box { background: rgba(255, 120, 105, 0.16); color: #ffc2ba; }
 .dock .error-box { background: var(--neg-solid); border-radius: 24px; padding: 14px 18px; }
 .ok-box { background: var(--pos-soft); color: var(--pos-ink); border-radius: var(--r-md); padding: 12px 14px; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }

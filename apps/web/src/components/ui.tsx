@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { txUrl } from "../lib/format";
+import { offline, plain, useWaiting } from "../lib/quiet";
 import { AnimatePresence, m, Pill, SPRING } from "./motion";
 import { useReducedMotion } from "motion/react";
 import { FeeDeclined } from "@juno/sdk";
@@ -163,7 +164,19 @@ export function Tx({ hash, label = "On chain" }: { hash?: string | null; label?:
 /** Backing out of a network cost isn't an error, so it says nothing. */
 const CANCELLED = new FeeDeclined().message;
 export function ErrorBox({ error }: { error?: string | null }) {
-  return error && error !== CANCELLED ? <div className="error-box" role="alert">{error}</div> : null;
+  return error && error !== CANCELLED ? <div className="error-box" role="alert">{plain(error)}</div> : null;
+}
+
+/** One line over whatever page is open while testnet doesn't answer. A single lost call says nothing. */
+export function Quiet() {
+  const waiting = useWaiting();
+  const [said, setSaid] = useState(false);
+  useEffect(() => {
+    if (!waiting) return setSaid(false);
+    const t = setTimeout(() => setSaid(true), 2500);
+    return () => clearTimeout(t);
+  }, [waiting]);
+  return <div className="quiet" role="status">{said && <span>{offline() ? "You're offline. Still trying." : "Testnet isn't answering. Still trying."}</span>}</div>;
 }
 
 export function Spinner({ label }: { label?: string }) {

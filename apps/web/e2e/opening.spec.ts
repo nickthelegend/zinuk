@@ -72,6 +72,23 @@ test("someone who asked for no motion sees the same launch, drawn and already se
   await expect(page.locator(".pond-line b")).toBeVisible();
 });
 
+test("while testnet doesn't answer, no page says that something is missing, and it goes on by itself", async ({ page }) => {
+  const coin = "CCFV7ZW3Y7B5P46BCBTSQAOUKBTS2QIKTWPOKBU2DWTRNXXWEZG5YGB3";
+  const rpc = "https://soroban-testnet.stellar.org/**";
+  await page.route(rpc, (r) => r.abort());
+  for (const path of ["/", "/app", "/app/trade", `/app/coin/${coin}`, `/share/${coin}`, "/app/launch", "/app/launch/1", "/claim/1"]) {
+    await page.goto(path);
+    await expect(page.getByText("Testnet isn't answering. Still trying."), path).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/not found|No such|No gift|No coin|No launches|Failed to fetch/i), path).toHaveCount(0);
+    expect(await wide(page), path).toBeLessThanOrEqual(0);
+  }
+  await page.goto(`/app/coin/${coin}`);
+  await expect(page.getByText("Testnet isn't answering. Still trying.")).toBeVisible({ timeout: 15_000 });
+  await page.unroute(rpc);
+  await expect(page.getByRole("button", { name: "Launch", exact: true })).toBeVisible();
+  await expect(page.getByText("Testnet isn't answering. Still trying.")).toHaveCount(0);
+});
+
 test("every page loads with real data, no sideways scroll and no text under 13 px", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

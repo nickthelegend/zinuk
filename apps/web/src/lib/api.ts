@@ -76,7 +76,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(API ? "Zinuk's server isn't answering. Try again in a minute." : "Zinuk's API is not reachable. Start it with `pnpm start`.");
   }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error ?? `API ${r.status}`), { wait: typeof j.wait === "number" ? j.wait : undefined });
+  // No words of its own: the answer came from whatever stands before the server.
+  if (!r.ok) throw Object.assign(new Error(j.error ?? (r.status >= 500 ? "Zinuk's server isn't answering. Try again in a minute." : `API ${r.status}`)), { wait: typeof j.wait === "number" ? j.wait : undefined });
   return j as T;
 }
 const post = <T>(path: string, body: unknown) => call<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

@@ -51,7 +51,7 @@ Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch
 - [x] **Bluesky look-ups stay outside.** The claim fetches from an address that the visitor's own Bluesky record names. It has to be `https` and public, checked where the connection is made; 10 seconds, 2 MB, no redirects.
 - [x] **The event list is small.** Every open home page asked for 400 KB every 20 seconds. Now it is packed once per change (100 KB), and the answer is "nothing new" (304) in between.
 - [x] **An idle connection stays open longer than the proxy's.** Node closes one after 5 seconds, Traefik keeps it for 90, and a call in between is a 502 that the server never saw. Now 120 seconds, and a stop takes under 10.
-- [ ] **A half-dead testnet is said in a sentence**, on every screen that waits for it.
+- [x] **A half-dead testnet is said in a sentence.** One line over every page: "Testnet isn't answering. Still trying." Nothing is called missing or empty meanwhile, a call without an answer ends after 20 seconds, and the page goes on by itself. The browser test cuts testnet off on eight pages.
 - [x] **A clip can be taken down**, and stays down: `pnpm --filter @juno/api takedown <coin address, post id or clip address> "why"`. The file, its poster, its title and its words are deleted while the server runs, and the same file is refused from then on. The coin itself is a contract that nobody can delete.
 
 ## Decisions

@@ -1,32 +1,55 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addSampleAccounts, allCoins, coinViews, joinFeed, type FeedEntry } from "@juno/sdk";
 import { api, type House, type Moment } from "./api";
+import { isSilent, setWaiting } from "./quiet";
 
+/**
+ * Reads something, and reads it again `every` so often. While testnet doesn't
+ * answer it keeps asking and stays `loading` (or keeps what it had): an answer
+ * that never came is no error, and doesn't mean that there is nothing.
+ */
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[], every?: number) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const ref = useRef(fn);
   ref.current = fn;
+  const me = useRef({ on: false, running: 0, again: 0 }).current;
   const run = useCallback(async () => {
+    me.running++;
+    let quiet = false;
     try {
       const d = await ref.current();
+      if (!me.on) return;
       setData(d);
       setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      if (!me.on) return;
+      const { message } = e as Error;
+      quiet = isSilent(message);
+      setError(quiet ? null : message);
     } finally {
-      setLoading(false);
+      me.running--;
     }
+    setWaiting(me, quiet);
+    if (!quiet) return setLoading(false);
+    clearTimeout(me.again);
+    if (!every) me.again = window.setTimeout(() => void run(), 8000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => {
+    me.on = true;
     setLoading(true);
     void run();
-    if (!every) return;
-    const t = setInterval(() => void run(), every);
-    return () => clearInterval(t);
-  }, [run, every]);
+    // A slow answer is waited for: asking on top of it only makes it slower.
+    const t = every ? setInterval(() => me.running || void run(), every) : 0;
+    return () => {
+      me.on = false;
+      clearInterval(t);
+      clearTimeout(me.again);
+      setWaiting(me, false);
+    };
+  }, [run, every, me]);
   return { data, error, loading, reload: run };
 }
 
