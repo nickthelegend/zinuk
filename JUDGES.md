@@ -7,7 +7,8 @@ pnpm install
 pnpm start      # prints the address; Ctrl-C stops everything
 ```
 
-Open the `/app` address and press **Start an opening**, then **Seal my bid**. Four labelled sample bidders join you, the envelopes open after a minute, every winner pays one price, and you collect your refund. Each step links its transaction.
+The first page is already playable: press **Hold to seal** on the pond. That is a practice round and sends nothing.
+Then open the app and press **Bid in a practice launch**. Shape your bud, hold to seal, and four sample bidders join you. After a minute the buds open, one price line comes up, and everybody above it pays that price. Collect what is left of your deposit. Each step links its transaction.
 
 ## Check it (one command)
 
@@ -17,22 +18,25 @@ bash scripts/verify.sh
 
 It runs, in order, and stops at the first failure:
 
-1. **48 Soroban contract tests** (`cargo test`; needs Rust and about 1.5 GB of disk. Use `SKIP_CONTRACTS=1` to skip).
-2. **28 SDK unit tests.**
-3. **6 MCP tests** through a real MCP client, reading live testnet.
-4. **Typechecks** for the SDK, MCP, API and web app.
-5. **Every transaction hash linked in README.md, TESTING.md and docs/LAUNCHPAD.md checked on Horizon testnet.** Each one must exist and be `successful`.
-6. **Every deployed contract answers on testnet:** the factory lists its coins, gifts reports gift #1 claimed, the launchpad shows raise #1 Launched, Kol reports the bound test DID, and the beacon is listed.
+1. **122 Soroban contract tests** (`cargo test`; needs Rust and about 1.5 GB of disk. Use `SKIP_CONTRACTS=1` to skip).
+2. **51 SDK unit tests.**
+3. **7 MCP tests** through a real MCP client, reading live testnet.
+4. **66 tests of the page's rules:** what a launch shows at every moment.
+5. **Typechecks** for the SDK, MCP, API, web app and phone app.
+6. **Every line of code linked in the README** is still that function.
+7. **Every transaction linked in README.md, TESTING.md, docs/TESTNET.md and docs/LAUNCHPAD.md,** checked on Horizon testnet. Each one must exist and be `successful`.
+8. **Every deployed contract answers on testnet:** the factory lists its coins, the coin whose 64 places were all taken is settled, gifts reports gift #1 claimed, the raise with all 64 places taken is launched, the Bluesky contract reports our own test identity as bound, and the beacon is listed.
 
 Nothing in it needs a key or an account.
 
 ## More to try (`pnpm start` still running)
 
-1. **Me → Get test USDC.** The app buys test USDC on the DEX (a real path payment).
-2. **Trade.** Open `$LANTERNS`, a sample coin: it went through sealed bids and one price, and now trades on its curve with a floor vault. Buy or sell a few coins.
-3. **Bluesky tips.** Look up any handle (try `bsky.app`) and tip it; the tip waits under its DID. The account's waiting tips are listed.
-4. **Launchpad.** Raise #14 is open: enter with a ticket. Or press **Start a raise**. This issues a frozen SAFT and creates a raise with labelled DEMO timings (minutes, not 72 h). It walks through sealed private bid → reveal → public ticket → drand round → draw → refund or milestones.
-5. **Post** (needs a camera or a clip). Haiku drafts the words, and posting launches the moment's coin. **Send home** then puts USDC on it, and the claim link opens a passkey flow.
+1. **You.** Your garden. **Swap** buys test USDC on Stellar's own exchange.
+2. **Trade.** Open `$LANTERNS`, a sample coin: it went through sealed bids and one price, and now trades on its curve. Buy, sell, or cash in at the floor.
+3. **Send.** Put 1 USDC in a link and open the link in a private window: a passkey claims it, with no wallet and no fee.
+4. **Tips.** Look up any Bluesky name (try `bsky.app`) and tip it. The tip waits until that person claims it.
+5. **Launches → Startups.** **Lantern Night**, a sample raise of ours, sells tickets until Jan 22: buy one with your test money. Then press **Start a raise**: minutes instead of days, and labelled so. Seal a private bid, buy tickets, draw the lottery, then release or veto a step.
+6. **Launch.** Post a clip (yours or a sample) and it becomes a coin. Haiku drafts the words if there is a key.
 
 Re-run a whole flow on testnet with fresh accounts:
 
@@ -47,13 +51,17 @@ Each run writes its transactions to `deployments/e2e/`.
 
 | File | Why |
 |---|---|
-| `contracts/coin/src/lib.rs` | sealed-bid opening, one clearing price, floor vault |
+| `contracts/coin/src/lib.rs` | sealed bids, one clearing price, the floor |
+| `contracts/raise/src/test/attacks.rs` | what a founder, a bidder or a stranger could try against a raise; 31 of them failed before the hole was closed |
+| `packages/sdk/scripts/full-house.ts` | 64 bidders settled in one transaction, 64 investors launched in one, on testnet |
+| `apps/web/src/pond/rules.ts` | what a launch looks like at every moment: the picture is computed from the bids on chain |
 | `packages/sdk/src/chain.ts` + `packages/sdk/test/testnet/same-ledger.test.ts` | why bids sent at the same moment all land |
+| `packages/sdk/src/raise-check.ts` | what no contract can see: who else could still make a startup's tokens |
 | `contracts/kol/src/proof.rs` | ATProto proof (PLC log, signed commit, MST path) verified in Soroban |
-| `contracts/raise/src/lib.rs` | frozen-SAFT launchpad, drand lottery, milestone veto |
-| `contracts/gifts/src/lib.rs` + `contracts/account/src/lib.rs` | money home claimed into a passkey account |
+| `contracts/raise/src/lib.rs` | frozen pre-sale token, drand lottery, veto |
+| `contracts/gifts/src/lib.rs` + `contracts/account/src/lib.rs` | money claimed into a passkey account |
 | `packages/mcp/src/server.ts` | the agent surface |
 
 ## What isn't there
 
-Listed in the README under "What's real and what's not".
+Listed in the README under "What is not live".
