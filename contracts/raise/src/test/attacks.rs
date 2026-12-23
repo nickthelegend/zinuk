@@ -609,9 +609,11 @@ fn whoever_the_launch_passed_over_can_be_unfrozen_later() {
     let t = setup();
     let (id, vip, _) = drawn(&t);
     t.lp.claim(&id, &vip);
-    // Not before the launch, not by anybody.
+    // Not before the launch, not by anybody: not while the milestones run, and not when all are paid.
     assert_eq!(t.lp.try_unfreeze(&id, &vip), Err(Ok(Error::NothingToClaim)));
     paid_out(&t, id);
+    assert_eq!(t.lp.try_unfreeze(&id, &vip), Err(Ok(Error::NothingToClaim)));
+    assert!(!t.saft_mint.authorized(&vip));
     t.lp.launch(&id);
     // As if the launch had passed them over.
     t.env.as_contract(&t.lp.address, || token::StellarAssetClient::new(&t.env, &t.saft.address).set_authorized(&vip, &false));
@@ -620,6 +622,28 @@ fn whoever_the_launch_passed_over_can_be_unfrozen_later() {
     assert!(t.saft_mint.authorized(&vip));
     // A stranger, or somebody who hasn't claimed, has nothing to unfreeze.
     assert_eq!(t.lp.try_unfreeze(&id, &t.founder), Err(Ok(Error::NothingToClaim)));
+}
+
+#[test]
+fn nobody_is_unfrozen_when_a_raise_ends_without_a_launch() {
+    // Called off: there are no tokens, and no way to wake any.
+    let t = setup();
+    let (id, vip, _) = oversubscribed(&t);
+    t.at(DRAND_GENESIS + ROUND * DRAND_PERIOD + NO_DRAW_SECS);
+    t.lp.cancel(&id);
+    t.lp.claim(&id, &vip);
+    assert_eq!(t.saft.balance(&vip), 0);
+    assert_eq!(t.lp.try_unfreeze(&id, &vip), Err(Ok(Error::NothingToClaim)));
+    // Vetoed: the tokens exist, and they stay frozen.
+    let t = setup();
+    let (id, vip, pubs) = drawn(&t);
+    t.lp.claim(&id, &vip);
+    t.lp.claim_milestone(&id, &0, &text(&t, "trust me"));
+    t.lp.veto(&id, &0, &vip);
+    let other = pubs.iter().find(|a| t.lp.position(&id, a).saft > 0).unwrap();
+    assert!(t.lp.veto(&id, &0, other));
+    assert_eq!(t.lp.try_unfreeze(&id, &vip), Err(Ok(Error::NothingToClaim)));
+    assert!(!t.saft_mint.authorized(&vip));
 }
 
 #[test]

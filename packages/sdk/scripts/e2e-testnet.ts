@@ -87,7 +87,7 @@ async function coins(creator: Keypair, a: Keypair, b: Keypair) {
   log("settle at one clearing price", s.txHash, `clearing ${fromUnits(s.result, 7, 4)} USDC`);
   log("A claims refund", (await claimRefund(cs, id, a.publicKey())).txHash);
   log("B claims refund", (await claimRefund(cs, id, b.publicKey())).txHash);
-  const cost = await quoteBuy(id, 20);
+  const { total: cost } = await quoteBuy(id, 20);
   log("A buys 20 on the curve", (await buy(as, id, 20, cost)).txHash, `${fromUnits(cost, 7, 4)} USDC`);
   const out = await quoteSell(id, 5);
   log("A sells 5", (await sell(as, id, 5, out)).txHash, `${fromUnits(out, 7, 4)} USDC`);
@@ -141,7 +141,7 @@ async function kol(tipper: Keypair, claimant: Keypair, sponsor: Keypair) {
   const b = await bindBluesky(keypairSigner(sponsor), repo.did, claimant.publicKey(), repo);
   log("bind the DID with an ATProto signed-commit proof (verified on chain)", b.txHash);
   facts.boundTo = await boundTo(repo.did);
-  log("claim the DID's tips to the bound address", (await claimBluesky(keypairSigner(sponsor), repo.did)).txHash);
+  log("claim the DID's tips to the bound address", (await claimBluesky(keypairSigner(sponsor), repo.did)).txHashes[0]!);
 }
 
 async function raise(founder: Keypair, vip: Keypair, b: Keypair, c: Keypair) {

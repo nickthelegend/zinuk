@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Asset } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import {
-  cancelRaise, checkRaise, claimMilestone, claimRaise, commitPrivate, draw, drand, enterSale, ensureTrustline, getRaise, IDLE_SECS, LAUNCH_GRACE_SECS, launchSaft, NO_DRAW_SECS, payFounder, position,
+  cancelRaise, checkRaise, claimMilestone, claimRaise, commitPrivate, draw, drand, enterSale, ensureTrustline, getRaise, IDLE_SECS, LAUNCH_GRACE_SECS, launchSaft, MAX_INVESTORS, NO_DRAW_SECS, payFounder, position,
   refundVetoed, release, revealPrivate, roundTime, sealTicket, toUnits, usdcAsset, veto,
 } from "@zinuk/sdk";
 import { useNow } from "../components/feed";
@@ -77,6 +77,8 @@ export default function Raise() {
   const t = { privEnd: Number(p.private_end), pubStart: Number(p.public_start), pubEnd: Number(p.public_end), lottery: roundTime(Number(p.lottery_round)) };
   const isFounder = w.address === r.founder;
   const me = pos.data;
+  // Whoever has a place keeps it. When all are taken, the raise takes nobody new.
+  const full = r.investors >= MAX_INVESTORS;
   const stage = r.status !== 0 ? 4 : now < t.privEnd ? 0 : now < t.pubStart ? 1 : now < t.pubEnd ? 2 : 3;
   const nextMilestone = r.milestones.findIndex((m) => !m.released);
   const total = raised(r);
@@ -188,8 +190,9 @@ export default function Raise() {
                 <Clock art="sealed-letter" label="Private round closes in" time={countdown(t.privEnd - now)} />
                 {me?.commitment ? (
                   <div className="mybid"><b>Your bid is sealed</b><span>{mine ? `Zinuk opens it at ${clock(t.privEnd)}. Leaving? Be back by ${clock(t.pubStart)}, or all ${usd(me.private_escrow)} USDC come back.` : "Only the browser that sealed it can open it. If it doesn't, all your USDC comes back."}</span></div>
-                ) : w.address && check.data && !problems.length ? (
+                ) : full ? <Full /> : w.address && check.data && !problems.length ? (
                   <>
+                    <Places n={r.investors} />
                     <label className="field composer"><span>Your bid, USDC</span><input className="input mono" inputMode="decimal" value={privAmt} onChange={(e) => setPrivAmt(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
                     <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Sealing…", async () => {
                       const amt = toUnits(privAmt);
@@ -223,8 +226,9 @@ export default function Raise() {
                 {me?.commitment && !me.private_amount && <div className="mybid"><b>Your sealed bid never opened</b><span>All {usd(me.private_escrow)} USDC come back after {clock(t.lottery)}.</span></div>}
                 {me && me.tickets > 0 ? (
                   <div className="mybid"><b>{me.tickets} ticket{me.tickets === 1 ? "" : "s"} in</b><span>{usd(me.public_paid)} USDC locked</span></div>
-                ) : w.address && check.data && !problems.length ? (
+                ) : full && !me ? <Full /> : w.address && check.data && !problems.length ? (
                   <>
+                    {!me && <Places n={r.investors} />}
                     <label className="field composer"><span className="qty">Tickets <b>{tickets}</b></span><Slider max={p.max_tickets} value={tickets} onChange={setTickets} label="Tickets" /></label>
                     <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Entering…", () => enterSale(s, rid, tickets))}>{busy ? <Spinner label={busy} /> : `Enter with ${usd(p.ticket_size * BigInt(tickets))} USDC`}</button>
                     <p className="opening-small">Oversold? A lottery picks, rest refunded.</p>
@@ -303,3 +307,7 @@ function Clock({ art, label, time }: { art: ArtName; label: string; time: string
     </div>
   );
 }
+
+/** One transaction unfreezes every holder at launch, so a raise has a fixed number of places. */
+const Places = ({ n }: { n: number }) => <p className="opening-small"><b>{n} of {MAX_INVESTORS}</b> places taken</p>;
+const Full = () => <div className="mybid"><b>All {MAX_INVESTORS} places are taken</b><span>This raise takes no more investors.</span></div>;

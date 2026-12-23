@@ -12,7 +12,7 @@ export const GIFT_ERRORS: Record<number, string> = {
 export const KOL_ERRORS: Record<number, string> = {
   1: "BadCbor", 2: "BadKey", 3: "BadSignature", 4: "BadDid", 5: "BadPlc", 6: "BadCommit", 7: "BadPath", 8: "BadRecord",
   9: "NotInRepo", 10: "NoClaimText", 11: "StaleProof", 12: "NotBound", 13: "BadAmount", 14: "NoTip", 15: "NotPending",
-  16: "TooEarly", 17: "TooManyTips",
+  16: "TooEarly", 17: "TooManyIds", 18: "NotAPost", 19: "BadTime", 20: "BadUri", 21: "EarlyAccount",
 };
 export const RAISE_ERRORS: Record<number, string> = {
   1: "BadParams", 2: "NotSaftAdmin", 3: "NoRaise", 4: "NotAllowlisted", 5: "Window", 6: "Duplicate", 7: "BadEscrow",
@@ -39,9 +39,19 @@ const HINTS: Record<string, string> = {
   Expired: "This gift expired and went back to the sender.",
   NoClaimText: "The post doesn't contain zinuk:<your address>.",
   NotBound: "This Bluesky account hasn't claimed yet.",
+  EarlyAccount: "This Bluesky account is from the first months and can't claim yet.",
+  StaleProof: "A newer post already links this account. Write a new one and use its link.",
+  NotAPost: "That link doesn't lead to a Bluesky post.",
+  BadTime: "That post's clock is ahead of now. Write a new one and use its link.",
+  NoTip: "Nothing is waiting any more.",
+  NotPending: "This tip was claimed or came back already.",
+  TooEarly: "This tip can't come back yet.",
+  BadSlug: "A coin name has 1 to 12 characters: A to Z, 0 to 9 and dashes.",
   RoundNotPublished: "The drand round for this lottery hasn't been submitted to the beacon yet.",
   Window: "That step isn't open right now.",
   NotAllowlisted: "This wallet isn't on the private round's allowlist.",
+  TooManyBids: "All places in this opening are taken.",
+  TooManyInvestors: "All places in this raise are taken.",
   SlugTaken: "That coin name is taken.",
   SaftTaken: "This token already belongs to another raise.",
 };

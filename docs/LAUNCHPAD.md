@@ -4,6 +4,12 @@ A startup raise whose money unlocks step by step: the pre-sale token is a real S
 
 Contract: `contracts/raise` (deployed as [`CAXHNY6G…TNVGO`](https://stellar.expert/explorer/testnet/contract/CAXHNY6GTSDOGQJJEHS6DNI425PQSO5CN4LIJHXYDMFA5GV2NABTNVGO)). Randomness: Lathra's drand quicknet beacon [`CDZBPWVZ…3ZD7`](https://stellar.expert/explorer/testnet/contract/CDZBPWVZRELKP7FWRLJAD7G7XQXWTVUVPYEFRIFI4RSJWWXUSOOU3ZD7).
 
+## Coin openings and raises have a fixed number of places
+
+One Stellar transaction settles a whole coin opening, and one unfreezes every holder of a raise. So a coin opening takes 64 bids and a raise takes 70 investors, first come, first served. "Highest bids win, not fastest" holds among the bids that got a place: no later bid pushes one out, because a bid could then be thrown out in the last second with no time to answer. The app shows how many places are taken before anybody signs, and says so when all are.
+
+A coin bid that its bidder never opens gets its deposit back less 1%. That 1% goes into the coin's floor, which belongs to the holders, not to the creator. (If nobody won a coin there are no holders, and it goes to the creator.)
+
 ## 1. The SAFT is a frozen classic asset
 
 The founder (in the app: one button, four transactions):

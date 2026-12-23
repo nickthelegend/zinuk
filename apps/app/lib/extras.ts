@@ -37,6 +37,7 @@ import {
   saftFee,
   sealTicket,
   sendGift,
+  refundTip,
   tipBluesky,
   TESTNET,
   veto,
@@ -337,14 +338,16 @@ export type KolProfile = {
   handle: string;
   displayName?: string;
   avatar?: string;
-  pending: { id: string; amount: string; from: string }[];
+  waiting: { count: number; amount: string };
   bound: string | null;
+  /** From Bluesky's first months: it can't claim yet. */
+  early: boolean;
 };
 
 export const kolProfile = (handle: string) => request<KolProfile>(`/api/kol/profile?handle=${encodeURIComponent(handle.trim().replace(/^@/, ""))}`);
 
 export const kolClaim = (post: string, claimant: string) =>
-  request<{ did: string; bindTx: string; claimTx: string | null; claimed: string }>("/api/kol/claim", {
+  request<{ did: string; bindTx: string | null; claimTxs: string[]; claimed: string; left: number }>("/api/kol/claim", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ post, claimant }),
@@ -356,11 +359,21 @@ export function buildTip(profile: KolProfile, amount: string): TxStep {
     label: `Tip @${profile.handle}`,
     receiverId: TESTNET.kol,
     methodName: "tip",
-    args: { To: `@${profile.handle}`, Unclaimed: "back to you in 30 days" },
+    args: { To: `@${profile.handle}`, Unclaimed: "you can take it back after 30 days" },
     spend: `${amount} USDC`,
     run: async (signer) => (await tipBluesky(signer, profile.did, units, `https://bsky.app/profile/${profile.handle}`)).txHash,
   };
 }
+
+/** A tip nobody claimed in 30 days, back to its sender. */
+export const buildTipBack = (id: bigint): TxStep => ({
+  label: "Take the tip back",
+  receiverId: TESTNET.kol,
+  methodName: "refund",
+  args: { Tip: `#${id}` },
+  spend: null,
+  run: async (signer) => (await refundTip(signer, id)).txHash,
+});
 
 /* ------------------------------------------------------------------ */
 /* Money home (gifts)                                                  */

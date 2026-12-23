@@ -108,6 +108,9 @@ export async function auditLog(did: string): Promise<PlcOp[]> {
   return ops.filter((o) => !o.nullified);
 }
 
+/** Accounts from Bluesky's first months begin with an older kind of entry, which the contract can't read yet: they can't claim. */
+export const isEarlyAccount = (log: PlcOp[]) => (log[0]?.operation as { type?: string } | undefined)?.type === "create";
+
 /** Re-encode a PLC operation as DAG-CBOR and check it hashes to the published CID. */
 export function encodeOp(op: PlcOp): Uint8Array {
   const bytes = dagCbor.encode(op.operation);

@@ -79,7 +79,7 @@ async function run(s: Moment) {
         log(m, `sold ${q}`, (await sell(m.signer, coin, q, (quote * 95n) / 100n)).txHash);
       } else {
         const q = randomInt(2, 13) * 5;
-        const quote = await quoteBuy(coin, q);
+        const { total: quote } = await quoteBuy(coin, q);
         log(m, `bought ${q}`, (await buy(m.signer, coin, q, (quote * 105n) / 100n)).txHash);
       }
     });

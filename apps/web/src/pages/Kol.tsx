@@ -4,7 +4,7 @@
  * verifies (PLC log, signed repo commit, Merkle path) on chain.
  */
 import { useState } from "react";
-import { atproto, tipBluesky, toUnits, waitingTips } from "@zinuk/sdk";
+import { atproto, MIN_TIP, refundableAt, refundTip, tipBluesky, tipsFrom, toUnits, waitingTips, type KolTip } from "@zinuk/sdk";
 const claimText = atproto.claimText;
 import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
 import { AmountWell, GetUsdc, MoneyFrame, QuickChips } from "../components/kit";
@@ -67,7 +67,14 @@ export default function Kol() {
     setErr(null);
     setBusy("Checking your post on chain…");
     try {
-      setClaimed(await api.kolClaim(post.trim(), w.address));
+      // The server pays the tips in groups. A long list takes more than one call, so ask until nothing is left.
+      let sum = 0n;
+      for (;;) {
+        const r = await api.kolClaim(post.trim(), w.address);
+        sum += BigInt(r.claimed);
+        setClaimed((was) => ({ ...r, bindTx: r.bindTx ?? was?.bindTx ?? null, claimTxs: [...(was?.claimTxs ?? []), ...r.claimTxs], claimed: String(sum) }));
+        if (!r.left || !r.claimTxs.length) break;
+      }
       void all.reload();
       void w.refresh();
     } catch (e) {
@@ -76,7 +83,6 @@ export default function Kol() {
       setBusy(null);
     }
   }
-  const pendingTotal = prof ? prof.pending.reduce((s, t) => s + BigInt(t.amount), 0n) : 0n;
 
   const mode = (
     <div className="seg" role="group" aria-label="Mode">
@@ -105,21 +111,23 @@ export default function Kol() {
                 {prof.avatar ? <img src={prof.avatar} width={56} height={56} alt="" /> : <Icon d={I.bsky} size={32} />}
                 <div>
                   <b className="ellipsis">{prof.displayName || prof.handle}</b>
-                  <span className={prof.bound ? "pos" : "muted"}>{prof.bound ? `Claims to ${short(prof.bound, 4)}` : `${usd(pendingTotal)} USDC waiting`}</span>
+                  <span className={prof.bound ? "pos" : "muted"}>{prof.bound ? `Claims to ${short(prof.bound, 4)}` : `${usd(prof.waiting.amount)} USDC waiting`}</span>
                 </div>
               </div>
             )}
+            {prof?.early && <p className="muted fine">This account is from Bluesky's first months and can't claim yet. Tip another one for now.</p>}
             <AmountWell label="Tip amount in USDC" value={amount} onChange={setAmount} unit="USDC" sub={w.balances ? `You have ${usd(toUnits(w.balances.usdc || "0"))}` : undefined} />
             <QuickChips options={["1", "2", "5", "10"]} value={amount} onPick={setAmount} fmt={(v) => v} />
             <ErrorBox error={err ?? (w.address ? null : w.error)} />
             {!w.address ? makeWallet : w.balances && Number(amount) > Number(w.balances.usdc || 0) && !busy ? <GetUsdc tone="lime" /> : (
-              <button className="btn btn-lime btn-huge btn-block" disabled={!!busy || !w.signer || !prof || !Number(amount)} onClick={sendTip}>
+              <button className="btn btn-lime btn-huge btn-block" disabled={!!busy || !w.signer || !prof || prof.early || !Number(amount) || toUnits(amount) < MIN_TIP} onClick={sendTip}>
                 {busy ? <Spinner label={busy} /> : <span className="ellipsis">{prof ? `Tip @${prof.handle} ${amount} USDC` : `Tip ${amount || 0} USDC`}</span>}
               </button>
             )}
-            <p className="muted fine">Unclaimed tips can come back after 30 days.</p>
+            {Number(amount) > 0 && toUnits(amount) < MIN_TIP && <p className="muted fine">The smallest tip is 0.10 USDC.</p>}
             {tx && <Landed className="ok-box">Sent. It waits for @{prof?.handle}.</Landed>}
             <Tx hash={tx} />
+            {w.address && w.signer && <SentTips key={tx} address={w.address} back={async (id) => (await refundTip(w.signer!, id)).txHash} onBack={() => { void all.reload(); void w.refresh(); }} />}
           </MoneyFrame>
         ) : (
           <MoneyFrame title="Claim my tips" right={mode}>
@@ -132,9 +140,9 @@ export default function Kol() {
             ) : claimed ? (
               <>
                 <div className="kol-jar"><Art name="tip-bird" size={220} /></div>
-                <Landed className="ok-box">{claimed.claimTx ? `${usd(claimed.claimed)} USDC is yours.` : "Linked. No tips were waiting yet."}</Landed>
+                <Landed className="ok-box">{claimed.claimTxs.length ? `${usd(claimed.claimed)} USDC is yours.` : "Linked. No tips were waiting yet."}</Landed>
                 <Tx hash={claimed.bindTx} label="On-chain proof check" />
-                <Tx hash={claimed.claimTx} label="Tips paid out" />
+                <Tx hash={claimed.claimTxs.at(-1) ?? null} label="Tips paid out" />
               </>
             ) : (
               <>
@@ -173,5 +181,49 @@ export default function Kol() {
         </Scene>
       </div>
     </main>
+  );
+}
+
+/** Your own tips that nobody has claimed yet. After 30 days they can come back. */
+function SentTips({ address, back, onBack }: { address: string; back: (id: bigint) => Promise<string>; onBack: () => void }) {
+  const sent = useAsync(() => tipsFrom(address), [address], 60_000);
+  const [busy, setBusy] = useState<bigint | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [tx, setTx] = useState<string | null>(null);
+  const tips = sent.data ?? [];
+  if (!tips.length) return <Tx hash={tx} label="Tip came back" />;
+  const now = Date.now() / 1000;
+  const take = async (t: KolTip) => {
+    setErr(null);
+    setBusy(t.id);
+    try {
+      setTx(await back(t.id));
+      sent.reload();
+      onBack();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="sent-tips">
+      <h2>Not claimed yet</h2>
+      <ul>
+        {tips.slice(0, 5).map((t) => (
+          <li key={String(t.id)}>
+            <span className="ellipsis">{/bsky\.app\/profile\/([^/]+)/.exec(t.uri)?.[1] ?? short(t.did, 6)}</span>
+            <b>{usd(t.amount)} USDC</b>
+            {now >= refundableAt(t) ? (
+              <button className="btn btn-ghost" disabled={busy !== null} onClick={() => void take(t)}>{busy === t.id ? <Spinner label="Coming back…" /> : "Take it back"}</button>
+            ) : (
+              <span className="muted">Back from {new Date(refundableAt(t) * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ErrorBox error={err} />
+      <Tx hash={tx} label="Tip came back" />
+    </section>
   );
 }

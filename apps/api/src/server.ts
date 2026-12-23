@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { xdr } from "@stellar/stellar-sdk";
 import {
   TESTNET, keypairSigner, deployAccount, prepareAccountCall, finishAccountCall, claimGift, getGift, coinView, factory,
-  bindBluesky, claimBluesky, boundTo, pendingTips, atproto, type PreparedAccountCall, type WebAuthnAssertion,
+  bindBluesky, claimBluesky, boundTo, waitingFor, atproto, type PreparedAccountCall, type WebAuthnAssertion,
 } from "@zinuk/sdk";
 import { PORT, sponsorKey, sponsorNow } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
@@ -293,9 +293,14 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const handle = url.searchParams.get("handle") ?? "";
     if (!handle) throw new HttpError(400, "handle required");
     const did = await atproto.resolveHandle(handle);
-    const prof = await atproto.profile(did).catch(() => ({ did, handle }));
-    const [tips, bound] = await Promise.all([pendingTips(did), boundTo(did)]);
-    return send(res, 200, { ...prof, did, pending: tips, bound: bound ?? null });
+    const [prof, waiting, bound, early] = await Promise.all([
+      atproto.profile(did).catch(() => ({ did, handle })),
+      waitingFor(did),
+      boundTo(did),
+      // The directory may be slow or down; then the contract says it at the claim.
+      atproto.auditLog(did).then(atproto.isEarlyAccount, () => false),
+    ]);
+    return send(res, 200, { ...prof, did, waiting, bound: bound ?? null, early });
   }
   if (req.method === "POST" && p === "/api/kol/claim") {
     spend(req, limits.claims);
@@ -304,17 +309,17 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const pm = /bsky\.app\/profile\/([^/]+)\/post\/([a-z0-9]+)/i.exec(b.post ?? "") ?? /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([a-z0-9]+)$/i.exec(b.post ?? "");
     if (!pm) throw new HttpError(400, "paste the link to your Bluesky post");
     const did = await atproto.resolveHandle(pm[1]);
-    const proof = await atproto.recordProof(did, "app.bsky.feed.post", pm[2], undefined, askOutside);
-    if (!atproto.verifyCommitOffchain(proof)) throw new HttpError(400, "the post's repo signature did not verify");
-    // Posts from before Dec 23 2026 say "juno:". The contract takes both.
-    if (!["zinuk", "juno"].some((n) => proof.text?.includes(`${n}:${b.claimant}`))) throw new HttpError(400, `the post must contain zinuk:${b.claimant}`);
-    const sp = keypairSigner(await sponsorKey());
-    const { bind, claim } = await sponsored(async () => {
-      const bind = await bindBluesky(sp, did, b.claimant, proof);
-      const tips = await pendingTips(did);
-      return { bind, claim: tips.length ? await claimBluesky(sp, did) : null };
-    });
-    return send(res, 200, { did, bindTx: bind.txHash, claimTx: claim?.txHash ?? null, claimed: claim?.result ?? 0n });
+    // Linked to this very address already: anybody may have the rest paid out.
+    let bindTx: string | null = null;
+    if ((await boundTo(did)) !== b.claimant) {
+      const proof = await atproto.recordProof(did, "app.bsky.feed.post", pm[2], undefined, askOutside);
+      if (!atproto.verifyCommitOffchain(proof)) throw new HttpError(400, "the post's repo signature did not verify");
+      // Posts from before Dec 23 2026 say "juno:". The contract takes both.
+      if (!["zinuk", "juno"].some((n) => proof.text?.includes(`${n}:${b.claimant}`))) throw new HttpError(400, `the post must contain zinuk:${b.claimant}`);
+      bindTx = (await sponsored(async () => bindBluesky(keypairSigner(await sponsorKey()), did, b.claimant, proof))).txHash;
+    }
+    const { txHashes, amount, left } = await sponsored(async () => claimBluesky(keypairSigner(await sponsorKey()), did));
+    return send(res, 200, { did, bindTx, claimTxs: txHashes, claimed: amount, left });
   }
 
   if (req.method === "GET" && !p.startsWith("/api/") && serveWeb(res, p)) return;

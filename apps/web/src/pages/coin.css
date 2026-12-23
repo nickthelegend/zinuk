@@ -121,6 +121,10 @@
 .paywell > span { font-weight: 600; }
 .paywell > b { text-align: right; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
 .paywell > small { grid-column: 1 / -1; font-size: 14px; font-weight: 600; color: var(--muted); }
+.parts { grid-column: 1 / -1; margin: 8px 0 0; display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.parts > div { display: flex; justify-content: space-between; gap: 12px; }
+.parts dd { margin: 0; }
+.parts > div:last-child { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line-strong); color: var(--ink); }
 .risk { margin: -6px 0 0; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); }
 .you-card { display: grid; gap: 12px; }
 .you-row { display: flex; align-items: center; gap: 14px; }

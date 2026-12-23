@@ -16,11 +16,13 @@ interface Post { id: string; wallet: string; body: string; parentId: string | nu
 const api = (process.argv[2] ?? "http://localhost:8787").replace(/\/$/, "");
 const seed = join(root, "fixtures/api-seed/social.json");
 const social = JSON.parse(readFileSync(seed, "utf8")) as { posts: Post[] };
-const moments = JSON.parse(readFileSync(join(root, "fixtures/api-seed/moments.json"), "utf8")) as { author: string; coin: string; caption: string; createdAt: string }[];
+const moments = JSON.parse(readFileSync(join(root, "fixtures/api-seed/moments.json"), "utf8")) as { author: string; coin: string; caption: string; note: string }[];
 
-for (const m of moments) {
+for (const m of moments.filter((x) => x.note === "Sample made by Zinuk")) {
   const who = cast.find((c) => c.address === m.author);
   if (!who || social.posts.some((p) => p.coin === m.coin && p.wallet === m.author)) continue;
+  // The same sample had another coin on an earlier factory: its post about that one leaves the seed.
+  social.posts = social.posts.filter((p) => p.wallet !== m.author || p.body !== m.caption);
   const path = "/api/social/posts";
   const raw = JSON.stringify({ body: m.caption, coin: m.coin });
   const ts = String(Date.now());

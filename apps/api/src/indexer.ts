@@ -1,7 +1,7 @@
 /**
  * Zinuk's event index: every coin the factory launched and every auction,
  * trade, transfer and burn those coins emitted, read from Soroban RPC
- * getEvents (an auction's winners from the coin's bid book) and kept on disk so history outlives the RPC's 7-day window.
+ * getEvents and kept on disk so history outlives the RPC's 7-day window.
  * A clone made later starts from fixtures/api-seed/events.json, the same index
  * as this repo recorded it, and any coin missing from both is listed from the
  * factory's own storage (without a launch transaction, which only an event has).
@@ -12,7 +12,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
-import { TESTNET, allCoins, bidBook, coinViews, factory } from "@zinuk/sdk";
+import { TESTNET, allCoins, coinViews, factory } from "@zinuk/sdk";
 import { DATA, SEED } from "./env.js";
 
 export type EventKind = "launch" | "commit" | "reveal" | "settle" | "auction" | "buy" | "sell" | "redeem" | "transfer" | "burn";
@@ -123,7 +123,7 @@ async function fetchAll(filters: rpc.Api.EventFilter[], start: number, end: numb
   return out;
 }
 
-function decode(e: rpc.Api.EventResponse, coin: string): IndexedEvent | null {
+function decode(e: rpc.Api.EventResponse, coin: string): IndexedEvent[] {
   const t = e.topic;
   const head = sym(t[0]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -131,35 +131,32 @@ function decode(e: rpc.Api.EventResponse, coin: string): IndexedEvent | null {
   try {
     v = scValToNative(e.value);
   } catch {
-    return null;
+    return [];
   }
   const base = { id: e.id, coin, ledger: e.ledger, at: new Date(e.ledgerClosedAt).toISOString(), txHash: e.txHash };
   if (head === "juno") {
     const sub = sym(t[1]);
-    if (sub === "commit") return { ...base, kind: "commit", who: sym(t[2]), index: Number(v.index), escrow: str(v.escrow) };
-    if (sub === "reveal") return { ...base, kind: "reveal", who: sym(t[2]), amount: str(v.amount), maxPrice: str(v.max_price) };
-    if (sub === "settle")
-      return { ...base, kind: "settle", clearingPrice: str(v.clearing_price), sold: Number(v.sold), revealed: Number(v.revealed), bids: Number(v.bids) };
+    if (sub === "commit") return [{ ...base, kind: "commit", who: sym(t[2]), index: Number(v.index), escrow: str(v.escrow) }];
+    if (sub === "reveal") return [{ ...base, kind: "reveal", who: sym(t[2]), amount: str(v.amount), maxPrice: str(v.max_price) }];
+    if (sub === "settle") {
+      const settled: IndexedEvent = { ...base, kind: "settle", clearingPrice: str(v.clearing_price), sold: Number(v.sold), revealed: Number(v.revealed), bids: Number(v.bids) };
+      return [settled, ...winners(settled, v.won ?? {})];
+    }
     if (sub === "trade") {
       const kind = sym(t[2]);
-      if (!["auction", "buy", "sell", "redeem"].includes(kind)) return null;
-      return { ...base, kind: kind as EventKind, who: sym(t[3]), quantity: str(v.quantity), value: str(v.value), supply: str(v.supply), floorVault: str(v.floor_vault) };
+      if (!["buy", "sell", "redeem"].includes(kind)) return [];
+      return [{ ...base, kind: kind as EventKind, who: sym(t[3]), quantity: str(v.quantity), value: str(v.value), supply: str(v.supply), floorVault: str(v.floor_vault) }];
     }
-    return null;
+    return [];
   }
-  if (head === "transfer") return { ...base, kind: "transfer", who: sym(t[1]), to: sym(t[2]), amount: str(typeof v === "object" && v && "amount" in v ? v.amount : v) };
-  if (head === "burn") return { ...base, kind: "burn", who: sym(t[1]), amount: str(typeof v === "object" && v && "amount" in v ? v.amount : v) };
-  return null;
+  if (head === "transfer") return [{ ...base, kind: "transfer", who: sym(t[1]), to: sym(t[2]), amount: str(typeof v === "object" && v && "amount" in v ? v.amount : v) }];
+  if (head === "burn") return [{ ...base, kind: "burn", who: sym(t[1]), amount: str(typeof v === "object" && v && "amount" in v ? v.amount : v) }];
+  return [];
 }
 
-/** Settling writes one event for the whole auction. Who won how much is in the coin's own bid book. */
-async function winners(settled: IndexedEvent): Promise<IndexedEvent[]> {
-  const { id, clearingPrice, sold, revealed, bids = 0, kind, ...at } = settled;
-  if (!sold) return [];
-  const book = await bidBook({ id: settled.coin, state: { bids } });
-  return book
-    .filter((b) => b.allocated > 0)
-    .map((b, i) => ({ ...at, id: `${id}-${String(i).padStart(3, "0")}`, kind: "auction", who: b.bidder, quantity: String(b.allocated), value: String(BigInt(b.allocated) * BigInt(clearingPrice!)) }));
+/** Settling writes one event for the whole auction, with a map of who won how much. Everybody paid the same price. */
+export function winners({ id, clearingPrice, sold: _s, revealed: _r, bids: _b, kind: _k, ...at }: IndexedEvent, won: Record<string, unknown>): IndexedEvent[] {
+  return Object.entries(won).map(([who, n], i) => ({ ...at, id: `${id}-${String(i).padStart(3, "0")}`, kind: "auction", who, quantity: String(n), value: String(BigInt(n as number) * BigInt(clearingPrice!)) }));
 }
 
 async function syncOnce() {
@@ -205,10 +202,9 @@ async function syncOnce() {
       const coin = typeof e.contractId === "string" ? e.contractId : e.contractId?.contractId();
       if (!coin || !ids.includes(coin) || seen.has(e.id)) continue;
       const d = decode(e, coin);
-      if (d) {
-        st.events.push(d);
+      if (d.length) {
+        st.events.push(...d);
         seen.add(e.id);
-        if (d.kind === "settle") st.events.push(...(await winners(d)));
       }
     }
   }

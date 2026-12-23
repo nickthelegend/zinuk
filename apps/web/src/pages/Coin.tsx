@@ -8,7 +8,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Buffer } from "buffer";
 import {
   bytesToHex, buy, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, quoteBuy, quoteSell, redeem, revealBid, sampleAccount, sealBid, sell, settle,
-  toUnits, windows, withdrawEarnings, type Bid, type CoinView,
+  toUnits, windows, withdrawEarnings, type Bid, type BuyQuote, type CoinView,
 } from "@zinuk/sdk";
 import { CurveStage } from "../components/curve-stage";
 import { PriceStage } from "../components/price-stage";
@@ -158,7 +158,10 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
   const escrow = top > 0n && amount > 0 ? escrowFor(amount, top, c.config.escrow_lot) : 0n;
   const funds = w.balances?.usdc ? toUnits(w.balances.usdc) : 0n;
 
-  const drawing = step === 0 && !bid;
+  // A bid that has a place keeps it. When all places are taken, the opening takes no more.
+  const places = c.config.max_bids;
+  const full = c.state.bids >= places;
+  const drawing = step === 0 && !bid && !(full && sent === "draft");
   const mine: Mine | null = drawing || (sent !== "draft" && !bid)
     ? { price: top, amount, state: sent }
     : saved ? { price: BigInt(saved.maxPrice), amount: saved.amount, state: "sealed" } : null;
@@ -263,7 +266,7 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
                     {w.creating ? <Spinner label="Getting your test USDC" /> : <><Icon d={I.lock} size={20} /> Hold to seal</>}
                   </HoldButton>
                 )}
-                <p className="bid-note">{top < base ? `The lowest bid is ${price(base)}` : <>Locks <b>{usd(escrow, 4)} USDC</b>. {stayFor(win)}, or it doesn't count and 1% is lost.</>}</p>
+                <p className="bid-note"><b>{c.state.bids} of {places}</b> places taken. {top < base ? `The lowest bid is ${price(base)}` : <>Locks <b>{usd(escrow, 4)} USDC</b>. {stayFor(win)}, or it doesn't count and 1% is lost.</>}</p>
                 {!run && house && win.commitLeft > 30 && (
                   <button className="btn btn-block btn-ghost" disabled={!!invite.busy} onClick={() => invite.run("Sending them in", async () => { await api.inviteBidders(c.id); return { txHash: "" }; }, onDone)}>
                     {invite.busy ? <Spinner label={invite.busy} /> : "Invite sample bidders"}
@@ -279,6 +282,11 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
               <Sealed saved={saved} bid={bid} sending={false} tx={a.tx} win={win} opening={step === 1 && !bid.revealed && a.busy !== null} />
               {step === 1 && !bid.revealed && !a.busy && (saved ? <button className="btn btn-lime btn-block btn-huge" onClick={() => void open()}>Open my bid</button> : <div className="error-box">Another browser holds this bid's secret.</div>)}
               <ErrorBox error={a.err} />
+            </>
+          ) : step === 0 && full ? (
+            <>
+              <p className="bid-note big">All {places} places are taken</p>
+              <p className="bid-note">This opening takes no more bids. When it settles, anybody can buy.</p>
             </>
           ) : step === 1 ? (
             <p className="bid-note big">Bidding is over</p>
@@ -344,7 +352,7 @@ function Result({ c, bids, bid, onDone }: { c: CoinView; bids: Bid[]; bid: Bid; 
       <p>
         {won ? <><span className="mono">{price(c.state.clearing_price)} USDC</span> each, you bid <span className="mono">{price(bid.max_price)}</span></>
           : bid.revealed ? <>You bid <span className="mono">{price(bid.max_price)}</span>, the price was <span className="mono">{price(c.state.clearing_price)}</span></>
-          : "It lost 1% of what it locked."}
+          : "1% of what it locked went to the holders."}
       </p>
       <ErrorBox error={a.err} />
       {!bid.claimed ? (
@@ -418,19 +426,29 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [qty, setQty] = useState(5);
   const [quote, setQuote] = useState<bigint | null>(null);
+  const [parts, setParts] = useState<BuyQuote | null>(null);
   const [qErr, setQErr] = useState<string | null>(null);
   useEffect(() => {
     setQuote(null);
+    setParts(null);
     setQErr(null);
     if (side === "sell" && qty > c.state.curve_sold) return;
+    let off = false;
     const t = setTimeout(async () => {
       try {
-        setQuote(side === "buy" ? await quoteBuy(c.id, qty) : await quoteSell(c.id, qty));
+        if (side === "sell") return void (await quoteSell(c.id, qty).then((q) => off || setQuote(q)));
+        const q = await quoteBuy(c.id, qty);
+        if (off) return;
+        setQuote(q.total);
+        setParts(q);
       } catch (e) {
-        setQErr((e as Error).message);
+        if (!off) setQErr((e as Error).message);
       }
     }, 300);
-    return () => clearTimeout(t);
+    return () => {
+      off = true;
+      clearTimeout(t);
+    };
   }, [c.id, side, qty, c.state.trades]);
   // The curve buys back at most what it has sold. Past that (coins won in the opening), the floor vault pays.
   const viaFloor = side === "sell" && qty > c.state.curve_sold;
@@ -456,7 +474,14 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
         <div className="paywell">
           <span>{side === "buy" ? "Total" : "You get"}</span>
           <b>{shown !== null ? `${usd(shown, 4)} USDC` : qErr ? "—" : "…"}</b>
-          {side === "buy" ? <small>20% floor, 1% fee</small> : viaFloor && <small>Paid from the floor.</small>}
+          {side === "buy" && parts && (
+            <dl className="parts">
+              {([["Price", parts.price], ["Into the floor", parts.floor], ["Fee", parts.fee], ["Sold back right now", parts.back]] as const).map(([what, v]) => (
+                <div key={what}><dt>{what}</dt><dd>{usd(v, 4)}</dd></div>
+              ))}
+            </dl>
+          )}
+          {viaFloor && <small>Paid from the floor.</small>}
         </div>
         {qErr && <ErrorBox error={qErr} />}
         <ErrorBox error={a.err} />

@@ -363,6 +363,11 @@
 .found > div { min-width: 0; display: grid; }
 .found b { font-size: 20px; letter-spacing: -0.015em; }
 .found span { font-size: 15px; font-weight: 600; }
+.sent-tips { display: grid; gap: 8px; }
+.sent-tips h2 { margin: 0; font-size: 17px; }
+.sent-tips ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.sent-tips li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; min-height: 48px; font-size: 15px; font-weight: 600; }
+.sent-tips li + li { border-top: 1px solid var(--line-strong); }
 .fine { margin: 0; font-size: 15px; font-weight: 600; text-align: center; }
 .kol-jar { display: grid; place-items: center; padding: 12px 0; }
 .kol-line { overflow-wrap: anywhere; font-size: 15px; }
