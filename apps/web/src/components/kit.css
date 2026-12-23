@@ -167,7 +167,6 @@
 .tabbar a[aria-current="page"] .tab-label { display: inline; }
 .tabbar a.plus { flex: 0 0 58px; width: 58px; height: 50px; background: #ffffff; color: #4b1fc4; }
 .tabbar a.plus[aria-current="page"] { flex: 0 0 58px; }
-.tabbar.dark { background: rgba(13, 15, 18, 0.92); border: 1px solid var(--night-line); }
 .app { padding-bottom: calc(var(--tabbar) + 12px + env(safe-area-inset-bottom)); }
 @media (min-width: 900px) {
   .app.has-rail.is-reels .reels { left: 232px; }
@@ -233,6 +232,9 @@
 /* reels reactions sit above the coin bar */
 .reel-react { position: absolute; z-index: 3; left: 12px; right: 12px; bottom: 84px; display: grid; gap: 8px; justify-items: start; }
 .reel-react .rtray img { width: 34px; height: 34px; }
+/* The note about a tip gets its own line under the title. */
+.reel-info { transition: transform 0.2s ease-out; }
+.reel-stage:has(.reel-react > .chip) .reel-info { transform: translateY(-40px); }
 .reel-info { bottom: 170px; }
 .reel-rail { bottom: 180px; }
 @media (min-width: 900px) { .app.has-rail .reel-bar { bottom: 12px; } .app.has-rail .reel-react { bottom: 84px; } .app.has-rail .reel-info { bottom: 170px; } .app.has-rail .reel-rail { bottom: 180px; } }

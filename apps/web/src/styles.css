@@ -200,7 +200,7 @@ button { font: inherit; color: inherit; }
 }
 .tabbar a[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
 .tabbar a.plus { width: 56px; height: 56px; background: var(--panel); color: var(--accent-text); }
-.tabbar.dark { background: #0d0f12; box-shadow: none; }
+.tabbar.dark { background: var(--panel); box-shadow: none; }
 .tabbar.dark a { color: rgba(255,255,255,0.6); }
 .tabbar.dark a[aria-current="page"] { color: var(--on-accent); }
 @media (min-width: 900px) {
