@@ -30,6 +30,8 @@
 .pond-line span { position: absolute; right: 12px; bottom: 9px; display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 14px 7px; border-radius: 999px; background: var(--amber); color: var(--on-amber); font-size: 15px; font-weight: 600; opacity: 0; scale: 0.8; transform-origin: 100% 100%; transition: opacity 0.18s, scale 0.32s cubic-bezier(0.3, 1.7, 0.5, 1); }
 .pond-line b { font-size: clamp(20px, 2.4vw, 28px); letter-spacing: -0.02em; }
 .pond-line[data-on="true"] span { opacity: 1; scale: 1; }
+/* On a narrow pond it hangs under the winners, where no sleeping bud can be. */
+.pond[data-narrow="true"] .pond-line span { right: auto; left: 12px; bottom: auto; top: 11px; transform-origin: 0 0; }
 
 .pond-tag { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; color: var(--tagc); text-align: center; white-space: nowrap; will-change: transform; transition: opacity 0.2s; }
 .pond-tag > * { flex: none; }

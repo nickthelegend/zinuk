@@ -144,6 +144,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
       engine.resize({ w: r.width, h: r.height, top, bottom });
+      el.dataset.narrow = String(r.width < 760);
       // The moon hangs over the launch pad, so the frog leaps across it.
       el.style.setProperty("--moon", `${(r.width / 2 + engine.camera.span * 0.33 * engine.camera.u * 0.94).toFixed(0)}px`);
       el.style.setProperty("--moon-top", `${Math.round(top * 0.62)}px`);
