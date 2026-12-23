@@ -48,7 +48,7 @@
 .pond-grip:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
 
 .hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; --p: 0; }
-.hold > i { position: absolute; inset: 0; background: linear-gradient(90deg, #a77dff, #d9c6ff); transform-origin: 0 50%; transform: scaleX(var(--p)); }
+.hold > i { position: absolute; inset: 0; background: linear-gradient(90deg, #4a1fc0, #3a129c); border-right: 5px solid #e6d8ff; transform-origin: 0 50%; transform: scaleX(var(--p)); }
 .hold > span { position: relative; display: inline-flex; align-items: center; gap: 10px; }
 .hold[disabled] > i { display: none; }
 

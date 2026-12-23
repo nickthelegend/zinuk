@@ -12,10 +12,15 @@
 .launch-thumb { width: 42px; height: 42px; border-radius: 999px; object-fit: cover; flex: none; background: var(--lilac-soft); display: grid; place-items: center; }
 .launch-tools { margin-left: auto; display: flex; gap: 6px; flex: none; }
 .launch-bar > .chip { flex: none; }
+/* The dock has the foot of the screen, so the cost of a call shows under the clock. */
+:root:has(.launch.full) .fee-line { bottom: auto; top: 124px; }
+@media (max-width: 899px) { :root:has(.launch.full) .fee-line { top: 158px; } }
 @media (max-width: 520px) {
   .launch-id { flex: 1 1 0; padding-right: 12px; }
   .launch-id .mono { display: none; }
-  .launch-bar > .chip { position: absolute; left: 64px; top: calc(100% + 6px); }
+  .launch-bar > .chip { position: absolute; left: 14px; top: calc(100% + 8px); }
+  .stepper { padding: 0 2px; }
+  .stepper input { font-size: 19px; letter-spacing: -0.04em; }
   .launch:not(.full) .launch-bar > .chip { display: none; }
 }
 
@@ -43,7 +48,7 @@
 .stepper input { width: 100%; min-width: 0; border: 0; background: transparent; outline: 0; color: var(--ink); text-align: center; font-size: 21px; font-weight: 600; line-height: 1.2; padding: 0; }
 .stepper:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .bid-row.quick .qchips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
-.bid-row.quick .qchips button { min-width: 0; padding: 0 2px; min-height: 44px; font-size: 14px; background: transparent; color: var(--muted); }
+.bid-row.quick .qchips button { min-width: 0; padding: 0 2px; min-height: 44px; font-size: 14px; background: var(--surface-alt); color: var(--muted); }
 .bid-row.quick .qchips button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); }
 .bid-note { margin: 0; text-align: center; font-size: 14px; font-weight: 500; color: var(--muted); }
 .bid-note b { color: var(--ink); font-weight: 600; }
