@@ -17,7 +17,7 @@ export const haikuReady = () => (anthropicKey() ? null : "Setup required: ANTHRO
 
 const TOOL = {
   name: "write_moment",
-  description: "Write the text that goes with a short video moment on Juno.",
+  description: "Write the text that goes with a short video moment on Zinuk.",
   input_schema: {
     type: "object",
     properties: {

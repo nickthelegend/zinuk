@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createRaise, getRaise, issueSaft, raiseCount, roundAt, isTestRaise, toUnits, TESTNET, type Raise } from "@juno/sdk";
+import { createRaise, getRaise, issueSaft, raiseCount, roundAt, isTestRaise, toUnits, TESTNET, type Raise } from "@zinuk/sdk";
 import { ErrorBox, Sheet, Skeleton, Spinner, State } from "./ui";
 import { SegmentBar, type Seg } from "./kit";
 import { useAsync } from "../lib/data";

@@ -244,7 +244,7 @@ export function verifyCommitOffchain(p: KolProof): boolean {
 
 /** The text a creator posts to bind their Bluesky account to a Stellar address. */
 export function claimText(address: string): string {
-  return `Claiming my Juno tips on Stellar. juno:${address}`;
+  return `Claiming my Zinuk tips on Stellar. juno:${address}`;
 }
 
 export const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");

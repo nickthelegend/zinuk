@@ -1,13 +1,13 @@
 /**
  * Takes one clip down, for good, while the server runs:
  *
- *   pnpm --filter @juno/api takedown <coin address | post id | clip address> "why"
+ *   pnpm --filter @zinuk/api takedown <coin address | post id | clip address> "why"
  */
 import { takeDown } from "./store.js";
 
 const [what, ...why] = process.argv.slice(2);
 if (!what) {
-  console.error('Say which one: pnpm --filter @juno/api takedown <coin address | post id | clip address> "why"');
+  console.error('Say which one: pnpm --filter @zinuk/api takedown <coin address | post id | clip address> "why"');
   process.exit(2);
 }
 try {

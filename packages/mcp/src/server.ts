@@ -1,16 +1,18 @@
 /**
- * Juno's MCP server: lets an AI agent read Juno on Stellar testnet (coins,
+ * Zinuk's MCP server: lets an AI agent read Zinuk on Stellar testnet (coins,
  * raises, a Bluesky account's waiting tips) and pay a creator on Bluesky in
- * USDC. Reads need nothing. Paying needs JUNO_AGENT_SECRET, a testnet secret
+ * USDC. Reads need nothing. Paying needs ZINUK_AGENT_SECRET, a testnet secret
  * key the operator sets; without it the tool answers "Setup required" and
  * sends nothing. The key is never returned or logged.
+ *
+ * Zinuk was called Juno until Dec 23 2026: the old tool names and JUNO_AGENT_SECRET still work.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Keypair } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import {
   atproto, balances, boundTo, coinView, getRaise, keypairSigner, pendingTips, raiseCount, recentCoins, tipBluesky, toUnits, RAISE_STATUS,
-} from "@juno/sdk";
+} from "@zinuk/sdk";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const json = (v: unknown) => ({
@@ -20,12 +22,12 @@ const usdc = (u: bigint) => (Number(u) / 1e7).toString();
 
 /** The agent's paying key, or null if the operator hasn't set one. */
 function agentKey(env: NodeJS.ProcessEnv): Keypair | null {
-  const s = env.JUNO_AGENT_SECRET?.trim();
+  const s = (env.ZINUK_AGENT_SECRET ?? env.JUNO_AGENT_SECRET)?.trim();
   if (!s) return null;
   try {
     return Keypair.fromSecret(s);
   } catch {
-    throw new Error("JUNO_AGENT_SECRET is set but is not a valid Stellar secret key (S…).");
+    throw new Error("ZINUK_AGENT_SECRET is set but is not a valid Stellar secret key (S…).");
   }
 }
 
@@ -35,10 +37,15 @@ export async function resolveDid(handleOrDid: string) {
 }
 
 export function createServer(env: NodeJS.ProcessEnv = process.env) {
-  const server = new McpServer({ name: "juno", version: "0.1.0" });
+  const server = new McpServer({ name: "zinuk", version: "0.2.0" });
+  /** Every tool also answers to the name it had while Zinuk was called Juno, so agents set up before keep working. */
+  const tool: typeof server.registerTool = (name, config, run) => {
+    server.registerTool(name.replace("zinuk_", "juno_"), { ...config, description: `Old name of ${name}. ${config.description ?? ""}` }, run);
+    return server.registerTool(name, config, run);
+  };
 
-  server.registerTool("juno_coins", {
-    description: "Moment coins on Juno (Stellar testnet), newest first: title, ticker, phase (sealed bids, reveal, settle, trading), spot price and floor in USDC, volume, trades and holders' floor vault. Read from the coin contracts.",
+  tool("zinuk_coins", {
+    description: "Moment coins on Zinuk (Stellar testnet), newest first: title, ticker, phase (sealed bids, reveal, settle, trading), spot price and floor in USDC, volume, trades and holders' floor vault. Read from the coin contracts.",
     inputSchema: { limit: z.number().int().min(1).max(30).optional().describe("How many coins, default 10") },
   }, async ({ limit }) => {
     const launched = await recentCoins(limit ?? 10);
@@ -50,8 +57,8 @@ export function createServer(env: NodeJS.ProcessEnv = process.env) {
     })));
   });
 
-  server.registerTool("juno_raises", {
-    description: "Startup raises on Juno's launchpad: name, status, minimum and maximum, what was raised, investors, milestones and whether it uses the labelled demo timings. Read from the launchpad contract.",
+  tool("zinuk_raises", {
+    description: "Startup raises on Zinuk's launchpad: name, status, minimum and maximum, what was raised, investors, milestones and whether it uses the labelled demo timings. Read from the launchpad contract.",
     inputSchema: {},
   }, async () => {
     const n = await raiseCount();
@@ -63,8 +70,8 @@ export function createServer(env: NodeJS.ProcessEnv = process.env) {
     })));
   });
 
-  server.registerTool("juno_bluesky_tips", {
-    description: "For a Bluesky handle or DID: the DID, the Stellar address it has proven it owns (if any), and the USDC tips waiting for it in Juno's Kol contract.",
+  tool("zinuk_bluesky_tips", {
+    description: "For a Bluesky handle or DID: the DID, the Stellar address it has proven it owns (if any), and the USDC tips waiting for it in Zinuk's Kol contract.",
     inputSchema: { account: z.string().describe("Bluesky handle (alice.bsky.social) or did:plc:…") },
   }, async ({ account }) => {
     const did = await resolveDid(account);
@@ -72,8 +79,8 @@ export function createServer(env: NodeJS.ProcessEnv = process.env) {
     return json({ did, boundTo: bound ?? null, waiting: pending.length, waitingUsdc: usdc(pending.reduce((s, t) => s + BigInt(t.amount), 0n)) });
   });
 
-  server.registerTool("juno_pay_bluesky", {
-    description: "Pay a creator on Bluesky in USDC on Stellar testnet. The tip waits in Juno's Kol contract under their DID until they claim it with a post their own Bluesky server signed; unclaimed tips can be taken back after 30 days. Needs JUNO_AGENT_SECRET (a testnet key with USDC); without it nothing is sent.",
+  tool("zinuk_pay_bluesky", {
+    description: "Pay a creator on Bluesky in USDC on Stellar testnet. The tip waits in Zinuk's Kol contract under their DID until they claim it with a post their own Bluesky server signed; unclaimed tips can be taken back after 30 days. Needs ZINUK_AGENT_SECRET (a testnet key with USDC); without it nothing is sent.",
     inputSchema: {
       account: z.string().describe("Bluesky handle or DID to pay"),
       amountUsdc: z.string().regex(/^\d+(\.\d{1,7})?$/).describe("Amount in USDC, e.g. \"1.5\""),
@@ -81,7 +88,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env) {
     },
   }, async ({ account, amountUsdc, note }) => {
     const kp = agentKey(env);
-    if (!kp) return { isError: true, content: [{ type: "text" as const, text: "Setup required: set JUNO_AGENT_SECRET to a Stellar testnet secret key that holds USDC. Nothing was sent." }] };
+    if (!kp) return { isError: true, content: [{ type: "text" as const, text: "Setup required: set ZINUK_AGENT_SECRET to a Stellar testnet secret key that holds USDC. Nothing was sent." }] };
     const amount = toUnits(amountUsdc);
     if (amount <= 0n) throw new Error("Amount must be more than 0.");
     const did = await resolveDid(account);

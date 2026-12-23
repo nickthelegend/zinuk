@@ -1,5 +1,5 @@
 /**
- * Juno's social rows: likes, follows, comments, text posts and replies, the
+ * Zinuk's social rows: likes, follows, comments, text posts and replies, the
  * watchlist and buy plans. Every write is signed by the actor's own Stellar
  * key (ed25519), so a row can only ever be written by the wallet it names.
  * Comments that announce a trade, and plan contributions, must point at a
@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Keypair } from "@stellar/stellar-sdk";
-import { TESTNET } from "@juno/sdk";
+import { TESTNET } from "@zinuk/sdk";
 import { DATA } from "./env.js";
 
 export class SocialError extends Error {

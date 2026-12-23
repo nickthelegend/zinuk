@@ -1,6 +1,6 @@
 /** The newest coins on testnet, for the landing. It has its own feed read, so it loads after the first paint. */
 import { useEffect, useMemo } from "react";
-import { sampleAccount } from "@juno/sdk";
+import { sampleAccount } from "@zinuk/sdk";
 import { isPost, loadFeed, onePerClip, useAsync } from "../lib/data";
 import { CoinCard } from "./coin-card";
 import { ErrorBox, Skeleton } from "./ui";

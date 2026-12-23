@@ -1,10 +1,10 @@
 {
-  "name": "@juno/app",
+  "name": "@zinuk/app",
   "version": "4.0.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/metro-runtime": "~57.0.16",
-    "@juno/sdk": "workspace:*",
+    "@zinuk/sdk": "workspace:*",
     "@noble/hashes": "^2.0.0",
     "@stellar/stellar-sdk": "^17.5.0",
     "buffer": "^6.0.3",

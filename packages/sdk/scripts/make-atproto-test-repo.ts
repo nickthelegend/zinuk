@@ -7,7 +7,7 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { buildTestRepo } from "../src/atproto-testrepo.ts";
 import { hex } from "../src/atproto.ts";
 
-// A contract address, like a Juno passkey account (C...).
+// A contract address, like a Zinuk passkey account (C...).
 const address = StrKey.encodeContract(Buffer.alloc(32, 7));
 for (const [name, signCurve, rotCurve, rotate] of [["test-k256", "k256", "k256", true], ["test-p256", "p256", "p256", false]] as const) {
   const p = buildTestRepo(address, { signCurve, rotCurve, rotate });

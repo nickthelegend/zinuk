@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ladder, phaseAt, sampleAccount, windows } from "@juno/sdk";
+import { ladder, phaseAt, sampleAccount, windows } from "@zinuk/sdk";
 import { CoinCard } from "../components/coin-card";
 import { useNow } from "../components/feed";
 import { Brand } from "../components/mark";

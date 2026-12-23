@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds every Juno contract to wasm32v1-none (release) with the target dir on
+# Builds every Zinuk contract to wasm32v1-none (release) with the target dir on
 # the repo's own disk and two jobs, then copies the wasm to contracts/wasm/out.
 set -euo pipefail
 cd "$(dirname "$0")/../contracts"

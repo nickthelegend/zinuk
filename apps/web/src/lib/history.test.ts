@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { curve } from "@juno/sdk";
+import { curve } from "@zinuk/sdk";
 import type { MarketEvent } from "./api";
 import { priceSteps, timeline } from "./history";
 

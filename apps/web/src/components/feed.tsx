@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { phaseAt, sampleAccount, tip, toUnits, windows, type CoinView } from "@juno/sdk";
+import { phaseAt, sampleAccount, tip, toUnits, windows, type CoinView } from "@zinuk/sdk";
 import { isPhoto, mediaUrl, type Moment } from "../lib/api";
 import type { FeedItem } from "../lib/data";
 import { useWallet } from "../lib/wallet";

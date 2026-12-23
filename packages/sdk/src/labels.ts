@@ -6,13 +6,13 @@
  *   that says TEST FILE). They stay on chain; the apps list them behind a
  *   "test coins" switch.
  * - Practice openings: coins launched from "Start an opening", so one person can
- *   run an auction with Juno's sample bidders. Named like TOAST-7K2.
+ *   run an auction with Zinuk's sample bidders. Named like TOAST-7K2.
  * - Sample accounts: accounts we run. Each also carries a `juno.sample` data
  *   entry on its own Stellar account, so the label can be read from the chain.
  */
 import { SAMPLES } from "./samples.js";
 
-/** `copy`: someone posted one of our sample clips through another copy of Juno, so this one has the clip but not their post. */
+/** `copy`: someone posted one of our sample clips through another copy of Zinuk, so this one has the clip but not their post. */
 export type CoinKind = "moment" | "practice" | "test" | "copy";
 
 /** sha256 of the three TEST FILE media files our end-to-end runs posted. */

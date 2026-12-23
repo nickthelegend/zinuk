@@ -1,8 +1,8 @@
 /**
- * What each Juno call costs in network fees on Stellar testnet right now, and
+ * What each Zinuk call costs in network fees on Stellar testnet right now, and
  * whether it needs a fee bump (more than 429.4967295 XLM). Every call is only
  * simulated, from public accounts: no wallet, nothing signed, nothing sent.
- *   pnpm --filter @juno/sdk exec tsx --conditions=source scripts/fees-testnet.ts
+ *   pnpm --filter @zinuk/sdk exec tsx --conditions=source scripts/fees-testnet.ts
  */
 import { Address, Asset, Contract, Operation, TransactionBuilder, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
@@ -12,7 +12,7 @@ import {
 } from "../src/index.js";
 
 const server = new rpc.Server(TESTNET.rpcUrl);
-/** Two of Juno's own sample accounts; both already hold USDC. */
+/** Two of Zinuk's own sample accounts; both already hold USDC. */
 const DUCK = "GCJJSNAR4FQHHEBF6NLQ4PZISY4OGPXY2J77DKTKJ6RG4RFQEHGYB5U2";
 const SAMPLE = "GAY5GJA7Y7JX64JQTG7T3EXEMBCTNBB7WGA2AYRJRUNFDFOXKUFVJZSS";
 const never = async () => {

@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ContractHandle, claimKeyFromSecret, getGift, signClaim, TESTNET } from "@juno/sdk";
+import { ContractHandle, claimKeyFromSecret, getGift, signClaim, TESTNET } from "@zinuk/sdk";
 import { Buffer } from "buffer";
 import { InlineVideo } from "../components/feed";
 import { CashOut } from "../components/cashout";

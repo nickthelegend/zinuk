@@ -5,10 +5,10 @@
  * testnet DEX with friendbot XLM, which is a real trade. Adapted from Lathra's usdc.ts.
  */
 import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { TESTNET, type JunoNetwork } from "./network.js";
+import { TESTNET, type ZinukNetwork } from "./network.js";
 import { horizonFor, inTurn, submitClassic } from "./submit.js";
 
-export const usdcAsset = (net: JunoNetwork = TESTNET) => new Asset("USDC", net.usdcIssuer);
+export const usdcAsset = (net: ZinukNetwork = TESTNET) => new Asset("USDC", net.usdcIssuer);
 
 export interface Balances {
   exists: boolean;
@@ -17,7 +17,7 @@ export interface Balances {
   other: { code: string; issuer: string; balance: string; authorized: boolean }[];
 }
 
-export async function balances(address: string, net: JunoNetwork = TESTNET): Promise<Balances> {
+export async function balances(address: string, net: ZinukNetwork = TESTNET): Promise<Balances> {
   const server = horizonFor(net);
   let acc;
   try {
@@ -42,7 +42,7 @@ export async function balances(address: string, net: JunoNetwork = TESTNET): Pro
 }
 
 /** Adds a trustline for `asset` if missing. Returns the tx hash, or null if it already existed. */
-export async function ensureTrustline(kp: Keypair, asset: Asset, net: JunoNetwork = TESTNET): Promise<string | null> {
+export async function ensureTrustline(kp: Keypair, asset: Asset, net: ZinukNetwork = TESTNET): Promise<string | null> {
   return inTurn(kp.publicKey(), async () => {
     const server = horizonFor(net);
     const acc = await server.loadAccount(kp.publicKey());
@@ -58,7 +58,7 @@ export async function ensureTrustline(kp: Keypair, asset: Asset, net: JunoNetwor
 }
 
 /** Swaps `xlm` XLM for USDC on the testnet DEX (strict send, 2% slippage). */
-export async function buyUsdc(kp: Keypair, xlm: string, net: JunoNetwork = TESTNET): Promise<{ txHash: string; usdc: string }> {
+export async function buyUsdc(kp: Keypair, xlm: string, net: ZinukNetwork = TESTNET): Promise<{ txHash: string; usdc: string }> {
   return inTurn(kp.publicKey(), async () => {
     const server = horizonFor(net);
     const usdc = usdcAsset(net);
@@ -89,7 +89,7 @@ export async function buyUsdc(kp: Keypair, xlm: string, net: JunoNetwork = TESTN
 }
 
 /** What paying exactly `usdc` USDC costs in XLM right now (best DEX route). */
-export async function quoteXlmForUsdc(usdc: string, net: JunoNetwork = TESTNET): Promise<{ xlm: string; path: Asset[] }> {
+export async function quoteXlmForUsdc(usdc: string, net: ZinukNetwork = TESTNET): Promise<{ xlm: string; path: Asset[] }> {
   const server = horizonFor(net);
   const paths = await server.strictReceivePaths([Asset.native()], usdcAsset(net), usdc).call();
   const best = paths.records.sort((a, b) => Number(a.source_amount) - Number(b.source_amount))[0];
@@ -105,7 +105,7 @@ export async function quoteXlmForUsdc(usdc: string, net: JunoNetwork = TESTNET):
  * `maxXlm` caps the spend (quote + 2% by default). `to` may be the sender
  * (to top up USDC before locking it in a contract).
  */
-export async function payInXlm(kp: Keypair, to: string, usdc: string, net: JunoNetwork = TESTNET, maxXlm?: string): Promise<{ txHash: string; xlm: string }> {
+export async function payInXlm(kp: Keypair, to: string, usdc: string, net: ZinukNetwork = TESTNET, maxXlm?: string): Promise<{ txHash: string; xlm: string }> {
   return inTurn(kp.publicKey(), async () => {
     const server = horizonFor(net);
     const q = await quoteXlmForUsdc(usdc, net);

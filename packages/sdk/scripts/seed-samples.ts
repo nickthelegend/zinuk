@@ -1,5 +1,5 @@
 /**
- * Launches Juno's labelled sample moments on testnet and writes them where a
+ * Launches Zinuk's labelled sample moments on testnet and writes them where a
  * clean clone finds them. Five accounts we run (keys in .secrets/samples.json,
  * gitignored) each post a clip or two; the others seal bids, open them, settle,
  * claim and trade. Every account carries a `juno.sample` data entry on chain,
@@ -42,7 +42,7 @@ interface File { note: string; accounts: { address: string; name: string; animal
 
 const file: File = existsSync(OUT)
   ? (JSON.parse(readFileSync(OUT, "utf8")) as File)
-  : { note: "Sample accounts and coins run by Juno on Stellar testnet. They are not users.", accounts: cast.map(({ address, name, animal }) => ({ address, name, animal })), coins: [] };
+  : { note: "Sample accounts and coins run by Zinuk on Stellar testnet. They are not users.", accounts: cast.map(({ address, name, animal }) => ({ address, name, animal })), coins: [] };
 const save = () => writeFileSync(OUT, JSON.stringify(file, null, 2) + "\n");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const usd = (v: bigint) => fromUnits(v, 7, 4);

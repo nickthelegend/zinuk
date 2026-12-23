@@ -5,7 +5,7 @@ import { Buffer } from "buffer";
 import {
   ContractHandle, claimMilestone, claimRaise, commitPrivate, draw, drand, enterSale, ensureTrustline, getRaise, launchSaft, position, refundVetoed, release, revealPrivate,
   roundTime, sealTicket, toUnits, veto,
-} from "@juno/sdk";
+} from "@zinuk/sdk";
 import { useNow } from "../components/feed";
 import { Art, ErrorBox, I, Icon, Skeleton, Spinner, State, Tx, type ArtName } from "../components/ui";
 import { useAsync } from "../lib/data";

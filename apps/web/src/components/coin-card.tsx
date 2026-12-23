@@ -1,6 +1,6 @@
 /** One launch in a wall of them: the clip, the name, the price now, and the curve it sits on. Every number is the coin contract's own. */
 import { Link } from "react-router-dom";
-import { phaseAt, sampleAccount, windows } from "@juno/sdk";
+import { phaseAt, sampleAccount, windows } from "@zinuk/sdk";
 import { isPhoto, mediaUrl } from "../lib/api";
 import type { FeedItem } from "../lib/data";
 import { countdown, price } from "../lib/format";

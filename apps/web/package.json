@@ -1,5 +1,5 @@
 {
-  "name": "@juno/web",
+  "name": "@zinuk/web",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -14,7 +14,7 @@
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",
     "@fontsource/pitagon-sans-mono": "^5.3.1",
-    "@juno/sdk": "workspace:*",
+    "@zinuk/sdk": "workspace:*",
     "@noble/curves": "^2.0.0",
     "@noble/hashes": "^2.0.0",
     "@react-three/fiber": "^9.8.2",

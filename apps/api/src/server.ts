@@ -1,8 +1,9 @@
 /**
- * Juno API: stores moments, asks Claude Haiku for their text, and sponsors
+ * Zinuk API: stores moments, asks Claude Haiku for their text, and sponsors
  * the fees for passkey accounts, gift claims and Bluesky claims. Every chain
  * call goes to Stellar testnet; nothing here is simulated.
  */
+import "./names.js";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
@@ -10,7 +11,7 @@ import { xdr } from "@stellar/stellar-sdk";
 import {
   TESTNET, keypairSigner, deployAccount, prepareAccountCall, finishAccountCall, claimGift, getGift, coinView, factory,
   bindBluesky, claimBluesky, boundTo, pendingTips, atproto, type PreparedAccountCall, type WebAuthnAssertion,
-} from "@juno/sdk";
+} from "@zinuk/sdk";
 import { PORT, sponsorKey, sponsorNow } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
 import { addMoment, listMoments, mediaPath, receiveMedia, saveMedia, sweepMedia, updateMoment, EXT, MEDIA_TYPES, type Moment } from "./store.js";
@@ -66,7 +67,7 @@ function sponsored<T>(run: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Contracts a sponsored passkey call may touch: Juno's own, USDC, and coins the factory launched. */
+/** Contracts a sponsored passkey call may touch: Zinuk's own, USDC, and coins the factory launched. */
 /** A coin the factory launched, and nothing that only looks like one. */
 async function isCoin(contract: string): Promise<boolean> {
   try {
@@ -78,7 +79,7 @@ async function isCoin(contract: string): Promise<boolean> {
     return false;
   }
 }
-/** Contracts whose calls Juno pays the fee for. */
+/** Contracts whose calls Zinuk pays the fee for. */
 const sponsorable = async (contract: string) => [TESTNET.gifts, TESTNET.kol, TESTNET.factory, TESTNET.usdcSac, TESTNET.launchpad].includes(contract) || (await isCoin(contract));
 
 const pending = new Map<string, { accountId: string; publicKey: string; call: PreparedAccountCall; at: number }>();
@@ -182,7 +183,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const b = await json<{ coin: string }>(req);
     const mom = listMoments().find((x) => x.id === r![1]);
     if (!mom) throw new HttpError(404, "no such moment");
-    if (!isAddr(b.coin) || !(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
+    if (!isAddr(b.coin) || !(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Zinuk's factory");
     const v = await coinView(b.coin);
     if (Buffer.from(v.meta.media_hash).toString("hex") !== mom.mediaHash) throw new HttpError(400, "that coin's media_hash is a different clip");
     return send(res, 200, updateMoment(mom.id, { coin: b.coin }));
@@ -200,7 +201,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     spend(req);
     const b = await json<{ accountId: string; publicKey: string; contract: string; fn: string; args: string[] }>(req);
     if (!isAddr(b.accountId) || !isHex(b.publicKey, 65)) throw new HttpError(400, "accountId and publicKey required");
-    if (!(await sponsorable(b.contract))) throw new HttpError(403, "Juno only sponsors calls to its own contracts and USDC");
+    if (!(await sponsorable(b.contract))) throw new HttpError(403, "Zinuk only sponsors calls to its own contracts and USDC");
     const args = (b.args ?? []).map((a) => xdr.ScVal.fromXDR(a, "base64"));
     const call = await prepareAccountCall((await sponsorKey()).publicKey(), b.accountId, b.contract, b.fn, args);
     const id = randomBytes(12).toString("hex");
@@ -252,13 +253,13 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "POST" && p === "/api/house/bid") {
     spend(req, limits.launches);
     const b = await json<{ coin: string }>(req);
-    if (!isAddr(b.coin) || !(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
+    if (!isAddr(b.coin) || !(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Zinuk's factory");
     return send(res, 200, await inviteBidders(b.coin));
   }
   r = m(/^\/api\/house\/run\/(C[A-Z2-7]{55})$/);
   if (req.method === "GET" && r) return send(res, 200, { run: runOf(r[1]) });
 
-  // ---- ask Juno (Claude Haiku over live reads) -----------------------------
+  // ---- ask Zinuk (Claude Haiku over live reads) -----------------------------
   if (req.method === "POST" && p === "/api/ask") {
     spend(req, limits.questions);
     const b = await json<{ coin: string; question: string }>(req);
@@ -266,7 +267,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (typeof b.question !== "string" || !b.question.trim()) throw new HttpError(400, "ask a question");
     const ready = askReady();
     if (ready) throw new HttpError(503, ready);
-    if (!(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Juno's factory");
+    if (!(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Zinuk's factory");
     return send(res, 200, await ask(b.coin, b.question.trim()));
   }
 
@@ -362,7 +363,7 @@ function atob64hash(dataUrl: string) {
 }
 
 export const server = createServer((req, res) => {
-  res.setHeader("access-control-allow-origin", process.env.JUNO_ORIGIN ?? "*");
+  res.setHeader("access-control-allow-origin", process.env.ZINUK_ORIGIN ?? "*");
   res.setHeader("access-control-allow-headers", "content-type, x-juno-wallet, x-juno-ts, x-juno-sig");
   res.setHeader("access-control-allow-methods", "GET, POST, PATCH, OPTIONS");
   if (req.method === "OPTIONS") return void res.writeHead(204).end();

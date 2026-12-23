@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Buffer } from "buffer";
-import { factory, launchMoment, practiceSlug, sampleAccount } from "@juno/sdk";
+import { factory, launchMoment, practiceSlug, sampleAccount } from "@zinuk/sdk";
 import { Recorder, framesOf, type Clip } from "../components/recorder";
 import { Art, ErrorBox, Spinner, Tx } from "../components/ui";
 import { More, PhaseStrip, StickyDock } from "../components/kit";

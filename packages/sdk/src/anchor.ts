@@ -1,5 +1,5 @@
 /**
- * Cash-out through a SEP-24 anchor, for Juno's passkey (C...) accounts.
+ * Cash-out through a SEP-24 anchor, for Zinuk's passkey (C...) accounts.
  *
  * Reused from Daka (projects/daka/packages/stellar/src/anchor.ts: SEP-1 toml,
  * SEP-24 /info, interactive withdraw, transaction lookup, splitting). What is
@@ -9,7 +9,7 @@
  *
  * On testnet this is SDF's test anchor (testanchor.stellar.org). It pays out
  * no real money, its USDC is Circle's testnet USDC, and it allows 1 to 10 per
- * withdrawal. The interactive step is the anchor's own KYC / bank page: Juno
+ * withdrawal. The interactive step is the anchor's own KYC / bank page: Zinuk
  * opens it for the person and never fills it in for them.
  */
 import { Account, Address, Keypair, MuxedAccount, Networks, TransactionBuilder, WebAuth, authorizeEntry, buildAuthorizationEntryPreimage, hash, xdr } from "@stellar/stellar-sdk";

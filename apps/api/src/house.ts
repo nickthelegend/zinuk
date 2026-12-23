@@ -4,16 +4,17 @@
  * practice coin, four place real sealed bids, open them, and settle. Every
  * step is a transaction on Stellar testnet. The accounts are ours, not users:
  * each carries a `juno.sample` data entry on chain and every screen labels them.
- * JUNO_CASTS says how many casts there are; one is enough for a few people.
+ * ZINUK_CASTS says how many casts there are; one is enough for a few people.
  *
  * Amounts and prices are drawn at random for each opening, and the house bids
  * under the same rules as anyone: its bids are hashes until the reveal and it
  * cannot read yours.
  *
- * Keys come from JUNO_HOUSE_SECRET or .secrets/house.json (gitignored), made
+ * Keys come from ZINUK_HOUSE_SECRET or .secrets/house.json (gitignored), made
  * and friendbot-funded on first start. Openings and the secrets of the house's
  * own bids are kept in the data folder, so a restart picks them up again.
  */
+import "./names.js";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +22,7 @@ import { Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stella
 import {
   SAMPLE_DATA_KEY, SAMPLE_DATA_VALUE, TESTNET, balances, bidCommitment, bidOf, buyUsdc, claimRefund, coinNow, commitBid, escrowFor, friendbot, keypairSigner,
   launchMoment, practiceSlug, revealBid, sealBid, settle, windows, withdrawEarnings, type Animal, type CoinView, type SampleAccount, type Signer,
-} from "@juno/sdk";
+} from "@zinuk/sdk";
 import { DATA, ROOT } from "./env.js";
 import { EXT, type Moment } from "./store.js";
 
@@ -35,7 +36,7 @@ const CAST: { name: string; animal: Animal }[] = [
 export const WINDOW_SECS = 60;
 /** An account sends one transaction at a time, about 5 seconds each, so a cast can keep this many openings on time. */
 const PER_CAST = 3;
-const CASTS = Math.max(1, Math.min(6, Number(process.env.JUNO_CASTS || 1)));
+const CASTS = Math.max(1, Math.min(6, Number(process.env.ZINUK_CASTS || 1)));
 
 interface Member extends SampleAccount {
   kp: Keypair;
@@ -64,7 +65,7 @@ interface Kept extends Run {
 }
 
 function secret(): Buffer {
-  const env = process.env.JUNO_HOUSE_SECRET;
+  const env = process.env.ZINUK_HOUSE_SECRET;
   if (env) return createHash("sha256").update(env).digest();
   const dir = join(ROOT, ".secrets");
   const file = join(dir, "house.json");

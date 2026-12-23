@@ -4,7 +4,7 @@ import { ladder } from "../../src/opening.js";
 import { coinKind, isTestRaise, practiceSlug } from "../../src/labels.js";
 import { phaseAt } from "../../src/views.js";
 import { whenOpen, type Bid, type CoinConfig, type CoinState } from "../../src/coin.js";
-import { JunoError } from "../../src/errors.js";
+import { ZinukError } from "../../src/errors.js";
 import { TESTNET } from "../../src/network.js";
 
 const LOT = 1_000_000n;
@@ -60,8 +60,8 @@ describe("the opening", () => {
   });
   it("waits for the ledger to reach the window, and gives up on any other refusal", async () => {
     let n = 0;
-    await expect(whenOpen(["RevealWindow"], async () => (n++ ? "ok" : Promise.reject(new JunoError("RevealWindow", "early"))), 5000)).resolves.toBe("ok");
-    await expect(whenOpen(["RevealWindow"], async () => Promise.reject(new JunoError("HashMismatch", "wrong")), 5000)).rejects.toThrow("wrong");
+    await expect(whenOpen(["RevealWindow"], async () => (n++ ? "ok" : Promise.reject(new ZinukError("RevealWindow", "early"))), 5000)).resolves.toBe("ok");
+    await expect(whenOpen(["RevealWindow"], async () => Promise.reject(new ZinukError("HashMismatch", "wrong")), 5000)).rejects.toThrow("wrong");
   });
 });
 

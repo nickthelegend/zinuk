@@ -1,7 +1,7 @@
 /** A coin's share card: a picture to post, drawn from the coin contract and its bid book. */
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { bidBook, bytesToHex, coinNow, momentFor } from "@juno/sdk";
+import { bidBook, bytesToHex, coinNow, momentFor } from "@zinuk/sdk";
 import { ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
 import { api, type Moment } from "../lib/api";
 import { drawCard } from "../lib/card";

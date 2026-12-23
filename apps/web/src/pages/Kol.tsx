@@ -4,7 +4,7 @@
  * verifies (PLC log, signed repo commit, Merkle path) on chain.
  */
 import { useState } from "react";
-import { atproto, tipBluesky, toUnits } from "@juno/sdk";
+import { atproto, tipBluesky, toUnits } from "@zinuk/sdk";
 const claimText = atproto.claimText;
 import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
 import { AmountWell, GetUsdc, MoneyFrame, QuickChips } from "../components/kit";

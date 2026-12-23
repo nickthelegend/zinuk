@@ -3,7 +3,7 @@
  * what your order would do. It ends at now, so it moves when somebody trades.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { curve, type CoinView } from "@juno/sdk";
+import { curve, type CoinView } from "@zinuk/sdk";
 import { price } from "../lib/format";
 import { timeline, type Step } from "../lib/history";
 

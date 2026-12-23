@@ -1,5 +1,5 @@
 /**
- * Live testnet run of every Juno slice, against the deployed contracts.
+ * Live testnet run of every Zinuk slice, against the deployed contracts.
  * Every transaction is appended to deployments/testnet-runs.jsonl and the run
  * is written to deployments/e2e/<timestamp>.json. Fresh friendbot accounts are
  * used; their keys go to .secrets/ (gitignored) and are never printed.
@@ -222,7 +222,7 @@ async function raise(founder: Keypair, vip: Keypair, b: Keypair, c: Keypair) {
 }
 
 const which = process.argv[2] ?? "all";
-console.log(`Juno testnet e2e (${which}) - ${started}`);
+console.log(`Zinuk testnet e2e (${which}) - ${started}`);
 const creator = await wallet("creator");
 const a = await wallet("fan A");
 const b = await wallet("fan B");

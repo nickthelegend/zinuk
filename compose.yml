@@ -1,6 +1,6 @@
-# One container for all of Juno on Stellar testnet: docker compose up --build
+# One container for all of Zinuk on Stellar testnet: docker compose up --build
 services:
-  juno:
+  zinuk:
     build: .
     ports: ["8080:8080"]
     environment:
@@ -8,9 +8,9 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       # Posts and the event index.
-      - data:/juno/apps/api/data
+      - data:/zinuk/apps/api/data
       # Testnet keys for the fee sponsor and the sample bidders, made on first start.
-      - keys:/juno/.secrets
+      - keys:/zinuk/.secrets
     restart: unless-stopped
 volumes:
   data:

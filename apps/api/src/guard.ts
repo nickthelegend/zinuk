@@ -2,16 +2,17 @@
  * What keeps a public copy standing: who a visitor is, and how much one
  * visitor, and everybody together, may use of what costs us XLM, disk or AI.
  */
+import "./names.js";
 import type { IncomingMessage } from "node:http";
 import { isIPv6 } from "node:net";
 
 /**
  * The address a request is counted under. Behind a proxy every socket is the
- * proxy's, so JUNO_PROXY_HEADER names the header it overwrites (Traefik:
+ * proxy's, so ZINUK_PROXY_HEADER names the header it overwrites (Traefik:
  * x-real-ip). Unset, the header is ignored, because anybody can send one.
  * An IPv6 home gets a whole /64, so that is what counts as one visitor.
  */
-export function visitor(req: IncomingMessage, header = process.env.JUNO_PROXY_HEADER): string {
+export function visitor(req: IncomingMessage, header = process.env.ZINUK_PROXY_HEADER): string {
   const named = header ? req.headers[header.toLowerCase()] : undefined;
   const ip = (typeof named === "string" && named.trim()) || req.socket.remoteAddress || "?";
   const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);

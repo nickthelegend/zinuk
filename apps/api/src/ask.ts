@@ -1,10 +1,10 @@
 /**
- * Ask Juno about one coin. Claude Haiku answers from live reads only: the
+ * Ask Zinuk about one coin. Claude Haiku answers from live reads only: the
  * coin's contract state from Soroban RPC and its indexed events, both passed
  * in the prompt and returned to the client as the reads it was given.
  * Without a key it fails with "Setup required"; nothing is answered locally.
  */
-import { coinView, fromUnits } from "@juno/sdk";
+import { coinView, fromUnits } from "@zinuk/sdk";
 import { anthropicKey, MODEL } from "./env.js";
 import { market } from "./indexer.js";
 
@@ -55,7 +55,7 @@ export async function ask(coin: string, question: string): Promise<{ answer: str
       model: MODEL,
       max_tokens: 400,
       system:
-        "You explain one Juno moment coin on Stellar testnet. Juno coins open with a sealed-bid auction (all winners pay one clearing price), then trade on a bonding curve in USDC; 20% of each buy goes to a floor vault any holder can redeem against. Answer in at most 4 short plain sentences, using ONLY the live reads given. If the reads don't answer the question, say so. Never give financial advice or predictions; this is testnet with no real money.",
+        "You explain one Zinuk moment coin on Stellar testnet. Zinuk coins open with a sealed-bid auction (all winners pay one clearing price), then trade on a bonding curve in USDC; 20% of each buy goes to a floor vault any holder can redeem against. Answer in at most 4 short plain sentences, using ONLY the live reads given. If the reads don't answer the question, say so. Never give financial advice or predictions; this is testnet with no real money.",
       messages: [{ role: "user", content: `Live reads:\n${reads.map((x) => `- ${x.label}: ${x.value}`).join("\n")}\n\nQuestion: ${question.slice(0, 400)}` }],
     }),
   });

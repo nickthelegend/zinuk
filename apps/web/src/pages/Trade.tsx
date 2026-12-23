@@ -5,7 +5,7 @@
  * coin contracts on testnet.
  */
 import { useState } from "react";
-import { sampleAccount, type CoinKind } from "@juno/sdk";
+import { sampleAccount, type CoinKind } from "@zinuk/sdk";
 import { Link } from "react-router-dom";
 import { phaseLine, useNow } from "../components/feed";
 import { KitAvatar, MiniCurve } from "../components/kit";

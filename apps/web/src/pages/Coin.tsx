@@ -9,7 +9,7 @@ import { Buffer } from "buffer";
 import {
   bytesToHex, buy, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, quoteBuy, quoteSell, redeem, revealBid, sampleAccount, sealBid, sell, settle,
   toUnits, windows, withdrawEarnings, type Bid, type CoinView,
-} from "@juno/sdk";
+} from "@zinuk/sdk";
 import { CurveStage } from "../components/curve-stage";
 import { PriceStage } from "../components/price-stage";
 import { InlineVideo, useNow } from "../components/feed";

@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { bidOf, coinBalances, payInXlm, quoteXlmForUsdc, toUnits, windows } from "@juno/sdk";
+import { bidOf, coinBalances, payInXlm, quoteXlmForUsdc, toUnits, windows } from "@zinuk/sdk";
 import { useNow } from "../components/feed";
 import { AmountWell, faceOf, QuickChips, StickyDock } from "../components/kit";
 import { CashOut } from "../components/cashout";

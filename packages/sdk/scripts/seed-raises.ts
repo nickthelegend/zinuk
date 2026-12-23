@@ -1,5 +1,5 @@
 /**
- * Two labelled sample raises on testnet, run by Juno's sample accounts:
+ * Two labelled sample raises on testnet, run by Zinuk's sample accounts:
  *   1. "Paper Boats, the game": the whole life of a raise (private round, public
  *      lottery, two milestones with a veto window, launch) in demo timings.
  *   2. "Lantern Night, a short film": a public sale left open for 30 days, with

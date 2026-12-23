@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ladder, type Bid } from "@juno/sdk";
+import { ladder, type Bid } from "@zinuk/sdk";
 import { cameraFor, FRONT, heightAt, headOf, PondEngine, project, type BudView, type PondView, type PondEvent } from "./engine";
 import { FROG, HELMET, placeFrog, POSES } from "./poses";
 import { heightOf, HOLD_SECS, PLOT } from "./rules";

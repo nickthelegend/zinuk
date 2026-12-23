@@ -1,4 +1,4 @@
-import { TESTNET } from "@juno/sdk";
+import { TESTNET } from "@zinuk/sdk";
 
 export const short = (a?: string | null, n = 4) => (a ? `${a.slice(0, n)}…${a.slice(-n)}` : "");
 export const txUrl = (h: string) => `https://stellar.expert/explorer/testnet/tx/${h}`;

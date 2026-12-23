@@ -1,6 +1,6 @@
 /**
  * One person, one opening, from the command line: makes a throwaway testnet
- * wallet, asks a running Juno API for a practice coin, seals a bid next to the
+ * wallet, asks a running Zinuk API for a practice coin, seals a bid next to the
  * sample bidders, opens it, waits for the one price and collects the refund.
  * Prints every transaction. The web app does the same thing with a page.
  *
@@ -12,7 +12,7 @@ import {
   bidBook, bidOf, buyUsdc, claimRefund, coinBalance, coinNow, commitBid, escrowFor, explorer, friendbot, fromUnits, keypairSigner, ladder, revealBid, sealBid, windows, SAMPLES,
 } from "../src/index.js";
 
-const API = process.env.JUNO_API ?? `http://localhost:${process.env.JUNO_API_PORT ?? 8790}`;
+const API = process.env.ZINUK_API ?? `http://localhost:${process.env.ZINUK_API_PORT ?? 8790}`;
 const t0 = Date.now();
 const say = (text: string, tx?: string | null) => console.log(`${String(Math.round((Date.now() - t0) / 1000)).padStart(4)}s  ${text}${tx ? `\n       ${explorer.tx(tx)}` : ""}`);
 async function call<T>(path: string, body?: unknown): Promise<T> {
@@ -31,7 +31,7 @@ say(`wallet ${kp.publicKey().slice(0, 6)}… has ${usdc.usdc} test USDC`, usdc.t
 
 const { moments } = await call<{ moments: { id: string; coin: string | null }[] }>("/api/moments");
 const samples = moments.filter((m) => SAMPLES.coins.some((c) => c.coin === m.coin));
-if (!samples.length) throw new Error(`The API at ${API} lists none of Juno's sample moments, so there is no clip to open.`);
+if (!samples.length) throw new Error(`The API at ${API} lists none of Zinuk's sample moments, so there is no clip to open.`);
 const open = await call<{ coin: string; slug: string; txHash: string }>("/api/house/open", { moment: samples[Math.floor(Math.random() * samples.length)]!.id });
 say(`$${open.slug} launched: 200 coins, sealed bids for 60 seconds`, open.txHash);
 

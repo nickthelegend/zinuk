@@ -34,7 +34,7 @@ export function viewFromInstance(id: string, instance: xdr.ScContractInstance, n
   const meta = store.get("Meta") as CoinMeta | undefined;
   const config = store.get("Config") as CoinConfig | undefined;
   const state = store.get("State") as CoinState | undefined;
-  if (!meta || !config || !state) throw new Error(`${id} is not a Juno coin`);
+  if (!meta || !config || !state) throw new Error(`${id} is not a Zinuk coin`);
   const exe = instance.executable;
   const wasm = exe.type === "contractExecutableWasm" ? bytesToHex(exe.wasmHash.value) : undefined;
   const v = { id, meta: { ...meta, media_hash: Buffer.from(meta.media_hash) }, config, state, wasm };
@@ -70,7 +70,7 @@ export async function coinViews(ids: string[]): Promise<Map<string, CoinView>> {
 /** One coin, read the same way. */
 export async function coinNow(id: string): Promise<CoinView> {
   const v = (await coinViews([id])).get(id);
-  if (!v) throw new Error("No Juno coin at this address on Stellar testnet.");
+  if (!v) throw new Error("No Zinuk coin at this address on Stellar testnet.");
   return v;
 }
 

@@ -12,9 +12,9 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Account, BASE_FEE, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { TESTNET, friendbot } from "@juno/sdk";
+import { TESTNET, friendbot } from "@zinuk/sdk";
 
-process.env.JUNO_DATA = mkdtempSync(join(tmpdir(), "juno-api-test-"));
+process.env.ZINUK_DATA = mkdtempSync(join(tmpdir(), "juno-api-test-"));
 
 const COIN = "CCTKG27VFJXVILXD3UMWSFP57YJMJZ4KTKEMVKYJGV6DQPMV6AEP2L3D";
 const LAUNCH_TX = "5dbf63c10086d29a13835b738b4b01a17c3f4962c6bf5ec849342dfc3ebfe49a";
@@ -241,7 +241,7 @@ describe("the house: sample bidders for one person's opening", () => {
     expect(json.windowSecs).toBeGreaterThanOrEqual(60);
   });
 
-  it("opens only a stored moment, and bids only on a coin from Juno's factory", async () => {
+  it("opens only a stored moment, and bids only on a coin from Zinuk's factory", async () => {
     const post = (path: string, body: object) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     expect((await post("/api/house/open", { moment: "nothing-here" })).status).toBe(404);
     expect((await post("/api/house/bid", { coin: TESTNET.gifts })).status).toBe(400);
@@ -262,7 +262,7 @@ describe("hosting the built web app", () => {
     mkdirSync(dist);
     writeFileSync(join(dist, "index.html"), "<title>app</title>");
     writeFileSync(join(dir, "secret.txt"), "outside");
-    process.env.JUNO_WEB_DIST = dist;
+    process.env.ZINUK_WEB_DIST = dist;
     try {
       expect(await (await fetch(`${base}/app/trade`)).text()).toContain("app");
       for (const path of ["/..%2fsecret.txt", "/%2e%2e/secret.txt", "/missing.js"]) {
@@ -272,7 +272,7 @@ describe("hosting the built web app", () => {
       }
       expect((await get("/api/nothing")).status).toBe(404);
     } finally {
-      delete process.env.JUNO_WEB_DIST;
+      delete process.env.ZINUK_WEB_DIST;
     }
   });
 });

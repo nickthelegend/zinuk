@@ -13,13 +13,13 @@ if [ "${SKIP_CONTRACTS:-0}" != "1" ]; then
 fi
 
 step "SDK unit tests (vitest)"
-pnpm --filter @juno/sdk test
+pnpm --filter @zinuk/sdk test
 
 step "MCP server tests (real MCP client, live testnet reads)"
-pnpm --filter @juno/mcp test
+pnpm --filter @zinuk/mcp test
 
 step "Typecheck SDK, MCP, API, web app and phone app"
-pnpm --filter @juno/sdk typecheck
+pnpm --filter @zinuk/sdk typecheck
 (cd packages/mcp && npx tsc --noEmit -p .)
 (cd apps/api && npx tsc --noEmit -p .)
 (cd apps/web && npx tsc --noEmit -p .)

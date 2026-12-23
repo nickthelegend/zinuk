@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { tip, toUnits } from "@juno/sdk";
+import { tip, toUnits } from "@zinuk/sdk";
 import { phaseLine, TipSheet, useNow } from "../components/feed";
 import { KitAvatar, ReactionTray } from "../components/kit";
 import { nameOf } from "../components/opening";

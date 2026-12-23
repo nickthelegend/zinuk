@@ -3,14 +3,17 @@
  *
  * Starts the API and the web app on free ports, waits until both answer, then
  * prints the address. No keys needed: accounts are made on testnet as needed.
- * Juno's phone app is built in the background the first time (served at /mobile;
- * skip it with JUNO_NO_PHONE=1). Ctrl-C stops everything it started.
+ * Zinuk's phone app is built in the background the first time (served at /mobile;
+ * skip it with ZINUK_NO_PHONE=1). Ctrl-C stops everything it started.
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+
+// Zinuk was called Juno until Dec 23 2026: settings under their old names still count.
+for (const [name, value] of Object.entries(process.env)) if (name.startsWith("JUNO_")) process.env[`ZINUK_${name.slice(5)}`] ??= value;
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const say = (s = "") => process.stdout.write(`${s}\n`);
@@ -19,7 +22,7 @@ const die = (s) => {
   stop(1);
 };
 const [major] = process.versions.node.split(".").map(Number);
-if (major < 22) die(`Juno needs Node 22 or newer. This is ${process.version}.`);
+if (major < 22) die(`Zinuk needs Node 22 or newer. This is ${process.version}.`);
 if (!existsSync(join(root, "node_modules"))) die("Setup required: run `pnpm install` first.");
 
 /** The first free port at or after `from`, checked the way a browser will reach it. */
@@ -42,7 +45,7 @@ function stop(code = 0) {
   for (const c of children) if (c.exitCode === null && c.pid) try { process.kill(-c.pid, "SIGTERM"); } catch { /* already gone */ }
   setTimeout(() => process.exit(code), 300);
 }
-process.on("SIGINT", () => { say("\nStopping Juno."); stop(0); });
+process.on("SIGINT", () => { say("\nStopping Zinuk."); stop(0); });
 process.on("SIGTERM", () => stop(0));
 
 function run(name, cwd, cmd, args, env, { quiet = false, needed = true } = {}) {
@@ -69,20 +72,20 @@ async function answers(url, secs) {
   return false;
 }
 
-const apiPort = await freePort(Number(process.env.JUNO_API_PORT ?? 8790));
-const webPort = await freePort(Number(process.env.JUNO_WEB_PORT ?? 5190));
+const apiPort = await freePort(Number(process.env.ZINUK_API_PORT ?? 8790));
+const webPort = await freePort(Number(process.env.ZINUK_WEB_PORT ?? 5190));
 const phoneBuilt = () => existsSync(join(root, "apps/app/dist/index.html"));
-const buildPhone = !phoneBuilt() && !process.env.JUNO_NO_PHONE;
-const env = { JUNO_API_PORT: String(apiPort), JUNO_WEB_PORT: String(webPort), ...(buildPhone ? { JUNO_PHONE_BUILDING: "1" } : {}) };
+const buildPhone = !phoneBuilt() && !process.env.ZINUK_NO_PHONE;
+const env = { ZINUK_API_PORT: String(apiPort), ZINUK_WEB_PORT: String(webPort), ...(buildPhone ? { ZINUK_PHONE_BUILDING: "1" } : {}) };
 
-say("Starting Juno on Stellar testnet…");
+say("Starting Zinuk on Stellar testnet…");
 run("api", "apps/api", process.execPath, ["--conditions=source", "--import", "tsx", "src/server.ts"], env);
 run("web", "apps/web", process.execPath, ["node_modules/vite/bin/vite.js", "--strictPort"], env, { quiet: true });
 const web = `http://localhost:${webPort}`;
-if (!(await answers(`${web}/`, 60)) || !(await answers(`${web}/api/moments`, 60))) die("Juno did not answer within a minute. The lines above say why.");
+if (!(await answers(`${web}/`, 60)) || !(await answers(`${web}/api/moments`, 60))) die("Zinuk did not answer within a minute. The lines above say why.");
 
 say(`
-  Juno is running
+  Zinuk is running
 
     Run an opening   ${web}/app
     Landing page     ${web}
@@ -94,5 +97,5 @@ say(`
 if (buildPhone) {
   // Low priority: the web app and the API come first.
   const c = run("phone", "apps/app", "nice", ["-n", "15", "pnpm", "run", "export:web"], { CI: "1" }, { quiet: true, needed: false });
-  c.on("exit", (code) => !stopping && say(code === 0 && phoneBuilt() ? `  Phone app ready: ${web}/mobile/` : "  The phone app did not build. Try `pnpm --filter @juno/app export:web` to see why; the web app is not affected."));
+  c.on("exit", (code) => !stopping && say(code === 0 && phoneBuilt() ? `  Phone app ready: ${web}/mobile/` : "  The phone app did not build. Try `pnpm --filter @zinuk/app export:web` to see why; the web app is not affected."));
 }

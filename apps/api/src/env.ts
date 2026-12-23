@@ -4,37 +4,38 @@
  * fee sponsor is a testnet account kept in .secrets/sponsor.json (gitignored),
  * created and friendbot-funded on first start.
  */
+import "./names.js";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
-import { friendbot } from "@juno/sdk";
+import { friendbot } from "@zinuk/sdk";
 
 export const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-export const DATA = process.env.JUNO_DATA ?? join(ROOT, "apps/api/data");
+export const DATA = process.env.ZINUK_DATA ?? join(ROOT, "apps/api/data");
 
 /**
  * A clean clone has no apps/api/data (gitignored), so the coins the e2e runs
  * launched would point at media this API never stored. fixtures/api-seed holds
- * the off-chain half: Juno's own labelled sample clips with their posters and
+ * the off-chain half: Zinuk's own labelled sample clips with their posters and
  * captions, and what the end-to-end runs recorded (a TEST FILE photo and clip,
  * comments and threads, each signed by the wallet that wrote it). Media files
  * are named by the sha256 each coin stores on chain. Copied only into the default
  * data dir; a data dir from an older clone gets the posts it is missing.
  */
 export const SEED = join(ROOT, "fixtures/api-seed");
-if (!process.env.JUNO_DATA && existsSync(SEED)) {
+if (!process.env.ZINUK_DATA && existsSync(SEED)) {
   cpSync(SEED, DATA, { recursive: true, force: false });
   const read = (dir: string) => JSON.parse(readFileSync(join(dir, "moments.json"), "utf8")) as { id: string; createdAt: string }[];
   const have = read(DATA);
   const missing = read(SEED).filter((m) => !have.some((x) => x.id === m.id));
   if (missing.length) writeFileSync(join(DATA, "moments.json"), JSON.stringify([...have, ...missing].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), null, 1));
 }
-/** JUNO_API_PORT is the one the web app's /api proxy also reads; PORT is kept for hosts that set it. */
-export const PORT = Number(process.env.JUNO_API_PORT || process.env.PORT || 8787);
-export const MODEL = process.env.JUNO_MODEL ?? "claude-haiku-5-5";
-const ENV_FILE = process.env.JUNO_ANTHROPIC_ENV ?? join(homedir(), ".config/grokbot/anthropic.env");
+/** ZINUK_API_PORT is the one the web app's /api proxy also reads; PORT is kept for hosts that set it. */
+export const PORT = Number(process.env.ZINUK_API_PORT || process.env.PORT || 8787);
+export const MODEL = process.env.ZINUK_MODEL ?? "claude-haiku-5-5";
+const ENV_FILE = process.env.ZINUK_ANTHROPIC_ENV ?? join(homedir(), ".config/grokbot/anthropic.env");
 
 export function anthropicKey(): string | null {
   if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
@@ -57,8 +58,8 @@ export function sponsorKey(): Promise<Keypair> {
 }
 async function makeSponsor(): Promise<Keypair> {
   const file = join(ROOT, ".secrets/sponsor.json");
-  if (process.env.JUNO_SPONSOR_SECRET) {
-    sponsor = Keypair.fromSecret(process.env.JUNO_SPONSOR_SECRET);
+  if (process.env.ZINUK_SPONSOR_SECRET) {
+    sponsor = Keypair.fromSecret(process.env.ZINUK_SPONSOR_SECRET);
   } else if (existsSync(file)) {
     sponsor = Keypair.fromSecret(JSON.parse(readFileSync(file, "utf8")).secret);
   } else {

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Builds and deploys Juno's contracts to Stellar testnet and writes
+# Builds and deploys Zinuk's contracts to Stellar testnet and writes
 # deployments/testnet.json. Every transaction is also appended to
 # deployments/testnet-runs.jsonl. Needs a funded identity (default
 # juno-deployer: `stellar keys generate juno-deployer --network testnet --fund`).
 set -euo pipefail
 source "$(dirname "$0")/lib/tx.sh"
-SRC="${JUNO_DEPLOYER:-juno-deployer}"
+SRC="${ZINUK_DEPLOYER:-${JUNO_DEPLOYER:-juno-deployer}}"
 NET=testnet
 W="$ROOT/contracts/wasm/out"
 USDC_SAC=CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA

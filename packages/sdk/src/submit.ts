@@ -1,7 +1,7 @@
 /** Sending transactions so that a slow answer or a second tap can't lose or repeat a payment. */
 import { Horizon, rpc, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
-import type { JunoNetwork } from "./network.js";
+import type { ZinukNetwork } from "./network.js";
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const tails = new Map<string, Promise<unknown>>();
@@ -19,12 +19,12 @@ export function inTurn<T>(address: string, run: () => Promise<T>): Promise<T> {
   return next;
 }
 
-export const horizonFor = (net: JunoNetwork) => new Horizon.Server(net.horizonUrl, { allowHttp: /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(net.horizonUrl) });
+export const horizonFor = (net: ZinukNetwork) => new Horizon.Server(net.horizonUrl, { allowHttp: /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(net.horizonUrl) });
 
 /** Testnet's RPC. Without an answer in 20 seconds a call fails, so that nothing waits forever on a half-dead node. */
-export const rpcFor = (net: JunoNetwork) => new rpc.Server(net.rpcUrl, { timeout: 20_000 });
+export const rpcFor = (net: ZinukNetwork) => new rpc.Server(net.rpcUrl, { timeout: 20_000 });
 
-/** Longer than the 60 s time bound on Juno's classic transactions, so by then the outcome is final. */
+/** Longer than the 60 s time bound on Zinuk's classic transactions, so by then the outcome is final. */
 const SETTLED_MS = 75_000;
 
 /**
@@ -59,7 +59,7 @@ export async function submitClassic(server: Horizon.Server, tx: Transaction | Fe
     if (Date.now() > until) {
       throw new Error(known
         ? "Stellar's testnet server kept timing out and the transaction never landed. Nothing was spent. Try again."
-        : `Stellar's testnet server isn't answering, so Juno can't tell whether transaction ${hash} landed. Check it on the explorer before trying again.`);
+        : `Stellar's testnet server isn't answering, so Zinuk can't tell whether transaction ${hash} landed. Check it on the explorer before trying again.`);
     }
   }
 }

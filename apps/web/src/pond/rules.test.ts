@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ladder, type Bid } from "@juno/sdk";
+import { ladder, type Bid } from "@zinuk/sdk";
 import {
   BEAT, beatAt, catchAt, coinAt, damp, FINISHED, headingAt, heightOf, hold, HOLD_SECS, ladderPlaces, leapAt, nudge, OPEN_HOLD, PLOT, priceAt, scaleFor, sealedPlaces, standAt, ticksFor, waterAt, waveAt, widthOf, type Hold,
 } from "./rules";

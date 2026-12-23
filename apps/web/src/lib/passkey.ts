@@ -1,9 +1,9 @@
 /**
- * Platform passkeys (WebAuthn, P-256) for Juno accounts. Adapted from Pitayon
+ * Platform passkeys (WebAuthn, P-256) for Zinuk accounts. Adapted from Pitayon
  * (projects/pitayon/packages/sdk/src/webauthn.ts).
  */
 import { Buffer } from "buffer";
-import type { WebAuthnAssertion } from "@juno/sdk";
+import type { WebAuthnAssertion } from "@zinuk/sdk";
 
 const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 const toB64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

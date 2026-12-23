@@ -57,7 +57,7 @@ describe("joining posts to coins", () => {
     ]);
   });
 
-  it("shows a sample once, however many people posted its clip from other copies of Juno", () => {
+  it("shows a sample once, however many people posted its clip from other copies of Zinuk", () => {
     const elsewhere = coinOf("ELSEWHERE", "PAPERBOAB6W", a!.mediaHash, "GSOMEONE");
     const mine = coinOf("MINE", "PAPERBOAN4P", a!.mediaHash, "GME");
     const feed = joinFeed([{ ...a!, id: "mine", coin: "MINE", author: "GME" }, a!], [elsewhere, mine, coinOf(a!.coin, a!.ticker, a!.mediaHash, a!.author)]);

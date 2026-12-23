@@ -1,4 +1,4 @@
-/** Juno's live testnet deployment (mirrors deployments/testnet.json; a unit test keeps them in sync). */
+/** Zinuk's live testnet deployment (mirrors deployments/testnet.json; a unit test keeps them in sync). */
 export const TESTNET = {
   network: "testnet" as const,
   passphrase: "Test SDF Network ; September 2015",
@@ -21,7 +21,7 @@ export const TESTNET = {
   anchorDomain: "testanchor.stellar.org",
 };
 
-export type JunoNetwork = typeof TESTNET;
+export type ZinukNetwork = typeof TESTNET;
 
 export const explorer = {
   tx: (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`,

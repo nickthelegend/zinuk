@@ -6,11 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { SAMPLES } from "@juno/sdk";
+import { SAMPLES } from "@zinuk/sdk";
 
 const seed = fileURLToPath(new URL("../../../fixtures/api-seed", import.meta.url));
-process.env.JUNO_DATA = mkdtempSync(join(tmpdir(), "juno-seed-"));
-cpSync(seed, process.env.JUNO_DATA, { recursive: true });
+process.env.ZINUK_DATA = mkdtempSync(join(tmpdir(), "juno-seed-"));
+cpSync(seed, process.env.ZINUK_DATA, { recursive: true });
 let base = "";
 let server: Server;
 const get = async (path: string) => {

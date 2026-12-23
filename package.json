@@ -1,5 +1,5 @@
 {
-  "name": "juno-stellar",
+  "name": "zinuk",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -9,16 +9,16 @@
   },
   "scripts": {
     "start": "node scripts/start.mjs",
-    "build": "pnpm --filter @juno/sdk run build && pnpm --filter @juno/web run build",
+    "build": "pnpm --filter @zinuk/sdk run build && pnpm --filter @zinuk/web run build",
     "build:contracts": "bash scripts/build-contracts.sh",
     "test": "pnpm -r --filter './packages/*' run test",
     "test:contracts": "cd contracts && CARGO_TARGET_DIR=$PWD/target cargo test -j 2",
-    "test:testnet": "pnpm --filter @juno/sdk run test:testnet",
+    "test:testnet": "pnpm --filter @zinuk/sdk run test:testnet",
     "typecheck": "pnpm -r run typecheck",
-    "dev": "pnpm --parallel --filter @juno/api --filter @juno/web run dev",
+    "dev": "pnpm --parallel --filter @zinuk/api --filter @zinuk/web run dev",
     "verify": "bash scripts/verify.sh",
-    "demo:opening": "pnpm --filter @juno/sdk exec tsx scripts/solo-opening.ts",
-    "extend:storage": "pnpm --filter @juno/sdk exec tsx --conditions=source scripts/extend-storage.ts"
+    "demo:opening": "pnpm --filter @zinuk/sdk exec tsx scripts/solo-opening.ts",
+    "extend:storage": "pnpm --filter @zinuk/sdk exec tsx --conditions=source scripts/extend-storage.ts"
   },
   "devDependencies": {
     "@types/node": "^25.0.0",

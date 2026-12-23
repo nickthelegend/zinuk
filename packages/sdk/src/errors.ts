@@ -45,26 +45,26 @@ const HINTS: Record<string, string> = {
   SlugTaken: "That coin name is taken.",
 };
 
-export class JunoError extends Error {
+export class ZinukError extends Error {
   constructor(readonly code: string, message: string, options?: { cause?: unknown }) {
     super(message, options);
-    this.name = "JunoError";
+    this.name = "ZinukError";
   }
 }
 
 /** Turns "Error(Contract, #8)" (and friends) into a named, readable error. */
-export function explain(e: unknown, errors: Record<number, string>): JunoError {
+export function explain(e: unknown, errors: Record<number, string>): ZinukError {
   const msg = e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e);
   const m = msg.match(/Error\(Contract, #(\d+)\)/) ?? msg.match(/"?code"?\s*:\s*(\d+)/);
   if (m) {
     const code = errors[Number(m[1])] ?? `Contract#${m[1]}`;
-    return new JunoError(code, HINTS[code] ?? code);
+    return new ZinukError(code, HINTS[code] ?? code);
   }
   if (/insufficient|underfunded|balance/i.test(msg) && /trustline|balance/i.test(msg)) {
-    return new JunoError("Balance", "Not enough balance for this.");
+    return new ZinukError("Balance", "Not enough balance for this.");
   }
   if (/status code (5\d\d|429)|\b(502|503|504)\b|fetch failed|failed to fetch|network ?error|ECONN|ETIMEDOUT|EAI_AGAIN/i.test(msg)) {
-    return new JunoError("Unreachable", "Stellar testnet isn't answering right now. Try again in a minute.", { cause: e });
+    return new ZinukError("Unreachable", "Stellar testnet isn't answering right now. Try again in a minute.", { cause: e });
   }
-  return new JunoError("Network", msg.slice(0, 400));
+  return new ZinukError("Network", msg.slice(0, 400));
 }

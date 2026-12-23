@@ -1,5 +1,5 @@
 /**
- * Juno's event index: every coin the factory launched and every auction,
+ * Zinuk's event index: every coin the factory launched and every auction,
  * trade, transfer and burn those coins emitted, read from Soroban RPC
  * getEvents and kept on disk so history outlives the RPC's 7-day window.
  * A clone made later starts from fixtures/api-seed/events.json, the same index
@@ -12,7 +12,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
-import { TESTNET, allCoins, coinViews, factory } from "@juno/sdk";
+import { TESTNET, allCoins, coinViews, factory } from "@zinuk/sdk";
 import { DATA, SEED } from "./env.js";
 
 export type EventKind = "launch" | "commit" | "reveal" | "settle" | "auction" | "buy" | "sell" | "redeem" | "transfer" | "burn";
@@ -57,7 +57,7 @@ export interface IndexFile {
   events: IndexedEvent[];
 }
 
-/** The ledger the factory was deployed in (tx 41bf2ce1…2547): nothing of Juno's is older. */
+/** The ledger the factory was deployed in (tx 41bf2ce1…2547): nothing of Zinuk's is older. */
 export const FACTORY_LEDGER = 6_298_603;
 
 const FILE = () => join(DATA, "events.json");

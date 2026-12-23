@@ -3,7 +3,7 @@
  * it up its curve, a sale moves it back, and the curve says what the next coin
  * costs there. Nothing between two trades is guessed: the price simply stays.
  */
-import { curve, type CoinView } from "@juno/sdk";
+import { curve, type CoinView } from "@zinuk/sdk";
 import type { MarketEvent } from "./api";
 
 export interface Step {

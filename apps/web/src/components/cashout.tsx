@@ -2,11 +2,11 @@
  * Cash out USDC through a SEP-24 anchor (SDF's test anchor on testnet: it
  * pays out no real money). Classic wallets authenticate with SEP-10, passkey
  * accounts with SEP-45. The anchor's own page collects the person's details;
- * Juno opens it and never fills it in.
+ * Zinuk opens it and never fills it in.
  */
 import { useEffect, useRef, useState } from "react";
 import { Asset, Horizon, Keypair, Memo, Operation, TransactionBuilder, nativeToScVal, Address, rpc } from "@stellar/stellar-sdk";
-import { anchor, TESTNET, toUnits } from "@juno/sdk";
+import { anchor, TESTNET, toUnits } from "@zinuk/sdk";
 import { api } from "../lib/api";
 import { b64, passkeySign, type StoredPasskey } from "../lib/passkey";
 import { Art, ErrorBox, Spinner, Tx } from "./ui";

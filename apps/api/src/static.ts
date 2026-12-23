@@ -1,8 +1,9 @@
 /**
  * Serves the built web app from the API's own port, so one process hosts all of
- * Juno (see Dockerfile). Only when JUNO_WEB_DIST names the build folder;
+ * Zinuk (see Dockerfile). Only when ZINUK_WEB_DIST names the build folder;
  * `pnpm start` uses Vite instead.
  */
+import "./names.js";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
@@ -14,7 +15,7 @@ const TYPES: Record<string, string> = {
 const isFile = (f: string) => existsSync(f) && statSync(f).isFile();
 
 /** Answers with a file from the build, or the page that routes the address. False when there is no build to serve. */
-export function serveWeb(res: ServerResponse, pathname: string, dist = process.env.JUNO_WEB_DIST): boolean {
+export function serveWeb(res: ServerResponse, pathname: string, dist = process.env.ZINUK_WEB_DIST): boolean {
   if (!dist) return false;
   const root = resolve(dist);
   let rel: string;

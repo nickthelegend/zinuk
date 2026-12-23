@@ -1,4 +1,4 @@
-/** Joining what Juno's API stores (clips and words) to the coins on chain. Both apps use this. */
+/** Joining what Zinuk's API stores (clips and words) to the coins on chain. Both apps use this. */
 import type { CoinView } from "./coin.js";
 import { coinKind, sampleAccount, type CoinKind } from "./labels.js";
 import { bytesToHex } from "./bytes.js";
@@ -16,7 +16,7 @@ export function momentFor<M extends StoredMoment>(list: M[], coin: string, media
   return list.find((m) => m.coin === coin) ?? list.find((m) => m.mediaHash === mediaHash) ?? null;
 }
 
-/** What a coin is on this copy of Juno. A moment that belongs to another coin was only borrowed for its clip. */
+/** What a coin is on this copy of Zinuk. A moment that belongs to another coin was only borrowed for its clip. */
 export function kindOf(coin: Pick<CoinView, "id" | "meta">, moment: StoredMoment | null): CoinKind {
   const kind = coinKind(coin.meta);
   return kind === "moment" && moment?.coin && moment.coin !== coin.id ? "copy" : kind;
@@ -26,7 +26,7 @@ export interface FeedEntry<M> {
   moment: M | null;
   coin: CoinView | null;
   kind: CoinKind;
-  /** Posted by an account Juno runs. */
+  /** Posted by an account Zinuk runs. */
   sample: boolean;
 }
 

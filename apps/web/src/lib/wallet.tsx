@@ -1,5 +1,5 @@
 /**
- * The Juno wallet: a Stellar testnet account whose key stays in this browser
+ * The Zinuk wallet: a Stellar testnet account whose key stays in this browser
  * (localStorage). Creating one asks friendbot for test XLM, then buys test
  * USDC with XLM on the testnet DEX (a real path payment). It holds no real
  * money and the UI says so wherever it shows the wallet.
@@ -9,7 +9,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
-import { balances as readBalances, buyUsdc, FeeDeclined, feeText, friendbot, keypairSigner, type Balances, type NetworkFee, type Signer } from "@juno/sdk";
+import { balances as readBalances, buyUsdc, FeeDeclined, feeText, friendbot, keypairSigner, type Balances, type NetworkFee, type Signer } from "@zinuk/sdk";
 import { FeeLine, FeeSheet } from "../components/fee";
 
 const KEY = "juno.wallet.v1";

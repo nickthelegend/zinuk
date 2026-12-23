@@ -3,7 +3,7 @@ import { Link, type LinkProps } from "react-router-dom";
 import { AnimatePresence, cubicBezier, PresenceContext, type HTMLMotionProps, LazyMotion, m, MotionConfig, useReducedMotion } from "motion/react";
 
 /**
- * Juno's motion, in one place. Motion only: nothing here sets a colour, a size
+ * Zinuk's motion, in one place. Motion only: nothing here sets a colour, a size
  * or a font. `MotionConfig reducedMotion="user"` drops every transform when
  * the OS asks for less movement; opacity still carries "this arrived".
  *

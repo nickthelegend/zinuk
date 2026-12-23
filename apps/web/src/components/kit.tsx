@@ -8,7 +8,7 @@
  */
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
-import { avatarOf, curve } from "@juno/sdk";
+import { avatarOf, curve } from "@zinuk/sdk";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { ErrorBox, I, Icon, Spinner } from "./ui";
 import { AnimatePresence, CountUp, EASE_OUT, m, Pill } from "./motion";
@@ -150,7 +150,7 @@ export function QuickChips<T extends string | number>({ options, value, onPick, 
 }
 
 /* ---------- the slider ---------- */
-/** A native range input with Juno's look, so arrow keys, Home and End work as they do everywhere. */
+/** A native range input with Zinuk's look, so arrow keys, Home and End work as they do everywhere. */
 export function Slider({ value, onChange, min = 1, max, label }: { value: number; onChange: (n: number) => void; min?: number; max: number; label: string }) {
   const at = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
   return (

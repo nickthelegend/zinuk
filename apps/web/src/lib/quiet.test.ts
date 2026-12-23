@@ -14,7 +14,7 @@ describe("a testnet that doesn't answer", () => {
       "Testnet stopped answering. It may have gone through. Check before sending again.",
       "Stellar's testnet server kept timing out and the transaction never landed. Nothing was spent. Try again.",
       "Not enough XLM for the network cost. Nothing was sent.",
-      "No Juno coin at this address on Stellar testnet.",
+      "No Zinuk coin at this address on Stellar testnet.",
       "Request failed with status code 400",
     ]) expect(plain(m)).toBe(m);
   });

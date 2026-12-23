@@ -2,7 +2,7 @@
  * The share card: one 1080 x 1350 picture of a coin, drawn in the browser from
  * the coin contract's numbers and its bid book. Nothing on it is typed in.
  */
-import { ladder, sampleAccount, type Bid, type CoinView } from "@juno/sdk";
+import { ladder, sampleAccount, type Bid, type CoinView } from "@zinuk/sdk";
 import { price, short, ticker } from "./format";
 import { mediaUrl, isPhoto, type Moment } from "./api";
 

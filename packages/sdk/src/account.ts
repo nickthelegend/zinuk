@@ -1,7 +1,7 @@
 /**
- * Juno passkey accounts (contracts/account): deploy one for a public key, and
+ * Zinuk passkey accounts (contracts/account): deploy one for a public key, and
  * authorize Soroban calls with a WebAuthn assertion. A fee sponsor (any
- * funded G account, e.g. Juno's API) is the transaction source, so the
+ * funded G account, e.g. Zinuk's API) is the transaction source, so the
  * passkey account needs no XLM; the account still has to sign every call.
  */
 import { Address, Keypair, Operation, TransactionBuilder, authorizeEntry, buildAuthorizationEntryPreimage, hash, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
@@ -10,7 +10,7 @@ import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { LIST_ROOM, SHARED_LIST_CALLS, makeRoom } from "./chain.js";
 import { landSoroban } from "./fees.js";
-import { TESTNET, type JunoNetwork } from "./network.js";
+import { TESTNET, type ZinukNetwork } from "./network.js";
 import { b64url, concat, randomBytes } from "./bytes.js";
 import { sorobanCall } from "./raise.js";
 import { rpcFor } from "./submit.js";
@@ -28,7 +28,7 @@ export type PasskeySign = (challenge: Uint8Array) => Promise<WebAuthnAssertion>;
 /** Deterministic salt per passkey public key, so a key maps to one account. */
 export const accountSalt = (publicKey: Uint8Array) => sha256(concat(new TextEncoder().encode("juno-account-v1"), publicKey));
 
-export async function deployAccount(sponsor: Keypair, publicKey: Uint8Array, net: JunoNetwork = TESTNET): Promise<{ contractId: string; txHash: string }> {
+export async function deployAccount(sponsor: Keypair, publicKey: Uint8Array, net: ZinukNetwork = TESTNET): Promise<{ contractId: string; txHash: string }> {
   if (publicKey.length !== 65 || publicKey[0] !== 4) throw new Error("passkey key must be an uncompressed P-256 point (65 bytes)");
   const op = Operation.createCustomContract({
     address: Address.fromString(sponsor.publicKey()),
@@ -72,7 +72,7 @@ export interface PreparedAccountCall {
  * Step 1 (server or script): simulate `contract.fn(args)` with the sponsor as
  * source and work out what the passkey must sign.
  */
-export async function prepareAccountCall(sponsorPublicKey: string, accountId: string, contract: string, fn: string, args: xdr.ScVal[], net: JunoNetwork = TESTNET): Promise<PreparedAccountCall> {
+export async function prepareAccountCall(sponsorPublicKey: string, accountId: string, contract: string, fn: string, args: xdr.ScVal[], net: ZinukNetwork = TESTNET): Promise<PreparedAccountCall> {
   const server = rpcFor(net);
   const op = Operation.invokeContractFunction({ contract, function: fn, args });
   const src = await server.getAccount(sponsorPublicKey);
@@ -111,7 +111,7 @@ export async function finishAccountCall(
   publicKey: Uint8Array,
   p: PreparedAccountCall,
   assertions: WebAuthnAssertion[],
-  net: JunoNetwork = TESTNET,
+  net: ZinukNetwork = TESTNET,
 ): Promise<{ txHash: string; returnValue?: xdr.ScVal }> {
   if (assertions.length !== p.toSign.length) throw new Error(`expected ${p.toSign.length} passkey signature(s), got ${assertions.length}`);
   const entries = p.entries.map((b) => xdr.SorobanAuthorizationEntry.fromXDR(b, "base64"));
@@ -146,7 +146,7 @@ export async function invokeAsAccount(
   contract: string,
   fn: string,
   args: xdr.ScVal[],
-  net: JunoNetwork = TESTNET,
+  net: ZinukNetwork = TESTNET,
 ) {
   const p = await prepareAccountCall(sponsor.publicKey(), account.contractId, contract, fn, args, net);
   const assertions = [];

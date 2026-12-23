@@ -2,6 +2,7 @@
  * Moment storage on the API's disk: the clip under its sha256 (the same hash
  * the coin contract stores as media_hash), a poster frame, and a JSON index.
  */
+import "./names.js";
 import { createHash, randomBytes } from "node:crypto";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -50,7 +51,7 @@ const MB = 1024 * 1024;
 export const MAX_CLIP = 20 * MB;
 export const MAX_PICTURE = 5 * MB;
 /** Everything people may put on this disk together. */
-const ROOM = { bytes: Number(process.env.JUNO_MEDIA_MB || 2048) * MB, files: 2000 };
+const ROOM = { bytes: Number(process.env.ZINUK_MEDIA_MB || 2048) * MB, files: 2000 };
 const AT_ONCE = 2;
 
 /** What the media folder holds, counted once and kept up to date from then on. */

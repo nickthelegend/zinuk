@@ -14,7 +14,7 @@ import { ContractHandle, LIST_ROOM, READ_ACCOUNT, type Signer } from "./chain.js
 import { horizonFor, inTurn, submitClassic } from "./submit.js";
 import { RAISE_ERRORS } from "./errors.js";
 import { landSoroban, simulatedFee, type NetworkFee, type OnFee } from "./fees.js";
-import { TESTNET, type JunoNetwork } from "./network.js";
+import { TESTNET, type ZinukNetwork } from "./network.js";
 import { concat, i128be, randomBytes } from "./bytes.js";
 import { addressXdr } from "./coin.js";
 
@@ -87,7 +87,7 @@ export const RAISE_STATUS = ["Open", "Funded", "Refunding (minimum missed)", "Ve
 
 export const launchpad = (signer?: Signer) => ContractHandle.connect(TESTNET.launchpad, RAISE_ERRORS, signer);
 
-async function classic(net: JunoNetwork, source: Keypair, build: (b: TransactionBuilder) => void, signers: Keypair[]) {
+async function classic(net: ZinukNetwork, source: Keypair, build: (b: TransactionBuilder) => void, signers: Keypair[]) {
   return inTurn(source.publicKey(), async () => {
     const server = horizonFor(net);
     const acc = await server.loadAccount(source.publicKey());
@@ -100,11 +100,11 @@ async function classic(net: JunoNetwork, source: Keypair, build: (b: Transaction
 }
 
 /** One Soroban host-function op from a keypair: simulate, show the cost, sign, send, wait. */
-export async function sorobanOp(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET, margin?: bigint): Promise<string> {
+export async function sorobanOp(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: ZinukNetwork = TESTNET, margin?: bigint): Promise<string> {
   return (await sorobanCall(kp, op, net, margin)).hash;
 }
 
-export async function sorobanCall(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: JunoNetwork = TESTNET, margin?: bigint) {
+export async function sorobanCall(kp: Keypair, op: ReturnType<typeof Operation.invokeHostFunction>, net: ZinukNetwork = TESTNET, margin?: bigint) {
   return inTurn(kp.publicKey(), () => landSoroban(net, { payer: kp, op, margin }));
 }
 
@@ -119,13 +119,13 @@ export interface Saft {
 }
 
 /** What issuing a SAFT costs in network fees: its asset contract is the one new entry that pays rent. */
-export async function saftFee(founder: string, code: string, net: JunoNetwork = TESTNET): Promise<NetworkFee> {
+export async function saftFee(founder: string, code: string, net: ZinukNetwork = TESTNET): Promise<NetworkFee> {
   // Any unused asset of the same code costs the same; the real issuer doesn't exist yet.
   return simulatedFee(net, founder, Operation.createStellarAssetContract({ asset: new Asset(code, founder) }), "issue");
 }
 
 /** `onFee` is shown the cost once, before the first of the four signatures. */
-export async function issueSaft(founder: Keypair, code: string, net: JunoNetwork = TESTNET, launchpadId = TESTNET.launchpad, onFee?: OnFee): Promise<Saft> {
+export async function issueSaft(founder: Keypair, code: string, net: ZinukNetwork = TESTNET, launchpadId = TESTNET.launchpad, onFee?: OnFee): Promise<Saft> {
   if (!/^[A-Z0-9]{1,12}$/.test(code)) throw new Error("SAFT code: 1-12 capital letters or digits");
   if (onFee) await onFee(await saftFee(founder.publicKey(), code, net));
   const issuer = Keypair.random();

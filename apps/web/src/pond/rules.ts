@@ -9,7 +9,7 @@
  *
  * World units: x runs across the pond with 0 in the middle, y goes up.
  */
-import type { Ladder } from "@juno/sdk";
+import type { Ladder } from "@zinuk/sdk";
 
 /** World units from the floor to the highest price that fits. */
 export const PLOT = 6.4;

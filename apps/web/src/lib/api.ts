@@ -1,7 +1,7 @@
 /** Zinuk API client (apps/api). Errors carry the server's readable message. */
-import type { SampleAccount } from "@juno/sdk";
+import type { SampleAccount } from "@zinuk/sdk";
 
-export const API = (import.meta.env.VITE_JUNO_API as string | undefined) ?? "";
+export const API = (import.meta.env.VITE_ZINUK_API as string | undefined) ?? (import.meta.env.VITE_JUNO_API as string | undefined) ?? "";
 
 export interface Moment {
   id: string;

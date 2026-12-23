@@ -3,7 +3,7 @@ import { Address } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ContractHandle, LIST_ROOM, READ_ACCOUNT, type Signer } from "./chain.js";
-import { COIN_ERRORS, FACTORY_ERRORS, JunoError } from "./errors.js";
+import { COIN_ERRORS, FACTORY_ERRORS, ZinukError } from "./errors.js";
 import type { NetworkFee } from "./fees.js";
 import { TESTNET } from "./network.js";
 import { concat, i128be, randomBytes, u32be } from "./bytes.js";
@@ -145,7 +145,7 @@ export async function whenOpen<T>(codes: string[], call: () => Promise<T>, ms = 
     try {
       return await call();
     } catch (e) {
-      if (!(e instanceof JunoError) || !codes.includes(e.code) || Date.now() > until) throw e;
+      if (!(e instanceof ZinukError) || !codes.includes(e.code) || Date.now() > until) throw e;
       await new Promise((r) => setTimeout(r, 2000));
     }
   }

@@ -4,7 +4,7 @@
  * result in one plain object. The 3D scene and the drawn still both read that
  * object, so they show the same pond, and React is not asked to run at 60 Hz.
  */
-import type { Ladder } from "@juno/sdk";
+import type { Ladder } from "@zinuk/sdk";
 import {
   BEAT, beatAt, catchAt, clamp, coinAt, damp, FINISHED, headingAt, heightOf, hold, ladderPlaces, leapAt, OPEN_HOLD, over, PLOT, poseAt, scaleFor, sealedPlaces, smooth, standAt, waterAt, widthOf,
   type Arc, type Beat, type Hold, type Place, type Pose, type Scale,

@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ladder, type Bid } from "@juno/sdk";
+import { ladder, type Bid } from "@zinuk/sdk";
 import { price } from "../lib/format";
 import type { BudView, PondView } from "../pond/engine";
 import { HoldButton, Pond, type PondEvent, type PondHandle } from "../pond/pond";

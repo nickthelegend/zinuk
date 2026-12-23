@@ -1,6 +1,6 @@
 /** A launch as the chain has it: one read of the coin and its whole bid book, the names in it, and who paid what. */
 import { useMemo, useState } from "react";
-import { bidBook, coinNow, ladder, sampleAccount, type Bid, type CoinView } from "@juno/sdk";
+import { bidBook, coinNow, ladder, sampleAccount, type Bid, type CoinView } from "@zinuk/sdk";
 import { price, short, usd } from "../lib/format";
 import { useAsync } from "../lib/data";
 import { KitAvatar } from "./kit";

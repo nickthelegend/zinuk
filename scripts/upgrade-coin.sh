@@ -7,7 +7,7 @@
 # under coinWasmV1.
 set -euo pipefail
 source "$(dirname "$0")/lib/tx.sh"
-SRC="${JUNO_DEPLOYER:-juno-deployer}"
+SRC="${ZINUK_DEPLOYER:-${JUNO_DEPLOYER:-juno-deployer}}"
 FACTORY="$(node -p 'require(process.argv[1]).factory.contract' "$ROOT/deployments/testnet.json")"
 
 run_tx "upload juno_coin wasm v2" contract upload --wasm "$ROOT/contracts/wasm/out/juno_coin.wasm" --source "$SRC" --network testnet

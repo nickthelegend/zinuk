@@ -1,7 +1,7 @@
 /**
- * Reads live state from every deployed Juno contract on Stellar testnet, so a
+ * Reads live state from every deployed Zinuk contract on Stellar testnet, so a
  * judge can see they exist and hold the runs in the README. Read-only.
- *   pnpm --filter @juno/sdk exec tsx --conditions=source scripts/check-contracts.ts
+ *   pnpm --filter @zinuk/sdk exec tsx --conditions=source scripts/check-contracts.ts
  */
 import { TESTNET, boundTo, coinView, factory, getGift, getRaise, gifts, raiseCount, recentCoins, RAISE_STATUS } from "../src/index.js";
 

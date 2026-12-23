@@ -1,4 +1,4 @@
-/** Juno's five sample accounts: keys in .secrets/samples.json (gitignored), a `juno.sample` label on chain. */
+/** Zinuk's five sample accounts: keys in .secrets/samples.json (gitignored), a `juno.sample` label on chain. */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

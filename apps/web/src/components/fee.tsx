@@ -1,6 +1,6 @@
 /** The network cost of a contract call, shown after simulation and before the wallet signs. */
 import { useEffect, useRef } from "react";
-import { feeText, type NetworkFee } from "@juno/sdk";
+import { feeText, type NetworkFee } from "@zinuk/sdk";
 import { AnimatePresence, m } from "./motion";
 import { Sheet } from "./ui";
 

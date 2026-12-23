@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const dir = mkdtempSync(join(tmpdir(), "zinuk-guard-"));
-process.env.JUNO_DATA = dir;
-process.env.JUNO_MEDIA_MB = "30";
-process.env.JUNO_PROXY_HEADER = "x-real-ip";
+process.env.ZINUK_DATA = dir;
+process.env.ZINUK_MEDIA_MB = "30";
+process.env.ZINUK_PROXY_HEADER = "x-real-ip";
 const { Limit, visitor } = await import("../src/guard.ts");
 const { sweepMedia } = await import("../src/store.ts");
 const { askOutside, isPublic } = await import("../src/outside.ts");

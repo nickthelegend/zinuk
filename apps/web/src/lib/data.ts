@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addSampleAccounts, allCoins, coinViews, joinFeed, type FeedEntry } from "@juno/sdk";
+import { addSampleAccounts, allCoins, coinViews, joinFeed, type FeedEntry } from "@zinuk/sdk";
 import { api, type House, type Moment } from "./api";
 import { isSilent, setWaiting } from "./quiet";
 
@@ -61,9 +61,9 @@ export async function loadFeed(): Promise<FeedItem[]> {
   const views = await coinViews(launched.map((l) => l.coin));
   return joinFeed(moments, launched.flatMap((l) => views.get(l.coin) ?? []));
 }
-/** What the feed shows first: people's moments and Juno's samples, without practice openings and test coins. */
+/** What the feed shows first: people's moments and Zinuk's samples, without practice openings and test coins. */
 export const isPost = (x: FeedItem) => x.kind === "moment";
-/** One post per clip, so a sample clip that several wallets posted shows once: yours first, then Juno's own. Every coin stays on Trade. */
+/** One post per clip, so a sample clip that several wallets posted shows once: yours first, then Zinuk's own. Every coin stays on Trade. */
 export function onePerClip(posts: FeedItem[], me?: string | null): FeedItem[] {
   const rank = (x: FeedItem) => (me && x.moment?.author === me ? 2 : x.sample ? 1 : 0);
   const best = new Map<string, FeedItem>();

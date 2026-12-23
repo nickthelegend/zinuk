@@ -1,5 +1,5 @@
 /** From what the chain says to what the pond shows. Nothing is added: a bud that isn't on the chain yet is marked as yours. */
-import { ladder, type Bid, type CoinView } from "@juno/sdk";
+import { ladder, type Bid, type CoinView } from "@zinuk/sdk";
 import type { BudView, PondView } from "./engine";
 
 export interface Mine {

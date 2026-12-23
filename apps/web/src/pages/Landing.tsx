@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
-import { factory, gifts, raiseCount, TESTNET } from "@juno/sdk";
+import { factory, gifts, raiseCount, TESTNET } from "@zinuk/sdk";
 import { More, Ticker } from "../components/kit";
 import { Brand } from "../components/mark";
 import { TryOut } from "../components/try-out";

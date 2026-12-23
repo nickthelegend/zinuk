@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Buffer } from "buffer";
-import { claimLink, getGift, newClaimKey, payInXlm, quoteXlmForUsdc, recentGifts, refundGift, sendGift, toUnits, type Gift } from "@juno/sdk";
+import { claimLink, getGift, newClaimKey, payInXlm, quoteXlmForUsdc, recentGifts, refundGift, sendGift, toUnits, type Gift } from "@zinuk/sdk";
 import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
 import { AmountWell, GetUsdc, MoneyFrame, QuickChips } from "../components/kit";
 import { Scene } from "../components/scene";

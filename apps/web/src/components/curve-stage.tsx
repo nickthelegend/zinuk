@@ -4,7 +4,7 @@
  * point comes from the coin contract's own curve.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { curve, type CoinView } from "@juno/sdk";
+import { curve, type CoinView } from "@zinuk/sdk";
 import { price } from "../lib/format";
 
 const R = 66, L = 14, T = 18, B = 34;

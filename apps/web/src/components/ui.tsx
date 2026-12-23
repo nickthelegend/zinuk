@@ -4,7 +4,7 @@ import { txUrl } from "../lib/format";
 import { offline, plain, useWaiting } from "../lib/quiet";
 import { AnimatePresence, m, Pill, SPRING } from "./motion";
 import { useReducedMotion } from "motion/react";
-import { FeeDeclined } from "@juno/sdk";
+import { FeeDeclined } from "@zinuk/sdk";
 
 /** The pieces drawn for Zinuk, in `public/pond` (see docs/ART.md). */
 export type ArtName =

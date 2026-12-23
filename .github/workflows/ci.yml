@@ -39,12 +39,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @juno/sdk test
-      - run: pnpm --filter @juno/web test
-      - run: pnpm --filter @juno/sdk build
+      - run: pnpm --filter @zinuk/sdk test
+      - run: pnpm --filter @zinuk/web test
+      - run: pnpm --filter @zinuk/sdk build
       - run: pnpm -r run typecheck
       - run: node scripts/check-lines.mjs README.md
-      - run: pnpm --filter @juno/web build
+      - run: pnpm --filter @zinuk/web build
 
   testnet:
     name: SDK, API and MCP tests against live testnet
@@ -59,6 +59,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # No mocks: these read the deployed contracts and use fresh friendbot accounts.
-      - run: pnpm --filter @juno/sdk run test:bids --retry 2
-      - run: pnpm --filter @juno/api exec vitest run --retry 2
-      - run: pnpm --filter @juno/mcp exec vitest run --retry 2
+      - run: pnpm --filter @zinuk/sdk run test:bids --retry 2
+      - run: pnpm --filter @zinuk/api exec vitest run --retry 2
+      - run: pnpm --filter @zinuk/mcp exec vitest run --retry 2

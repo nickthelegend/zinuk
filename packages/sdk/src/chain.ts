@@ -3,10 +3,10 @@
  * writes sign + send. Adapted from Lathra (projects/lathra/packages/sdk/src/chain.ts).
  */
 import { Keypair, SorobanDataBuilder, contract, rpc, type xdr, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
-import { explain, JunoError } from "./errors.js";
+import { explain, ZinukError } from "./errors.js";
 import { payWith } from "./fee-bump.js";
 import { FEE_MARGIN, INCLUSION_FEE, MAX_FEE, Refused, feeRanOutTwice, feeRefusal, overLimit, refundableFeeRanOut, sendSoroban, withMargin, type NetworkFee, type OnFee } from "./fees.js";
-import { TESTNET, type JunoNetwork } from "./network.js";
+import { TESTNET, type ZinukNetwork } from "./network.js";
 import { inTurn, rpcFor } from "./submit.js";
 
 export interface Signer {
@@ -44,14 +44,14 @@ const specCache = new Map<string, contract.Client>();
 
 export class ContractHandle {
   private constructor(
-    readonly net: JunoNetwork,
+    readonly net: ZinukNetwork,
     readonly contractId: string,
     readonly client: contract.Client,
     private readonly errors: Record<number, string>,
     private readonly signer?: Signer,
   ) {}
 
-  static async connect(contractId: string, errors: Record<number, string>, signer?: Signer, net: JunoNetwork = TESTNET) {
+  static async connect(contractId: string, errors: Record<number, string>, signer?: Signer, net: ZinukNetwork = TESTNET) {
     const opts = {
       contractId,
       networkPassphrase: net.passphrase,
@@ -77,7 +77,7 @@ export class ContractHandle {
     return withArgs(fn as Method, this.client.spec.getFunc(name).inputs.length);
   }
 
-  private simError(tx: contract.AssembledTransaction<unknown>): JunoError | null {
+  private simError(tx: contract.AssembledTransaction<unknown>): ZinukError | null {
     const sim = tx.simulation;
     if (sim && rpc.Api.isSimulationError(sim)) return explain(sim.error, this.errors);
     return null;
@@ -103,7 +103,7 @@ export class ContractHandle {
       if (err) throw err;
       return this.unwrap<T>(tx.result);
     } catch (e) {
-      if (e instanceof JunoError) throw e;
+      if (e instanceof ZinukError) throw e;
       throw explain(e, this.errors);
     }
   }
@@ -116,7 +116,7 @@ export class ContractHandle {
     } catch (e) {
       if (!(e instanceof Refused)) throw e;
       if (/bad_?seq/i.test(e.code)) throw new StaleSequence();
-      throw feeRefusal(e.code) ?? new JunoError("NotAccepted", `${e.message} Try again.`);
+      throw feeRefusal(e.code) ?? new ZinukError("NotAccepted", `${e.message} Try again.`);
     }
   }
 
@@ -199,7 +199,7 @@ export class ContractHandle {
         this.unwrap<T>(tx.result);
         fee = setFee(tx, name, feeRetried ? 2n * FEE_MARGIN : (opts?.margin ?? FEE_MARGIN), opts?.grow, this.canBump);
       } catch (e) {
-        if (e instanceof JunoError) throw e;
+        if (e instanceof ZinukError) throw e;
         throw explain(e, this.errors);
       }
       // A resend that costs no more than what was already shown isn't asked about twice.
@@ -237,7 +237,7 @@ export class ContractHandle {
             await pause(500);
             continue;
           }
-          throw new JunoError(
+          throw new ZinukError(
             "FailedOnChain",
             `Transaction ${txHash.slice(0, 8)}… was included but failed on chain, most likely because another transaction changed this contract after it was simulated. Try again.`,
           );
@@ -251,7 +251,7 @@ export class ContractHandle {
           await pause(1500);
           continue;
         }
-        if (e instanceof JunoError) throw e;
+        if (e instanceof ZinukError) throw e;
         throw explain(e, this.errors);
       }
     }
@@ -266,7 +266,7 @@ export interface WriteOptions {
   margin?: bigint;
 }
 
-class StaleSequence extends JunoError {
+class StaleSequence extends ZinukError {
   constructor() {
     super("NotAccepted", "Stellar testnet did not accept the transaction (another one from this account is still settling). Try again.");
   }
@@ -303,7 +303,7 @@ function setFee(tx: contract.AssembledTransaction<unknown>, call: string, margin
   return { call, simulated, most: BigInt(built.resourceFee) + INCLUSION_FEE };
 }
 
-export async function friendbot(address: string, net: JunoNetwork = TESTNET): Promise<void> {
+export async function friendbot(address: string, net: ZinukNetwork = TESTNET): Promise<void> {
   let last = "";
   for (let i = 0; i < 4; i++) {
     try {
@@ -318,5 +318,5 @@ export async function friendbot(address: string, net: JunoNetwork = TESTNET): Pr
     }
     await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
   }
-  throw new JunoError("Friendbot", "Testnet isn't giving out test XLM right now. Try again in a minute.", { cause: `${address}: ${last}` });
+  throw new ZinukError("Friendbot", "Testnet isn't giving out test XLM right now. Try again in a minute.", { cause: `${address}: ${last}` });
 }

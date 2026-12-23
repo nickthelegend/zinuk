@@ -1,5 +1,5 @@
 /**
- * Network fees on Stellar. Most of what a Juno call costs is rent: whoever
+ * Network fees on Stellar. Most of what a Zinuk call costs is rent: whoever
  * writes a new entry pays for its storage up front, and the price moves with
  * how full the network is. So every write simulates first, says what the
  * network will take before anything is signed, sets a flat margin aside for
@@ -8,9 +8,9 @@
  * more than a transaction's own fee field holds goes inside a fee bump.
  */
 import { TransactionBuilder, rpc, type FeeBumpTransaction, type Keypair, type Operation, type SorobanDataBuilder, type Transaction, type xdr } from "@stellar/stellar-sdk";
-import { JunoError } from "./errors.js";
+import { ZinukError } from "./errors.js";
 import { FEE_LIMIT, SentError, hashesOf, payWith, sendOnce } from "./fee-bump.js";
-import type { JunoNetwork } from "./network.js";
+import type { ZinukNetwork } from "./network.js";
 import { rpcFor } from "./submit.js";
 
 /** A transaction's own fee field is a u32 of stroops: 429.4967295 XLM. Past it, the fee needs a fee bump (fee-bump.ts). */
@@ -45,14 +45,14 @@ export function feeText(stroops: bigint): string {
 }
 
 /** Thrown by an app's `onFee` when the person says no. */
-export class FeeDeclined extends JunoError {
+export class FeeDeclined extends ZinukError {
   constructor() {
     super("Cancelled", "Cancelled. Nothing was sent.");
   }
 }
 
-/** Only for a signer that can't sign a fee bump: Juno's own wallets hold their key and can. */
-export class FeeOverLimit extends JunoError {
+/** Only for a signer that can't sign a fee bump: Zinuk's own wallets hold their key and can. */
+export class FeeOverLimit extends ZinukError {
   constructor(readonly needed: bigint) {
     super("FeeOverLimit", "Testnet storage costs too much right now. Nothing was sent. Try again later.");
   }
@@ -71,7 +71,7 @@ export function withMargin(simulated: bigint, margin = FEE_MARGIN, canBump = tru
 }
 
 /** The Stellar SDK refuses to build a transaction whose fee doesn't fit; say so in words. */
-export function overLimit(e: unknown): JunoError | null {
+export function overLimit(e: unknown): ZinukError | null {
   const m = /exceeds the maximum uint32 value.*?Got (\d+)/.exec(e instanceof Error ? e.message : String(e));
   return m ? new FeeOverLimit(BigInt(m[1]!)) : null;
 }
@@ -89,19 +89,19 @@ export function feeRanOutIn(result: xdr.TransactionResult): boolean {
 }
 
 export const feeRanOutTwice = (hash: string) =>
-  new JunoError("FeeRanOut", `The network cost rose while sending. Nothing changed. Try again. (${hash.slice(0, 8)}…)`);
+  new ZinukError("FeeRanOut", `The network cost rose while sending. Nothing changed. Try again. (${hash.slice(0, 8)}…)`);
 
 /** Why the network turned a transaction away before a ledger, when it is about the fee. */
-export function feeRefusal(code: string): JunoError | null {
-  if (/insufficient_?balance/i.test(code)) return new JunoError("NoXlm", "Not enough XLM for the network cost. Nothing was sent.");
-  if (/insufficient_?fee/i.test(code)) return new JunoError("NotAccepted", "Testnet is crowded right now. Nothing was sent. Try again.");
+export function feeRefusal(code: string): ZinukError | null {
+  if (/insufficient_?balance/i.test(code)) return new ZinukError("NoXlm", "Not enough XLM for the network cost. Nothing was sent.");
+  if (/insufficient_?fee/i.test(code)) return new ZinukError("NotAccepted", "Testnet is crowded right now. Nothing was sent. Try again.");
   return null;
 }
 
 type Op = ReturnType<typeof Operation.invokeHostFunction>;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function simulate(net: JunoNetwork, server: rpc.Server, source: string, op: Op) {
+async function simulate(net: ZinukNetwork, server: rpc.Server, source: string, op: Op) {
   const src = await server.getAccount(source);
   const tx = new TransactionBuilder(src, { fee: String(INCLUSION_FEE), networkPassphrase: net.passphrase }).addOperation(op).setTimeout(120).build();
   const sim = await server.simulateTransaction(tx);
@@ -110,7 +110,7 @@ async function simulate(net: JunoNetwork, server: rpc.Server, source: string, op
 }
 
 /** What one operation would cost right now. Nothing is signed or sent. */
-export async function simulatedFee(net: JunoNetwork, source: string, op: Op, call: string): Promise<NetworkFee> {
+export async function simulatedFee(net: ZinukNetwork, source: string, op: Op, call: string): Promise<NetworkFee> {
   const { sim } = await simulate(net, rpcFor(net), source, op);
   const simulated = BigInt(sim.minResourceFee);
   return { call, simulated, most: withMargin(simulated) + INCLUSION_FEE };
@@ -136,7 +136,7 @@ export async function sendSoroban(server: rpc.Server, tx: Transaction | FeeBumpT
       return { hash: hashesOf(tx)[0]!, got };
     } catch (e) {
       if (e instanceof SentError) {
-        throw new JunoError("StillPending", `Transaction ${e.hash} was sent but isn't in a ledger yet. It may still land: check it on the explorer before trying again.`, { cause: e });
+        throw new ZinukError("StillPending", `Transaction ${e.hash} was sent but isn't in a ledger yet. It may still land: check it on the explorer before trying again.`, { cause: e });
       }
       const [, status, detail] = /^sendTransaction (\w+): (.*)/s.exec((e as Error).message) ?? [];
       if (!status) throw e;
@@ -152,7 +152,7 @@ export async function sendSoroban(server: rpc.Server, tx: Transaction | FeeBumpT
  * contract client. Same margin and single retry.
  */
 export async function landSoroban(
-  net: JunoNetwork,
+  net: ZinukNetwork,
   o: { payer: Keypair; op: Op; margin?: bigint; room?: (data: xdr.SorobanTransactionData, fee: bigint) => SorobanDataBuilder },
 ): Promise<{ hash: string; returnValue?: xdr.ScVal }> {
   const server = rpcFor(net);

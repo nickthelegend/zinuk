@@ -28,27 +28,27 @@ importers:
 
   apps/api:
     dependencies:
-      '@juno/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0
+      '@zinuk/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
 
   apps/app:
     dependencies:
       '@expo/metro-runtime':
         specifier: ~57.0.16
         version: 57.0.19(@expo/log-box@57.0.5)(expo@57.0.32)(react-dom@19.2.3(react@19.2.3))(react-native@0.86.3(@babel/core@7.29.20)(@react-native/metro-config@0.89.1(@babel/core@7.29.20))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
-      '@juno/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
       '@noble/hashes':
         specifier: ^2.0.0
         version: 2.5.0
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0
+      '@zinuk/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       buffer:
         specifier: ^6.0.3
         version: 6.0.3
@@ -158,9 +158,6 @@ importers:
       '@fontsource/pitagon-sans-mono':
         specifier: ^5.3.1
         version: 5.3.1
-      '@juno/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
       '@noble/curves':
         specifier: ^2.0.0
         version: 2.5.0
@@ -173,6 +170,9 @@ importers:
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0
+      '@zinuk/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       buffer:
         specifier: ^6.0.3
         version: 6.0.3
@@ -213,15 +213,15 @@ importers:
 
   packages/mcp:
     dependencies:
-      '@juno/sdk':
-        specifier: workspace:*
-        version: link:../sdk
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0
+      '@zinuk/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -7036,7 +7036,7 @@ snapshots:
       react-refresh: 0.14.2
     optionalDependencies:
       '@babel/runtime': 7.29.20
-      expo: 57.0.32(@babel/core@7.29.20)(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.19)(expo-router@57.0.30)(react-dom@19.3.1(react@19.3.1))(react-native-web@0.21.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-native-worklets@0.13.1(@babel/core@7.29.20)(@react-native/metro-config@0.89.1(@babel/core@7.29.20))(react-native@0.86.3(@babel/core@7.29.20)(@react-native/metro-config@0.89.1(@babel/core@7.29.20))(@types/react@19.3.4)(react@19.3.1))(react@19.3.1))(react-native@0.86.3(@babel/core@7.29.20)(@react-native/metro-config@0.89.1(@babel/core@7.29.20))(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 57.0.32(@babel/core@7.29.20)(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.19)(expo-router@57.0.30)(react-dom@19.2.3(react@19.2.3))(react-native-web@0.21.4(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-native-worklets@0.13.1(@babel/core@7.29.20)(@react-native/metro-config@0.89.1(@babel/core@7.29.20))(react-native@0.86.3(@babel/core@7.29.20)(@react-native/metro-config@0.89.1(@babel/core@7.29.20))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3))(react-native@0.86.3(@babel/core@7.29.20)(@react-native/metro-config@0.89.1(@babel/core@7.29.20))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@babel/core'
       - supports-color
