@@ -684,6 +684,27 @@ fn when_everybody_leaves_nothing_stays_behind() {
     }
 }
 
+/// Known, and written into SECURITY.md: whoever holds every coin there is gets
+/// more by redeeming than by selling. `sell` pays the curve's price and leaves
+/// the floor, which then goes to the creator; `redeem` pays out both.
+#[test]
+fn the_holder_of_every_coin_gets_more_by_redeeming_than_by_selling() {
+    let leave = |redeem: bool| {
+        let (t, [a, _]) = opened_with_a_sealed_bid(0, 0);
+        t.coin.buy(&a, &5, &RICH);
+        let s = t.coin.state();
+        let (all, quoted) = (s.floor_vault + s.curve_reserve, t.coin.quote_sell(&5));
+        let paid = if redeem { t.coin.redeem(&a, &5) } else { t.coin.sell(&a, &5, &0) };
+        let to_creator = t.coin.state().creator_earnings - s.creator_earnings;
+        assert_eq!(paid + to_creator, all, "nothing is lost, it only goes elsewhere");
+        (paid, all, quoted)
+    };
+    let ((sold, all, quoted), (redeemed, ..)) = (leave(false), leave(true));
+    assert_eq!(sold, quoted);
+    assert_eq!(redeemed, all - all / 100);
+    assert!(redeemed > sold);
+}
+
 /// xorshift: the same runs every time.
 struct Dice(u64);
 impl Dice {
