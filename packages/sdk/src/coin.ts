@@ -172,11 +172,18 @@ export async function quoteBuy(id: string, quantity: number) {
 export async function quoteSell(id: string, quantity: number) {
   return (await coin(id)).read<bigint>("quote_sell", { quantity });
 }
+/**
+ * Testnet's nodes are a ledger or two apart. Right after a trade one may still
+ * see the coin as it was before and refuse the next one, so a refused price is
+ * asked for again for a few seconds, always with the limit you agreed to.
+ */
 export async function buy(signer: Signer, id: string, quantity: number, maxCost: bigint) {
-  return (await coin(id, signer)).write<bigint>("buy", { buyer: signer.publicKey, quantity, max_cost: maxCost });
+  const c = await coin(id, signer);
+  return whenOpen(["Slippage"], () => c.write<bigint>("buy", { buyer: signer.publicKey, quantity, max_cost: maxCost }), 6000);
 }
 export async function sell(signer: Signer, id: string, quantity: number, minOut: bigint) {
-  return (await coin(id, signer)).write<bigint>("sell", { seller: signer.publicKey, quantity, min_out: minOut });
+  const c = await coin(id, signer);
+  return whenOpen(["Slippage", "Balance"], () => c.write<bigint>("sell", { seller: signer.publicKey, quantity, min_out: minOut }), 6000);
 }
 export async function redeem(signer: Signer, id: string, quantity: bigint) {
   return (await coin(id, signer)).write<bigint>("redeem", { holder: signer.publicKey, quantity });
