@@ -27,6 +27,39 @@ Raise #6: 64 investors, 20 of them with a private bid as well. Investor 65 was r
 
 The draw took 27 of 400 million instructions, 71 of 400 ledger entries, 32.5 of 132.1 KB written, 0.2 of 16.4 KB of events. The launch took 23 of 400 million instructions, 136 of 400 ledger entries, 10.2 of 132.1 KB written, 13.7 of 16.4 KB of events.
 
+## A raise from start to launch, on the page
+
+Raise #10, record [`2026-12-23T22-45-13-200Z-web-raise-launch.json`](../deployments/e2e/2026-12-23T22-45-13-200Z-web-raise-launch.json).
+
+| Step | Transaction |
+|---|---|
+| Seal a private bid | [ade59212…fe67](https://stellar.expert/explorer/testnet/tx/ade592123c82b896f0c476a55aed5b6e475ae2c734d89860bafcdf48b4bbfe67) |
+| Enter the public round with 5 tickets | [c153ac96…6f84](https://stellar.expert/explorer/testnet/tx/c153ac961b221808db4f2b8b536fdfba2da7de77c25c8e139ca3d070b36b6f84) |
+| Bring the drand round on chain | [930953a5…00f3](https://stellar.expert/explorer/testnet/tx/930953a5f75ce05ab1c5a73ea1677a4d15f065ba9acafc688b9ebca016c600f3) |
+| Draw the lottery | [65f39fad…a1a8](https://stellar.expert/explorer/testnet/tx/65f39fad2939992183eb5ee18af4cae4252b8e9b86c17c230aa4ab586480a1a8) |
+| Claim the tokens | [d6e87c2a…feee](https://stellar.expert/explorer/testnet/tx/d6e87c2adbb348e11d8f1c608eef9eef90ed8294a3c306c95bccbd8c9d0ffeee) |
+| Claim the milestone | [c748eb9c…5355](https://stellar.expert/explorer/testnet/tx/c748eb9c484e8bfd52a2e7ec8cec862712cca6711b8be6d1b3acc26942bd5355) |
+| Release the milestone | [909d5cb2…35e1](https://stellar.expert/explorer/testnet/tx/909d5cb271e62bee8eb182821b8de935a22a6dff37bf723dd617ad49fc0435e1) |
+| Claim the milestone | [ea01f98b…677e](https://stellar.expert/explorer/testnet/tx/ea01f98bf61206a03780ef1a4254197ddd087eb3027824aa9395a6e76072677e) |
+| Release the milestone | [3ab2fe80…ecc6](https://stellar.expert/explorer/testnet/tx/3ab2fe80df7acf89353734e4bf882dc69f04d395a9cc81228e4e69fcdfa0ecc6) |
+| Launch: unfreeze every holder | [e24ddbbc…7478](https://stellar.expert/explorer/testnet/tx/e24ddbbc1955c134f0a83c837adf563b89fdddacb2f7739a6b4f104e0f6c7478) |
+
+## A raise its holder stops, on the page
+
+Raise #9, record [`2026-12-23T22-17-51-854Z-web-raise-veto.json`](../deployments/e2e/2026-12-23T22-17-51-854Z-web-raise-veto.json). The first step is claimed, the holder votes against it, and takes the locked money back.
+
+| Step | Transaction |
+|---|---|
+| Seal a private bid | [587db1d2…2bc3](https://stellar.expert/explorer/testnet/tx/587db1d2a5a8af7d18364eddb6a657b76528af7a5a34a1e6b3c67333541b2bc3) |
+| The page opens the private bid | [729762fa…582a](https://stellar.expert/explorer/testnet/tx/729762fafc36eb088e23b866000fdc09cb6f52284aa84d2c751968cd54ad582a) |
+| Enter the public round with 5 tickets | [f6575c0e…0aee](https://stellar.expert/explorer/testnet/tx/f6575c0e7013a2275e18a84b093d7a35834d42090bfa5281112689da0ded0aee) |
+| Bring the drand round on chain | [bcd96e1a…7363](https://stellar.expert/explorer/testnet/tx/bcd96e1a5388f2d4e259fa19de70f74ee20061ca2647ca393a30f0e253997363) |
+| Draw the lottery | [22cf369d…acf0](https://stellar.expert/explorer/testnet/tx/22cf369d75599a25ea3feedc8361fa118c0a23a27ea222de5806f4cc3f0aacf0) |
+| Claim the tokens | [24c1a99b…8382](https://stellar.expert/explorer/testnet/tx/24c1a99bfcffd67b686da705dbaf78b505572ee076cce2ec57d602eaf6158382) |
+| Claim the milestone | [a6a3a6da…e167](https://stellar.expert/explorer/testnet/tx/a6a3a6daa946621c6caa77f31e14cb19d7380c436c4a7622fd6363a4e079e167) |
+| Veto the milestone | [4c8a26f4…f379](https://stellar.expert/explorer/testnet/tx/4c8a26f451c0fc8f319a0ed9e103f01d788d5fc3bfce0e4ffbeb250d6f61f379) |
+| Take the locked share back | [3331c7d7…0ee8](https://stellar.expert/explorer/testnet/tx/3331c7d777a85a3819b9884cdca97b46e314f35c91aa50012c8cbf75e1cc0ee8) |
+
 ## A founder who closes the token's account
 
 Raise #5, record [`2026-12-23T22-08-33-965Z-closed-issuer.json`](../deployments/e2e/2026-12-23T22-08-33-965Z-closed-issuer.json). The lottery is drawn, then the founder closes the issuer. Everybody's leftover money comes back without the token, and the holders stop the raise and take the rest.
@@ -98,15 +131,15 @@ Record [`2026-12-23T21-54-26-741Z-mcp.json`](../deployments/e2e/2026-12-23T21-54
 
 ## Send, claim and swap, on the page
 
-Record [`2026-12-23T22-23-33-504Z-web-money.json`](../deployments/e2e/2026-12-23T22-23-33-504Z-web-money.json).
+Record [`2026-12-23T22-56-53-364Z-web-money.json`](../deployments/e2e/2026-12-23T22-56-53-364Z-web-money.json).
 
 | Step | Transaction |
 |---|---|
-| Swap XLM for 5 USDC | [a9879611…b35a](https://stellar.expert/explorer/testnet/tx/a9879611d377489ebf7235fab62424fb87f5e0c5c6300f0dd8c5fba8ba27b35a) |
-| Send 1 USDC | [cb49c238…698d](https://stellar.expert/explorer/testnet/tx/cb49c2388323c57a5f82c829adf7651d95edff7292336bb805d25cb74d86698d) |
-| XLM into 1 USDC for a gift | [82d059cb…b409](https://stellar.expert/explorer/testnet/tx/82d059cba8aa27e1d8d6d7b0aa41c23f4165cb71bc1dc5d15d2241da87e9b409) |
-| Send it | [8e9720c3…febb](https://stellar.expert/explorer/testnet/tx/8e9720c3b49b0dc38cb8b59fde4c29acab4448ed1e1eeda4b4ac099144e9febb) |
-| Claim it to a passkey account, fee paid for them | [b9f406a3…c3a8](https://stellar.expert/explorer/testnet/tx/b9f406a316d6860b90032fd24850de8cc56c948ad711c3df4bea50309617c3a8) |
+| Swap XLM for 5 USDC | [89295408…703f](https://stellar.expert/explorer/testnet/tx/89295408febfa8175ade7065934ffebdc85810e7b616715535ba6e2186f0703f) |
+| Send 1 USDC | [8d62643f…9a5c](https://stellar.expert/explorer/testnet/tx/8d62643fbcf4d5ee492f4b9ada4720ae6d957008bc465603f88612d834cc9a5c) |
+| XLM into 1 USDC for a gift | [e3e868f4…7f21](https://stellar.expert/explorer/testnet/tx/e3e868f4b1e205e50282bb0f4f51eadf1a02cd26b02c990752c071e05bcf7f21) |
+| Send it | [078bdb11…5543](https://stellar.expert/explorer/testnet/tx/078bdb11ec0e36f3825f089dfdc1340c606be1ee71856f8ea237e86270065543) |
+| Claim it to a passkey account, fee paid for them | [4c69de9f…3410](https://stellar.expert/explorer/testnet/tx/4c69de9fb24dae2d15ed9e9a738f4c5b6378e637febe291b1f5d93623df83410) |
 
 ## Sample raise #1: Lantern Night, a short film
 
@@ -118,6 +151,8 @@ Run by our labelled sample accounts.
 | Owl gave its admin to the launchpad | [b826a9be…e63d](https://stellar.expert/explorer/testnet/tx/b826a9be7829ab66bbca3d8ae50002907db628814da850058e9d54e6b79ee63d) |
 | Owl locked the issuer for good | [04700c57…8f10](https://stellar.expert/explorer/testnet/tx/04700c57c110aa59bc9c1190a5f05faf25e2df4a0e0342760c9f3e1254dd8f10) |
 | Owl opened raise #1 | [1c843b59…0aac](https://stellar.expert/explorer/testnet/tx/1c843b59fb8bba0b100ecb9a09b33586c0d45ab5f2f054e3bd890cbf60010aac) |
+| Fox bought 3 lottery tickets | [dda1b145…bd76](https://stellar.expert/explorer/testnet/tx/dda1b14503faa890da4bb24346762b133c740e24c554e8bc3634b541a328bd76) |
+| Bunny bought 4 lottery tickets | [66f0c4ce…c8d8](https://stellar.expert/explorer/testnet/tx/66f0c4ce64a7ccad82a6873969caa3125a05c8ac5c39846116cc9cac88c5c8d8) |
 
 ## Sample raise #7: Paper Boats, the game
 

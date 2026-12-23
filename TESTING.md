@@ -1,33 +1,225 @@
 # Testing
 
-Counts from the runs on 2026-12-22. What is real, blocked or missing is in the README under [What's real and what's not](README.md#whats-real-and-whats-not). CI runs every suite except the two in Chrome on each push. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
+Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing is in the README under [What is not live](README.md#what-is-not-live). GitHub's CI ([ci.yml](.github/workflows/ci.yml)) does not start while this repository is private; it starts by itself once it is public. Until then the full run on a clean checkout, on one Mac, is what counts: on Dec 23 a fresh clone of `ff3d35b` passed all 122 contract tests, and with the same contracts a fresh clone of `0d9dc58` was installed from the lockfile and passed every typecheck and the SDK, MCP and web tests; the 39 server tests passed on one of `cfb61b1`, and nothing they cover has changed since. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
 
 ## Summary
 
 | Suite | Command | Tests | Result |
 |---|---|---|---|
-| Soroban contracts | `pnpm test:contracts` | **48** | 48 passed |
-| SDK unit | `pnpm --filter @juno/sdk test` | **42** | 42 passed |
-| People bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds (live testnet, fresh accounts) | `pnpm --filter @juno/sdk test:bids` | **7** | 7 passed, not all in one sitting |
-| MCP (real MCP client, live testnet reads) | `pnpm --filter @juno/mcp test` | **6** | 6 passed |
-| API (signed social writes, event index, media, sample bidders, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @juno/api test` | **21** | 21 passed |
-| Web app end to end (Chrome, live testnet) | `pnpm --filter @juno/web e2e` | **8** (4 tests × 390 and 1440) | 8 passed |
-| Phone app end to end (Playwright, Chrome, live testnet) | `pnpm --filter @juno/app e2e` | **8** (4 tests × 390 and 1440) | 8 passed (see below) |
-| **Total automated** | | **135** | 135 passed, not all in one sitting: see the phone app section |
-| Live testnet end-to-end runs | `pnpm test:testnet` (per flow) | 5 flows | all finished, txs in `deployments/e2e/` |
-| Phone app flows on testnet | Playwright, see below | 3 flows × 2 widths, in parallel | all finished, 52 txs in the final round, every one `successful` on Horizon |
-| Web app driven by hand on testnet | browser, see below | 2 flows | done, txs below |
+| Soroban contracts | `pnpm test:contracts` | **122** | passed, 0 ignored |
+| SDK unit | `pnpm --filter @zinuk/sdk test` | **51** | passed |
+| SDK on live testnet: people bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens | `pnpm --filter @zinuk/sdk test:bids` | **12** | passed |
+| MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
+| API (signed social writes, event index, uploads and their limits, sample bidders, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **39** | passed |
+| Web app, what a launch does moment by moment | `pnpm --filter @zinuk/web test` | **66** | passed |
+| Web app in Chrome, live testnet: a launch, posting a clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **24** | passed: 12 tests, each at 1440 and 390 |
+| Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
+| **Total automated** | | **321** | |
 
 ### Contract tests by crate
 
 | Crate | Tests | What they cover |
 |---|---|---|
-| `juno-coin` | 24 | one clearing price and refunds, undersubscribed auction, snipe attacks (late commit, early reveal, early curve buy) refused, late reveal refused and unrevealed bids pay 1%, copied commitments can't be revealed by someone else, reveal must fit escrow and hash, double claim / claim before settle refused, curve buy/sell and floor, a round trip never profits, pro-rata floor redeem, earnings only to the creator, SEP-41 transfer/approve and holder perks, bad config refused, floor arbitrage after a rich auction unprofitable, settling as soon as every bid is open and never before, and 3 curve tests (same numbers as the NEAR edition, sells never pay more than buys cost, whole-curve cost) |
-| `juno-factory` | 2 | launch deploys a working coin; slugs unique and windows bounded |
-| `juno-gifts` | 6 | send and claim with the link key, a copied claim can't be redirected, double claim refused, expiry refunds the sender and blocks late claims, claim keys single-use, tips move money and count per moment |
-| `juno-kol` | 8 | the real `@bsky.app` proof (PLC log, signed commit, MST path) passes every check in 12,159,259 instructions (3% of a transaction), tampering is caught, k256 and p256 identities bind and claim, a proof can't be redirected to another address, p256 needs the matching key, unclaimed tips refund after 30 days |
-| `juno-raise` | 5 | lottery on a real drand round against the **real Lathra beacon wasm**, then milestones, then launch; missed minimum refunds everyone plus the bonus; holder veto stops releases and refunds the rest; windows and allowlist enforced; bad raises refused |
-| `juno-account` | 3 | a passkey (secp256r1 WebAuthn) signature authorizes; wrong payload, unknown key or no user presence fails; keys can be added but never all removed |
+| `juno-coin` | 36 | One clearing price and refunds; bids after the close and buys before it refused; a copied bid can't be opened by somebody else; a bid left closed costs 1%; the curve and the floor: a round trip never profits, nobody drains the floor after a rise and a fall, and when everybody leaves nothing stays behind; 64 winners settle; what a creator can do by opening one of many bids late, and what it costs them; the curve's numbers match the earlier NEAR edition |
+| `juno-factory` | 6 | A launch deploys a working coin; a full book of 64 and a claim of many tips fit into testnet's limits, measured with the built wasm; no names with invisible signs or letters of another alphabet; who may set the Bluesky mark |
+| `juno-gifts` | 6 | Send and claim with the link's key; a copied claim can't be redirected; expiry gives the money back; keys work once; tips count per moment |
+| `juno-kol` | 21 | The real `@bsky.app` proof (key history, signed commit, path to the post) passes every check and fits into one transaction; tampering is caught; a proof can't pay another address; an older post can't take the account back; a replaced signing key; nobody can fill an account's list so that its tips can't be paid; tips go back after 30 days |
+| `juno-raise` | 50 | The lottery on a real drand round against the real beacon wasm, then steps, then the launch; a missed minimum pays everyone back with the bonus; a veto stops the money; 45 more tests of what a founder, a bidder or a stranger could try |
+| `juno-account` | 3 | A passkey signature authorizes; a wrong payload, an unknown key or nobody present fails; keys can be added but never all removed |
+
+### Every place taken
+
+If the last step of a full opening or a full raise didn't fit into one Stellar transaction, whoever took all places could lock everybody's money. That was so for raises until Dec 23: the limit said 100 investors, and `launch` for 100 writes 16,828 bytes of events, where the network allows 16,384. It says 64 now, with one transaction for everybody, so that nobody can sell before the others. And if the network ever changed its limits, holders could free themselves one by one 37 days after the last veto window.
+
+Measured in the test environment with the built wasm, the longest texts and a full allowlist (`a_full_raise_fits_the_networks_limits`; the test fails above three quarters of any limit, or 85% for the events of a launch with the longest token code):
+
+| | CPU | Memory | Disk reads | Writes | Entries | Bytes written | Bytes of events |
+|---|---|---|---|---|---|---|---|
+| The raise is opened | 2% | 10% | 2 of 200 | 61 of 200 | 68 of 400 | 12,632 of 132,096 | 672 of 16,384 |
+| A ticket is bought | 0% | 4% | 2 of 200 | 6 of 200 | 10 of 400 | 7,584 of 132,096 | 240 of 16,384 |
+| The lottery is drawn | 5% | 12% | 0 of 200 | 65 of 200 | 71 of 400 | 34,916 of 132,096 | 192 of 16,384 |
+| One investor collects | 0% | 4% | 2 of 200 | 3 of 200 | 7 of 400 | 4,404 of 132,096 | 832 of 16,384 |
+| A step is paid | 0% | 3% | 0 of 200 | 3 of 200 | 6 of 400 | 8,260 of 132,096 | 436 of 16,384 |
+| Launched for everybody | 4% | 17% | 64 of 200 | 68 of 200 | 138 of 400 | 16,268 of 132,096 | 13,676 of 16,384 |
+
+The same on testnet, each place with its own wallet (`packages/sdk/scripts/full-house.ts`, [`deployments/full-house.json`](deployments/full-house.json)):
+
+| | Transaction | Instructions | Writes | Entries | Bytes written | Bytes of events |
+|---|---|---|---|---|---|---|
+| A coin settled, 64 winners | [0304a383…de84](https://stellar.expert/explorer/testnet/tx/0304a3835f34fe569c86e9a914fa3ed676be42c0f1468cff910e859a9148de84) | 36 of 400 M | 129 of 200 | 130 of 400 | 43,632 of 132,096 | 3,552 of 16,384 |
+| A raise drawn, 64 investors | [f8a41f62…e91b](https://stellar.expert/explorer/testnet/tx/f8a41f62fa57abfdd80f55574cdda5d4da822032a896b179f9b9f9f61a84e91b) | 27 of 400 M | 65 of 200 | 71 of 400 | 32,500 of 132,096 | 192 of 16,384 |
+| The same raise launched | [65876869…cd2a](https://stellar.expert/explorer/testnet/tx/65876869571316de39c720b49da8bea31e0d72e5a88cc1289580b3bc02f8cd2a) | 23 of 400 M | 67 of 200 | 136 of 400 | 10,160 of 132,096 | 13,684 of 16,384 |
+
+### What the contracts got wrong before
+
+**Twenty tests of the raise fail against the contract that was on testnet from Dec 17 to 23.** All pass now.
+
+| Test | What went wrong before |
+|---|---|
+| `a_founder_who_cannot_be_paid_does_not_block_a_release` | A founder who couldn't receive USDC made the release fail, and the raise stood still |
+| `a_founder_who_cannot_be_paid_does_not_block_the_launch` | For the same reason nobody's tokens were unfrozen at the launch |
+| `one_holder_in_trouble_does_not_stop_the_launch_for_the_others` | One investor who couldn't be unfrozen held up all the others |
+| `a_founder_who_never_launches_cannot_keep_the_tokens_frozen` | A founder who took the money and never launched left the tokens frozen for good |
+| `a_founder_who_stops_can_be_stopped` | A founder who never claimed the next step locked the rest of the money |
+| `deposits_cannot_be_locked_for_years` | A raise could be set to end in many years, with the deposits inside |
+| `a_full_raise_fits_the_networks_limits` | 100 investors were allowed, but a launch for 100 doesn't fit into one transaction |
+| `a_raise_cannot_outgrow_its_ledger_entry` | Texts too long to store made the draw fail, and locked every deposit |
+| `a_full_house_always_reaches_the_minimum` | Somebody could fill every place with the smallest ticket, make the raise miss its minimum, and earn the bonus |
+| `a_token_belongs_to_one_raise` | A second raise could mint the token of the first |
+| `tokens_from_outside_the_raise_have_no_vote` | Tokens from outside counted when holders vote |
+| `a_vote_needs_no_claim_first` | Whoever hadn't collected yet couldn't vote |
+| `a_token_that_cannot_be_frozen_is_refused` | With a token that can't be frozen every claim failed, and the founder was still paid |
+| `who_claims_after_the_launch_can_trade_too` | Whoever collected after the launch got frozen tokens |
+| `a_raise_nobody_joined_gives_the_bonus_back` | The founder's bonus stayed in the contract if nobody came |
+| `an_unopened_bid_earns_no_bonus` | A private bid that was never opened earned a share of the bonus |
+| `opening_a_crumb_of_a_big_deposit_earns_a_crumb` | A big deposit with a tiny bid earned the bonus of the whole deposit |
+| `a_deposit_that_could_never_be_taken_earns_no_bonus` | So did a deposit above the private cap |
+| `a_negative_private_cap_is_refused` | With a negative private cap the founder's friend was paid more than they put in, from the public's money |
+| `a_price_that_breaks_the_claims_is_refused` | At a price near zero a raise sold more tokens than a Stellar balance can hold, and nobody could claim |
+
+**Seven more fail against the first draft of the new contract.** It was never deployed.
+
+| Test | What went wrong before |
+|---|---|
+| `a_founder_who_breaks_the_token_cannot_keep_the_money` | A founder who switched freezing off after the lottery stopped every refund |
+| `nor_can_they_after_a_veto` | The same after holders had stopped the raise |
+| `whoever_has_not_added_the_token_gets_the_money_first` | No refund for whoever hadn't added the token to their wallet yet |
+| `nobody_else_can_raise_with_your_token` | A stranger could open a raise with somebody else's token between two of the founder's steps |
+| `a_token_handed_over_for_nobody_is_refused` | A token handed over without naming a founder was accepted |
+| `a_price_that_buys_next_to_nothing_is_refused` | A ticket could buy one ten-millionth of a token |
+| `a_private_bid_that_buys_nothing_is_refused` | A private bid could be opened that buys nothing |
+
+**Four more fail against the second draft.** That one was deployed (`CCBXS2GBZMRUSSC5FU6RK34XTTXEKK6PNWHC4SNEFV6FC2TGEYPHQ4KJ`) and only used for our own trial runs.
+
+| Test | What went wrong before |
+|---|---|
+| `a_large_holder_who_vanishes_with_the_founder_locks_nobody_in` | If the founder and a large holder were gone, the rest never reached the votes to get their money back |
+| `a_founder_who_vanishes_after_a_step_never_locks_the_rest` | The same after a first step was paid out |
+| `nine_of_ten_can_stop_a_founder` | A raise could demand every single vote for a veto, so one friend with one ticket switched it off |
+| `private_bidders_get_time_to_open` | The public sale could start one second after the private round, and no sealed bid could be opened |
+
+All 31 are in [`contracts/raise/src/test/attacks.rs`](contracts/raise/src/test/attacks.rs). The other tests in that file passed on the first version too, or test functions and rules that came with the fixes.
+
+What the contract can't see, the app checks on Stellar before it shows a raise. `packages/sdk/test/testnet/raise-check.test.ts` makes three locked issuers on testnet. One is clean and passes. One signed an allowance before the lock, one left a sell offer open; both could still make 1,000,000 tokens, and the check refuses them before and after that. The earlier check let both pass.
+
+### A founder who closes the token's account
+
+The test environment can't delete an account, so `packages/sdk/scripts/closed-issuer.ts` did it on testnet: three investors, the lottery, then the founder closes the issuer. Issuer closed in [7b11dbfd…a458](https://stellar.expert/explorer/testnet/tx/7b11dbfded4d86913ef7a32365e8a11f9f93e8034100f183b7c1f505df9aa458). The two who had money coming got it without a token ([3075d732…adc2](https://stellar.expert/explorer/testnet/tx/3075d7327e8c5da1b846a242f96b0e6f85e404cc36b4eca772aec9fac2eaadc2), [66626035…b970](https://stellar.expert/explorer/testnet/tx/66626035182a64e23129be6960e37e213640810539359a0e3bf54a59e648b970)), and a second claim stops at `TokenNotReady`. The founder then claimed the first step, one investor's vote stopped the raise ([8c720f97…0b61](https://stellar.expert/explorer/testnet/tx/8c720f977f365491570c6ccb8cdab70c9bd83fb8df30027a58c74678d88f0b61)), and all three took their share back. Each ended with more than before, because the founder's bonus of 0.5 USDC was shared among them. Raise #5, record `deployments/e2e/2026-12-23T22-08-33-965Z-closed-issuer.json`.
+
+## Starting it by hand
+
+`pnpm start` uses ports 8790 and 5190, or the next free ones, and makes a testnet account that pays fees in `.secrets/` (gitignored). `ZINUK_PHONE=1` also builds the phone app and serves it at `/mobile`. An agent starts the MCP server with `npx tsx --conditions=source packages/mcp/src/main.ts` and `ZINUK_AGENT_SECRET` set to a testnet key that holds USDC.
+
+## Runs in the browser (2026-12-23)
+
+Each run starts with an empty browser and a wallet made on the page. Every hash was looked up on Horizon by the run itself.
+
+### Four launches in a row
+
+1440 × 900 and 390 × 844, night and morning. Times count from opening the app, the bid was dragged into shape and held to seal.
+
+| Launch | Sealed | Result shown | Collected | Everybody paid | Bid | Settled |
+|---|---|---|---|---|---|---|
+| 1440, night | 31.5 s | 95.7 s | 101.9 s | 0.0046 USDC | [a7851106…aa71](https://stellar.expert/explorer/testnet/tx/a7851106e46510e9e378df90cc08340b9342f3192da4f38817b2a5726c42aa71) | [6f135f85…fcf0](https://stellar.expert/explorer/testnet/tx/6f135f856d0eb9d6abf747a7e643939240a40906a9f53ad2ebcc1340270afcf0) |
+| 390, morning | 32.9 s | 102.0 s | 108.3 s | 0.004 USDC | [a51551d5…53d9](https://stellar.expert/explorer/testnet/tx/a51551d5d04890a101f568a9c5237040daeb1e644254d5df13f0598e192353d9) | [b870bc51…a9d2](https://stellar.expert/explorer/testnet/tx/b870bc51c32223c394c54a5eec26cca2ac02abfc9381759d965fd21e07b6a9d2) |
+| 1440, morning | 26.4 s | 93.1 s | 102.9 s | 0.0023 USDC | [20d9cb4c…5c67](https://stellar.expert/explorer/testnet/tx/20d9cb4c1dfc7c4408b9ddb515c18f656367ddc9db238fda5a4c64a5a0675c67) | [a7269178…a77c](https://stellar.expert/explorer/testnet/tx/a7269178fa451534bfd010faa9bbf8c9831677ae28c6ed10247aa44c089da77c) |
+| 390, night | 33.6 s | 98.5 s | 104.9 s | 0.0041 USDC | [722fc3de…b854](https://stellar.expert/explorer/testnet/tx/722fc3de97f2a636a688ad10f60543c17848a165ba526f3de997232b446ab854) | [051bbf1d…bee8](https://stellar.expert/explorer/testnet/tx/051bbf1d1c48b5ecc2ef0d4c3c7c6f7fe092b8a832ecf00eb02a1dc12719bee8) |
+
+### Every page test, once
+
+`pnpm --filter @zinuk/web e2e` holds 12 tests, and each ran at 1440 and at 390, one after another between 22:23 and 23:45 UTC, while small fixes went in. 19 passed at the first try. Five needed another run:
+
+- One launch test lost its bid and then had too few coins to sell. It bids higher now. Its next try stopped when this Mac couldn't look up testnet's address for a moment, and the third passed.
+- The page test started while Chrome was replacing itself with a new version.
+- Both tests of posting a clip met a moment without network, and showed a real mistake: when Claude couldn't be reached, the page said that testnet wasn't answering. It names Claude now.
+- The test that comes back when everything is over found another: the page didn't say that the money had arrived. It does now.
+
+### What the launch tests check
+
+`apps/web/e2e/opening.spec.ts` repeats a launch at both widths, and also checks that every page loads with real data, no sideways scroll and no text under 13 px, that someone who asked for no motion sees the same launch drawn, and that no page calls anything missing while testnet doesn't answer.
+
+`apps/web/e2e/closed-tab.spec.ts` seals a bid and closes the tab. Whoever comes back while the bids open finds theirs opened by the page. Whoever comes back after everything is over reads "Never opened" and collects the deposit less 1%.
+
+### Send, claim, swap and tips
+
+`apps/web/e2e/money.spec.ts`. The claim happens in a second, empty browser at 390 × 844 with Chrome's virtual passkey, not a person's phone.
+
+1440x900, [`2026-12-23T22-23-33-504Z-web-money.json`](deployments/e2e/2026-12-23T22-23-33-504Z-web-money.json)
+
+| Step | Transaction |
+|---|---|
+| Swap XLM for 5 USDC | [a9879611…b35a](https://stellar.expert/explorer/testnet/tx/a9879611d377489ebf7235fab62424fb87f5e0c5c6300f0dd8c5fba8ba27b35a) |
+| Send 1 USDC | [cb49c238…698d](https://stellar.expert/explorer/testnet/tx/cb49c2388323c57a5f82c829adf7651d95edff7292336bb805d25cb74d86698d) |
+| XLM into 1 USDC for a gift | [82d059cb…b409](https://stellar.expert/explorer/testnet/tx/82d059cba8aa27e1d8d6d7b0aa41c23f4165cb71bc1dc5d15d2241da87e9b409) |
+| Send it | [8e9720c3…febb](https://stellar.expert/explorer/testnet/tx/8e9720c3b49b0dc38cb8b59fde4c29acab4448ed1e1eeda4b4ac099144e9febb) |
+| Claim it to a passkey account, fee paid for them | [b9f406a3…c3a8](https://stellar.expert/explorer/testnet/tx/b9f406a316d6860b90032fd24850de8cc56c948ad711c3df4bea50309617c3a8) |
+
+390x844, [`2026-12-23T22-56-53-364Z-web-money.json`](deployments/e2e/2026-12-23T22-56-53-364Z-web-money.json)
+
+| Step | Transaction |
+|---|---|
+| Swap XLM for 5 USDC | [89295408…703f](https://stellar.expert/explorer/testnet/tx/89295408febfa8175ade7065934ffebdc85810e7b616715535ba6e2186f0703f) |
+| Send 1 USDC | [8d62643f…9a5c](https://stellar.expert/explorer/testnet/tx/8d62643fbcf4d5ee492f4b9ada4720ae6d957008bc465603f88612d834cc9a5c) |
+| XLM into 1 USDC for a gift | [e3e868f4…7f21](https://stellar.expert/explorer/testnet/tx/e3e868f4b1e205e50282bb0f4f51eadf1a02cd26b02c990752c071e05bcf7f21) |
+| Send it | [078bdb11…5543](https://stellar.expert/explorer/testnet/tx/078bdb11ec0e36f3825f089dfdc1340c606be1ee71856f8ea237e86270065543) |
+| Claim it to a passkey account, fee paid for them | [4c69de9f…3410](https://stellar.expert/explorer/testnet/tx/4c69de9fb24dae2d15ed9e9a738f4c5b6378e637febe291b1f5d93623df83410) |
+
+1440x900, [`2026-12-23T22-26-18-267Z-web-tips.json`](deployments/e2e/2026-12-23T22-26-18-267Z-web-tips.json)
+
+| Step | Transaction |
+|---|---|
+| Tip @testaccount.bsky.social 1 USDC | [dace0468…7702](https://stellar.expert/explorer/testnet/tx/dace0468e61d02e9e1b1fcf3747107e1d69a3150e0008aa30555c0b3ba0d7702) |
+| Tip a clip 0.5 USDC | [107623ca…5e3d](https://stellar.expert/explorer/testnet/tx/107623ca82a9532c590d556e49f9b0e942daf090ff2887198089d709bccb5e3d) |
+
+390x844, [`2026-12-23T23-02-52-891Z-web-tips.json`](deployments/e2e/2026-12-23T23-02-52-891Z-web-tips.json)
+
+| Step | Transaction |
+|---|---|
+| Tip @testaccount.bsky.social 1 USDC | [4d01db4f…e321](https://stellar.expert/explorer/testnet/tx/4d01db4f01faa5977e8946d147a715c77d959286271b8bc436bfb49f2325e321) |
+| Tip a clip 0.5 USDC | [efbe0fe3…33e8](https://stellar.expert/explorer/testnet/tx/efbe0fe325be8b727534d3a3d853fc196da709888fa4ef5de33eb2a16beb33e8) |
+
+### Two raises, from start to end
+
+`apps/web/e2e/raise.mjs` starts them in the app and comes back whenever a step is due. Each run is one browser with one wallet: the founder, who also buys tickets and votes. In the raise that launches and the one that is stopped, two sample accounts bought 5 tickets each, so that the minimum was reached. In the launched one the browser was closed when its private bid should have been opened: the page said so, and those 10 USDC came back.
+
+**Released step by step, then launched** (raise #10, 1440x900 dark, [`2026-12-23T22-45-13-200Z-web-raise-launch.json`](deployments/e2e/2026-12-23T22-45-13-200Z-web-raise-launch.json))
+
+| Step | Transaction |
+|---|---|
+| Seal a private bid | [ade59212…fe67](https://stellar.expert/explorer/testnet/tx/ade592123c82b896f0c476a55aed5b6e475ae2c734d89860bafcdf48b4bbfe67) |
+| Enter the public round with 5 tickets | [c153ac96…6f84](https://stellar.expert/explorer/testnet/tx/c153ac961b221808db4f2b8b536fdfba2da7de77c25c8e139ca3d070b36b6f84) |
+| Bring the drand round on chain | [930953a5…00f3](https://stellar.expert/explorer/testnet/tx/930953a5f75ce05ab1c5a73ea1677a4d15f065ba9acafc688b9ebca016c600f3) |
+| Draw the lottery | [65f39fad…a1a8](https://stellar.expert/explorer/testnet/tx/65f39fad2939992183eb5ee18af4cae4252b8e9b86c17c230aa4ab586480a1a8) |
+| Claim the tokens | [d6e87c2a…feee](https://stellar.expert/explorer/testnet/tx/d6e87c2adbb348e11d8f1c608eef9eef90ed8294a3c306c95bccbd8c9d0ffeee) |
+| Claim the milestone | [c748eb9c…5355](https://stellar.expert/explorer/testnet/tx/c748eb9c484e8bfd52a2e7ec8cec862712cca6711b8be6d1b3acc26942bd5355) |
+| Release the milestone | [909d5cb2…35e1](https://stellar.expert/explorer/testnet/tx/909d5cb271e62bee8eb182821b8de935a22a6dff37bf723dd617ad49fc0435e1) |
+| Claim the milestone | [ea01f98b…677e](https://stellar.expert/explorer/testnet/tx/ea01f98bf61206a03780ef1a4254197ddd087eb3027824aa9395a6e76072677e) |
+| Release the milestone | [3ab2fe80…ecc6](https://stellar.expert/explorer/testnet/tx/3ab2fe80df7acf89353734e4bf882dc69f04d395a9cc81228e4e69fcdfa0ecc6) |
+| Launch: unfreeze every holder | [e24ddbbc…7478](https://stellar.expert/explorer/testnet/tx/e24ddbbc1955c134f0a83c837adf563b89fdddacb2f7739a6b4f104e0f6c7478) |
+
+**Stopped by a veto, and paid back** (raise #9, 390x844 light, [`2026-12-23T22-17-51-854Z-web-raise-veto.json`](deployments/e2e/2026-12-23T22-17-51-854Z-web-raise-veto.json))
+
+| Step | Transaction |
+|---|---|
+| Seal a private bid | [587db1d2…2bc3](https://stellar.expert/explorer/testnet/tx/587db1d2a5a8af7d18364eddb6a657b76528af7a5a34a1e6b3c67333541b2bc3) |
+| The page opens the private bid | [729762fa…582a](https://stellar.expert/explorer/testnet/tx/729762fafc36eb088e23b866000fdc09cb6f52284aa84d2c751968cd54ad582a) |
+| Enter the public round with 5 tickets | [f6575c0e…0aee](https://stellar.expert/explorer/testnet/tx/f6575c0e7013a2275e18a84b093d7a35834d42090bfa5281112689da0ded0aee) |
+| Bring the drand round on chain | [bcd96e1a…7363](https://stellar.expert/explorer/testnet/tx/bcd96e1a5388f2d4e259fa19de70f74ee20061ca2647ca393a30f0e253997363) |
+| Draw the lottery | [22cf369d…acf0](https://stellar.expert/explorer/testnet/tx/22cf369d75599a25ea3feedc8361fa118c0a23a27ea222de5806f4cc3f0aacf0) |
+| Claim the tokens | [24c1a99b…8382](https://stellar.expert/explorer/testnet/tx/24c1a99bfcffd67b686da705dbaf78b505572ee076cce2ec57d602eaf6158382) |
+| Claim the milestone | [a6a3a6da…e167](https://stellar.expert/explorer/testnet/tx/a6a3a6daa946621c6caa77f31e14cb19d7380c436c4a7622fd6363a4e079e167) |
+| Veto the milestone | [4c8a26f4…f379](https://stellar.expert/explorer/testnet/tx/4c8a26f451c0fc8f319a0ed9e103f01d788d5fc3bfce0e4ffbeb250d6f61f379) |
+| Take the locked share back | [3331c7d7…0ee8](https://stellar.expert/explorer/testnet/tx/3331c7d777a85a3819b9884cdca97b46e314f35c91aa50012c8cbf75e1cc0ee8) |
+
+**Below its minimum, and refunded** (raise #8, 1440x900 dark, [`2026-12-23T22-14-46-803Z-web-raise-refund.json`](deployments/e2e/2026-12-23T22-14-46-803Z-web-raise-refund.json))
+
+| Step | Transaction |
+|---|---|
+| Seal a private bid | [891e9c41…2660](https://stellar.expert/explorer/testnet/tx/891e9c41666c9cc58751ca4783db7044ef28f7dde3c7e2f87ec6965aeab52660) |
+| The page opens the private bid | [204a9066…17bb](https://stellar.expert/explorer/testnet/tx/204a906604bb7f95e42c42953fc5b6d13309dce3412b4934af1d40b736f117bb) |
+| Bring the drand round on chain | [185b14d7…a6da](https://stellar.expert/explorer/testnet/tx/185b14d7ba4c46f7b6e716da6fd1662e64fddaead2c440b517e5d0eb22e4a6da) |
+| Draw the lottery | [0b0b7f6b…15ab](https://stellar.expert/explorer/testnet/tx/0b0b7f6bf335105dbb35be3573cdb6d1cfc390e1002db8c45de6e0f09b6215ab) |
+| Claim the refund | [29e63c96…34fa](https://stellar.expert/explorer/testnet/tx/29e63c96d342596c084090c2248eeb2acc2cec1c943c98241d7e8689f11e34fa) |
 
 ## When testnet storage got expensive (2026-12-22)
 
@@ -39,9 +231,9 @@ Testnet's contract storage went past its 7.00 GB target that morning (UTC), and 
 - A transaction's own fee field stops at 429.5 XLM. A call that needs more goes inside a fee bump, signed by the same key. `fee-limit.test.ts` sends one just under (`5ebe89f0ee7657d8205576cdb8f9916c30f91c3c9c01d3bfd3d23e1654fb49e3`) and one just over (`6e572a0d874c541b539c0f2597e66b38d7ccd479cdcde810e9d3160ddcc353c5`).
 - Opening a raise passed that limit in the afternoon: it had to offer 480.3 XLM and was charged 417.6 (`fdb95783d7851e5885b8d110809f000449d9f7b158b80ae816ac4c55933c0e84`).
 
-`pnpm --filter @juno/sdk exec tsx --conditions=source scripts/fees-testnet.ts` prints today's cost of each call. It only simulates.
+`pnpm --filter @zinuk/sdk exec tsx --conditions=source scripts/fees-testnet.ts` prints today's cost of each call. It only simulates.
 
-## A whole opening, alone, on a fresh clone (2026-12-22)
+## A whole launch, alone, on a fresh clone (2026-12-22, under the old name)
 
 `git clone`, `pnpm install`, `pnpm start`, then Chrome with an empty profile and no keys. Times are from the press on **Start an opening**.
 
@@ -49,8 +241,6 @@ Testnet's contract storage went past its 7.00 GB target that morning (UTC), and 
 |---|---|---|---|---|
 | 1440 × 900 | 36.9 s | 96.4 s | 107.6 s | `CAIYPWIYMAMX4L6HU5JU6JVNURX3FW45HFTWY5VZSSNJQ5B6MH4FQUSD` |
 | 390 × 844 | 15.0 s | 78.6 s | 88.4 s | `CA5S3J3FBJN33S3YLPT6VW3FL5Y6BUCS46NSOMJLBIXMAGXXL6OMGSAU` |
-
-`apps/web/e2e/opening.spec.ts` repeats it at both widths, checks the refund on Horizon and saves the share picture.
 
 What testing on fresh clones found, and what changed:
 
@@ -61,7 +251,7 @@ What testing on fresh clones found, and what changed:
 - **`pnpm install` failed on every machine but one.** A committed `.npmrc` pointed pnpm at a folder on one Mac's disk. It is gone, and CI installs from the lockfile on Linux.
 - **Selling coins won in an opening was refused.** The curve only buys back coins it sold. The Sell tab now offers the floor for the rest.
 
-## Live testnet runs
+## Scripted testnet runs (2026-12-17)
 
 Each run uses fresh friendbot accounts that buy test USDC with XLM on the testnet DEX (a real path payment), then drives the flow. Full transaction lists:
 
@@ -74,7 +264,7 @@ Each run uses fresh friendbot accounts that buy test USDC with XLM on the testne
 | MCP agent pays a creator | `deployments/e2e/2026-12-17T15-36-37-332Z-mcp.json` | 2 | the stdio `juno-mcp` binary tipped `@bsky.app` 1 USDC; waiting tips went 1 → 2 |
 | SEP-45 + SEP-24 cash-out spike | `deployments/testnet-runs.jsonl` (lines 84–86) | 3 | passkey-authenticated SEP-45 token, interactive SEP-24 withdrawal started (KYC page is the user's) |
 
-Key transactions (all in the README tables too):
+Key transactions (every step is in [docs/TESTNET.md](docs/TESTNET.md)):
 
 - Coin settled at one price: [80487d5a…fcc6](https://stellar.expert/explorer/testnet/tx/80487d5a81f1cb3d819881e8908862ff886f992639f8c21ae493233a1e47fcc6)
 - Gift claimed into a passkey account: [644fb26e…d9aa](https://stellar.expert/explorer/testnet/tx/644fb26edf1ca797f399a12d28cfc95230bc27359059c245ad90ee8895d4d9aa)
@@ -82,16 +272,18 @@ Key transactions (all in the README tables too):
 - drand round verified, lottery drawn: [b8476213…8e27](https://stellar.expert/explorer/testnet/tx/b847621345f43dcd8a38bd3b8f821e87b2f1a43020f9cea116427da8f32e8e27)
 - MCP agent tip: [134759df…eb1a](https://stellar.expert/explorer/testnet/tx/134759df3b7c6eca658aa96e3804802fa9c580e80dad095b913353c35085eb1a)
 
-## Phone app end to end (Playwright)
+## Phone app in Chrome
 
-**2026-12-22: all 8 pass, over two rounds.**
+The app isn't released, and the page doesn't link to it. Since the contracts were replaced on Dec 23 it was only type-checked; the runs below used the earlier ones.
+
+### Earlier runs (2026-12-17 and 22, under the old name)
+
+On 2026-12-22 all 8 passed, over two rounds.
 
 - Round 1: 5 passed. Two looked for a button by a name the app doesn't use, and one needed a post with a reply thread in the feed. The sample captions are signed posts now, so there is one.
 - Round 2, after the sending code changed: 7 passed. The money flow at 1440 stopped when Bluesky's public server briefly answered 400 for `@bsky.app`. The API now asks Bluesky's second server too, and that flow then passed on a fresh clone.
 
 Transaction files: `2026-12-22T01-*` and `2026-12-22T02-*` in `deployments/e2e/`.
-
-### First full run (2026-12-17)
 
 `apps/app/e2e/`, run with Chrome (`channel: "chrome"`) against the app's web export at `/mobile` (served by `apps/web`, which proxies `/api` and `/media` to `apps/api`). Projects: **phone** 390 × 844 and **desktop** 1440 × 900. No route is mocked. Each flow makes its own wallet with friendbot, approves every transaction on the app's own approval sheet, waits for the app to confirm a hash it has not seen before (an error the app shows fails the test with its text), checks the posted photo actually loads on the coin page, and re-checks every hash `successful` on Horizon before writing its file. The six flow runs go at the same time (`--workers=6`), then the screens test.
 
@@ -115,15 +307,6 @@ What running them in parallel found, and what changed:
 
 Other notes: the money flow's claim uses Chrome's virtual WebAuthn authenticator (CDP), not a person's phone; the photo and clip are files generated locally for the test and labelled TEST FILE on the image itself.
 
-Screens from these runs: `shots/stellar-ui-redo/juno-stellar/app/` in the workspace (not in this repo), 74 PNGs (37 screens and sheets at 390 and 1440).
-
-## Driven by hand in the web app
-
-| Flow | Result |
-|---|---|
-| Make a wallet → tip `@bsky.app` 2 USDC | [d3a0f69b…8df5](https://stellar.expert/explorer/testnet/tx/d3a0f69b68d4890c904d74b3856029a2299820c5aa1dd1c0532e05ed0e818df5) |
-| Start raise #2 → seal a private bid → reveal → buy a ticket → bring the drand round on chain → draw → minimum missed → claim refund | refund [6b9e0ff4…f2b9](https://stellar.expert/explorer/testnet/tx/6b9e0ff447b89918ca1fc7a09c0a16fdf3dfdcb1a2b2b2e1a6f4eae5b544f2b9); every step's tx is in the README |
-
 ## Claude Haiku captions (live)
 
 `POST /api/moments/write` with one JPEG frame (one of Juno's own illustrations, labelled as a test frame in the note) returned, from `claude-haiku-5-5`:
@@ -134,13 +317,18 @@ Screens from these runs: `shots/stellar-ui-redo/juno-stellar/app/` in the worksp
 
 Without a key the endpoint answers 503 "Setup required" and the post screen lets you write the words yourself.
 
-## UI checks (2026-12-22)
+## Pages
 
-19 routes at 1440 px and 390 px, signed out, and 5 more signed in: no sideways scroll, no text under 13 px, no console errors. The web end-to-end suite repeats the first two checks on 11 routes.
+Two checks look at every page:
+
+- `opening.spec.ts` opens 11 pages at both widths: real data, no sideways scroll, no text under 13 px, no error on the page.
+- Before every hand-in we open 13 pages at 1440 × 900 and 390 × 844, night and morning (52 pictures), and measure words, contrast, type size and errors in the browser's log. On Dec 23 this found a headline and a name with too little contrast, our own test coin at the top of Trade, and a request for an account that no longer exists. All three are fixed. In the last round one call to testnet was refused by its public server; the page asked again and showed its data.
 
 ## Not covered
 
-- A clip recorded on a real camera (BLOCKED: Nick records one). The upload path runs with a generated test clip.
-- Native iOS/Android builds of the phone app (configured, not built or run here).
-- A real creator's Bluesky claim (needs them to post the claim line).
-- Completing SEP-24 KYC.
+- A clip recorded on a real camera (needs a person). The upload path runs with a generated test clip.
+- Taking back a gift nobody claimed, from the page: the shortest expiry is a day. The contract test covers it.
+- Cashing out at the test anchor beyond opening its page, whose form is the user's to fill.
+- **A claim by a real Bluesky account.** Proven: the real `@bsky.app` proof passes every signature and hash check on chain, and stops at `NoClaimText` because that post names no address. Proven with our own test identity: the whole way, from the tip to the money. Not done yet: a person who posts the line from their own account and gets paid. It needs one post.
+- Native iOS and Android builds of the phone app (configured, not built or run here).
+- The phone app on the contracts of Dec 23 (see above).
