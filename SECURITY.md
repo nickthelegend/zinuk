@@ -22,19 +22,26 @@ Report a problem by opening an issue on the repository. Please don't post a work
 - A bid is `sha256(bidder XDR ‖ amount ‖ max price ‖ salt)`, so copying someone's commitment doesn't let you reveal it.
 - Escrow is posted in fixed lots, so the deposit doesn't give the bid away.
 - Commits after the window, early reveals and curve buys before settlement are refused (snipe tests in `contracts/coin/src/test.rs`).
-- Unrevealed bids lose 1% to the creator, so bidders can't spam commits for free.
+- An unopened bid loses 1%, and that goes to the holders' floor. It must not go to the creator: a creator who bids from many addresses and opens only the most useful bid would get the 1% back.
+- `settle` publishes one event for everybody. With one event for each winner it went past the network's 16 KB of events near 54 winners, and an opening that can't settle keeps every escrow. A test runs a full book of 64 against testnet's limits.
 - A coin settles before the reveal window ends only when every bid is open, so nobody can cut a bidder out by settling early.
 - Curve buys round up and sells round down, so a buy/sell round trip can't profit. A sell never pays below the floor.
-- A test checks that floor arbitrage after a rich auction doesn't pay.
+- **The floor can't be drained.** A buy pays into the floor a fifth of the curve price, and never less than the share of the floor those coins could take out at once. A sale takes the curve price from the curve's own reserve and only the rest from the floor. So no call lowers the floor per coin, and somebody who comes with no coins and leaves with none can't take anything along, as long as nobody else trades in between.
+- Don't simplify that to "a fifth, or the share minus the curve price". We tried it on paper: in 60,000 random runs of a copy of the maths it lost up to 28 USDC to one attacker, because it judges a block of coins by its average while each coin leaves by the better exit. With the rule above no run paid. The contract's own random test also checks after every step that the USDC it holds is exactly floor + curve reserve + creator's earnings + refunds not collected.
+- Nothing is left behind: money kept for coins that no longer exist moves to the floor, and when the last coin goes, what is left goes to the creator.
+- The Bluesky mark on a coin needs the creator's signature and the Kol contract that the factory set at launch.
+- Texts have a longest length, so nobody can make an entry too big to be changed again. Slugs are capital letters, digits and dashes only, so two of them can't look the same.
 
 **Gifts.** Claims need the link key's ed25519 signature over the recipient; double claims and claims after expiry are refused; an expired gift can only go back to its sender.
 
 **Kol (Bluesky).**
-- `bind` verifies the DID's whole PLC operation log from genesis (the DID is the hash of the genesis op), every rotation-key signature, the repo's signed commit and the MST path to a record whose text names the address.
+- `bind` verifies the DID's PLC operation log from genesis (the DID is the hash of the genesis op), every rotation-key signature, the repo's signed commit and the MST path to a post whose own text names the address. A link card inside the post doesn't count: its words come from somebody else's web page.
+- A binding moves only with a newer post in a newer commit. Without that, an old claim post that is still up would take the account back. Times more than 10 minutes ahead of the ledger are refused.
+- Tips are USDC only, from 0.10 up. A claim names the tips it wants, at most 30 at a time, so worthless or countless tips can't keep a real one from being paid.
 - Only `did:plc` is supported. Tampered logs, commits and records are rejected (tests).
 - Anyone may submit a proof; it can only bind the DID to the address written in the post.
 - Trust assumption: whoever controls the DID's keys controls the claim. That's the same trust Bluesky itself relies on.
-- Unclaimed tips go back to the tipper after 30 days.
+- Unclaimed tips go back to the tipper after 30 days; anyone can call `refund`.
 
 **Raise.**
 - The SAFT issuer is locked (master weight 0) and the launchpad is the SAC admin, so only the contract mints or unfreezes.
@@ -57,6 +64,11 @@ Report a problem by opening an issue on the repository. Please don't post a work
 ## Known gaps
 
 - No audit.
+- **An opening has 64 places, first come, first served.** Somebody who fills them all with small bids (0.10 USDC each, plus 1% of it if they never open them) keeps everybody else out of that opening. The curve opens to all after it.
+- **Envelopes are opened one by one, not all at once.** Somebody with several bids can wait, see what others opened, and open only the one that suits them. Each bid left closed costs 1% of its deposit.
+- Auction winners may sell into the curve's reserve. If they do, the last curve buyers find fewer coins to sell back to the curve and can only redeem at the floor.
+- Kol can't see whether a PLC log goes on after the last entry it was given. A signing key the account has replaced since can still make a proof with a shortened log, for a post it signs itself.
+- Bluesky accounts from its first months, whose log starts with a `create` entry, can't claim tips yet. The contract says so (`EarlyAccount`); tips to them go back after 30 days.
 - The browser wallet is a hot key in `localStorage`, which is acceptable for testnet only.
 - Private-round amounts are hidden only until close.
 - The per-IP limit is easy to get around on a public deployment. A real deployment would need accounts or proof-of-personhood, which is "Setup required" today.
