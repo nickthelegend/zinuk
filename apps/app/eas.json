@@ -6,16 +6,14 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal",
-      "env": {
-        "EXPO_PUBLIC_CHAIN_ID": "421614"
-      }
+      "distribution": "internal"
     },
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://juno-arb-api.vercel.app",
-        "EXPO_PUBLIC_CHAIN_ID": "421614"
+        "EXPO_PUBLIC_ZINUK_API": "https://zinuk-api.201-18-198-162.sslip.io",
+        "EXPO_PUBLIC_APP_URL": "https://zinuk-stellar.vercel.app/mobile",
+        "EXPO_PUBLIC_CLAIM_ORIGIN": "https://zinuk-stellar.vercel.app"
       },
       "android": {
         "buildType": "apk"
@@ -27,8 +25,9 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://juno-arb-api.vercel.app",
-        "EXPO_PUBLIC_CHAIN_ID": "421614"
+        "EXPO_PUBLIC_ZINUK_API": "https://zinuk-api.201-18-198-162.sslip.io",
+        "EXPO_PUBLIC_APP_URL": "https://zinuk-stellar.vercel.app/mobile",
+        "EXPO_PUBLIC_CLAIM_ORIGIN": "https://zinuk-stellar.vercel.app"
       }
     }
   },
