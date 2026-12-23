@@ -1,6 +1,7 @@
 .lx-hero { position: relative; height: clamp(480px, 64dvh, 700px); overflow: hidden; background: #0b0519; }
 :root[data-theme="light"] .lx-hero { background: #d9caff; }
 .lx-hero .pond, .lx-wait { position: absolute; inset: 0; }
+.lx-hero .pond[aria-busy="true"] { --moon-top: 84px; }
 .lx-wait { display: grid; place-items: center; padding: 90px 20px; }
 .lx-wait img { width: min(300px, 62vw); }
 .lx-top { position: absolute; z-index: 6; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center; padding: calc(12px + env(safe-area-inset-top)) 14px 0; }

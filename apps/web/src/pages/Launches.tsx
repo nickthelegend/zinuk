@@ -3,7 +3,7 @@
  * settled, and under it everything ever launched, coins and startups in one
  * list. `/app/launch` opens the same page on the startups.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ladder, phaseAt, sampleAccount, windows } from "@juno/sdk";
 import { CoinCard } from "../components/coin-card";
@@ -57,7 +57,7 @@ export default function Launches({ startups = false }: { startups?: boolean }) {
         </header>
         {star ? <Hero key={star.coin!.id} id={star.coin!.id} slug={star.coin!.meta.slug} sample={!!star.sample} onBusy={setStarting} />
           : feed.error ? <div className="lx-wait"><ErrorBox error={feed.error} /></div>
-          : <div className="lx-wait" aria-busy="true"><span className="sr-only">Reading testnet</span>{quiet && <img src="/pond/frog-sleep.webp" alt="" />}</div>}
+          : <EmptyPond>{quiet && <img src="/pond/frog-sleep.webp" alt="" />}</EmptyPond>}
       </section>
 
       <div className="page wide lx-body">
@@ -93,6 +93,15 @@ export default function Launches({ startups = false }: { startups?: boolean }) {
   );
 }
 
+/** The sky and the moon are there at once; the rest comes when testnet has answered. */
+const EmptyPond = ({ children }: { children?: ReactNode }) => (
+  <div className="pond" aria-busy="true">
+    <div className="pond-sky" aria-hidden="true"><i className="pond-moon" /></div>
+    <span className="sr-only">Reading testnet</span>
+    <div className="lx-wait">{children}</div>
+  </div>
+);
+
 function Hero({ id, slug, sample, onBusy }: { id: string; slug: string; sample: boolean; onBusy: (busy: boolean) => void }) {
   const { address: me } = useWallet();
   const now = useNow();
@@ -110,7 +119,7 @@ function Hero({ id, slug, sample, onBusy }: { id: string; slug: string; sample: 
     const t = setTimeout(() => pond.current?.play(), 1500);
     return () => clearTimeout(t);
   }, [settled]);
-  if (!data || !view) return <div className="lx-wait" aria-busy="true" />;
+  if (!data || !view) return <EmptyPond />;
   const c = data.view;
   const l = ladder(data.bids, c.config.auction_units);
   const ph = phaseAt(c, now);
