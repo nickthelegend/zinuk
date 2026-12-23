@@ -28,7 +28,7 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
 
   // A bud follows the arrow keys as well as a finger, and a short press sends nothing.
   await expect(page.locator(".hold")).toBeEnabled();
-  const top = page.getByLabel("Top price", { exact: true });
+  const top = page.locator(".stepper input").first();
   const before = Number(await top.inputValue());
   await page.getByRole("slider").first().focus();
   await page.keyboard.press("ArrowUp");
