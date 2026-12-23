@@ -30,17 +30,17 @@ test("post a sample clip from a new wallet while Horizon times out, then invite 
     await expect(page.getByText("from the sample clip", { exact: true })).toBeVisible();
   }
 
-  // An E2E ticker, so every copy of Juno files this coin under test coins.
+  // An E2E ticker, so every copy of Zinuk files this coin under test coins.
   await page.getByLabel("Ticker").fill(`E2E${Date.now().toString(36).slice(-6)}`);
   await page.getByRole("button", { name: "Post and open bids" }).click();
   await approveCost(page);
-  await expect(page.getByText("Your moment is live")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("It takes bids now")).toBeVisible({ timeout: 90_000 });
   expect(spoiled).toBeGreaterThan(1);
-  await page.getByRole("button", { name: "Open the coin" }).click();
-  await page.getByRole("button", { name: "Invite Juno's sample bidders" }).click();
-  await expect(page.getByRole("heading", { name: /^4 sealed bids/ })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Open the launch" }).click();
+  await page.getByRole("button", { name: "Invite sample bidders" }).click();
+  await expect(page.locator('.pond-tag[data-state="sealed"]')).toHaveCount(4, { timeout: 60_000 });
   // The purchase went through on the second try, so there is money to bid with.
-  await expect(page.getByRole("button", { name: "Seal my bid" })).toBeEnabled();
+  await expect(page.locator(".hold")).toBeEnabled();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 

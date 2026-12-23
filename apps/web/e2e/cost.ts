@@ -8,3 +8,13 @@ export async function approveCost(page: Page) {
   await expect(sheet.getByText(/^At most [\d,.]+$/)).toBeVisible();
   await sheet.getByRole("button", { name: "Approve" }).click();
 }
+
+/** Closing a bud takes a hold of 0.7 seconds, like a person's. */
+export async function holdToSeal(page: Page) {
+  const button = page.locator(".hold");
+  await expect(button).toBeEnabled();
+  await button.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(1000);
+  await page.mouse.up();
+}

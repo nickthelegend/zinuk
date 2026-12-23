@@ -1,44 +1,73 @@
-/** One person with an empty browser runs a whole sealed-bid opening, on testnet. */
+/** One person with an empty browser plays a whole launch, on testnet. */
 import { expect, test, type Page } from "@playwright/test";
-import { approveCost } from "./cost";
+import { approveCost, holdToSeal } from "./cost";
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const wide = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const succeeded = async (href: string | null) => {
+  const tx = await (await fetch(`${HORIZON}/transactions/${href!.split("/").pop()}`)).json() as { successful: boolean };
+  expect(tx.successful, href!).toBe(true);
+};
 
-test("start an opening, bid, watch it settle at one price, collect the refund, share it", async ({ page }) => {
+test("try it on the landing page, then set a bud, hold to seal, watch it settle, collect, trade and share", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
+  // The try-out sends nothing and needs no wallet.
+  await page.goto("/");
+  await holdToSeal(page);
+  await expect(page.getByRole("heading", { name: /^You won 60 coins/ })).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /wallet/i.test(k)))).toEqual([]);
+
   await page.goto("/app");
-  await page.getByRole("button", { name: "Start an opening" }).first().click();
+  await page.getByRole("button", { name: "Bid in a practice launch" }).click();
   await page.waitForURL(/\/app\/coin\/C[A-Z2-7]{55}$/);
   const coin = page.url().split("/").pop()!;
-  await expect(page.getByText("practice opening")).toBeVisible();
+  await expect(page.getByText("Practice", { exact: true })).toBeAttached();
 
-  const seal = page.getByRole("button", { name: "Seal my bid" });
-  await expect(seal).toBeEnabled();
-  await seal.click();
+  // A bud follows the arrow keys as well as a finger, and a short press sends nothing.
+  await expect(page.locator(".hold")).toBeEnabled();
+  const top = page.getByLabel("Top price", { exact: true });
+  const before = Number(await top.inputValue());
+  await page.getByRole("slider").first().focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => Number(await top.inputValue())).toBeGreaterThan(before);
+  await page.locator(".hold").click();
+  await expect(page.locator(".hold")).toContainText("Hold to seal");
+
+  await holdToSeal(page);
   await approveCost(page);
-  await expect(page.getByText("Keep this page open")).toBeVisible();
+  await expect(page.getByText("Sealed", { exact: true })).toBeVisible();
+  await succeeded(await page.locator(".sealed a").getAttribute("href"));
   expect(await wide(page)).toBeLessThanOrEqual(0);
 
-  // Your envelope opens by itself once bidding closes, then the house settles.
-  await expect(page.getByRole("heading", { name: /^Opened at one price/ })).toBeVisible({ timeout: 150_000 });
-  await expect(page.getByRole("heading", { name: /^(You won|Outbid)/ })).toBeVisible();
+  // The bud opens by itself once bidding closes, then the house settles.
+  await expect(page.getByRole("heading", { name: /^(You won|Under water)/ })).toBeVisible({ timeout: 150_000 });
   await page.getByRole("button", { name: /^Collect/ }).click();
-  await expect(page.getByText("Refund collected")).toBeVisible();
+  await expect(page.getByText(/^Collected/)).toBeVisible();
+  await succeeded(await page.locator(".result a").getAttribute("href"));
 
-  // The refund is a successful transaction on Horizon.
-  const href = await page.getByRole("link", { name: /stellar\.expert/ }).first().getAttribute("href");
-  const tx = await (await fetch(`${HORIZON}/transactions/${href!.split("/").pop()}`)).json() as { successful: boolean };
-  expect(tx.successful).toBe(true);
+  await page.getByRole("button", { name: "Trade", exact: true }).click();
+  await page.locator(".btn-buy").click();
+  await approveCost(page);
+  await expect(page.locator(".trade .txlink")).toBeVisible();
+  await succeeded(await page.locator(".trade .txlink").getAttribute("href"));
 
   await page.goto(`/share/${coin}`);
   await expect(page.getByRole("button", { name: "Save the picture" })).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save the picture" }).click()]);
-  expect(download.suggestedFilename()).toMatch(/^juno-.+\.png$/);
+  expect(download.suggestedFilename()).toMatch(/^zinuk-.+\.png$/);
   expect(errors).toEqual([]);
+});
+
+test("someone who asked for no motion sees the same launch, drawn and already settled", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app");
+  await expect(page.locator('.pond-over[data-lit="true"]')).toBeAttached();
+  await expect(page.locator(".pond")).toHaveAttribute("data-mode", "flat");
+  await expect(page.locator(".pond-gl")).toHaveCount(0);
+  await expect(page.locator(".pond-line b")).toBeVisible();
 });
 
 test("every page loads with real data, no sideways scroll and no text under 13 px", async ({ page }) => {
@@ -55,7 +84,8 @@ test("every page loads with real data, no sideways scroll and no text under 13 p
     expect(small, path).toEqual([]);
   }
   await page.goto("/app");
-  await expect(page.getByText("Juno sample").first()).toBeVisible();
+  await expect(page.getByText(/^Samples?$/).first()).toBeVisible();
+  await expect(page.getByText(/juno/i)).toHaveCount(0);
   await expect(page.getByText(/TEST FILE|E2E/)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
