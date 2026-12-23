@@ -1053,6 +1053,18 @@
           "who": "Owl",
           "did": "opened raise #1",
           "tx": "1c843b59fb8bba0b100ecb9a09b33586c0d45ab5f2f054e3bd890cbf60010aac"
+        },
+        {
+          "at": "2026-12-23T23:02:25.860Z",
+          "who": "Fox",
+          "did": "bought 3 lottery tickets",
+          "tx": "dda1b14503faa890da4bb24346762b133c740e24c554e8bc3634b541a328bd76"
+        },
+        {
+          "at": "2026-12-23T23:02:30.375Z",
+          "who": "Bunny",
+          "did": "bought 4 lottery tickets",
+          "tx": "66f0c4ce64a7ccad82a6873969caa3125a05c8ac5c39846116cc9cac88c5c8d8"
         }
       ]
     },
