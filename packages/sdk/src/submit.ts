@@ -19,6 +19,23 @@ export function inTurn<T>(address: string, run: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/**
+ * Asks again when a node stumbles over a question that changes nothing: an
+ * internal error, a 5xx, or an account made a ledger ago that this node hasn't
+ * seen yet. Four tries, about ten seconds.
+ */
+export async function askAgain<T>(ask: () => Promise<T>, wait = 1500): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await ask();
+    } catch (e) {
+      const passing = !(e instanceof Error) || /account not found|status code (5\d\d|429)|fetch failed|failed to fetch|network ?error|timeout|ECONN|ETIMEDOUT/i.test(e.message);
+      if (!passing || i === 4) throw e;
+    }
+    await pause(wait * i);
+  }
+}
+
 export const horizonFor = (net: ZinukNetwork) => new Horizon.Server(net.horizonUrl, { allowHttp: /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(net.horizonUrl) });
 
 /** Testnet's RPC. Without an answer in 20 seconds a call fails, so that nothing waits forever on a half-dead node. */

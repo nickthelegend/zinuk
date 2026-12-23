@@ -12,7 +12,7 @@ import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ContractHandle, LIST_ROOM, READ_ACCOUNT, type Signer } from "./chain.js";
 import { horizonFor, inTurn, submitClassic } from "./submit.js";
-import { RAISE_ERRORS } from "./errors.js";
+import { RAISE_ERRORS, wordsOf } from "./errors.js";
 import { landSoroban, simulatedFee, type NetworkFee, type OnFee } from "./fees.js";
 import { TESTNET, type ZinukNetwork } from "./network.js";
 import { concat, i128be, randomBytes } from "./bytes.js";
@@ -136,7 +136,7 @@ export async function issueSaft(founder: Keypair, code: string, net: ZinukNetwor
     try {
       return await run();
     } catch (e) {
-      throw new Error(`SAFT ${name}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+      throw new Error(`SAFT ${name}: ${wordsOf(e)}`, { cause: e });
     }
   };
   const t1 = await step("issuer account", () => classic(

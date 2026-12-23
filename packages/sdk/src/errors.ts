@@ -52,6 +52,10 @@ export class ZinukError extends Error {
   }
 }
 
+/** What went wrong, in words. An RPC node's error arrives as a plain object, which would read "[object Object]". */
+export const wordsOf = (e: unknown): string =>
+  e instanceof Error ? e.message : typeof e === "string" ? e : typeof (e as { message?: unknown })?.message === "string" ? (e as { message: string }).message : JSON.stringify(e);
+
 /** Turns "Error(Contract, #8)" (and friends) into a named, readable error. */
 export function explain(e: unknown, errors: Record<number, string>): ZinukError {
   const msg = e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e);
@@ -66,5 +70,5 @@ export function explain(e: unknown, errors: Record<number, string>): ZinukError 
   if (/status code (5\d\d|429)|\b(502|503|504)\b|fetch failed|failed to fetch|network ?error|ECONN|ETIMEDOUT|EAI_AGAIN/i.test(msg)) {
     return new ZinukError("Unreachable", "Stellar testnet isn't answering right now. Try again in a minute.", { cause: e });
   }
-  return new ZinukError("Network", msg.slice(0, 400));
+  return new ZinukError("Network", wordsOf(e).slice(0, 400));
 }

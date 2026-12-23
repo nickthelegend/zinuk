@@ -11,7 +11,7 @@ import { TransactionBuilder, rpc, type FeeBumpTransaction, type Keypair, type Op
 import { ZinukError } from "./errors.js";
 import { FEE_LIMIT, SentError, hashesOf, payWith, sendOnce } from "./fee-bump.js";
 import type { ZinukNetwork } from "./network.js";
-import { rpcFor } from "./submit.js";
+import { askAgain, rpcFor } from "./submit.js";
 
 /** A transaction's own fee field is a u32 of stroops: 429.4967295 XLM. Past it, the fee needs a fee bump (fee-bump.ts). */
 export const MAX_FEE = BigInt(FEE_LIMIT);
@@ -102,9 +102,9 @@ type Op = ReturnType<typeof Operation.invokeHostFunction>;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function simulate(net: ZinukNetwork, server: rpc.Server, source: string, op: Op) {
-  const src = await server.getAccount(source);
+  const src = await askAgain(() => server.getAccount(source));
   const tx = new TransactionBuilder(src, { fee: String(INCLUSION_FEE), networkPassphrase: net.passphrase }).addOperation(op).setTimeout(120).build();
-  const sim = await server.simulateTransaction(tx);
+  const sim = await askAgain(() => server.simulateTransaction(tx));
   if (rpc.Api.isSimulationError(sim)) throw new Error(`simulation failed: ${sim.error}`);
   return { tx, sim };
 }

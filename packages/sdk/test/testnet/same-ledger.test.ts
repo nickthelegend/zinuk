@@ -32,10 +32,12 @@ async function failedTxs(k: Keypair) {
 
 it.concurrent("six people bid at once and every first try lands", async () => {
   const { wallets, id, escrow } = await opening(6);
+  // The launch itself may need a second try when somebody else launches in the same ledger. This is about the bids.
+  const before = new Set((await Promise.all(wallets.map(failedTxs))).flat());
   const sent = await Promise.all(wallets.map((k) => bidAs(k, id, escrow)));
   // At least two shared a ledger, or this run proved nothing.
   expect(new Set(await Promise.all(sent.map((s) => ledgerOf(s.txHash)))).size).toBeLessThan(6);
-  for (const k of wallets) expect(await failedTxs(k)).toEqual([]);
+  for (const k of wallets) expect((await failedTxs(k)).filter((h) => !before.has(h))).toEqual([]);
   expect((await coinView(id)).state.bids).toBe(6);
 }, 180_000);
 
