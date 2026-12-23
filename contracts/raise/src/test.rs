@@ -287,8 +287,9 @@ fn windows_and_allowlist_are_enforced() {
 #[test]
 fn bad_raises_are_refused() {
     let t = setup();
-    let mut p = t.params(100 * USDC, 1_000 * USDC);
-    p.demo = false; // a 2-minute veto window must be labelled demo
+    // Without the demo label private bids have an hour to open, and holders 72 hours to vote.
+    let real = |veto_secs| Params { demo: false, public_start: T0 + 4_600, public_end: T0 + 6_000, veto_secs, ..t.params(100 * USDC, 1_000 * USDC) };
+    let p = real(120);
     assert_eq!(t.lp.try_create(&t.founder, &p, &Vec::new(&t.env)), Err(Ok(Error::BadParams)));
     let mut p = t.params(100 * USDC, 1_000 * USDC);
     p.lottery_round = round_at(T0 + 3_000); // already known when the sale closes
@@ -301,8 +302,5 @@ fn bad_raises_are_refused() {
     let mut p = t.params(100 * USDC, 1_000 * USDC);
     p.saft = other.address();
     assert_eq!(t.lp.try_create(&t.founder, &p, &Vec::new(&t.env)), Err(Ok(Error::NotSaftAdmin)));
-    let mut p = t.params(100 * USDC, 1_000 * USDC);
-    p.veto_secs = PROD_VETO_SECS;
-    p.demo = false;
-    t.lp.create(&t.founder, &p, &Vec::new(&t.env));
+    t.lp.create(&t.founder, &real(PROD_VETO_SECS), &Vec::new(&t.env));
 }

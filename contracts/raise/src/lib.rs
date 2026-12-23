@@ -23,7 +23,9 @@
 //!   further releases and returns what is left to holders pro rata, with the
 //!   founder's refund bonus.
 //! * **A founder who disappears.** 90 days without a new milestone and holders
-//!   may veto it unclaimed. Seven days after the last window anyone may launch.
+//!   may veto it unclaimed. After 360 days one holder's vote is enough, so that
+//!   others who have lost their key can't keep the money in here for good.
+//!   Seven days after the last window anyone may launch.
 //! * **The money never waits for the token.** `claim` pays back what wasn't
 //!   accepted first. If the token can't be handed over yet, because the investor
 //!   hasn't added it or the founder broke it, that is claimed again later.
@@ -57,6 +59,13 @@ pub const MAX_SALE_SECS: u64 = 90 * 86_400;
 pub const MAX_VETO_SECS: u64 = 30 * 86_400;
 /// After this long without a new milestone, holders may veto it unclaimed.
 pub const IDLE_SECS: u64 = 90 * 86_400;
+/// After this long a single vote stops the raise, whatever share it needed before.
+pub const LAST_CALL_SECS: u64 = 360 * 86_400;
+/// More than half the tokens is never needed for a veto: a friend with one ticket could make everybody necessary.
+pub const MAX_VETO_BPS: u32 = 5_000;
+/// Private bids can only be opened between the two rounds, so there is time to do it.
+pub const MIN_OPEN_SECS: u64 = 60;
+pub const PROD_OPEN_SECS: u64 = 3_600;
 /// A draw that still hasn't happened this long after its drand round can be
 /// called off, so no deposit is ever stuck, whatever the reason.
 pub const NO_DRAW_SECS: u64 = 30 * 86_400;
@@ -424,13 +433,14 @@ impl Launchpad {
             || p.max_tickets == 0
             || !(t < p.private_end && p.private_end < p.public_start && p.public_start < p.public_end)
             || p.public_end > t + MAX_SALE_SECS
+            || p.public_start < p.private_end + if p.demo { MIN_OPEN_SECS } else { PROD_OPEN_SECS }
             || round_at(p.public_end) + 2 > p.lottery_round
             || p.lottery_round > round_at(p.public_end) + 28_800
             || p.veto_secs < 60
             || p.veto_secs > MAX_VETO_SECS
             || (p.veto_secs < PROD_VETO_SECS && !p.demo)
             || p.veto_bps == 0
-            || p.veto_bps > 10_000
+            || p.veto_bps > MAX_VETO_BPS
             || p.refund_bonus < 0
             || p.refund_bonus > i64::MAX as i128
         {
@@ -757,8 +767,9 @@ impl Launchpad {
 
     /// A holder vetoes a claimed milestone during its window. If the founder has
     /// stopped, holders can veto as well: when the next milestone still isn't
-    /// claimed 90 days after the draw or the last release. The weight is what the
-    /// raise sold them, claimed or not.
+    /// claimed 90 days after the draw or the last release. After 360 days any one
+    /// holder's vote stops the raise, also one given before. The weight is what
+    /// the raise sold them, claimed or not.
     pub fn veto(env: Env, id: u32, index: u32, holder: Address) -> Result<bool, Error> {
         holder.require_auth();
         let mut r = load(&env, id)?;
@@ -778,16 +789,21 @@ impl Launchpad {
         }
         // A vote against a missing milestone isn't one against the delivered one.
         let vk = Key::Voted(id, if claimed { index } else { MAX_MILESTONES + index }, holder.clone());
-        if env.storage().persistent().has(&vk) {
+        let voted = env.storage().persistent().has(&vk);
+        // Whoever voted at 90 days may be the only one still there, so the last call takes their vote again.
+        let last_call = !claimed && t >= r.idle_since + LAST_CALL_SECS;
+        if voted && !last_call {
             return Err(Error::AlreadyVoted);
         }
         let w = pos(&env, id, &holder).saft;
         if w <= 0 {
             return Err(Error::NoWeight);
         }
-        persist(&env, &vk, &true);
-        m.veto_weight += w;
-        let stopped = m.veto_weight * 10_000 >= r.saft_total * r.params.veto_bps as i128;
+        if !voted {
+            persist(&env, &vk, &true);
+            m.veto_weight += w;
+        }
+        let stopped = last_call || m.veto_weight * 10_000 >= r.saft_total * r.params.veto_bps as i128;
         r.milestones.set(index, m);
         if stopped {
             r.status = 3;

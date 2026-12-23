@@ -1,9 +1,9 @@
 //! What a founder, a bidder or a stranger could try against a raise. Twenty of
 //! these tests failed against the first version of the contract (on testnet from
-//! Dec 17 to 23, 2026), and seven more against the draft that fixed those twenty
-//! and was read again before it went anywhere. The rest passed on the first
-//! version too, or test functions and rules that came with the fixes. TESTING.md
-//! names the twenty-seven.
+//! Dec 17 to 23, 2026), seven more against the first draft of the new one, and
+//! four more against its second draft. No raise that the page shows ever ran on
+//! a draft. The rest passed on the first version too, or test functions and
+//! rules that came with the fixes. TESTING.md names the thirty-one.
 use super::*;
 use soroban_sdk::{testutils::MockAuth, testutils::MockAuthInvoke, xdr, IntoVal, TryFromVal};
 
@@ -630,7 +630,90 @@ fn a_private_bid_that_buys_nothing_is_refused() {
     assert!(t.lp.try_reveal_private(&id, &vip, &99_999, &salt(&t.env)).is_err());
 }
 
+// ---------------------------------------------------------------- when nobody is there any more
+
+#[test]
+fn a_large_holder_who_vanishes_with_the_founder_locks_nobody_in() {
+    let t = setup();
+    let (id, vip, pubs) = drawn(&t);
+    for a in pubs.iter().chain([&vip]) {
+        t.lp.claim(&id, a);
+    }
+    // 2,500 of 9,500 tokens. The others are never seen again, and neither is the founder.
+    t.at(DRAWN + 90 * DAY);
+    assert_eq!(t.lp.try_veto(&id, &0, &vip), Ok(Ok(false)));
+    t.at(DRAWN + 360 * DAY - 1);
+    assert_eq!(t.lp.try_veto(&id, &0, &vip), Err(Ok(Error::AlreadyVoted)));
+    t.at(DRAWN + 360 * DAY);
+    assert_eq!(t.lp.try_veto(&id, &0, &vip), Ok(Ok(true)));
+    let r = t.lp.raise(&id).unwrap();
+    // Counted once, although they voted twice.
+    assert_eq!((r.status, r.milestones.get_unchecked(0).veto_weight), (3, 2_500 * SAFT_UNIT));
+    assert_eq!(t.lp.refund_vetoed(&id, &vip), (950 + 50) * USDC * 2_500 / 9_500);
+    assert_eq!(t.lp.try_refund_vetoed(&id, &vip), Err(Ok(Error::NothingToClaim)));
+    // The others' share waits for them, and anybody may send it.
+    for a in &pubs {
+        if t.lp.position(&id, a).saft > 0 {
+            t.lp.refund_vetoed(&id, a);
+        }
+    }
+    assert!(t.usdc.balance(&t.lp.address) < 10);
+}
+#[test]
+fn a_founder_who_vanishes_after_a_step_never_locks_the_rest() {
+    let t = setup();
+    let (id, vip, _) = drawn(&t);
+    t.lp.claim_milestone(&id, &0, &text(&t, "beta"));
+    t.at(DRAWN + 121);
+    t.lp.release(&id, &0);
+    // Counted from the last release. Whoever comes for the first time then is enough as well.
+    t.at(DRAWN + 121 + 360 * DAY);
+    assert_eq!(t.lp.try_veto(&id, &1, &vip), Ok(Ok(true)));
+    assert_eq!(t.lp.refund_vetoed(&id, &vip), (475 + 50) * USDC * 2_500 / 9_500);
+}
+#[test]
+fn nine_of_ten_can_stop_a_founder() {
+    let t = setup();
+    let none: Vec<Address> = Vec::new(&t.env);
+    let mut p = t.params(100 * USDC, 1_000 * USDC);
+    // At 100% one friend with one ticket would switch the veto off.
+    p.veto_bps = 5_001;
+    assert_eq!(t.lp.try_create(&t.founder, &p, &none), Err(Ok(Error::BadParams)));
+    p.veto_bps = 5_000;
+    assert!(t.lp.try_create(&t.founder, &p, &none).is_ok());
+}
+#[test]
+fn private_bidders_get_time_to_open() {
+    for (demo, least) in [(true, 60), (false, 3_600)] {
+        let t = setup();
+        let none: Vec<Address> = Vec::new(&t.env);
+        let mut p = t.params(100 * USDC, 1_000 * USDC);
+        (p.demo, p.veto_secs) = (demo, PROD_VETO_SECS);
+        p.public_end = T0 + 6_000;
+        p.public_start = p.private_end + least - 1;
+        assert_eq!(t.lp.try_create(&t.founder, &p, &none), Err(Ok(Error::BadParams)));
+        p.public_start += 1;
+        assert!(t.lp.try_create(&t.founder, &p, &none).is_ok());
+    }
+}
+
 // ---------------------------------------------------------------- what the new contract can do on top
+
+/// The last call is for a step that never came, not for one the founder delivered late or one it isn't the turn of.
+#[test]
+fn one_vote_is_enough_only_when_a_step_is_missing() {
+    let t = setup();
+    let (id, vip, _) = drawn(&t);
+    t.at(DRAWN + 400 * DAY);
+    assert_eq!(t.lp.try_veto(&id, &1, &vip), Err(Ok(Error::Window)));
+    t.lp.claim_milestone(&id, &0, &text(&t, "beta, a year late"));
+    assert_eq!(t.lp.try_veto(&id, &0, &vip), Ok(Ok(false)));
+    assert_eq!(t.lp.try_veto(&id, &0, &vip), Err(Ok(Error::AlreadyVoted)));
+    t.at(DRAWN + 400 * DAY + 121);
+    assert_eq!(t.lp.release(&id, &0), 475 * USDC);
+    // The next one has its own 360 days.
+    assert_eq!(t.lp.try_veto(&id, &1, &vip), Err(Ok(Error::Window)));
+}
 
 #[test]
 fn a_draw_that_never_comes_gives_everything_back() {
