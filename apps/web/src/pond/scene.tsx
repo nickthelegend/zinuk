@@ -7,6 +7,7 @@ import { createRoot, extend, useFrame, useThree, type ReconcilerRoot } from "@re
 import {
   BufferAttribute, BufferGeometry, CapsuleGeometry, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, PerspectiveCamera, PlaneGeometry, Points, SphereGeometry, TorusGeometry, Vector3,
   type ShaderMaterial,
+  type WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Theme } from "../lib/theme";
@@ -383,12 +384,15 @@ function Sparks({ engine, theme }: { engine: PondEngine; theme: Theme }) {
   );
 }
 
+const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+
 /** React Three Fiber without its `<Canvas>`: that one pulls in all of Three.js, this takes the three kinds of object used here. */
 extend({ Group, Mesh, Points });
 
 export default function Scene({ engine, drive, theme, awake, onReady, onLost }: { engine: PondEngine; drive: (dt: number) => void; theme: Theme; awake: boolean; onReady: () => void; onLost: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const root = useRef<ReconcilerRoot<HTMLCanvasElement> | null>(null);
+  const warm = useRef(false);
   const [size, setSize] = useState<{ width: number; height: number; top: number; left: number } | null>(null);
   useEffect(() => {
     const el = box.current!;
@@ -406,6 +410,7 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
       ro.disconnect();
       root.current?.unmount();
       root.current = null;
+      warm.current = false;
       canvas.remove();
     };
   }, [onLost]);
@@ -415,13 +420,12 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
     let on = true;
     dress(theme);
     void r.configure({
-      size, frameloop: awake ? "always" : "never", dpr: [1, 1.75],
+      size, frameloop: awake && warm.current ? "always" : "never", dpr: [1, 1.75],
       gl: { antialias: true, alpha: true, powerPreference: "high-performance" },
       camera: { fov: FOV, near: 1, far: 90 },
-      onCreated: () => requestAnimationFrame(() => requestAnimationFrame(onReady)),
-    }).then(() => {
+    }).then(async () => {
       if (!on) return;
-      r.render(
+      const store = r.render(
         <>
           <Driver engine={engine} drive={drive} theme={theme} onSlow={onLost} />
           <Water />
@@ -430,6 +434,17 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
           <Sparks engine={engine} theme={theme} />
         </>,
       );
+      if (warm.current) return;
+      // The graphics card compiles the materials while the drawn pond goes on. Left to the first frame, that froze the page for most of a second.
+      for (let i = 0; i < 60 && on && !store.getState().scene.children.length; i++) await nextFrame();
+      const { gl, scene, camera } = store.getState();
+      await (gl as WebGLRenderer).compileAsync(scene, camera);
+      if (!on) return;
+      warm.current = true;
+      store.getState().setFrameloop(awake ? "always" : "never");
+      await nextFrame();
+      await nextFrame();
+      if (on) onReady();
     }).catch(onLost);
     return () => void (on = false);
   }, [engine, drive, theme, awake, size, onReady, onLost]);
