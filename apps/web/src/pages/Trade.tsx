@@ -11,9 +11,10 @@ import { phaseLine, useNow } from "../components/feed";
 import { KitAvatar, MiniCurve, UiArtImg } from "../components/kit";
 import { nameOf } from "../components/opening";
 import { ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
-import { loadFeed, useAsync, type FeedItem } from "../lib/data";
+import { loadFeed, onePerClip, useAsync, type FeedItem } from "../lib/data";
 import { isPhoto, mediaUrl } from "../lib/api";
 import { price, usd } from "../lib/format";
+import { useWallet } from "../lib/wallet";
 import { m, Pill, reveal, tap } from "../components/motion";
 import { useReducedMotion } from "motion/react";
 
@@ -24,7 +25,7 @@ const SORT: Record<Tab, (a: FeedItem, b: FeedItem) => number> = {
   new: (a, b) => Number(b.coin!.state.opened_at - a.coin!.state.opened_at),
 };
 
-function Row({ it, index, label }: { it: FeedItem; index: number; label: boolean }) {
+function Row({ it, index }: { it: FeedItem; index: number }) {
   const now = useNow();
   const still = useReducedMotion();
   const c = it.coin!;
@@ -43,7 +44,7 @@ function Row({ it, index, label }: { it: FeedItem; index: number; label: boolean
         )}
         <span className="crow-name">
           <b className="ellipsis">{c.meta.title}</b>
-          <span><span className="ellipsis">{nameOf(c.state.creator)}</span>{label && sampleAccount(c.state.creator) && <em className="sample">sample</em>}</span>
+          <span><span className="ellipsis">{nameOf(c.state.creator)}</span></span>
         </span>
         <span className="crow-curve">
           {c.state.settled ? (
@@ -60,15 +61,20 @@ function Row({ it, index, label }: { it: FeedItem; index: number; label: boolean
 }
 
 export default function Trade() {
+  const { address: me } = useWallet();
   const feed = useAsync(loadFeed, [], 20_000);
   const [tab, setTab] = useState<Tab>("trending");
   const [also, setAlso] = useState<CoinKind[]>([]);
   const [full, setFull] = useState(false);
   const all = (feed.data ?? []).filter((x) => x.coin);
-  const count = (k: CoinKind) => all.filter((x) => x.kind === k).length;
-  const coins = all.filter((x) => x.kind === "moment" || also.includes(x.kind)).sort(SORT[tab]);
+  // One clip is one row. The same clip launched again by somebody else counts as a copy.
+  const once = new Set(onePerClip(all.filter((x) => x.kind === "moment"), me));
+  const kindOf = (x: FeedItem): CoinKind => (x.kind === "moment" && !once.has(x) ? "copy" : x.kind);
+  const count = (k: CoinKind) => all.filter((x) => kindOf(x) === k).length;
+  const coins = all.filter((x) => kindOf(x) === "moment" || also.includes(kindOf(x))).sort(SORT[tab]);
   const shown = full ? coins : coins.slice(0, 10);
-  const allSamples = shown.length > 0 && shown.every((x) => sampleAccount(x.coin!.state.creator));
+  // People's launches first. Ours stand under one heading that says what they are.
+  const theirs = shown.filter((x) => !sampleAccount(x.coin!.state.creator)), ours = shown.filter((x) => sampleAccount(x.coin!.state.creator));
   return (
     <main className="page wide">
       <div className="page-head">
@@ -80,7 +86,7 @@ export default function Trade() {
             <button key={t} role="tab" aria-selected={tab === t} aria-pressed={tab === t} onClick={() => setTab(t)}>{tab === t && <Pill id="trade-seg" />}{t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
-        {allSamples && <span className="chip chip-lilac">Samples</span>}
+        {ours.length > 0 && theirs.length === 0 && <span className="chip chip-lilac">Samples</span>}
       </div>
       <ErrorBox error={feed.error} />
       {feed.loading && !feed.data ? (
@@ -89,9 +95,11 @@ export default function Trade() {
         <div className="card"><State media={<UiArtImg name="coin-face" size={120} />} title="No coins yet"><Link to="/app/post" className="btn btn-lime">Launch the first</Link></State></div>
       ) : (
         <section className="card crows-card">
-          <div className="crow crow-head" aria-hidden="true"><span>Coin</span><span /><span>Price</span><span className="crow-vol">Volume</span></div>
+          <div className="crow crow-head" aria-hidden="true"><span>Coin</span><span /><span>Price <small>USDC</small></span><span className="crow-vol">Volume <small>USDC</small></span></div>
           <ol className="crows" aria-label={`Coins, ${tab}. Price and volume in USDC.`}>
-            {shown.map((it, i) => <Row key={it.coin!.id} it={it} index={i} label={!allSamples} />)}
+            {theirs.map((it, i) => <Row key={it.coin!.id} it={it} index={i} />)}
+            {theirs.length > 0 && ours.length > 0 && <li className="crows-split"><span className="chip chip-lilac">Samples</span></li>}
+            {ours.map((it, i) => <Row key={it.coin!.id} it={it} index={theirs.length + i} />)}
           </ol>
           {coins.length > shown.length && <button type="button" className="btn btn-ghost crows-all" onClick={() => setFull(true)}>All {coins.length}</button>}
         </section>

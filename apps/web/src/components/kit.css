@@ -197,6 +197,8 @@
 .crow-head { padding: 8px 0; font-size: 15px; font-weight: 600; color: var(--muted); }
 .crow-head span:first-child { grid-column: span 2; }
 .crow-head span:nth-child(n + 3) { text-align: right; }
+.crow-head small { font-size: 13px; font-weight: 500; }
+.crows .crows-split { padding: 18px 0 8px; }
 .crow-thumb { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; background: var(--night); }
 .crow-nothumb { display: grid; place-items: center; background: var(--lilac-soft); }
 .crow-name { display: grid; min-width: 0; }
@@ -213,7 +215,7 @@
   .crows-card { padding: 4px 14px 14px; }
   .crow { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; }
   .crow-vol, .crow-curve { display: none; }
-  .crow.crow-head { display: none; }
+  .crow-head span:nth-child(2) { display: none; }
   .crow-thumb { width: 64px; height: 64px; }
   .crow-name b, .crow-num b { font-size: 18px; }
 }
