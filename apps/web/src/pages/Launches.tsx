@@ -36,9 +36,14 @@ export default function Launches({ startups = false }: { startups?: boolean }) {
     return cards.sort((a, b) => at(b) - at(a));
   }, [all, me]);
   // Something to bid on right now comes first. Else the newest sample that settled with a full pond.
-  const live = all.find((x) => x.kind !== "test" && phaseAt(x.coin!) === "bidding");
+  const live = all.find((x) => x.kind !== "test" && windows(x.coin!).commitLeft > 20);
   const done = coins.filter((x) => x.coin!.state.settled && x.coin!.state.revealed >= 3);
-  const star = live ?? done.find((x) => x.sample) ?? done[0];
+  const next = live ?? done.find((x) => x.sample) ?? done[0];
+  // While your own launch starts, the stage stays as it is: somebody else's would take the button away under your finger.
+  const [starting, setStarting] = useState(false);
+  const kept = useRef(next);
+  if (!starting) kept.current = next;
+  const star = kept.current;
   const shown = full ? coins : coins.slice(0, 10);
   const samples = shown.length > 0 && shown.every((x) => sampleAccount(x.coin!.state.creator));
   return (
@@ -48,7 +53,7 @@ export default function Launches({ startups = false }: { startups?: boolean }) {
           <Link to="/" aria-label="Zinuk home page"><Brand size={40} /></Link>
           <span><SoundSwitch /><ThemeSwitch /></span>
         </header>
-        {star ? <Hero key={star.coin!.id} id={star.coin!.id} slug={star.coin!.meta.slug} sample={!!star.sample} />
+        {star ? <Hero key={star.coin!.id} id={star.coin!.id} slug={star.coin!.meta.slug} sample={!!star.sample} onBusy={setStarting} />
           : feed.error ? <div className="lx-wait"><ErrorBox error={feed.error} /></div>
           : <div className="lx-wait" aria-busy="true"><span className="sr-only">Reading testnet</span></div>}
       </section>
@@ -86,7 +91,7 @@ export default function Launches({ startups = false }: { startups?: boolean }) {
   );
 }
 
-function Hero({ id, slug, sample }: { id: string; slug: string; sample: boolean }) {
+function Hero({ id, slug, sample, onBusy }: { id: string; slug: string; sample: boolean; onBusy: (busy: boolean) => void }) {
   const { address: me } = useWallet();
   const now = useNow();
   const data = useOpening(id).data;
@@ -119,7 +124,7 @@ function Hero({ id, slug, sample }: { id: string; slug: string; sample: boolean 
         </div>
         <div className="lx-acts">
           {settled && <button className="icon-btn lx-replay" aria-label="Play it again" onClick={() => { setLoud(true); setTimeout(() => pond.current?.play(), 30); }}><Icon d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5" size={22} stroke={2.6} /></button>}
-          {settled ? <StartOpening label="Bid in a practice launch" /> : <Link to={`/app/coin/${id}`} className="btn btn-lime btn-huge">{ph === "bidding" ? "Place your bid" : "Watch it"}</Link>}
+          {settled || ph !== "bidding" ? <StartOpening label="Bid in a practice launch" onBusy={onBusy} /> : <Link to={`/app/coin/${id}`} className="btn btn-lime btn-huge">Place your bid</Link>}
         </div>
       </div>
     </Pond>
