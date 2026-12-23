@@ -1,23 +1,17 @@
 /**
- * Startups: every raise on the contract, and a form to start one. Starting a
+ * Startups: every raise that passes Zinuk's check, and a form to start one. Starting a
  * raise issues a fresh SAFT asset (frozen by its auth flags), hands its admin
  * to the launchpad and locks the issuer, then opens the raise.
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createRaise, getRaise, issueSaft, raiseCount, roundAt, isTestRaise, toUnits, TESTNET, type Raise } from "@zinuk/sdk";
+import { createRaise, issueSaft, listRaises, MAX_INVESTORS, roundAt, isTestRaise, toUnits, TESTNET, type Raise } from "@zinuk/sdk";
 import { ErrorBox, Sheet, Skeleton, Spinner, State } from "./ui";
 import { SegmentBar, type Seg } from "./kit";
 import { useAsync } from "../lib/data";
 import { usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";
 import { CountUp, MLink, reveal, tap } from "./motion";
-
-export async function loadRaises(): Promise<Raise[]> {
-  const n = await raiseCount();
-  const all = await Promise.all(Array.from({ length: n }, (_, i) => getRaise(i + 1).catch(() => undefined)));
-  return (all.filter(Boolean) as Raise[]).reverse();
-}
 
 export const raised = (r: Raise) => r.private_accepted + r.public_accepted;
 const n = (u: bigint) => Number(u) / 1e7;
@@ -38,7 +32,7 @@ export function RaiseBar({ r, count = 40 }: { r: Raise; count?: number }) {
 
 export const STATUS = ["Open", "Funded", "Refunding", "Vetoed", "Launched"];
 /** Our own example raises carry their label in the name, so the card shows it as a chip instead. */
-const SAMPLE = / ?\(Juno sample\)$/i;
+const SAMPLE = / ?\((Juno|Zinuk) sample\)$/i;
 export const raiseName = (name: string) => name.replace(SAMPLE, "");
 export const isSampleRaise = (name: string) => SAMPLE.test(name);
 
@@ -108,6 +102,7 @@ function NewRaise({ onDone }: { onDone: (id: number) => void }) {
         <div><b>20–40</b><span>USDC goal</span></div>
         <div><b>2</b><span>USDC refund bonus</span></div>
       </div>
+      <p className="muted">At most {MAX_INVESTORS} investors in one raise, because one Stellar transaction has to unfreeze them all.</p>
       <ErrorBox error={err} />
       <button className="btn btn-lime btn-block" disabled={!!busy || !name.trim() || !code || !w.keypair} onClick={go}>
         {busy ? <Spinner label={busy} /> : "Open the raise"}
@@ -137,7 +132,7 @@ export function StartRaise() {
 }
 
 export function Startups() {
-  const raises = useAsync(loadRaises, [], 20_000);
+  const raises = useAsync(() => listRaises(), [], 20_000);
   const [tests, setTests] = useState(false);
   const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name)).length;
   const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));

@@ -102,6 +102,7 @@ export const api = {
   prepare: (b: { accountId: string; publicKey: string; contract: string; fn: string; args: string[] }) => post<{ id: string; toSign: { index: number; payload: string }[] }>("/api/accounts/prepare", b),
   submit: (id: string, assertions: { authenticatorData: string; clientDataJSON: string; signature: string }[]) => post<{ txHash: string }>("/api/accounts/submit", { id, assertions }),
   claimGift: (id: string, to: string, signature: string) => post<{ txHash: string }>(`/api/gifts/${id}/claim`, { to, signature }),
-  kolProfile: (handle: string) => call<{ did: string; handle: string; displayName?: string; avatar?: string; pending: { id: bigint; amount: string; from: string }[]; bound: string | null }>(`/api/kol/profile?handle=${encodeURIComponent(handle)}`),
-  kolClaim: (post_: string, claimant: string) => post<{ did: string; bindTx: string; claimTx: string | null; claimed: string }>("/api/kol/claim", { post: post_, claimant }),
+  kolProfile: (handle: string) => call<{ did: string; handle: string; displayName?: string; avatar?: string; waiting: { count: number; amount: string }; bound: string | null; early: boolean }>(`/api/kol/profile?handle=${encodeURIComponent(handle)}`),
+  /** Up to 300 tips a call; `left` is how many still wait. */
+  kolClaim: (post_: string, claimant: string) => post<{ did: string; bindTx: string | null; claimTxs: string[]; claimed: string; left: number }>("/api/kol/claim", { post: post_, claimant }),
 };
