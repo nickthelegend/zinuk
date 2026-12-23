@@ -18,6 +18,9 @@ pnpm --filter @zinuk/sdk test
 step "MCP server tests (real MCP client, live testnet reads)"
 pnpm --filter @zinuk/mcp test
 
+step "What the page shows at every moment of a launch (vitest)"
+pnpm --filter @zinuk/web test
+
 step "Typecheck SDK, MCP, API, web app and phone app"
 pnpm --filter @zinuk/sdk typecheck
 (cd packages/mcp && npx tsc --noEmit -p .)
