@@ -5,10 +5,12 @@ extern crate std;
 
 use super::*;
 use soroban_sdk::{
-    testutils::{Address as _, IssuerFlags, Ledger},
+    testutils::{Address as _, IssuerFlags, Ledger, StellarAssetContract},
     token::{StellarAssetClient, TokenClient},
-    Address, BytesN, Env, String, Vec,
+    xdr, Address, BytesN, Env, String, TryIntoVal, Vec,
 };
+
+mod attacks;
 
 mod beacon {
     soroban_sdk::contractimport!(file = "../wasm/lathra_beacon.wasm");
@@ -36,20 +38,33 @@ struct T {
     usdc: TokenClient<'static>,
     usdc_mint: StellarAssetClient<'static>,
     saft: TokenClient<'static>,
+    saft_mint: StellarAssetClient<'static>,
+    usdc_sac: StellarAssetContract,
+    /// USDC and the SAFT, as the ledger names them.
+    assets: [xdr::Asset; 2],
     founder: Address,
 }
 
 fn setup() -> T {
+    setup_with(None)
+}
+/// With the contract's own code, or with a built wasm: only that one meters what the network would.
+fn setup_with(wasm: Option<&[u8]>) -> T {
     let env = Env::default();
     env.mock_all_auths();
     env.cost_estimate().budget().reset_unlimited();
     env.ledger().set_timestamp(T0);
     let beacon_id = env.register(beacon::WASM, ());
-    let lp_id = env.register(Launchpad, (beacon_id.clone(),));
+    let lp_id = match wasm {
+        Some(w) => env.register(w, (beacon_id.clone(),)),
+        None => env.register(Launchpad, (beacon_id.clone(),)),
+    };
     let usdc = env.register_stellar_asset_contract_v2(Address::generate(&env));
     let saft = env.register_stellar_asset_contract_v2(Address::generate(&env));
     saft.issuer().set_flag(IssuerFlags::RevocableFlag);
-    StellarAssetClient::new(&env, &saft.address()).set_admin(&lp_id);
+    // The network's limits are checked with the longest code a token can have, because the code is in every event.
+    let (saft_asset, saft) = if wasm.is_some() { twelve_letters(&env, &saft) } else { (saft.asset(), saft.address()) };
+    StellarAssetClient::new(&env, &saft).set_admin(&lp_id);
     let founder = Address::generate(&env);
     StellarAssetClient::new(&env, &usdc.address()).mint(&founder, &(100 * USDC));
     T {
@@ -57,10 +72,24 @@ fn setup() -> T {
         beacon: beacon::Client::new(&env, &beacon_id),
         usdc: TokenClient::new(&env, &usdc.address()),
         usdc_mint: StellarAssetClient::new(&env, &usdc.address()),
-        saft: TokenClient::new(&env, &saft.address()),
+        saft: TokenClient::new(&env, &saft),
+        saft_mint: StellarAssetClient::new(&env, &saft),
+        assets: [usdc.asset(), saft_asset],
+        usdc_sac: usdc,
         founder,
         env,
     }
+}
+
+/// A second token of the same issuer, with a twelve-letter code. The test kit only makes "aaa".
+fn twelve_letters(env: &Env, like: &StellarAssetContract) -> (xdr::Asset, Address) {
+    let xdr::Asset::CreditAlphanum4(a) = like.asset() else { panic!("a four-letter code") };
+    let asset = xdr::Asset::CreditAlphanum12(xdr::AlphaNum12 { asset_code: xdr::AssetCode12(*b"TWELVELETTER"), issuer: a.issuer });
+    let create = xdr::HostFunction::CreateContract(xdr::CreateContractArgs {
+        contract_id_preimage: xdr::ContractIdPreimage::Asset(asset.clone()),
+        executable: xdr::ContractExecutable::StellarAsset,
+    });
+    (asset, env.host().invoke_function(create).unwrap().try_into_val(env).unwrap())
 }
 
 impl T {

@@ -1,10 +1,12 @@
-//! Juno launchpad: startup raises with a SAFT that can't rug.
+//! Zinuk launchpad: startup raises whose money unlocks step by step.
 //!
 //! * **Pre-ICO SAFT as a real Stellar asset.** The startup issues a classic
 //!   asset, deploys its Stellar Asset Contract and makes THIS contract the SAC
-//!   admin. Every SAFT is minted here and immediately frozen
-//!   (`set_authorized(false)`), so nobody can sell it before launch. `launch`
-//!   re-authorizes every holder in one transaction and the asset trades on SDEX.
+//!   admin. One asset belongs to one raise for good. Every SAFT is minted here
+//!   and immediately frozen (`set_authorized(false)`), so nobody can sell it
+//!   before launch. `launch` re-authorizes every holder in one transaction, so
+//!   nobody can sell before the others, and the asset trades on SDEX. Whoever
+//!   claims later gets it unfrozen.
 //! * **Private round, hidden until close.** Allowlisted investors post a hash of
 //!   their ticket plus an escrow; amounts open only after the round closes.
 //!   (OZ Confidential Token was evaluated first: a contract can receive it but
@@ -15,11 +17,15 @@
 //!   is fixed at creation and must come after the sale closes.
 //! * **Anti-rug.** Raised money stays here and is released milestone by
 //!   milestone. Each claimed milestone opens a veto window (72 h in
-//!   production); frozen SAFT is the vote lock, so a holder can't vote, sell
-//!   and vote again. A veto stops all further releases and returns what is
-//!   left to holders pro rata, with the founder's refund bonus.
+//!   production). The vote weighs what the raise sold you, claimed or not, so
+//!   tokens from elsewhere don't count and nobody votes twice. A veto stops all
+//!   further releases and returns what is left to holders pro rata, with the
+//!   founder's refund bonus.
+//! * **A founder who disappears.** 90 days without a new milestone and holders
+//!   may veto it unclaimed. Seven days after the last window anyone may launch.
 //! * **Refund bonus.** The founder posts a bonus up front. If the minimum is
-//!   missed, every investor gets their money back plus a share of the bonus.
+//!   missed, everyone gets their money back, and the bonus is shared by those
+//!   whose money was at risk: opened bids up to the private cap, and tickets.
 #![no_std]
 
 #[cfg(test)]
@@ -36,8 +42,27 @@ const BUMP: u32 = 60 * DAY_LEDGERS;
 pub const DRAND_GENESIS: u64 = 1_692_803_367;
 pub const DRAND_PERIOD: u64 = 3;
 pub const PROD_VETO_SECS: u64 = 72 * 3_600;
-pub const MAX_INVESTORS: u32 = 100;
+/// Measured, not guessed: with every place taken, `draw` and `launch` stay clear
+/// of every network limit (`a_full_raise_fits_the_networks_limits`). It was 100
+/// until Dec 23 2026, and a full raise could never have launched: unfreezing 100
+/// holders writes more events than one transaction may.
+pub const MAX_INVESTORS: u32 = 64;
 pub const MAX_MILESTONES: u32 = 8;
+/// Deposits wait for the draw, so the sale has to end, and so does a veto window.
+pub const MAX_SALE_SECS: u64 = 90 * 86_400;
+pub const MAX_VETO_SECS: u64 = 30 * 86_400;
+/// After this long without a new milestone, holders may veto it unclaimed.
+pub const IDLE_SECS: u64 = 90 * 86_400;
+/// A draw that still hasn't happened this long after its drand round can be
+/// called off, so no deposit is ever stuck, whatever the reason.
+pub const NO_DRAW_SECS: u64 = 30 * 86_400;
+/// Texts have a limit, so that a raise can't outgrow its ledger entry later.
+pub const MAX_TITLE: u32 = 100;
+pub const MAX_EVIDENCE: u32 = 500;
+/// After this long past the last veto window, anyone may launch.
+pub const LAUNCH_GRACE_SECS: u64 = 7 * 86_400;
+/// If nobody could launch for this long after that, holders unfreeze themselves one by one.
+pub const ONE_BY_ONE_SECS: u64 = 30 * 86_400;
 pub const SAFT_UNIT: i128 = 10_000_000; // classic assets have 7 decimals
 
 #[contracterror]
@@ -67,6 +92,7 @@ pub enum Error {
     NotLaunchable = 21,
     Failed = 22,
     NotVetoed = 23,
+    SaftTaken = 24,
 }
 
 #[contracttype]
@@ -135,6 +161,12 @@ pub struct Raise {
     pub released: i128,
     pub milestones: Vec<MilestoneState>,
     pub investors: u32,
+    /// When money last moved (the draw or the last release): the founder's 90 days start here.
+    pub idle_since: u64,
+    /// What the founder is owed because their account couldn't take it when it was due.
+    pub owed: i128,
+    /// SAFT this contract has minted. More than this in circulation means somebody minted before the raise.
+    pub minted: i128,
 }
 
 #[contracttype]
@@ -161,6 +193,8 @@ enum Key {
     Pos(u32, Address),
     Investors(u32),
     Voted(u32, u32, Address),
+    /// The raise a SAFT belongs to.
+    Saft(Address),
     Beacon,
 }
 
@@ -243,6 +277,49 @@ fn now(env: &Env) -> u64 {
     env.ledger().timestamp()
 }
 
+/// Pays the founder. If their account can't take it, the money stays here for
+/// `pay_founder`: no release, launch or refund ever waits for a founder's account.
+fn pay_or_owe(env: &Env, r: &mut Raise, amount: i128) {
+    r.owed += amount;
+    if r.owed > 0 && matches!(token::Client::new(env, &r.params.quote).try_transfer(&env.current_contract_address(), &r.founder, &r.owed), Ok(Ok(()))) {
+        r.owed = 0;
+    }
+}
+
+/// Both ways to end a raise that has paid every milestone. They differ in one
+/// thing: whether the holders are unfrozen here, or later one by one.
+fn finish(env: &Env, id: u32, all_at_once: bool) -> Result<u32, Error> {
+    let mut r = load(env, id)?;
+    if r.status != 1 || r.milestones.iter().any(|m| !m.released) {
+        return Err(Error::NotLaunchable);
+    }
+    let anyone = r.milestones.last().ok_or(Error::NotLaunchable)?.claimed_at + r.params.veto_secs + LAUNCH_GRACE_SECS;
+    if !all_at_once && now(env) < anyone + ONE_BY_ONE_SECS {
+        return Err(Error::Window);
+    }
+    if now(env) < anyone {
+        r.founder.require_auth();
+    }
+    let mut holders = 0u32;
+    if all_at_once {
+        let list: Vec<Address> = env.storage().persistent().get(&Key::Investors(id)).unwrap_or(Vec::new(env));
+        let sac = token::StellarAssetClient::new(env, &r.params.saft);
+        for a in list.iter() {
+            let p = pos(env, id, &a);
+            // One holder's trouble never stops the others.
+            if p.saft > 0 && p.claimed && matches!(sac.try_set_authorized(&a, &true), Ok(Ok(()))) {
+                holders += 1;
+            }
+        }
+    }
+    r.status = 4;
+    let bonus = r.params.refund_bonus;
+    pay_or_owe(env, &mut r, bonus);
+    persist(env, &Key::Raise(id), &r);
+    Launched { id, holders }.publish(env);
+    Ok(holders)
+}
+
 fn add_investor(env: &Env, id: u32, r: &mut Raise, who: &Address, p: &Position) -> Result<(), Error> {
     let fresh = p.commitment.is_none() && p.tickets == 0;
     if fresh {
@@ -268,29 +345,42 @@ impl Launchpad {
         let t = now(&env);
         let mut bps = 0u32;
         for m in p.milestones.iter() {
-            if m.bps == 0 {
+            if m.bps == 0 || m.title.len() > MAX_TITLE {
                 return Err(Error::BadParams);
             }
             bps += m.bps;
         }
         if bps != 10_000
+            || p.name.len() > MAX_TITLE
             || p.milestones.len() > MAX_MILESTONES
             || p.price <= 0
             || p.soft_cap <= 0
             || p.hard_cap < p.soft_cap
+            || p.hard_cap > i64::MAX as i128
+            // Whole tickets fill the raise up to the maximum, or to less than one ticket below it.
+            || p.ticket_size <= 0
+            || p.soft_cap + p.ticket_size > p.hard_cap
+            // One ticket in every place already reaches the minimum, so taking all places can't fail a raise.
+            || allowlist.len() > MAX_INVESTORS
+            || p.ticket_size * ((MAX_INVESTORS - allowlist.len()) as i128) < p.soft_cap
+            // A classic balance is an i64, and a ticket has to buy something.
+            || p.hard_cap * SAFT_UNIT / p.price > i64::MAX as i128
+            || p.ticket_size * SAFT_UNIT / p.price == 0
+            || p.private_cap < 0
             || p.private_cap > p.hard_cap
             || p.private_lot <= 0
-            || p.ticket_size <= 0
             || p.max_tickets == 0
             || !(t < p.private_end && p.private_end < p.public_start && p.public_start < p.public_end)
+            || p.public_end > t + MAX_SALE_SECS
             || round_at(p.public_end) + 2 > p.lottery_round
             || p.lottery_round > round_at(p.public_end) + 28_800
             || p.veto_secs < 60
+            || p.veto_secs > MAX_VETO_SECS
             || (p.veto_secs < PROD_VETO_SECS && !p.demo)
             || p.veto_bps == 0
             || p.veto_bps > 10_000
             || p.refund_bonus < 0
-            || allowlist.len() > MAX_INVESTORS
+            || p.refund_bonus > i64::MAX as i128
         {
             return Err(Error::BadParams);
         }
@@ -299,12 +389,20 @@ impl Launchpad {
         if admin != env.current_contract_address() {
             return Err(Error::NotSaftAdmin);
         }
+        // Two raises sharing a token could mint each other's: votes for one, sales for the other.
+        let sk = Key::Saft(p.saft.clone());
+        if env.storage().persistent().has(&sk) {
+            return Err(Error::SaftTaken);
+        }
+        // Freezing needs the issuer's revocable flag. Without it this call is refused, and so is the raise.
+        token::StellarAssetClient::new(&env, &p.saft).set_authorized(&env.current_contract_address(), &false);
         if p.refund_bonus > 0 {
             token::Client::new(&env, &p.quote).transfer(&founder, &env.current_contract_address(), &p.refund_bonus);
         }
         let id: u32 = env.storage().instance().get(&Key::Next).unwrap_or(1);
         env.storage().instance().set(&Key::Next, &(id + 1));
         env.storage().instance().extend_ttl(BUMP, KEEP);
+        persist(&env, &sk, &id);
         for a in allowlist.iter() {
             persist(&env, &Key::Allow(id, a), &true);
         }
@@ -327,6 +425,9 @@ impl Launchpad {
             released: 0,
             milestones: ms,
             investors: 0,
+            idle_since: 0,
+            owed: 0,
+            minted: 0,
         };
         persist(&env, &Key::Raise(id), &r);
         Created { id, founder, saft: p.saft, demo: p.demo }.publish(&env);
@@ -467,9 +568,8 @@ impl Launchpad {
             let mut p = positions.get_unchecked(k);
             if p.public_paid > 0 && public_left > 0 {
                 // Fill in whole tickets.
-                let max_tickets = (public_left / r.params.ticket_size) as u32;
-                let won = if p.tickets < max_tickets { p.tickets } else { max_tickets };
-                let take = won as i128 * r.params.ticket_size;
+                let room = public_left / r.params.ticket_size;
+                let take = room.min(p.tickets as i128) * r.params.ticket_size;
                 p.accepted += take;
                 public_left -= take;
                 r.public_accepted += take;
@@ -483,23 +583,51 @@ impl Launchpad {
             if success {
                 p.saft = p.accepted * SAFT_UNIT / r.params.price;
                 r.saft_total += p.saft;
-            } else {
-                p.accepted = 0;
             }
-            persist(&env, &Key::Pos(id, list.get_unchecked(i)), &p);
+            // If the minimum was missed, `accepted` stays: what the raise would have taken decides the bonus share.
+            // No rent is paid here for others, so a price jump can't stop a draw. Every position outlives the draw.
+            env.storage().persistent().set(&Key::Pos(id, list.get_unchecked(i)), &p);
         }
         r.randomness = Some(rand);
         r.status = if success { 1 } else { 2 };
         r.escrow = if success { raised } else { 0 };
+        r.idle_since = now(&env);
+        if !success && raised == 0 {
+            // Nobody took part, so there is nobody to share the bonus.
+            let bonus = r.params.refund_bonus;
+            pay_or_owe(&env, &mut r, bonus);
+        }
         persist(&env, &Key::Raise(id), &r);
         Drawn { id, success, raised, round: r.params.lottery_round }.publish(&env);
         Ok(success)
     }
 
+    /// If the draw never happened (drand stood still, say), anyone may call the
+    /// raise off after 30 days. Every deposit comes back, and so does the bonus.
+    /// Nobody can bring this about alone: from the end of the sale on, anyone may
+    /// put the drand round on the beacon and draw. It takes no signature of the
+    /// founder's, and one draw ends the way to a call-off for good.
+    pub fn cancel(env: Env, id: u32) -> Result<(), Error> {
+        let mut r = load(&env, id)?;
+        if r.status != 0 {
+            return Err(Error::AlreadyDrawn);
+        }
+        if now(&env) < DRAND_GENESIS + r.params.lottery_round * DRAND_PERIOD + NO_DRAW_SECS {
+            return Err(Error::Window);
+        }
+        r.status = 2;
+        let bonus = r.params.refund_bonus;
+        pay_or_owe(&env, &mut r, bonus);
+        persist(&env, &Key::Raise(id), &r);
+        Drawn { id, success: false, raised: 0, round: 0 }.publish(&env);
+        Ok(())
+    }
+
     /// After the draw: refunds what wasn't accepted (plus a bonus share if the
-    /// raise failed) and mints the investor's SAFT, frozen.
+    /// raise failed) and mints the investor's SAFT, frozen until the launch.
+    /// Anyone may call it for anyone: it only ever pays the investor.
     pub fn claim(env: Env, id: u32, investor: Address) -> Result<i128, Error> {
-        let r = load(&env, id)?;
+        let mut r = load(&env, id)?;
         if r.status == 0 {
             return Err(Error::NotDrawn);
         }
@@ -513,11 +641,15 @@ impl Launchpad {
         }
         p.claimed = true;
         persist(&env, &Key::Pos(id, investor.clone()), &p);
-        let mut refund = paid - p.accepted;
-        if r.status == 2 && r.params.refund_bonus > 0 {
-            let total = r.private_committed + r.public_demand;
-            refund += r.params.refund_bonus * paid / total;
-        }
+        let raised = r.private_accepted + r.public_accepted;
+        let refund = if r.status != 2 {
+            paid - p.accepted
+        } else if raised > 0 {
+            // The bonus is for money that was at risk. A bid that stayed sealed, or lay above the private cap, wasn't.
+            paid + r.params.refund_bonus * p.accepted / raised
+        } else {
+            paid
+        };
         if refund > 0 {
             token::Client::new(&env, &r.params.quote).transfer(&env.current_contract_address(), &investor, &refund);
         }
@@ -525,7 +657,11 @@ impl Launchpad {
             let sac = token::StellarAssetClient::new(&env, &r.params.saft);
             sac.set_authorized(&investor, &true);
             sac.mint(&investor, &p.saft);
-            sac.set_authorized(&investor, &false);
+            if r.status != 4 {
+                sac.set_authorized(&investor, &false);
+            }
+            r.minted += p.saft;
+            persist(&env, &Key::Raise(id), &r);
         }
         Ok(refund)
     }
@@ -546,7 +682,12 @@ impl Launchpad {
         if index > 0 && !r.milestones.get_unchecked(index - 1).released {
             return Err(Error::MilestoneState);
         }
+        if evidence.len() > MAX_EVIDENCE {
+            return Err(Error::BadParams);
+        }
         m.claimed_at = now(&env);
+        // Votes against a missing milestone don't count against a delivered one.
+        m.veto_weight = 0;
         m.evidence = evidence;
         r.milestones.set(index, m);
         persist(&env, &Key::Raise(id), &r);
@@ -554,8 +695,10 @@ impl Launchpad {
         Ok(())
     }
 
-    /// A SAFT holder vetoes a claimed milestone during its window. Weight is
-    /// the holder's frozen SAFT balance, which can't move before launch.
+    /// A holder vetoes a claimed milestone during its window. If the founder has
+    /// stopped, holders can veto as well: when the next milestone still isn't
+    /// claimed 90 days after the draw or the last release. The weight is what the
+    /// raise sold them, claimed or not.
     pub fn veto(env: Env, id: u32, index: u32, holder: Address) -> Result<bool, Error> {
         holder.require_auth();
         let mut r = load(&env, id)?;
@@ -563,14 +706,22 @@ impl Launchpad {
             return Err(Error::MilestoneState);
         }
         let mut m = r.milestones.get(index).ok_or(Error::BadMilestone)?;
-        if m.claimed_at == 0 || m.released || now(&env) >= m.claimed_at + r.params.veto_secs {
+        let t = now(&env);
+        let claimed = m.claimed_at != 0;
+        let open = if claimed {
+            t < m.claimed_at + r.params.veto_secs
+        } else {
+            (index == 0 || r.milestones.get_unchecked(index - 1).released) && t >= r.idle_since + IDLE_SECS
+        };
+        if !open {
             return Err(Error::Window);
         }
-        let vk = Key::Voted(id, index, holder.clone());
+        // A vote against a missing milestone isn't one against the delivered one.
+        let vk = Key::Voted(id, if claimed { index } else { MAX_MILESTONES + index }, holder.clone());
         if env.storage().persistent().has(&vk) {
             return Err(Error::AlreadyVoted);
         }
-        let w = token::Client::new(&env, &r.params.saft).balance(&holder);
+        let w = pos(&env, id, &holder).saft;
         if w <= 0 {
             return Err(Error::NoWeight);
         }
@@ -586,7 +737,8 @@ impl Launchpad {
         Ok(stopped)
     }
 
-    /// Pays a milestone to the founder once its veto window has passed.
+    /// Pays a milestone to the founder once its veto window has passed. Anyone
+    /// may call it, and it never fails because of the founder's account.
     pub fn release(env: Env, id: u32, index: u32) -> Result<i128, Error> {
         let mut r = load(&env, id)?;
         if r.status == 3 {
@@ -607,8 +759,9 @@ impl Launchpad {
         m.released = true;
         r.milestones.set(index, m);
         r.released += amount;
+        r.idle_since = now(&env);
+        pay_or_owe(&env, &mut r, amount);
         persist(&env, &Key::Raise(id), &r);
-        token::Client::new(&env, &r.params.quote).transfer(&env.current_contract_address(), &r.founder, &amount);
         MilestoneEvent { id, index, action: Symbol::new(&env, "released"), amount }.publish(&env);
         Ok(amount)
     }
@@ -632,30 +785,44 @@ impl Launchpad {
     }
 
     /// One flip: re-authorizes every SAFT holder so the asset trades on SDEX,
-    /// and returns the refund bonus. Only after every milestone is released.
+    /// and returns the refund bonus. Only after every milestone is released. For
+    /// seven days after the last veto window the moment is the founder's; then
+    /// anyone may launch, and the bonus is still the founder's.
     pub fn launch(env: Env, id: u32) -> Result<u32, Error> {
+        finish(&env, id, true)
+    }
+
+    /// The way out if the one big launch should ever stop fitting into a
+    /// transaction, because the network changed its limits, say. 30 days after
+    /// anyone could have launched, this ends the raise without touching a
+    /// holder, and `unfreeze` frees them one by one. Anyone may call it.
+    pub fn launch_one_by_one(env: Env, id: u32) -> Result<(), Error> {
+        finish(&env, id, false).map(|_| ())
+    }
+
+    /// Unfreezes one holder after the launch, should the launch have had to pass
+    /// them over. Anyone may call it.
+    pub fn unfreeze(env: Env, id: u32, holder: Address) -> Result<(), Error> {
+        let r = load(&env, id)?;
+        let p = pos(&env, id, &holder);
+        if r.status != 4 || p.saft == 0 || !p.claimed {
+            return Err(Error::NothingToClaim);
+        }
+        token::StellarAssetClient::new(&env, &r.params.saft).set_authorized(&holder, &true);
+        Ok(())
+    }
+
+    /// Pays the founder what their account couldn't take before. Anyone may call it.
+    pub fn pay_founder(env: Env, id: u32) -> Result<i128, Error> {
         let mut r = load(&env, id)?;
-        r.founder.require_auth();
-        if r.status != 1 || r.milestones.iter().any(|m| !m.released) {
-            return Err(Error::NotLaunchable);
+        let due = r.owed;
+        if due == 0 {
+            return Err(Error::NothingToClaim);
         }
-        let list: Vec<Address> = env.storage().persistent().get(&Key::Investors(id)).unwrap_or(Vec::new(&env));
-        let sac = token::StellarAssetClient::new(&env, &r.params.saft);
-        let mut holders = 0u32;
-        for a in list.iter() {
-            let p = pos(&env, id, &a);
-            if p.saft > 0 && p.claimed {
-                sac.set_authorized(&a, &true);
-                holders += 1;
-            }
-        }
-        r.status = 4;
+        r.owed = 0;
         persist(&env, &Key::Raise(id), &r);
-        if r.params.refund_bonus > 0 {
-            token::Client::new(&env, &r.params.quote).transfer(&env.current_contract_address(), &r.founder, &r.params.refund_bonus);
-        }
-        Launched { id, holders }.publish(&env);
-        Ok(holders)
+        token::Client::new(&env, &r.params.quote).transfer(&env.current_contract_address(), &r.founder, &due);
+        Ok(due)
     }
 
     // ------------------------------------------------------------ views
@@ -668,6 +835,10 @@ impl Launchpad {
     }
     pub fn investors(env: Env, id: u32) -> Vec<Address> {
         env.storage().persistent().get(&Key::Investors(id)).unwrap_or(Vec::new(&env))
+    }
+    /// The raise a SAFT belongs to, if any.
+    pub fn raise_of(env: Env, saft: Address) -> Option<u32> {
+        env.storage().persistent().get(&Key::Saft(saft))
     }
     pub fn allowed(env: Env, id: u32, who: Address) -> bool {
         env.storage().persistent().has(&Key::Allow(id, who))
