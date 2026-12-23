@@ -389,6 +389,9 @@ function Market({ c, bids, bal, practice, onDone }: { c: CoinView; bids: Bid[]; 
   const [order, setOrder] = useState(0);
   const pond = useRef<PondHandle>(null);
   const bid = w.address ? (bids.find((b) => b.bidder === w.address) ?? null) : null;
+  // Whoever collects here sees that it arrived: the result stays until they leave the coin.
+  const [owed, setOwed] = useState<string | null>(null);
+  useEffect(() => { if (bid && !bid.claimed) setOwed(c.id); }, [bid, c.id]);
   const view = useMemo(() => pondView(c, bids, w.address, (x) => nameOf(x, w.address), null), [c, bids, w.address]);
   return (
     <div className="market">
@@ -412,7 +415,7 @@ function Market({ c, bids, bal, practice, onDone }: { c: CoinView; bids: Bid[]; 
         )}
       </section>
       <aside className="market-side">
-        {bid && !bid.claimed && <div className="card"><Result c={c} bids={bids} bid={bid} onDone={onDone} /></div>}
+        {bid && (!bid.claimed || owed === c.id) && <div className="card"><Result c={c} bids={bids} bid={bid} onDone={onDone} /></div>}
         <Trading c={c} bal={bal} onDone={onDone} onOrder={setOrder} />
         {practice && <StartOpening label="Play another launch" className="btn btn-ghost btn-block" />}
       </aside>
