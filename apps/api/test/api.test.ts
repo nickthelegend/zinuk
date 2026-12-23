@@ -2,10 +2,12 @@
  * The API against Stellar testnet: no mocks, no stub RPC. A fresh testnet
  * key signs the social writes; the indexer reads the real factory's events.
  */
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -183,6 +185,39 @@ describe("media types", () => {
     expect(Buffer.from(await back.arrayBuffer()).equals(body)).toBe(true);
     expect((await fetch(`${base}/api/media`, { method: "POST", headers: { "content-type": "text/plain" }, body })).status).toBe(415);
   });
+});
+
+describe("taking a clip down", () => {
+  it("removes the file, its poster and its words with one command, and refuses the same file afterwards", async () => {
+    const body = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(500, 7)]);
+    const up = () => fetch(`${base}/api/media`, { method: "POST", headers: { "content-type": "image/png" }, body });
+    const { hash, url } = (await (await up()).json()) as any;
+    const poster = Buffer.alloc(400, 9);
+    const post = await fetch(`${base}/api/moments`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mediaHash: hash, mime: "image/png", author: me.publicKey(), title: "To be taken down", caption: "x", poster: `data:image/jpeg;base64,${poster.toString("base64")}` }),
+    });
+    const m = (await post.json()) as any;
+    expect((await fetch(base + url)).status).toBe(200);
+    expect((await fetch(base + m.poster)).status).toBe(200);
+
+    // The command itself, as another process beside the running server.
+    const run = (...args: string[]) => spawnSync("pnpm", ["--silent", "takedown", ...args], { cwd: fileURLToPath(new URL("..", import.meta.url)), env: process.env, encoding: "utf8" });
+    const unknown = run("nothing-here");
+    expect(unknown.status).toBe(1);
+    expect(unknown.stderr).toContain('Nothing here is called "nothing-here"');
+    const done = run(m.id, "a test");
+    expect(done.stderr).toBe("");
+    expect(done.stdout).toContain("2 file(s) deleted, 1 post(s) gone: To be taken down.");
+
+    expect((await fetch(base + url)).status).toBe(404);
+    expect((await fetch(base + m.poster)).status).toBe(404);
+    expect((await get("/api/moments")).json.moments.map((x: any) => x.id)).not.toContain(m.id);
+    const again = await up();
+    expect(again.status).toBe(403);
+    expect(((await again.json()) as any).error).toBe("This clip was taken down here.");
+  }, 40_000);
 });
 
 describe("the event list", () => {

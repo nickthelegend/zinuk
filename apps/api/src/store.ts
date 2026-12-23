@@ -32,6 +32,9 @@ export interface Moment {
 
 const MEDIA = join(DATA, "media");
 const INDEX = join(DATA, "moments.json");
+/** The files that were taken down, by sha256, so that the same file can't come back. `src/takedown.ts` writes it. */
+const REMOVED = join(DATA, "removed.json");
+const TAKEN_DOWN = "This clip was taken down here.";
 mkdirSync(MEDIA, { recursive: true });
 
 export const EXT: Record<string, string> = {
@@ -67,6 +70,36 @@ function roomFor(bytes: number) {
   if (s.files + 1 > ROOM.files || s.bytes + bytes > ROOM.bytes) throw new Refusal(507, "There is no room for new clips here today. Pick a sample clip.");
 }
 
+let gone = { at: 0, hashes: new Set<string>() };
+/** Read again when the file changes: the command that writes it runs beside the server. */
+function takenDown(hash: string): boolean {
+  const at = statSync(REMOVED, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+  if (at !== gone.at) gone = { at, hashes: new Set(at ? Object.keys(JSON.parse(readFileSync(REMOVED, "utf8")) as object) : []) };
+  return gone.hashes.has(hash);
+}
+const nameOfFile = (address = "") => address.split("/").pop()!;
+
+/**
+ * Takes a clip down for good: its file, its poster, its title and its words.
+ * `what` is a coin's address, a post's id, or the clip's own address or sha256.
+ * The coin is a contract that nobody can delete, so it stays, without them.
+ */
+export function takeDown(what: string, why = ""): { clip: string; posts: string[]; files: string[] } {
+  const hash = /[0-9a-f]{64}/.exec(what)?.[0];
+  const all = listMoments();
+  const clip = hash ?? all.find((m) => m.coin === what || m.id === what)?.mediaHash;
+  if (!clip) throw new Error(`Nothing here is called "${what}". Give a coin's address, a post's id or a clip's address.`);
+  const posts = all.filter((m) => m.mediaHash === clip);
+  const hashes = [...new Set([clip, ...posts.map((m) => nameOfFile(m.poster).split(".")[0]!)])].filter(Boolean);
+  const list = existsSync(REMOVED) ? (JSON.parse(readFileSync(REMOVED, "utf8")) as Record<string, unknown>) : {};
+  for (const h of hashes) list[h] ??= { at: new Date().toISOString(), why };
+  writeFileSync(REMOVED + ".part", JSON.stringify(list, null, 1));
+  renameSync(REMOVED + ".part", REMOVED);
+  const files = readdirSync(MEDIA).filter((f) => hashes.includes(f.split(".")[0]!));
+  for (const f of files) rmSync(join(MEDIA, f), { force: true });
+  return { clip, posts: posts.map((m) => m.title), files };
+}
+
 let arriving = 0;
 /** Writes an upload to disk as it arrives, so its size never sits in memory. */
 export async function receiveMedia(body: Readable, mime: string, declared = 0): Promise<{ hash: string; file: string; bytes: number }> {
@@ -95,6 +128,7 @@ export async function receiveMedia(body: Readable, mime: string, declared = 0): 
     await pipeline(body, count, createWriteStream(part));
     if (bytes < (type.startsWith("image/") ? 200 : 1000)) throw new Refusal(400, "empty file");
     const hash = sum.digest("hex");
+    if (takenDown(hash)) throw new Refusal(403, TAKEN_DOWN);
     const file = `${hash}.${ext}`;
     if (!existsSync(join(MEDIA, file))) {
       renameSync(part, join(MEDIA, file));
@@ -111,7 +145,7 @@ export async function receiveMedia(body: Readable, mime: string, declared = 0): 
 /** Deletes uploads older than a day that no post uses. Returns how many. */
 export function sweepMedia(now = Date.now()): number {
   const used = new Set(listMoments().flatMap((m) => [`${m.mediaHash}.${EXT[m.mime.split(";")[0]!]}`, m.poster?.split("/").pop() ?? ""]));
-  let gone = 0;
+  let swept = 0;
   for (const f of readdirSync(MEDIA)) {
     if (used.has(f) || f.endsWith(".part")) continue;
     const s = statSync(join(MEDIA, f));
@@ -119,9 +153,9 @@ export function sweepMedia(now = Date.now()): number {
     rmSync(join(MEDIA, f), { force: true });
     space().bytes -= s.size;
     space().files--;
-    gone++;
+    swept++;
   }
-  return gone;
+  return swept;
 }
 
 export function sha256(b: Buffer) {
@@ -132,6 +166,7 @@ export function saveMedia(body: Buffer, mime: string): { hash: string; file: str
   const ext = EXT[mime.split(";")[0]];
   if (!ext) throw new Error(`unsupported media type ${mime}`);
   const hash = sha256(body);
+  if (takenDown(hash)) throw new Refusal(403, TAKEN_DOWN);
   const file = `${hash}.${ext}`;
   const path = join(MEDIA, file);
   if (!existsSync(path)) {
@@ -144,11 +179,11 @@ export function saveMedia(body: Buffer, mime: string): { hash: string; file: str
   return { hash, file };
 }
 
-export const mediaPath = (file: string) => (/^[0-9a-f]{64}\.(webm|mp4|mov|jpg|png|webp)$/.test(file) ? join(MEDIA, file) : null);
+export const mediaPath = (file: string) => (/^[0-9a-f]{64}\.(webm|mp4|mov|jpg|png|webp)$/.test(file) && !takenDown(file.slice(0, 64)) ? join(MEDIA, file) : null);
 
 export function listMoments(): Moment[] {
   if (!existsSync(INDEX)) return [];
-  return JSON.parse(readFileSync(INDEX, "utf8")) as Moment[];
+  return (JSON.parse(readFileSync(INDEX, "utf8")) as Moment[]).filter((m) => !takenDown(m.mediaHash));
 }
 
 function save(all: Moment[]) {

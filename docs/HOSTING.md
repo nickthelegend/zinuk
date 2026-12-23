@@ -52,7 +52,7 @@ Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch
 - [x] **The event list is small.** Every open home page asked for 400 KB every 20 seconds. Now it is packed once per change (100 KB), and the answer is "nothing new" (304) in between.
 - [x] **An idle connection stays open longer than the proxy's.** Node closes one after 5 seconds, Traefik keeps it for 90, and a call in between is a 502 that the server never saw. Now 120 seconds, and a stop takes under 10.
 - [ ] **A half-dead testnet is said in a sentence**, on every screen that waits for it.
-- [ ] **A clip can be taken down** with one command on the server, and stays down.
+- [x] **A clip can be taken down**, and stays down: `pnpm --filter @juno/api takedown <coin address, post id or clip address> "why"`. The file, its poster, its title and its words are deleted while the server runs, and the same file is refused from then on. The coin itself is a contract that nobody can delete.
 
 ## Decisions
 

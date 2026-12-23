@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch --conditions=source src/server.ts",
     "start": "tsx --conditions=source src/server.ts",
+    "takedown": "tsx --conditions=source src/takedown.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },
