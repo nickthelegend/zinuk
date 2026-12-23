@@ -72,7 +72,6 @@ export function Landing() {
               <Link to="/" className="lp-logo" aria-label="Zinuk home"><Brand /></Link>
               <nav aria-label="Sections">
                 <a href="#proof">Proof</a>
-                <a href="/mobile/">Phone app</a>
               </nav>
               <span className="lp-tools"><SoundSwitch /><ThemeSwitch /></span>
               <Link to="/app" className="btn btn-lime">Open app</Link>
@@ -162,7 +161,6 @@ export function Landing() {
           <nav aria-label="Footer">
             <Link to="/app">Launches</Link>
             <Link to="/app/trade">Trade</Link>
-            <a href="/mobile/">Phone app</a>
             <a href="#proof">Proof</a>
           </nav>
         </div>

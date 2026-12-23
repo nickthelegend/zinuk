@@ -7,9 +7,9 @@ A box is ticked when the code is on the branch and a test proves it.
 
 | Part | Where | What it holds |
 |---|---|---|
-| Page | `https://zinuk-stellar.vercel.app` | the built web app, and the phone app at `/mobile` |
+| Page | `https://zinuk-stellar.vercel.app` | the built web app, without the phone app |
 | Server | `/opt/hk/zinuk/`, `https://zinuk-api.201-18-198-162.sslip.io` | the API in `apps/api`: clips, sample bidders, fee sponsor, event index |
-| Chain | Stellar testnet | the contracts in `packages/sdk/src/network.ts`, storage paid until Jun 20 2027 |
+| Chain | Stellar testnet | the contracts in `packages/sdk/src/network.ts`, storage paid until Feb 21 2027 at the earliest; every use of a coin moves its date on |
 
 The page's address is final from the first visitor on: a passkey belongs to it for good.
 The page calls the server directly (`VITE_ZINUK_API`), because clips are too big for a proxy. The server answers only that origin (`ZINUK_ORIGIN`).

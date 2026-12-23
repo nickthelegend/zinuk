@@ -21,7 +21,7 @@ An address in brackets is one that keeps working after its page moves.
 
 | # | Action | Goes to | Check |
 |---|---|---|---|
-| W6 | Open the app, open the phone app, jump to the proof | same | `opening.spec` |
+| W6 | Open the app, jump to the proof | same; the link to the phone app is gone, because the app isn't released | `opening.spec` |
 | W7 | See live counts of coins, gifts and raises, read from testnet | same | by eye |
 | W8 | Replay a real settled opening | the pond, with a real opening in it | `opening.spec` (the try-out) |
 | W9 | Open 6 or all proof transactions, and the contracts | same | by eye |
@@ -121,7 +121,7 @@ An address in brackets is one that keeps working after its page moves.
 
 ## Phone app `/mobile`
 
-It keeps its layouts, so every action stays on its screen. It gets the name, both themes and the new art.
+It keeps its layouts, so every action stays on its screen. It has the name, both themes and the new art. It uses the same contracts as the page. Since those were replaced on Dec 23 the app was type-checked, not run again, and it isn't released.
 
 | # | Screen | Action | Check |
 |---|---|---|---|

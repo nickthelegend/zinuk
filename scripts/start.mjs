@@ -3,8 +3,8 @@
  *
  * Starts the API and the web app on free ports, waits until both answer, then
  * prints the address. No keys needed: accounts are made on testnet as needed.
- * Zinuk's phone app is built in the background the first time (served at /mobile;
- * skip it with ZINUK_NO_PHONE=1). Ctrl-C stops everything it started.
+ * With ZINUK_PHONE=1 it also builds the phone app, which isn't released, and
+ * serves it at /mobile. Ctrl-C stops everything it started.
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -75,7 +75,8 @@ async function answers(url, secs) {
 const apiPort = await freePort(Number(process.env.ZINUK_API_PORT ?? 8790));
 const webPort = await freePort(Number(process.env.ZINUK_WEB_PORT ?? 5190));
 const phoneBuilt = () => existsSync(join(root, "apps/app/dist/index.html"));
-const buildPhone = !phoneBuilt() && !process.env.ZINUK_NO_PHONE;
+const phone = process.env.ZINUK_PHONE === "1";
+const buildPhone = phone && !phoneBuilt();
 const env = { ZINUK_API_PORT: String(apiPort), ZINUK_WEB_PORT: String(webPort), ...(buildPhone ? { ZINUK_PHONE_BUILDING: "1" } : {}) };
 
 say("Starting Zinuk on Stellar testnet…");
@@ -87,9 +88,8 @@ if (!(await answers(`${web}/`, 60)) || !(await answers(`${web}/api/moments`, 60)
 say(`
   Zinuk is running
 
-    Run an opening   ${web}/app
-    Landing page     ${web}
-    Phone app        ${web}/mobile/${buildPhone ? "   (building now, usually under a minute)" : ""}
+    First page   ${web}
+    The app      ${web}/app${phone ? `\n    Phone app    ${web}/mobile/${buildPhone ? "   (building now, usually under a minute)" : ""}` : ""}
 
   Ctrl-C stops it.
 `);

@@ -1,4 +1,4 @@
-# Zinuk in one container: the API, the web app and the phone app at /mobile.
+# Zinuk in one container: the API and the web app.
 #   docker compose up --build   ->  http://localhost:8080
 FROM node:22-slim AS build
 ENV CI=1 PNPM_HOME=/pnpm PATH=/pnpm:$PATH
@@ -6,7 +6,7 @@ RUN corepack enable
 WORKDIR /zinuk
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter @zinuk/sdk build && pnpm --filter @zinuk/app export:web && pnpm --filter @zinuk/web build
+RUN pnpm --filter @zinuk/sdk build && pnpm --filter @zinuk/web build
 
 FROM node:22-slim
 ENV NODE_ENV=production PORT=8080 ZINUK_WEB_DIST=/zinuk/apps/web/dist

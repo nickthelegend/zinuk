@@ -2,10 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @zinuk/sdk build && pnpm --filter @zinuk/app export:web && pnpm --filter @zinuk/web build",
+  "buildCommand": "pnpm --filter @zinuk/sdk build && pnpm --filter @zinuk/web build",
   "outputDirectory": "apps/web/dist",
   "rewrites": [
-    { "source": "/mobile/:path*", "destination": "/mobile/index.html" },
-    { "source": "/((?!mobile/).*)", "destination": "/index.html" }
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
