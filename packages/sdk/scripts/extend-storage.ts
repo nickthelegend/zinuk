@@ -1,5 +1,5 @@
 /**
- * Pay testnet storage rent for Juno's factory and coin code from outside, without redeploying.
+ * Pay testnet storage rent for the deployed contracts and their code from outside, without redeploying.
  *
  * Every write tops these up to 60 days once under 30 are left, code included. When testnet rent
  * spikes, that one top-up costs more than a transaction may pay (429 XLM) and the write fails, for
@@ -8,7 +8,7 @@
  *
  *   pnpm extend:storage                  print expiry dates and today's cost, send nothing
  *   pnpm extend:storage --send           pay it, in the order printed
- *   ... --until 2027-01-31T12:00Z        when the first automatic top-up may happen (default)
+ *   ... --until 2027-05-21T12:00Z        when the first automatic top-up may happen (default); it runs out 30 days later
  *
  * It stops when a new 1 KB, 30 day entry costs over 60 XLM. The payer is one throwaway testnet
  * account made for this and funded by Friendbot. Its key lives in .secrets/ (gitignored) and is
@@ -32,7 +32,7 @@ const LOG = join(ROOT, "deployments/storage.jsonl");
 
 const arg = (n: string) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : undefined);
 const send = process.argv.includes("--send");
-const until = new Date(arg("--until") ?? "2027-01-31T12:00:00Z");
+const until = new Date(arg("--until") ?? "2027-05-21T12:00:00Z");
 if (Number.isNaN(until.getTime())) throw new Error("--until needs a date, like 2027-01-31T12:00Z");
 
 const read = (f: string) => JSON.parse(readFileSync(join(ROOT, "deployments", f), "utf8"));
@@ -51,6 +51,8 @@ const entries: Entry[] = [
   { name: "factory code", key: code(d.factory.wasmHash) },
   { name: "coin code v2", key: code(d.coinWasm.wasmHash) },
   { name: "coin code v1", key: code(d.coinWasmV1.wasmHash) },
+  ...(["gifts", "kol", "launchpad"] as const).flatMap((n) => [{ name: `${n} instance`, key: instance(d[n].contract) }, { name: `${n} code`, key: code(d[n].wasmHash) }]),
+  { name: "passkey account code", key: code(d.accountWasm.wasmHash) },
   ...samples.map((s) => ({ name: `sample coin ${s.slug ?? s.coin.slice(0, 6)}`, key: instance(s.coin) })),
 ];
 
