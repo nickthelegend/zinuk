@@ -1,6 +1,8 @@
 /* A gift link's page: the video on one side, the money and one button on the other. */
-.claim { min-height: 100dvh; padding: 24px 32px 32px; display: grid; grid-template-rows: auto 1fr; gap: 16px; background: linear-gradient(rgba(220, 231, 213, 0.9), rgba(220, 231, 213, 0.9)), url(/art/kit/pattern.webp) center top / 360px repeat; }
-.claim-card { width: 100%; max-width: 1080px; margin: auto; background: var(--surface); border-radius: 40px; padding: 16px; box-shadow: 0 0 0 6px var(--lilac); display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+.claim { min-height: 100dvh; padding: 24px 32px 32px; display: grid; grid-template-rows: auto 1fr; gap: 16px; background: var(--bg) url(/pond/pond-night-tall.webp) center bottom / cover no-repeat; }
+:root[data-theme="light"] .claim { background-image: url(/pond/pond-dawn-tall.webp); }
+@media (min-width: 821px) { .claim { background-image: url(/pond/pond-night-wide.webp); } :root[data-theme="light"] .claim { background-image: url(/pond/pond-dawn-wide.webp); } }
+.claim-card { width: 100%; max-width: 1080px; margin: auto; background: var(--surface); border-radius: 40px; padding: 16px; box-shadow: 0 30px 80px rgba(12, 4, 40, 0.35); display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr); gap: 56px; align-items: center; }
 .claim-media { border-radius: 28px; overflow: hidden; background: var(--night); aspect-ratio: 4 / 5; max-height: calc(100dvh - 200px); width: 100%; }
 .claim-media video, .claim-media img { width: 100%; height: 100%; object-fit: cover; }
 .claim-noclip { width: 100%; height: 100%; display: grid; place-items: center; background: var(--lilac-soft); }

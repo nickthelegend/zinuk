@@ -3,12 +3,13 @@
  * The link's secret (after #, never sent to a server) is the only way to
  * claim, and it can only sign for the account that claims.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Buffer } from "buffer";
 import { claimLink, getGift, newClaimKey, payInXlm, quoteXlmForUsdc, recentGifts, refundGift, sendGift, toUnits, type Gift } from "@juno/sdk";
-import { ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
-import { AmountWell, GetUsdc, MoneyFrame, QuickChips, RouteRow, UiArtImg } from "../components/kit";
+import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
+import { AmountWell, GetUsdc, MoneyFrame, QuickChips } from "../components/kit";
+import { Scene } from "../components/scene";
 import { isPost, loadFeed, onePerClip, useAsync } from "../lib/data";
 import { isPhoto, mediaUrl, type Moment } from "../lib/api";
 import { useWallet } from "../lib/wallet";
@@ -74,73 +75,58 @@ export default function Send() {
     }
   }
 
-  if (!w.address) {
-    return (
-      <main className="page wide">
-        <div className="page-head"><h1>Send home</h1></div>
-        <SendScene tall>
-          <button className="btn btn-ink btn-huge" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : <span className="lime">Make a wallet to send</span>}</button>
-          <ErrorBox error={w.error} />
-        </SendScene>
-        <RecentGifts moments={moments} />
-      </main>
-    );
-  }
+  const wait = !w.address ? (
+    <button className="btn btn-lime btn-huge btn-block" disabled={!!w.creating} onClick={() => void w.create()}>{w.creating ? <Spinner label={w.creating} /> : "Make a wallet to send"}</button>
+  ) : payWith === "usdc" && w.balances && Number(amount) > usdcBal && !busy ? <GetUsdc tone="lime" /> : (
+    <button className="btn btn-lime btn-huge btn-block" disabled={!!busy || !m || !Number(amount)} onClick={send}>
+      {busy ? <Spinner label={busy} /> : `Send ${amount || 0} USDC`}
+    </button>
+  );
 
   return (
     <main className="page wide">
-      <div className="page-head">
-        <h1>Send home</h1>
-      </div>
-      {!done && <SendScene />}
+      <div className="halves">
+        <Scene name="send-scene" className="send-pond">
+          <h1>Money home, inside a video.</h1>
+          <div className="clips">
+            {m && <b className="ellipsis">{m.title}</b>}
+            <div className="clips-row" role="radiogroup" aria-label="Pick a video">
+              {feed.loading && !feed.data ? [0, 1, 2, 3].map((n) => <span key={n} className="clip skeleton" />) : moments.slice(0, 8).map((x) => (
+                <button key={x.id} role="radio" aria-checked={sel === x.id} aria-label={x.title} className="clip" onClick={() => setSel(x.id)}>
+                  {isPhoto(x) ? <img src={mediaUrl(x)} alt="" /> : <video src={`${mediaUrl(x)}#t=0.5`} poster={x.poster} muted playsInline preload="metadata" aria-hidden="true" />}
+                </button>
+              ))}
+              <Link to="/app/post" className="clip clip-new" aria-label="Record one"><Icon d={I.cam} size={26} /></Link>
+            </div>
+          </div>
+        </Scene>
 
-      {done ? (
-        <section className="card sent-card">
-          {m && (isPhoto(m) ? <img className="sent-clip" src={mediaUrl(m)} alt="" /> : <video className="sent-clip" src={`${mediaUrl(m)}#t=0.5`} poster={m.poster} muted playsInline loop autoPlay aria-hidden="true" />)}
-          <div>
+        {done ? (
+          <section className="card gone">
+            <Art name="frog-letter" size={230} />
             <h2>{amount} USDC is on its way</h2>
-            <div className="well mono sent-link">{done.link}</div>
             <p className="muted">Whoever opens this link first gets it.</p>
+            <div className="well mono sent-link">{done.link}</div>
             <div className="sent-actions">
               <button className="btn btn-lime btn-huge" onClick={async () => { await navigator.clipboard?.writeText(done.link); setCopied(true); }}>
                 <Icon d={copied ? I.check : I.copy} size={18} /> {copied ? "Copied" : "Copy link"}
               </button>
-              <button className="btn btn-ink btn-huge" onClick={() => navigator.share?.({ title: "Money with a video, on Zinuk", url: done.link }).catch(() => undefined)} disabled={!("share" in navigator)}>
+              <button className="btn btn-ghost btn-huge" onClick={() => navigator.share?.({ title: "Money with a video, on Zinuk", url: done.link }).catch(() => undefined)} disabled={!("share" in navigator)}>
                 <Icon d={I.send} size={18} /> Share
               </button>
             </div>
+            <button className="btn btn-ghost btn-block" onClick={() => { setDone(null); setCopied(false); }}>Send another</button>
             {done.swapTx && <Tx hash={done.swapTx} label="XLM to USDC" />}
             <Tx hash={done.tx} label="On chain" />
-            <button className="btn btn-ghost" onClick={() => { setDone(null); setCopied(false); }}>Send another</button>
-          </div>
-        </section>
-      ) : (
-        <div className="send-grid">
-          <section className="card" style={{ display: "grid", gap: 10, alignContent: "start" }}>
-            <h2 className="sec-h">The video</h2>
-            {feed.loading && !feed.data ? (
-              <div className="skeleton" style={{ height: 120 }} />
-            ) : moments.length === 0 ? (
-              <p className="muted" style={{ margin: 0 }}>No moments yet.</p>
-            ) : (
-              <div className="pickrow" role="radiogroup" aria-label="Pick a moment">
-                {moments.slice(0, 8).map((x) => (
-                  <button key={x.id} role="radio" aria-checked={sel === x.id} aria-label={x.title} className="pick" onClick={() => setSel(x.id)}>
-                    {isPhoto(x) ? <img src={mediaUrl(x)} alt="" aria-hidden="true" /> : <video src={`${mediaUrl(x)}#t=0.5`} poster={x.poster} muted playsInline preload="metadata" aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
-            )}
-            <Link to="/app/post" className="btn btn-ghost btn-sm" style={{ justifySelf: "start" }}><Icon d={I.cam} size={16} /> Record one</Link>
           </section>
-
-          <MoneyFrame title="The money" right={<span className="chip chip-ink"><span className="dot" /> testnet</span>}>
+        ) : (
+          <MoneyFrame title="How much?" right={<span className="chip chip-ink">testnet</span>}>
             <AmountWell
               label="Amount in USDC"
               value={amount}
               onChange={setAmount}
               unit="USDC"
-              sub={payWith === "usdc" ? `You have ${usd(toUnits(String(usdcBal || 0)))}` : xlmQuote ? `About ${Number(xlmQuote).toFixed(2)} XLM` : "Finding a rate…"}
+              sub={payWith === "xlm" ? (xlmQuote ? `About ${Number(xlmQuote).toFixed(2)} XLM` : "Finding a rate…") : w.address ? `You have ${usd(toUnits(String(usdcBal || 0)))}` : undefined}
               right={payWith === "usdc" && usdcBal > 0 ? <button type="button" className="linkbtn" onClick={() => setAmount(String(Math.floor(usdcBal * 100) / 100))}>Max</button> : undefined}
             />
             <QuickChips options={["5", "10", "25", "50"]} value={amount} onPick={setAmount} fmt={(v) => v} />
@@ -148,12 +134,6 @@ export default function Send() {
               <button aria-pressed={payWith === "usdc"} onClick={() => setPayWith("usdc")}>Pay USDC</button>
               <button aria-pressed={payWith === "xlm"} onClick={() => setPayWith("xlm")}>Pay XLM</button>
             </div>
-            {payWith === "xlm" && xlmQuote && (
-              <RouteRow
-                from={{ label: "You pay", value: `${Number(xlmQuote).toFixed(2)} XLM`, art: <UiArtImg name="swap-coins" size={40} float={false} /> }}
-                to={{ label: "They get", value: `${amount} USDC`, art: <img src="/art/kit/sticker-home.png" width={40} height={40} alt="" /> }}
-              />
-            )}
             <div className="expiry">
               <div className="seg seg-wide" role="group" aria-label="Time to claim">
                 {[1, 7, 30].map((d) => (
@@ -162,15 +142,11 @@ export default function Send() {
               </div>
               <p className="muted">Unclaimed after {days === 1 ? "1 day" : `${days} days`}, it comes back.</p>
             </div>
-            <ErrorBox error={err} />
-            {payWith === "usdc" && w.balances && Number(amount) > usdcBal && !busy ? <GetUsdc /> : (
-              <button className="btn btn-ink btn-huge btn-block" disabled={!!busy || !m || !Number(amount)} onClick={send}>
-                {busy ? <Spinner label={busy} /> : <span className="lime">Send {amount || 0} USDC</span>}
-              </button>
-            )}
+            <ErrorBox error={err ?? (w.address ? null : w.error)} />
+            {wait}
           </MoneyFrame>
-        </div>
-      )}
+        )}
+      </div>
 
       {sent.length > 0 && (
         <section className="card" style={{ display: "grid", gap: 8 }}>
@@ -199,19 +175,6 @@ export default function Send() {
   );
 }
 
-function SendScene({ children, tall }: { children?: ReactNode; tall?: boolean }) {
-  return (
-    <section className={`scene scene-lilac send-scene${tall ? " send-tall" : " slim"}`}>
-      <img src="/art/scenes/send-scene.webp" alt="" aria-hidden="true" />
-      <div>
-        <h2>Money home, inside a video.</h2>
-        {children}
-      </div>
-    </section>
-  );
-}
-
-/** The newest gifts on the contract, whoever sent them. Amounts and states only: the links stay private. */
 /** The last few gifts on chain, each with the clip it travelled in. A clip from a test run stays out, so that gift shows an envelope. */
 function RecentGifts({ moments }: { moments: Moment[] }) {
   const list = useAsync(() => recentGifts(5), [], 30_000);
@@ -225,7 +188,7 @@ function RecentGifts({ moments }: { moments: Moment[] }) {
           const pic = m && (isPhoto(m) ? mediaUrl(m) : m.poster);
           return (
             <li key={String(g.id)}>
-              <img className={pic ? "is-clip" : undefined} src={pic || `/art/ui/${g.status === 1 ? "open-envelope" : "sealed-envelope"}.webp`} alt="" loading="lazy" />
+              <img className={pic ? "is-clip" : undefined} src={pic || `/pond/${g.status === 1 ? "gift" : "sealed-letter"}.webp`} alt="" loading="lazy" />
               <b>{usd(g.amount)} USDC</b>
               <span>{g.status === 1 ? "Claimed" : g.status === 2 ? "Taken back" : Number(g.expires_at) * 1000 < Date.now() ? "Expired" : "Waiting"}</span>
             </li>

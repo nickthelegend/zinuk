@@ -11,8 +11,8 @@ import { InlineVideo } from "../components/feed";
 import { CashOut } from "../components/cashout";
 import { Brand } from "../components/mark";
 import { nameOf } from "../components/opening";
-import { Art, ErrorBox, I, Icon, Skeleton, Spinner, Tx } from "../components/ui";
-import { KitAvatar, UiArtImg, type UiArt } from "../components/kit";
+import { Art, ErrorBox, I, Icon, Skeleton, Spinner, Tx, type ArtName } from "../components/ui";
+import { KitAvatar } from "../components/kit";
 import { api, type Moment } from "../lib/api";
 import { useAsync } from "../lib/data";
 import { acctUrl, usd } from "../lib/format";
@@ -95,10 +95,10 @@ export default function Claim() {
       <Mark />
       <div className="claim-card">
         <div className="claim-media">
-          {moment.data ? <InlineVideo m={moment.data} controls /> : <div className="claim-noclip"><Art name="money-home" size={380} /></div>}
+          {moment.data ? <InlineVideo m={moment.data} controls /> : <div className="claim-noclip"><Art name="gift" size={380} /></div>}
         </div>
         <div className="claim-body">
-          <span className="chip chip-ink"><span className="dot" /> testnet</span>
+          <span className="chip chip-ink">testnet</span>
           <h1 className="claim-amt">{usd(g.amount)} <small>USDC</small></h1>
           <span className="claim-from"><KitAvatar address={g.from} size={40} /> from {nameOf(g.from)}</span>
 
@@ -115,19 +115,19 @@ export default function Claim() {
               {tx?.claim ? <Tx hash={tx.claim} label="On chain" /> : pk?.accountId && <a className="txlink" href={acctUrl(pk.accountId)} target="_blank" rel="noreferrer">On chain <Icon d={I.ext} size={14} /></a>}
             </>
           ) : g.status === 1 ? (
-            <Ended art="split-ticket" title="Already claimed" line={`By ${nameOf(g.claimed_by ?? "")}. Not you? Ask the sender.`} />
+            <Ended art="empty-net" title="Already claimed" line={`By ${nameOf(g.claimed_by ?? "")}. Not you? Ask the sender.`} />
           ) : g.status === 2 ? (
-            <Ended art="refund-coin" title="Back with the sender" />
+            <Ended art="frog-sorry" title="Back with the sender" />
           ) : expired ? (
-            <Ended art="alarm-clock" title="This gift expired" line="Ask for a new link." />
+            <Ended art="frog-sleep" title="This gift expired" line="Ask for a new link." />
           ) : badLink ? (
             <ErrorBox error={badLink} />
           ) : (
             <>
               {!passkeysSupported() && <div className="setup-box">No passkeys here. Try Safari, Chrome or Edge.</div>}
               <ErrorBox error={err} />
-              <button className="btn btn-ink btn-huge btn-block" disabled={!!busy || !passkeysSupported()} onClick={claim}>
-                {busy ? <Spinner label={busy} /> : <span className="lime">Claim {usd(g.amount)} USDC</span>}
+              <button className="btn btn-lime btn-huge btn-block" disabled={!!busy || !passkeysSupported()} onClick={claim}>
+                {busy ? <Spinner label={busy} /> : `Claim ${usd(g.amount)} USDC`}
               </button>
               <p className="muted">Uses a passkey. No fees. Ends {new Date(Number(g.expires_at) * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.</p>
             </>
@@ -140,10 +140,10 @@ export default function Claim() {
 
 const Mark = () => <Link to="/" className="lost-logo" aria-label="Zinuk home page"><Brand /></Link>;
 
-function Ended({ art, title, line }: { art: UiArt; title: string; line?: string }) {
+function Ended({ art, title, line }: { art: ArtName; title: string; line?: string }) {
   return (
     <div className="claim-ended">
-      <UiArtImg name={art} size={120} />
+      <Art name={art} size={120} />
       <div><h2>{title}</h2>{line && <p>{line}</p>}</div>
     </div>
   );
