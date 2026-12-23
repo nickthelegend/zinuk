@@ -1,4 +1,4 @@
-# Juno launchpad
+# How a raise works
 
 A startup raise that can't rug its buyers: the pre-sale token is a real Stellar asset frozen until launch, private amounts stay hidden until close, the public lottery uses a drand round checked on chain, and the money unlocks milestone by milestone with a holder veto.
 
@@ -38,7 +38,7 @@ Raised USDC stays in the contract. The founder lists milestones (percent of the 
 - If vetoes reach `veto_bps` of all SAFT, releases stop for good and the locked USDC plus the founder's refund bonus go back to holders pro rata (`refund_vetoed`).
 - Otherwise anyone can `release` the milestone after the window.
 
-**Production vs demo.** `PROD_VETO_SECS` is 72 hours. A raise may use a shorter window only with `demo: true`, which the contract stores and the app shows as a DEMO banner. Both testnet raises are demo raises (60 s and 3 min windows) so the whole lifecycle fits in a recording.
+**Production vs demo.** `PROD_VETO_SECS` is 72 hours. A raise may use a shorter window only with `demo: true`, which the contract stores and the app shows as a "Demo" label. Raises started in the app are demo raises (3 minutes per step), so that a whole raise fits in one sitting.
 
 ## 5. Refund bonus
 

@@ -1,6 +1,6 @@
 # Security
 
-Juno on Stellar is a hackathon build on **testnet only**. It has not been audited. Don't point it at mainnet or real money.
+Zinuk is a hackathon build on **testnet only**. It has not been audited. Don't point it at mainnet or real money.
 
 Report a problem by opening an issue on the repository. Please don't post a working exploit against a live deployment in public.
 
@@ -11,10 +11,10 @@ Report a problem by opening an issue on the repository. Please don't post a work
 | Web wallet key | the browser's `localStorage` (`juno.wallet.v1`) | Testnet only, and every screen that shows the wallet says so. "Remove wallet from this browser" deletes it. |
 | Passkey | the device's authenticator | The smart account (`contracts/account`) only accepts a WebAuthn assertion with user presence for a registered P-256 key. Keys can be added, never all removed. |
 | Gift link key | after `#k=` in the link | The fragment never reaches a server. The key signs `(gift id, recipient account)`, so a copied claim can't be redirected to another account; the key is single-use. Anyone who has the link can claim first, which the send screen says. |
-| Fee sponsor | `.secrets/sponsor.json` (gitignored, mode 600) or `JUNO_SPONSOR_SECRET` | A friendbot-funded testnet account the API uses to pay fees for passkey accounts. |
+| Fee sponsor | `.secrets/sponsor.json` (gitignored, mode 600) or `ZINUK_SPONSOR_SECRET` | A friendbot-funded testnet account the API uses to pay fees for passkey accounts. |
 | Sample bidders | `.secrets/house.json` (gitignored, mode 600), made on first start | Five testnet accounts your copy of the API runs so one person can finish an opening. Your bid's amount, price and salt stay in your browser until you open it, so neither they nor the API can read it early. |
 | Anthropic key | `ANTHROPIC_API_KEY` or `~/.config/grokbot/anthropic.env` | Read by the API only; never logged or returned. Missing key → "Setup required". |
-| MCP agent key | `JUNO_AGENT_SECRET` in the MCP server's environment | Never returned or logged. A test checks that a malformed value isn't echoed back. Missing key → "Setup required", nothing sent. |
+| MCP agent key | `ZINUK_AGENT_SECRET` in the MCP server's environment | Never returned or logged. A test checks that a malformed value isn't echoed back. Missing key → "Setup required", nothing sent. |
 
 ## What each contract defends against
 
@@ -49,9 +49,9 @@ Report a problem by opening an issue on the repository. Please don't post a work
 
 ## API (fee sponsor) limits
 
-- Sponsored calls may only touch Juno's own contracts, USDC and coins launched by Juno's factory.
+- Sponsored calls may only touch Zinuk's own contracts, USDC and coins launched by Zinuk's factory.
 - Each IP gets 40 sponsored transactions an hour.
-- Sample bidders only join coins launched by Juno's factory, and only a few openings run at once.
+- Sample bidders only join coins launched by Zinuk's factory, and only a few openings run at once.
 - Clips are size-capped and stored by sha256. A moment can only be linked to a coin whose on-chain `media_hash` matches its clip.
 
 ## Known gaps
