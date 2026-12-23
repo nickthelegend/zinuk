@@ -943,7 +943,8 @@
       ]
     }
   ],
-  "raises": [
+  "raises": [],
+  "raisesV1": [
     {
       "id": 14,
       "name": "Lantern Night, a short film (Juno sample)",

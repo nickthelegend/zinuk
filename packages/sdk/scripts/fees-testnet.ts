@@ -7,7 +7,7 @@
 import { Address, Asset, Contract, Operation, TransactionBuilder, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import {
-  FEE_LIMIT, TESTNET, accountSalt, coin, coinView, factory, getRaise, gifts, kol, launchpad, newClaimKey, raiseCount, raiseFee, randomBytes, recentCoins, sealBid, sealTicket, softwarePasskey, toUnits,
+  FEE_LIMIT, TESTNET, accountSalt, coin, coinView, factory, getRaise, gifts, kol, launchpad, newClaimKey, raiseCount, randomBytes, recentCoins, sealBid, sealTicket, softwarePasskey, toUnits,
   type NetworkFee, type Signer,
 } from "../src/index.js";
 
@@ -42,7 +42,7 @@ console.log(new Date().toISOString());
 const f = await factory(as(DUCK));
 const slug = `fee-${Math.random().toString(36).slice(2, 8)}`;
 await net("coin: launch", "user", () => f.networkFee("launch", { creator: DUCK, meta: { slug, title: "Fee check", media: "/media/x.webm", media_hash: Buffer.from(randomBytes(32)), kind: 0 }, commit_secs: 60n, reveal_secs: 60n }));
-await net("raise: open one", "user", () => raiseFee());
+// Opening a raise can't be simulated without a new token of its own: the contract takes each token once.
 await op("raise: SAFT asset contract", "user", Operation.createStellarAssetContract({ asset: new Asset("FEECHK", DUCK) }));
 
 let joined = false;
@@ -92,7 +92,7 @@ const keys: [string, xdr.LedgerKey][] = [];
 for (const [n, id] of [["factory", TESTNET.factory], ["gifts", TESTNET.gifts], ["kol", TESTNET.kol], ["launchpad", TESTNET.launchpad]] as const) {
   keys.push([n, new Contract(id).getFootprint()]);
 }
-for (const [n, h] of [["coin code", TESTNET.coinWasmHash], ["coin code v1", TESTNET.coinWasmHashV1], ["account code", TESTNET.accountWasmHash]] as const) {
+for (const [n, h] of [["coin code", TESTNET.coinWasmHash], ["account code", TESTNET.accountWasmHash]] as const) {
   keys.push([n, xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(h, "hex") }))]);
 }
 console.log("\nstorage already paid until");

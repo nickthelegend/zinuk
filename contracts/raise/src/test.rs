@@ -6,9 +6,12 @@ extern crate std;
 use super::*;
 use soroban_sdk::{
     testutils::{Address as _, IssuerFlags, Ledger},
+    testutils::StellarAssetContract,
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, String, Vec,
 };
+
+mod attacks;
 
 mod beacon {
     soroban_sdk::contractimport!(file = "../wasm/lathra_beacon.wasm");
@@ -36,16 +39,25 @@ struct T {
     usdc: TokenClient<'static>,
     usdc_mint: StellarAssetClient<'static>,
     saft: TokenClient<'static>,
+    usdc_sac: StellarAssetContract,
+    saft_sac: StellarAssetContract,
     founder: Address,
 }
 
 fn setup() -> T {
+    setup_with(None)
+}
+/// With the contract's own code, or with a built wasm: only that one meters what the network would.
+fn setup_with(wasm: Option<&[u8]>) -> T {
     let env = Env::default();
     env.mock_all_auths();
     env.cost_estimate().budget().reset_unlimited();
     env.ledger().set_timestamp(T0);
     let beacon_id = env.register(beacon::WASM, ());
-    let lp_id = env.register(Launchpad, (beacon_id.clone(),));
+    let lp_id = match wasm {
+        Some(w) => env.register(w, (beacon_id.clone(),)),
+        None => env.register(Launchpad, (beacon_id.clone(),)),
+    };
     let usdc = env.register_stellar_asset_contract_v2(Address::generate(&env));
     let saft = env.register_stellar_asset_contract_v2(Address::generate(&env));
     saft.issuer().set_flag(IssuerFlags::RevocableFlag);
@@ -58,6 +70,8 @@ fn setup() -> T {
         usdc: TokenClient::new(&env, &usdc.address()),
         usdc_mint: StellarAssetClient::new(&env, &usdc.address()),
         saft: TokenClient::new(&env, &saft.address()),
+        usdc_sac: usdc,
+        saft_sac: saft,
         founder,
         env,
     }

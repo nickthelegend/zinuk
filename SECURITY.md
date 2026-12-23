@@ -37,11 +37,20 @@ Report a problem by opening an issue on the repository. Please don't post a work
 - Unclaimed tips go back to the tipper after 30 days.
 
 **Raise.**
-- The SAFT issuer is locked (master weight 0) and the launchpad is the SAC admin, so only the contract mints or unfreezes.
-- SAFTs are frozen until `launch`.
+- A token belongs to one raise for good. "Only the contract mints" was true before as well, and not enough: until Dec 23 2026 anybody could open a second raise with another startup's token and have it minted for next to nothing. `create` now refuses a token that already has a raise.
+- The veto weighs what the raise sold a holder, not what lies in their wallet, so tokens from anywhere else have no vote.
+- Tokens are frozen until `launch`. Who claims later gets them unfrozen.
+- Taking every place with one small ticket each can't make a raise fail: `create` only accepts numbers where that already reaches the minimum.
+- A full raise fits into one transaction with room to spare, for the draw and for the launch. A test runs both with every place taken and the longest texts, against the network's limits. (With 100 places, the limit until Dec 23 2026, the launch would never have gone through.) One holder whose token can't be unfrozen doesn't stop the others, and neither does a founder who can't be paid: a milestone's money or the bonus is then owed to them, and can be fetched later.
+- No deposit is ever stuck. If a draw doesn't come for 30 days, anyone can call the raise off. If a founder stops, holders can veto the missing milestone after 90 days. If a founder never launches, anyone can, seven days after the last window.
+- The bonus of a missed minimum goes to those whose money was at risk: opened bids as far as the private cap would have taken them, and tickets. Never a bid that stayed sealed.
 - The drand round is fixed at creation, must come after the sale and is BLS-verified by the beacon.
 - Veto windows shorter than 72 h are refused unless the raise is flagged `demo`, and the app shows that flag.
-- See [docs/LAUNCHPAD.md](docs/LAUNCHPAD.md) for the limits, including the shuffle's tiny modulo bias.
+- Each attack above is a test in `contracts/raise/src/test/attacks.rs`.
+
+What the raise contract can't see, the app checks before it lists a raise (`packages/sdk/src/raise-check.ts`): the money is Circle's testnet USDC, the token is a real Stellar asset, its issuing account is locked, and no tokens exist that the raise didn't make. A raise that fails isn't in the list, and its page says why and takes no money.
+
+What nobody can check: a founder who buys most of their own raise, from other wallets, can't be outvoted. And because a veto pays the founder's bonus out, holders gain a little by using it. Both follow from letting the money vote. See [docs/LAUNCHPAD.md](docs/LAUNCHPAD.md) for the numbers.
 
 **Account.**
 - The WebAuthn check requires the challenge to be the Soroban auth payload and the user-presence flag to be set.

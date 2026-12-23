@@ -1,7 +1,7 @@
 /**
  * Zinuk's event index: every coin the factory launched and every auction,
  * trade, transfer and burn those coins emitted, read from Soroban RPC
- * getEvents and kept on disk so history outlives the RPC's 7-day window.
+ * getEvents (an auction's winners from the coin's bid book) and kept on disk so history outlives the RPC's 7-day window.
  * A clone made later starts from fixtures/api-seed/events.json, the same index
  * as this repo recorded it, and any coin missing from both is listed from the
  * factory's own storage (without a launch transaction, which only an event has).
@@ -12,7 +12,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
-import { TESTNET, allCoins, coinViews, factory } from "@zinuk/sdk";
+import { TESTNET, allCoins, bidBook, coinViews, factory } from "@zinuk/sdk";
 import { DATA, SEED } from "./env.js";
 
 export type EventKind = "launch" | "commit" | "reveal" | "settle" | "auction" | "buy" | "sell" | "redeem" | "transfer" | "burn";
@@ -52,13 +52,12 @@ export interface IndexedCoin {
 }
 
 export interface IndexFile {
+  /** Whose coins these are. An index of an earlier factory is left aside. */
+  factory: string;
   cursor: number;
   coins: IndexedCoin[];
   events: IndexedEvent[];
 }
-
-/** The ledger the factory was deployed in (tx 41bf2ce1…2547): nothing of Zinuk's is older. */
-export const FACTORY_LEDGER = 6_298_603;
 
 const FILE = () => join(DATA, "events.json");
 const server = () => new rpc.Server(TESTNET.rpcUrl);
@@ -70,7 +69,10 @@ let running: Promise<void> | null = null;
 
 function load(): IndexFile {
   if (state) return state;
-  const read = (f: string): IndexFile => (existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as IndexFile) : { cursor: 0, coins: [], events: [] });
+  const read = (f: string): IndexFile => {
+    const kept = existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as IndexFile) : null;
+    return kept?.factory === TESTNET.factory ? kept : { factory: TESTNET.factory, cursor: 0, coins: [], events: [] };
+  };
   state = merge(read(FILE()), read(join(SEED, "events.json")));
   return state;
 }
@@ -80,6 +82,7 @@ export function merge(a: IndexFile, b: IndexFile): IndexFile {
   const coins = new Map([...b.coins, ...a.coins].map((c) => [c.id, c]));
   const events = new Map([...b.events, ...a.events].map((e) => [e.id, e]));
   return {
+    factory: a.factory,
     cursor: Math.max(a.cursor, b.cursor),
     coins: [...coins.values()].sort((x, y) => x.index - y.index),
     events: [...events.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)),
@@ -149,6 +152,16 @@ function decode(e: rpc.Api.EventResponse, coin: string): IndexedEvent | null {
   return null;
 }
 
+/** Settling writes one event for the whole auction. Who won how much is in the coin's own bid book. */
+async function winners(settled: IndexedEvent): Promise<IndexedEvent[]> {
+  const { id, clearingPrice, sold, revealed, bids = 0, kind, ...at } = settled;
+  if (!sold) return [];
+  const book = await bidBook({ id: settled.coin, state: { bids } });
+  return book
+    .filter((b) => b.allocated > 0)
+    .map((b, i) => ({ ...at, id: `${id}-${String(i).padStart(3, "0")}`, kind: "auction", who: b.bidder, quantity: String(b.allocated), value: String(BigInt(b.allocated) * BigInt(clearingPrice!)) }));
+}
+
 async function syncOnce() {
   const st = load();
   const s = server();
@@ -156,7 +169,7 @@ async function syncOnce() {
   const latest = health.latestLedger;
   const oldest = (health as unknown as { oldestLedger?: number }).oldestLedger ?? latest - 100_000;
   latestLedger = latest;
-  const start = Math.max(st.cursor + 1, oldest + 2, FACTORY_LEDGER);
+  const start = Math.max(st.cursor + 1, oldest + 2, TESTNET.factoryLedger);
   if (start > latest) return;
   // 1. New coins from the factory.
   const launches = await fetchAll([{ type: "contract", contractIds: [TESTNET.factory] }], start, latest);
@@ -195,6 +208,7 @@ async function syncOnce() {
       if (d) {
         st.events.push(d);
         seen.add(e.id);
+        if (d.kind === "settle") st.events.push(...(await winners(d)));
       }
     }
   }
@@ -216,6 +230,9 @@ export async function sync(force = false): Promise<void> {
     });
   return running;
 }
+
+/** The coins of today's factory, as far as the index has read. */
+export const knownCoins = () => new Set(load().coins.map((c) => c.id));
 
 export async function market(coin?: string) {
   await sync();

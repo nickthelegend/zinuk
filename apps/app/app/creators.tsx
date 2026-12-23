@@ -18,7 +18,7 @@ import { theme } from "../theme";
 /**
  * Creators: tip any Bluesky account in USDC, even one that has never heard of
  * Zinuk. The tip waits in `contracts/kol` under the account's DID. The author
- * claims by posting `juno:<address>`; the contract re-derives the DID from its
+ * claims by posting `zinuk:<address>`; the contract re-derives the DID from its
  * PLC log, checks the repo commit's signature and the Merkle path to the
  * post, and pays out. Unclaimed tips go back to the tipper after 30 days.
  *

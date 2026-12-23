@@ -27,9 +27,11 @@ export const DATA = process.env.ZINUK_DATA ?? join(ROOT, "apps/api/data");
 export const SEED = join(ROOT, "fixtures/api-seed");
 if (!process.env.ZINUK_DATA && existsSync(SEED)) {
   cpSync(SEED, DATA, { recursive: true, force: false });
-  const read = (dir: string) => JSON.parse(readFileSync(join(dir, "moments.json"), "utf8")) as { id: string; createdAt: string }[];
-  const have = read(DATA);
-  const missing = read(SEED).filter((m) => !have.some((x) => x.id === m.id));
+  const read = (dir: string) => JSON.parse(readFileSync(join(dir, "moments.json"), "utf8")) as { id: string; createdAt: string; coin: string | null }[];
+  // A sample keeps its id when it gets a new coin, so the seed's row counts.
+  const seed = read(SEED);
+  const have = read(DATA).filter((m) => !seed.some((s) => s.id === m.id && s.coin !== m.coin));
+  const missing = seed.filter((m) => !have.some((x) => x.id === m.id));
   if (missing.length) writeFileSync(join(DATA, "moments.json"), JSON.stringify([...have, ...missing].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), null, 1));
 }
 /** ZINUK_API_PORT is the one the web app's /api proxy also reads; PORT is kept for hosts that set it. */

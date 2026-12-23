@@ -11,7 +11,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Keypair } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import {
-  atproto, balances, boundTo, coinView, getRaise, keypairSigner, pendingTips, raiseCount, recentCoins, tipBluesky, toUnits, RAISE_STATUS,
+  atproto, balances, boundTo, coinView, keypairSigner, listRaises, pendingTips, recentCoins, tipBluesky, toUnits, RAISE_STATUS,
 } from "@zinuk/sdk";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
@@ -61,12 +61,10 @@ export function createServer(env: NodeJS.ProcessEnv = process.env) {
     description: "Startup raises on Zinuk's launchpad: name, status, minimum and maximum, what was raised, investors, milestones and whether it uses the labelled demo timings. Read from the launchpad contract.",
     inputSchema: {},
   }, async () => {
-    const n = await raiseCount();
-    const all = await Promise.all(Array.from({ length: n }, (_, i) => getRaise(i + 1)));
-    return json(all.filter(Boolean).map((r) => ({
-      id: r!.id, name: r!.params.name, status: RAISE_STATUS[r!.status], demoTimings: r!.params.demo,
-      minUsdc: usdc(r!.params.soft_cap), maxUsdc: usdc(r!.params.hard_cap), raisedUsdc: usdc(r!.private_accepted + r!.public_accepted),
-      investors: r!.investors, milestones: r!.params.milestones.map((m, i) => ({ title: m.title, percent: m.bps / 100, released: r!.milestones[i]?.released ?? false })),
+    return json((await listRaises()).map((r) => ({
+      id: r.id, name: r.params.name, status: RAISE_STATUS[r.status], demoTimings: r.params.demo,
+      minUsdc: usdc(r.params.soft_cap), maxUsdc: usdc(r.params.hard_cap), raisedUsdc: usdc(r.private_accepted + r.public_accepted),
+      investors: r.investors, milestones: r.params.milestones.map((m, i) => ({ title: m.title, percent: m.bps / 100, released: r.milestones[i]?.released ?? false })),
     })));
   });
 

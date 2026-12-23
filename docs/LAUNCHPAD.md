@@ -1,6 +1,6 @@
 # How a raise works
 
-A startup raise that can't rug its buyers: the pre-sale token is a real Stellar asset frozen until launch, private amounts stay hidden until close, the public lottery uses a drand round checked on chain, and the money unlocks milestone by milestone with a holder veto.
+A startup raise whose money unlocks step by step: the pre-sale token is a real Stellar asset frozen until launch, private amounts stay hidden until close, the public lottery uses a drand round checked on chain, and each milestone's money can be stopped by a holder veto.
 
 Contract: `contracts/raise` (deployed as [`CAXHNY6G…TNVGO`](https://stellar.expert/explorer/testnet/contract/CAXHNY6GTSDOGQJJEHS6DNI425PQSO5CN4LIJHXYDMFA5GV2NABTNVGO)). Randomness: Lathra's drand quicknet beacon [`CDZBPWVZ…3ZD7`](https://stellar.expert/explorer/testnet/contract/CDZBPWVZRELKP7FWRLJAD7G7XQXWTVUVPYEFRIFI4RSJWWXUSOOU3ZD7).
 
@@ -13,7 +13,7 @@ The founder (in the app: one button, four transactions):
 3. makes the launchpad the SAC admin,
 4. sets the issuer's master weight to 0, so nobody (the founder included) can mint or unfreeze outside the contract.
 
-The launchpad mints every SAFT itself and freezes each holder (`set_authorized(false)`) in the same call. A frozen SAFT can't be sent or sold. At `launch` one call re-authorizes every holder and the SAFT trades on Stellar's DEX. In the e2e run the SAFT was listed for USDC right after launch ([6b32b9dd…f377](https://stellar.expert/explorer/testnet/tx/6b32b9dde82865a386bd6eceec1b257aca734d157fac8947092c95bc2c03f377)).
+The launchpad mints every SAFT itself and freezes each holder (`set_authorized(false)`) in the same call. A frozen SAFT can't be sent or sold. At `launch` one call re-authorizes every holder at once, so nobody can sell before the others, and the SAFT trades on Stellar's DEX. Who claims after the launch gets theirs unfrozen. A token belongs to one raise: a second raise with the same one is refused. In the first e2e run the SAFT was listed for USDC right after launch ([6b32b9dd…f377](https://stellar.expert/explorer/testnet/tx/6b32b9dde82865a386bd6eceec1b257aca734d157fac8947092c95bc2c03f377)).
 
 ## 2. Private round: hidden until close
 
@@ -34,18 +34,24 @@ Buyers pay `ticket_size` per ticket, up to `max_tickets`. The drand quicknet rou
 Raised USDC stays in the contract. The founder lists milestones (percent of the raise each) at creation.
 
 - `claim_milestone(i, evidence)` opens a veto window (`veto_secs`).
-- During the window, SAFT holders call `veto`. Their frozen SAFT is the vote weight; it can't be sold and re-used to vote twice.
+- During the window, holders call `veto`. The weight is what the raise sold them, claimed or not, so tokens from elsewhere don't count and nobody votes twice.
 - If vetoes reach `veto_bps` of all SAFT, releases stop for good and the locked USDC plus the founder's refund bonus go back to holders pro rata (`refund_vetoed`).
-- Otherwise anyone can `release` the milestone after the window.
+- Otherwise anyone can `release` the milestone after the window. If the founder's account can't take the money (they closed their USDC line, say), the release and the launch still go through: the money is owed to them, and `pay_founder` sends it once the account can take it.
+- A founder who stops: 90 days after the draw or the last release, holders may veto the next milestone although it was never claimed.
+- A founder who never launches: seven days after the last window anyone may call `launch`. The bonus still goes to the founder.
 
 **Production vs demo.** `PROD_VETO_SECS` is 72 hours. A raise may use a shorter window only with `demo: true`, which the contract stores and the app shows as a "Demo" label. Raises started in the app are demo raises (3 minutes per step), so that a whole raise fits in one sitting.
 
 ## 5. Refund bonus
 
-The founder deposits `refund_bonus` at creation. If the minimum (`soft_cap`) isn't reached, every investor gets their full escrow back plus a share of the bonus proportional to what they paid. If the raise launches, the bonus returns to the founder. Raise #2 on testnet took the failed path from the web app (draw [8e139401…9a03](https://stellar.expert/explorer/testnet/tx/8e13940128f09b658700cf6f202e56d9e82b2996ef3ef539633c0b9939c29a03), refund [6b9e0ff4…f2b9](https://stellar.expert/explorer/testnet/tx/6b9e0ff447b89918ca1fc7a09c0a16fdf3dfdcb1a2b2b2e1a6f4eae5b544f2b9)).
+The founder deposits `refund_bonus` at creation. If the minimum (`soft_cap`) isn't reached, every investor gets their full escrow back. The bonus is shared by those whose money was at risk, in proportion to it: opened private bids, as far as the private cap would have taken them, and public tickets. A bid that stayed sealed gets its deposit back and nothing more. If the raise launches, or nobody took part, the bonus returns to the founder. On the earlier contract, raise #2 on testnet took the failed path from the web app (draw [8e139401…9a03](https://stellar.expert/explorer/testnet/tx/8e13940128f09b658700cf6f202e56d9e82b2996ef3ef539633c0b9939c29a03), refund [6b9e0ff4…f2b9](https://stellar.expert/explorer/testnet/tx/6b9e0ff447b89918ca1fc7a09c0a16fdf3dfdcb1a2b2b2e1a6f4eae5b544f2b9)).
 
 ## Limits
 
-- Up to 100 investors and 8 milestones per raise (keeps `draw` and `launch` inside one transaction's budget).
+- At most 70 investors in one raise, because one Stellar transaction has to unfreeze them all, and 8 milestones. {{measured}}
+- A sale lasts 90 days at most and a veto window 30 days. If nobody has drawn 30 days after the lottery's drand round, anyone can call the raise off (`cancel`): every deposit comes back, and the bonus goes back to the founder. Nobody can bring that about alone. The round is public, the beacon takes it from anyone and keeps no owner, and `draw` asks for nobody's signature, so whoever would lose by a call-off can draw. After a draw a raise can't be called off, and after a call-off it can't be drawn.
+- `create` refuses numbers that could lock or cheat somebody later: a minimum closer than one ticket to the maximum, a minimum that one ticket in every place doesn't reach, a price that makes more tokens than a Stellar balance can hold, a token that can't be frozen.
+- A raise that runs longer than 120 days without anybody touching it has its positions archived by the network. They come back by themselves for a claim or a veto; before a launch with many holders anyone can restore them in several transactions.
+- A founder who buys most of their own raise from other wallets can't be outvoted, and nobody can tell from the chain.
 - The shuffle takes `x % i` from 32 random bits, a bias below 1 in 40 million for 100 entries.
 - The veto relies on holders paying attention inside the window; the app shows the window and the current veto share on each milestone.

@@ -15,12 +15,12 @@ import { bytesToHex } from "./bytes.js";
 import { TESTNET } from "./network.js";
 import { rpcFor } from "./submit.js";
 
-/** Mirrors the contract's `phase`. A coin on the first wasm waits out the whole reveal window even when every bid is open. */
-export function phaseAt(v: { state: CoinState; config: CoinConfig; wasm?: string }, nowSecs = Math.floor(Date.now() / 1000)): Phase {
+/** Mirrors the contract's `phase`. */
+export function phaseAt(v: { state: CoinState; config: CoinConfig }, nowSecs = Math.floor(Date.now() / 1000)): Phase {
   const commitEnds = Number(v.state.opened_at) + Number(v.config.commit_secs);
   if (v.state.settled) return "trading";
   if (nowSecs < commitEnds) return "bidding";
-  const waits = v.wasm === TESTNET.coinWasmHashV1 || v.state.revealed < v.state.bids;
+  const waits = v.state.revealed < v.state.bids;
   return nowSecs < commitEnds + Number(v.config.reveal_secs) && waits ? "revealing" : "settling";
 }
 
@@ -92,12 +92,9 @@ export async function coinBalances(ids: string[], holder: string): Promise<Map<s
 }
 
 /** Every bid of a coin's opening, in commit order. Sealed bids show amount 0. */
-export async function bidBook(v: Pick<CoinView, "id" | "state" | "wasm">): Promise<Bid[]> {
+export async function bidBook(v: { id: string; state: { bids: number } }): Promise<Bid[]> {
   if (v.state.bids === 0) return [];
-  const c = await coin(v.id);
-  if (v.wasm !== TESTNET.coinWasmHashV1) return c.read<Bid[]>("book");
-  const list = await Promise.all(Array.from({ length: v.state.bids }, (_, index) => c.read<Bid | undefined>("bid", { index })));
-  return list.filter((b): b is Bid => !!b);
+  return (await coin(v.id)).read<Bid[]>("book");
 }
 
 /** Every coin the factory ever launched, newest first, from the factory's own storage. */

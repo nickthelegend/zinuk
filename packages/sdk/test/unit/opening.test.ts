@@ -5,7 +5,6 @@ import { coinKind, isTestRaise, practiceSlug } from "../../src/labels.js";
 import { phaseAt } from "../../src/views.js";
 import { whenOpen, type Bid, type CoinConfig, type CoinState } from "../../src/coin.js";
 import { ZinukError } from "../../src/errors.js";
-import { TESTNET } from "../../src/network.js";
 
 const LOT = 1_000_000n;
 const bid = (bidder: string, amount: number, max_price: bigint, escrow: bigint, revealed = true): Bid => ({
@@ -49,12 +48,11 @@ describe("the opening", () => {
     expect(l.rows.map((r) => [r.bidder, r.won])).toEqual([["x", 150], ["y", 50]]);
     expect(ladder([], 200).price).toBe(0n);
   });
-  const view = (over: Partial<CoinState>, wasm?: string) => ({ state: { opened_at: 1000n, bids: 2, revealed: 0, settled: false, ...over } as CoinState, config: { commit_secs: 60n, reveal_secs: 60n } as CoinConfig, wasm });
-  it("follows the contract's phases, old and new coins", () => {
+  const view = (over: Partial<CoinState>) => ({ state: { opened_at: 1000n, bids: 2, revealed: 0, settled: false, ...over } as CoinState, config: { commit_secs: 60n, reveal_secs: 60n } as CoinConfig });
+  it("follows the contract's phases", () => {
     expect(phaseAt(view({}), 1059)).toBe("bidding");
     expect(phaseAt(view({ revealed: 1 }), 1061)).toBe("revealing");
     expect(phaseAt(view({ revealed: 2 }), 1061)).toBe("settling");
-    expect(phaseAt(view({ revealed: 2 }, TESTNET.coinWasmHashV1), 1061)).toBe("revealing");
     expect(phaseAt(view({}), 1120)).toBe("settling");
     expect(phaseAt(view({ settled: true }), 1061)).toBe("trading");
   });

@@ -18,7 +18,7 @@ export const RAISE_ERRORS: Record<number, string> = {
   1: "BadParams", 2: "NotSaftAdmin", 3: "NoRaise", 4: "NotAllowlisted", 5: "Window", 6: "Duplicate", 7: "BadEscrow",
   8: "HashMismatch", 9: "TooManyInvestors", 10: "TicketLimit", 11: "RoundNotPublished", 12: "AlreadyDrawn",
   13: "NotDrawn", 14: "AlreadyClaimed", 15: "NothingToClaim", 16: "BadMilestone", 17: "MilestoneState", 18: "Vetoed",
-  19: "AlreadyVoted", 20: "NoWeight", 21: "NotLaunchable", 22: "Failed", 23: "NotVetoed",
+  19: "AlreadyVoted", 20: "NoWeight", 21: "NotLaunchable", 22: "Failed", 23: "NotVetoed", 24: "SaftTaken",
 };
 export const ACCOUNT_ERRORS: Record<number, string> = { 1: "BadWebAuthn", 2: "UnknownKey", 3: "LastKey", 4: "TooManyKeys" };
 export const BEACON_ERRORS: Record<number, string> = {
@@ -37,12 +37,13 @@ const HINTS: Record<string, string> = {
   HashMismatch: "That doesn't match the sealed bid (wrong amount, price or salt).",
   NotOpen: "This gift was already claimed or returned.",
   Expired: "This gift expired and went back to the sender.",
-  NoClaimText: "The post doesn't contain juno:<your address>.",
+  NoClaimText: "The post doesn't contain zinuk:<your address>.",
   NotBound: "This Bluesky account hasn't claimed yet.",
   RoundNotPublished: "The drand round for this lottery hasn't been submitted to the beacon yet.",
   Window: "That step isn't open right now.",
   NotAllowlisted: "This wallet isn't on the private round's allowlist.",
   SlugTaken: "That coin name is taken.",
+  SaftTaken: "This token already belongs to another raise.",
 };
 
 export class ZinukError extends Error {

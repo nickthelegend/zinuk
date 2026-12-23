@@ -24,5 +24,5 @@ export const SAMPLES: { accounts: SampleAccount[]; coins: { slug: string; coin: 
     { slug: "WOKFIRE", coin: "CCHX7GEN4JUI7DBQVW2S54ITWMBGOV6OPFIWP64XPDA723J7V3UKPG7F" },
     { slug: "TOASTCAT", coin: "CB7Q6C6URQ2T32HDCGZVRVWRJCIJM7UUF7C4T26H5HZYHOAKA5Q3CZG4" },
   ],
-  raises: [14, 15],
+  raises: [],
 };

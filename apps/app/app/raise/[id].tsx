@@ -172,7 +172,7 @@ export default function RaiseScreen() {
             <BodyText night>Holds {usdcOf(p.private_cap)} USDC. What isn&apos;t filled comes back.</BodyText>
             {me?.commitment ? (
               <BodyText night strong>Sealed. Come back to open it.</BodyText>
-            ) : (
+            ) : d.problems.length ? null : (
               <>
                 <Field label="Private bid · USDC" value={privAmt} onChange={setPrivAmt} numeric testID="private-amount" />
                 <Button label="Seal a private bid" variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Sealing", () => [buildPrivateBid(r, wallet.address!, privAmt)])} />
@@ -198,7 +198,7 @@ export default function RaiseScreen() {
               <BodyText night strong>
                 {me.tickets} {me.tickets === 1 ? "ticket" : "tickets"} in, {usdcOf(me.public_paid)} USDC held
               </BodyText>
-            ) : (
+            ) : d.problems.length ? null : (
               <>
                 <Kicker night>Tickets</Kicker>
                 <Chips night items={Array.from({ length: p.max_tickets }, (_, i) => String(i + 1))} value={tickets} onPick={setTickets} />
@@ -230,13 +230,14 @@ export default function RaiseScreen() {
               </BodyText>
             )}
             {me && !me.claimed && (me.accepted > 0n || me.private_escrow > 0n || me.public_paid > 0n) ? (
-              <Button label={r.status === 1 ? "Claim my SAFT and any refund" : "Claim my refund"} variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Claiming", () => [buildClaimRaise(r, wallet.address!, d.saft)])} />
+              <Button label={me.saft > 0n ? "Claim my SAFT and any refund" : "Claim my refund"} variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Claiming", () => [buildClaimRaise(r, me, wallet.address!, d.saft)])} />
             ) : null}
             {r.status === 3 && me && !me.vetoed_refund && me.saft > 0n ? (
               <Button label="Take my share back" variant="lime" loading={!!sender.busy} disabled={!!sender.busy} onPress={() => send("Refunding", () => [buildRefundVetoed(r)])} />
             ) : null}
           </>
         )}
+        {d.problems.length ? <BodyText night strong>{`Zinuk doesn't list this raise. ${d.problems.join(" ")}`}</BodyText> : null}
         <SenderStatus sender={sender} night />
         </Enter>
       </InkPanel>

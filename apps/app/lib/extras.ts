@@ -12,10 +12,10 @@
 import { Platform } from "react-native";
 import {
   CLASSIC_FEE,
-  ContractHandle,
   claimLink,
   claimMilestone,
   claimRaise,
+  checkRaise,
   commitPrivate,
   createRaise,
   draw,
@@ -28,7 +28,7 @@ import {
   launchSaft,
   newClaimKey,
   position,
-  raiseCount,
+  listRaises,
   refundGift,
   refundVetoed,
   release,
@@ -85,17 +85,16 @@ async function writeJson(key: string, value: unknown) {
 
 export const RAISE_LABEL = ["Open", "Funded", "Refunding", "Vetoed", "Launched"] as const;
 
-export async function loadRaises(): Promise<Raise[]> {
-  const n = await raiseCount();
-  const all = await Promise.all(Array.from({ length: n }, (_, i) => getRaise(i + 1).catch(() => undefined)));
-  return (all.filter(Boolean) as Raise[]).reverse();
-}
+/** Only raises that pass Zinuk's check (packages/sdk/src/raise-check.ts). */
+export const loadRaises = () => listRaises();
 
 export const raised = (r: Raise) => r.private_accepted + r.public_accepted;
 
 export type RaiseDetail = {
   raise: Raise;
   saft: { code: string; issuer: string } | null;
+  /** Why Zinuk doesn't list it. Nobody can put money into such a raise from here. */
+  problems: string[];
   me: Position | null;
   beaconReady: boolean;
 };
@@ -103,21 +102,15 @@ export type RaiseDetail = {
 export async function loadRaise(id: number, viewer: string | null): Promise<RaiseDetail | null> {
   const raise = await getRaise(id);
   if (!raise) return null;
-  const [saft, me, beaconReady] = await Promise.all([
-    ContractHandle.connect(raise.params.saft, {})
-      .then((c) => c.read<string>("name"))
-      .then((n) => {
-        const [code, issuer] = n.split(":");
-        return code && issuer ? { code, issuer } : null;
-      })
-      .catch(() => null),
+  const [check, me, beaconReady] = await Promise.all([
+    checkRaise(raise),
     viewer ? position(id, viewer).catch(() => null) : Promise.resolve(null),
     drand
       .beaconRandomness(Number(raise.params.lottery_round))
       .then((r) => !!r)
       .catch(() => false),
   ]);
-  return { raise, saft, me, beaconReady };
+  return { raise, saft: check.token, problems: check.problems, me, beaconReady };
 }
 
 /** The raise's schedule as a stage: 0 private, 1 reveal, 2 public, 3 lottery, 4 settled. */
@@ -206,7 +199,7 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
 const TICKETS = "juno-stellar.tickets.v1";
 type SavedTicket = { id: number; investor: string; amount: string; salt: string };
 
-const SAMPLE_TAG = / ?\(Juno sample\)$/i;
+const SAMPLE_TAG = / ?\((Juno|Zinuk) sample\)$/i;
 /** Our two sample raises say so in their name on chain. The app shows that as a chip. */
 export const isSampleRaise = (name: string) => SAMPLE_TAG.test(name);
 export const raiseName = (name: string) => name.replace(SAMPLE_TAG, "");
@@ -289,17 +282,19 @@ export function buildDraw(r: Raise): TxStep {
   };
 }
 
-export function buildClaimRaise(r: Raise, investor: string, saft: { code: string; issuer: string } | null): TxStep {
+export function buildClaimRaise(r: Raise, me: Position, investor: string, token: { code: string; issuer: string } | null): TxStep {
+  const saft = me.saft > 0n ? token : null;
   return {
-    label: r.status === 1 ? "Claim my SAFT and any refund" : "Claim my refund",
+    label: me.saft > 0n ? "Claim my SAFT and any refund" : "Claim my refund",
     receiverId: TESTNET.launchpad,
     methodName: "claim",
-    args: { Raise: `#${r.id}`, ...(r.status === 1 && saft ? { Adds: `${saft.code} to your wallet` } : {}) },
+    args: { Raise: `#${r.id}`, ...(saft ? { Adds: `${saft.code} to your wallet` } : {}) },
     spend: null,
     // The trustline is signed first; the claim itself is asked about again if it costs over 1 XLM.
-    ...(saft && r.status === 1 ? { fee: async () => CLASSIC_FEE } : {}),
+    ...(saft ? { fee: async () => CLASSIC_FEE } : {}),
     run: async (signer) => {
-      if (saft && r.status === 1) {
+      if (me.saft > 0n) {
+        if (!saft) throw new Error("This raise's token isn't a real Stellar asset.");
         const kp = await deviceKeypair();
         if (!kp) throw new Error("Sign in to continue.");
         await ensureTrustline(kp, new Asset(saft.code, saft.issuer));

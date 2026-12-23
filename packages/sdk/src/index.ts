@@ -15,6 +15,7 @@ export * from "./samples.js";
 export * from "./gifts.js";
 export * from "./kol.js";
 export * from "./raise.js";
+export * from "./raise-check.js";
 export * as drand from "./drand.js";
 export * as atproto from "./atproto.js";
 export * from "./account.js";

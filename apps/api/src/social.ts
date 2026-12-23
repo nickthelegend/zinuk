@@ -188,10 +188,11 @@ export function post(pid: string) {
   return { post: detail(p), replies: replies.map(detail), replyCount: replies.length, coin: p.coin };
 }
 
-export function posts(q: { coin?: string | null; author?: string | null; limit?: number }) {
+/** `ours` says whether a coin is one of today's factory: a post about an earlier one is no longer shown. */
+export function posts(q: { coin?: string | null; author?: string | null; limit?: number }, ours: (coin: string) => boolean = () => true) {
   const s = db();
   const list = s.posts
-    .filter((p) => !p.parentId && (!q.coin || p.coin === q.coin) && (!q.author || p.wallet === q.author))
+    .filter((p) => !p.parentId && (!p.coin || ours(p.coin)) && (!q.coin || p.coin === q.coin) && (!q.author || p.wallet === q.author))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, Math.min(100, q.limit ?? 30));
   return { posts: list.map((p) => ({ ...detail(p), replyCount: s.posts.filter((x) => x.parentId === p.id).length })) };

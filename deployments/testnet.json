@@ -25,11 +25,6 @@
     "setTx": "5ffb3fad91dc3c607ee6cf54ec2134a1a4d004bccfe7a69ac1c94457cd81c1bc",
     "since": "2026-12-22T00:16:02.000Z"
   },
-  "coinWasmV1": {
-    "wasmHash": "19c6fd87a5ce52289e80192167c845d223f726e9feac8b7c3d0726c7fe465306",
-    "uploadTx": "cdd2e29e6e6b444690f73d3d673def8bd94641410572f69dba5e3b1bb8bcb932",
-    "note": "Coins launched before Dec 22 2026 keep this wasm"
-  },
   "gifts": {
     "contract": "CBIS7Q4TXMSGRFYZS5TD56KOAZN3XXD7ONHPLLNUFSFB65RYQ2ZIKUH7",
     "wasmHash": "f59885756df25b5aa5263bf3c12ce008a04f2221bfe12dc03925419edce9e6d1",
@@ -51,5 +46,14 @@
   "accountWasm": {
     "wasmHash": "ae84d2fe7b41c75260a51d9eceb69e8a88ae2a4d2dabd3b9153256d19dfb7624",
     "uploadTx": "934c612b5e9cf1d9f0c9b649f3d08dd1014407ece0fb6e9486eeca320af8e900"
+  },
+  "earlier": {
+    "coinWasm": [
+      {
+        "wasmHash": "19c6fd87a5ce52289e80192167c845d223f726e9feac8b7c3d0726c7fe465306",
+        "uploadTx": "cdd2e29e6e6b444690f73d3d673def8bd94641410572f69dba5e3b1bb8bcb932",
+        "until": "2026-12-22T00:16:02.000Z"
+      }
+    ]
   }
 }

@@ -1,6 +1,6 @@
 /**
  * Tip any Bluesky account. Tips wait in the Kol contract under the account's
- * DID; the author claims by posting `juno:<address>`, which the contract
+ * DID; the author claims by posting `zinuk:<address>`, which the contract
  * verifies (PLC log, signed repo commit, Merkle path) on chain.
  */
 import { useState } from "react";
