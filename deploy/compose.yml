@@ -1,0 +1,49 @@
+# The server for the page at https://zinuk-stellar.vercel.app. It runs behind Traefik, on a machine shared with others.
+#   ZINUK_COMMIT=$(cat COMMIT) docker compose -f deploy/compose.yml up -d --build
+# `.env` beside this file (mode 600, never in git) may hold ANTHROPIC_API_KEY. Without it people write their own words.
+name: zinuk
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: hk-zinuk-server
+    environment:
+      ZINUK_COMMIT: ${ZINUK_COMMIT:?the commit this runs}
+      ZINUK_ORIGIN: https://zinuk-stellar.vercel.app
+      ZINUK_PROXY_HEADER: x-real-ip
+      ZINUK_CASTS: "3"
+      NODE_OPTIONS: --max-old-space-size=160
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/zinuk/apps/api/data
+      - secrets:/zinuk/.secrets
+    networks: [coolify]
+    mem_limit: 300m
+    cpus: 0.5
+    pids_limit: 100
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.hk-zinuk.rule=Host(`zinuk-api.201-18-198-162.sslip.io`)
+      - traefik.http.routers.hk-zinuk.entrypoints=https
+      - traefik.http.routers.hk-zinuk.tls=true
+      - traefik.http.routers.hk-zinuk.tls.certresolver=letsencrypt
+      - traefik.http.routers.hk-zinuk.service=hk-zinuk
+      - traefik.http.services.hk-zinuk.loadbalancer.server.port=8787
+volumes:
+  data:
+  secrets:
+networks:
+  coolify:
+    external: true

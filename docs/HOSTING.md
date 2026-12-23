@@ -61,9 +61,9 @@ Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch
 
 ## Going online
 
-1. Build here from a clean checkout of the commit; scan the page for keys and for paths of this Mac.
-2. Copy the commit to the server, build there with `nice` and the shared build lock, start, wait for `/api/health`.
+1. The server first: copy the commit (`git archive`) to `/opt/hk/zinuk/<commit>`, write the full commit into `COMMIT`, build with `nice` and the shared build lock, then `ZINUK_COMMIT=$(cat COMMIT) docker compose -f deploy/compose.yml up -d`. `/api/health` says which commit runs.
+2. The page: in a clean checkout, `bash deploy/page.sh <new folder>`. It builds for that server, scans the result for keys and for paths of the computer it was built on, and says how to upload it. `/commit.txt` says which commit it is.
 3. Check as a stranger: 390 and 1440, one launch from start to end with a new wallet, a gift link, a share link opened directly.
 4. Compare `free -m` and `docker stats` before and after. If another app on the box suffers, ours stops.
 
-To stop it: `docker compose down` in `/opt/hk/zinuk`, without `-v`, so that the clips and keys stay.
+To stop it: `docker compose -f deploy/compose.yml down` in the folder that runs, without `-v`, so that the clips and keys stay.

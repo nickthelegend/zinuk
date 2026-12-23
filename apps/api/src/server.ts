@@ -90,7 +90,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const m = (re: RegExp) => re.exec(p);
 
   if (req.method === "GET" && p === "/api/health") {
-    return send(res, 200, { network: "testnet", sponsor: sponsorNow()?.publicKey() ?? null, haiku: haikuReady() ?? "ready", contracts: TESTNET });
+    return send(res, 200, { network: "testnet", commit: process.env.ZINUK_COMMIT ?? null, sponsor: sponsorNow()?.publicKey() ?? null, haiku: haikuReady() ?? "ready", contracts: TESTNET });
   }
 
   // ---- media + moments -------------------------------------------------
@@ -409,18 +409,18 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
   // Funds the sample bidders while you read the first page, so an opening starts at once.
   prepareHouse().then(
     async () => {
-      console.log("juno api: sample bidders ready");
+      console.log("zinuk api: sample bidders ready");
       const n = await resumeHouse();
-      if (n) console.log(`juno api: went on with ${n} launch${n === 1 ? "" : "es"} from before the restart`);
+      if (n) console.log(`zinuk api: went on with ${n} launch${n === 1 ? "" : "es"} from before the restart`);
     },
-    (e) => console.error(`juno api: sample bidders not ready: ${(e as Error).message.slice(0, 200)}`),
+    (e) => console.error(`zinuk api: sample bidders not ready: ${(e as Error).message.slice(0, 200)}`),
   );
   server.listen(PORT, () => {
-    console.log(`juno api on :${PORT} (testnet, Claude Haiku captions ${haikuReady() ? "need ANTHROPIC_API_KEY" : "ready"})`);
+    console.log(`zinuk api on :${PORT} (testnet, Claude Haiku captions ${haikuReady() ? "need ANTHROPIC_API_KEY" : "ready"})`);
     // Everything that only reads works without it, so a testnet that refuses writes doesn't stop the app.
     sponsorKey().then(
-      (sp) => console.log(`juno api: fee sponsor ${sp.publicKey()} ready`),
-      (e) => console.error(`juno api: no fee sponsor yet, so gifts can't be claimed: ${(e as Error).message.slice(0, 200)} The next claim tries again.`),
+      (sp) => console.log(`zinuk api: fee sponsor ${sp.publicKey()} ready`),
+      (e) => console.error(`zinuk api: no fee sponsor yet, so gifts can't be claimed: ${(e as Error).message.slice(0, 200)} The next claim tries again.`),
     );
   });
 }
