@@ -481,6 +481,45 @@ fn a_creator_who_opens_one_of_many_bids_pays_for_the_others() {
     assert_eq!(s.floor_vault, 200 * 450_000 / 2 + 4 * 5 * LOT / 100);
 }
 
+/// Not a defence, a limit, and SECURITY.md quotes it: bids are opened one by
+/// one, so a creator with ten sealed bids can wait and open the one just below
+/// a fan's. The fan pays more, though never more than their own bid.
+#[test]
+fn a_creator_who_waits_can_raise_the_price_up_to_a_fans_own_bid() {
+    let opening = |ladder: bool| {
+        let t = setup();
+        let (a, b) = (t.funded(5 * LOT), t.funded(LOT));
+        t.bid(&a, 100, 500_000, 1, 5 * LOT); // up to 5.00 USDC for 100 coins
+        t.bid(&b, 100, 100_000, 2, LOT); // up to 1.00 USDC
+        let mine: std::vec::Vec<Address> = (0..if ladder { 10 } else { 0 }).map(|_| t.funded(5 * LOT)).collect();
+        for (i, x) in mine.iter().enumerate() {
+            t.bid(x, 100, 49_000 * (i as i128 + 1), 10 + i as u8, 5 * LOT);
+        }
+        t.to_reveal();
+        t.coin.reveal(&a, &100, &500_000, &salt(&t.env, 1));
+        t.coin.reveal(&b, &100, &100_000, &salt(&t.env, 2));
+        if ladder {
+            t.coin.reveal(&mine[9], &100, &490_000, &salt(&t.env, 19));
+        }
+        t.to_settle();
+        t.coin.settle();
+        for x in [&a, &b].into_iter().chain(&mine) {
+            let _ = t.coin.try_claim(x);
+        }
+        t.coin.withdraw_earnings();
+        let spent = mine.iter().map(|x| 5 * LOT - t.usdc.balance(x)).sum::<i128>() - t.usdc.balance(&t.creator);
+        (5 * LOT - t.usdc.balance(&a), t.coin.balance(&b), spent)
+    };
+    let (fair, b_coins, _) = opening(false);
+    assert_eq!((fair, b_coins), (10_000_000, 100));
+    let (raised, b_coins, spent) = opening(true);
+    assert_eq!((raised, b_coins), (49_000_000, 0));
+    assert!(raised <= 100 * 500_000);
+    // Nine closed bids cost the creator 1% each; their own coins cost nothing,
+    // because half of everything paid is theirs.
+    assert_eq!(spent, 9 * 5 * LOT / 100);
+}
+
 #[test]
 fn penalties_go_to_the_creator_when_nobody_holds_a_coin() {
     let t = setup();
