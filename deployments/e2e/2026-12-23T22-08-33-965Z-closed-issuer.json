@@ -1,0 +1,102 @@
+{
+  "started": "2026-12-23T22:08:33.965Z",
+  "finished": "2026-12-23T22:13:36.238Z",
+  "which": "closed-issuer",
+  "launchpad": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+  "raise": 5,
+  "issuer": "GDUN5VGUMAQQY5SNMUAT2JSOXXHANVM43SN5EQNLN7SA3UWYT4NOQ2FS",
+  "txs": [
+    {
+      "label": "issuer account, its key kept by the founder",
+      "tx": "e1043b817e41ffbd5c9e698cbb15cb55e7ff88078be9f8adf63dd7b3e568a539"
+    },
+    {
+      "label": "the token's asset contract",
+      "tx": "5778d18d2fe7c224c2abb89998930c8612fce9d98fe99f8af03bbfdae91d439a"
+    },
+    {
+      "label": "the launchpad takes the token",
+      "tx": "001d2889f4dac714fa9e3af8f6ccb07a2f6f17a47540b36f6c4adc27edf6d509"
+    },
+    {
+      "label": "raise #5 opened",
+      "tx": "132f93a0f7747616dba59140f57308d96ac8fa457b5c4a9e7c8c82043d286e58"
+    },
+    {
+      "label": "Anna seals a private bid with 3 USDC",
+      "tx": "2a0dbba043a1cf5d0db692de3cd29b83c3c95c727c9af488990547b26fb1743b"
+    },
+    {
+      "label": "Anna opens it: 2 USDC",
+      "tx": "99217dd9706e6862abf68284906c4f67219f62ed661392e084d3093d300deb0b"
+    },
+    {
+      "label": "Ben buys 3 tickets",
+      "tx": "d2d4bd4e896602b9c61791b3b6badceeafb52fcc978d88c3c334c9fa14030dfa"
+    },
+    {
+      "label": "Cleo buys 2 tickets, more than there are",
+      "tx": "612be98f3048413b6a8028efc822795b66b9f458d575d1cb7ac59bea8959e31a"
+    },
+    {
+      "label": "the drand round",
+      "tx": "8ad9da65f8e1b7ac821fcebfc8c9dfc70ec946b058d542cde3e920c4536d6cdd"
+    },
+    {
+      "label": "the lottery is drawn",
+      "tx": "7d025d5779c09808988837ab336710b2f9ec42b9882e994a0538e847b59008ae"
+    },
+    {
+      "label": "the founder closes the issuer account",
+      "tx": "7b11dbfded4d86913ef7a32365e8a11f9f93e8034100f183b7c1f505df9aa458"
+    },
+    {
+      "label": "Anna claims: 1.00 USDC back, no token",
+      "tx": "3075d7327e8c5da1b846a242f96b0e6f85e404cc36b4eca772aec9fac2eaadc2"
+    },
+    {
+      "label": "Ben claims: 2.00 USDC back, no token",
+      "tx": "66626035182a64e23129be6960e37e213640810539359a0e3bf54a59e648b970"
+    },
+    {
+      "label": "the founder claims the first step",
+      "tx": "15015e95e3a8c90d02615d296473022e6e639ad12fb5c6caefe3eb3ca05dc5f9"
+    },
+    {
+      "label": "Anna stops the money",
+      "tx": "8c720f977f365491570c6ccb8cdab70c9bd83fb8df30027a58c74678d88f0b61"
+    },
+    {
+      "label": "Anna takes their share back",
+      "tx": "5a3cae2f9b0794312bf45abab7ba45b19e79f95aca4c99cf5d056bb9fbbe5c62"
+    },
+    {
+      "label": "Ben takes their share back",
+      "tx": "43df8d3005b4a54a42f893e82a21f477cbdfc82ee70ddbc8b296a3ec8981aaf8"
+    },
+    {
+      "label": "Cleo takes their share back",
+      "tx": "7e6523badb62fbfa51861978da5408982a78f972d8ce7da4d7c117c1a0913de9"
+    }
+  ],
+  "facts": {
+    "Anna": {
+      "due": "1.00",
+      "returned": "1.00",
+      "secondClaim": "TokenNotReady",
+      "againstBefore": "0.20"
+    },
+    "Ben": {
+      "due": "2.00",
+      "returned": "2.00",
+      "secondClaim": "TokenNotReady",
+      "againstBefore": "0.10"
+    },
+    "Cleo": {
+      "due": "0.00",
+      "returned": "0.00",
+      "secondClaim": "TokenNotReady",
+      "againstBefore": "0.20"
+    }
+  }
+}
