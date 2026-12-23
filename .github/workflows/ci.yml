@@ -40,6 +40,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @juno/sdk test
+      - run: pnpm --filter @juno/web test
       - run: pnpm --filter @juno/sdk build
       - run: pnpm -r run typecheck
       - run: node scripts/check-lines.mjs README.md
