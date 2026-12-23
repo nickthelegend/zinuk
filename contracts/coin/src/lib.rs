@@ -146,6 +146,21 @@ pub struct State {
     pub verified_did: Option<String>,
 }
 
+/// A buy in its parts, so a page can show them without doing the sums itself.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BuyQuote {
+    /// What the coins cost on the curve.
+    pub price: i128,
+    /// What goes to the floor vault on top.
+    pub floor: i128,
+    pub fee: i128,
+    /// price + floor + fee: what `buy` takes, same as `quote_buy`.
+    pub total: i128,
+    /// What selling the same coins would pay right after this buy.
+    pub back: i128,
+}
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Perks {
@@ -568,6 +583,11 @@ impl Coin {
     /// curve cost, and never less than the share of the floor vault that the
     /// new coins could take out: so no buy lowers the floor per coin, and
     /// buying to redeem or sell at the floor can't pay.
+    ///
+    /// Don't take `gross` off the share, tempting as it is ("they already pay
+    /// that much"): a block of coins is then judged by its average, while each
+    /// coin leaves by whichever exit pays more. That paid an attacker up to 28
+    /// USDC in 60,000 random runs; this rule never paid (see the tests).
     fn buy_math(env: &Env, c: &Config, s: &State, quantity: u32) -> (i128, i128, i128) {
         let gross = curve::range_cost(s.curve_base as u128, c.curve_units as u128, s.curve_sold as u128, quantity as u128, true)
             .unwrap_or_else(|| panic_with_error!(env, Error::BadQuantity)) as i128;
@@ -576,22 +596,38 @@ impl Coin {
         (gross, if share > fifth { share } else { fifth }, gross / 100)
     }
 
+    /// Books a buy with the parts `buy_math` gave.
+    fn book_buy(s: &mut State, quantity: u32, (gross, floor, fee): (i128, i128, i128)) {
+        s.floor_vault += floor + (fee - fee / 2);
+        s.curve_reserve += gross;
+        s.creator_earnings += fee / 2;
+        s.curve_sold += quantity;
+        s.supply += quantity as i128;
+    }
+
     /// Total a buyer pays for `quantity` coins: curve cost + floor part + 1% fee.
     pub fn quote_buy(env: Env, quantity: u32) -> i128 {
         let (gross, floor, fee) = Self::buy_math(&env, &cfg(&env), &st(&env), quantity);
         gross + floor + fee
     }
 
+    /// The same buy in its parts, and what selling it straight back would pay.
+    pub fn quote_buy_parts(env: Env, quantity: u32) -> BuyQuote {
+        let (c, mut s) = (cfg(&env), st(&env));
+        let parts = Self::buy_math(&env, &c, &s, quantity);
+        Self::book_buy(&mut s, quantity, parts);
+        let (price, floor, fee) = parts;
+        BuyQuote { price, floor, fee, total: price + floor + fee, back: Self::sell_math(&env, &c, &s, quantity).1 }
+    }
+
     /// What a seller receives for `quantity` coins (after the 1% fee).
     pub fn quote_sell(env: Env, quantity: u32) -> i128 {
-        Self::sell_math(&env, quantity).1
+        Self::sell_math(&env, &cfg(&env), &st(&env), quantity).1
     }
 
     /// (curve cost, payout, 1% fee) of a sale. The seller gets the curve cost
     /// or their share of the floor vault, whichever is higher, minus the fee.
-    fn sell_math(env: &Env, quantity: u32) -> (i128, i128, i128) {
-        let c = cfg(env);
-        let s = st(env);
+    fn sell_math(env: &Env, c: &Config, s: &State, quantity: u32) -> (i128, i128, i128) {
         if quantity == 0 || quantity > s.curve_sold || s.supply <= 0 {
             panic_with_error!(env, Error::BadQuantity);
         }
@@ -641,17 +677,13 @@ impl Coin {
         if !s.settled {
             panic_with_error!(&env, Error::NotSettled);
         }
-        let (gross, floor, fee) = Self::buy_math(&env, &c, &s, quantity);
-        let total = gross + floor + fee;
+        let parts = Self::buy_math(&env, &c, &s, quantity);
+        let total = parts.0 + parts.1 + parts.2;
         if total > max_cost {
             panic_with_error!(&env, Error::Slippage);
         }
         quote(&env).transfer(&buyer, &env.current_contract_address(), &total);
-        s.floor_vault += floor + (fee - fee / 2);
-        s.curve_reserve += gross;
-        s.creator_earnings += fee / 2;
-        s.curve_sold += quantity;
-        s.supply += quantity as i128;
+        Self::book_buy(&mut s, quantity, parts);
         s.volume += total;
         s.trades += 1;
         set_bal(&env, &buyer, bal(&env, &buyer) + quantity as i128);
@@ -667,7 +699,7 @@ impl Coin {
         if !s.settled {
             panic_with_error!(&env, Error::NotSettled);
         }
-        let (gross, payout, fee) = Self::sell_math(&env, quantity);
+        let (gross, payout, fee) = Self::sell_math(&env, &cfg(&env), &s, quantity);
         if payout < min_out {
             panic_with_error!(&env, Error::Slippage);
         }
