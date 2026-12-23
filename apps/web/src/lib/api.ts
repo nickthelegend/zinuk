@@ -93,6 +93,8 @@ export const api = {
   inviteBidders: (coin: string) => post<HouseRun>("/api/house/bid", { coin }),
   houseRun: (coin: string) => call<{ run: HouseRun | null }>(`/api/house/run/${coin}`).then((r) => r.run),
   market: () => call<{ coins: { id: string; slug: string; launchTx: string | null; launchedAt: string; creator: string }[]; events: MarketEvent[] }>("/api/market"),
+  /** One coin's own events, oldest first. */
+  coinEvents: (coin: string) => call<{ events: MarketEvent[] }>(`/api/market?coin=${coin}`).then((r) => r.events),
   deployAccount: (publicKey: string) => post<{ contractId: string; txHash: string }>("/api/accounts", { publicKey }),
   prepare: (b: { accountId: string; publicKey: string; contract: string; fn: string; args: string[] }) => post<{ id: string; toSign: { index: number; payload: string }[] }>("/api/accounts/prepare", b),
   submit: (id: string, assertions: { authenticatorData: string; clientDataJSON: string; signature: string }[]) => post<{ txHash: string }>("/api/accounts/submit", { id, assertions }),

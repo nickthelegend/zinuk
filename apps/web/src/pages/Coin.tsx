@@ -11,6 +11,7 @@ import {
   toUnits, windows, withdrawEarnings, type Bid, type CoinView,
 } from "@juno/sdk";
 import { CurveStage } from "../components/curve-stage";
+import { PriceStage } from "../components/price-stage";
 import { InlineVideo, useNow } from "../components/feed";
 import { GetUsdc, KitAvatar, More, QuickChips, Slider, UiArtImg } from "../components/kit";
 import { nameOf, OpeningResult, useOpening } from "../components/opening";
@@ -20,7 +21,8 @@ import { Stepper } from "../components/stepper";
 import { ErrorBox, I, Icon, Sheet, Skeleton, Spinner, State, Tx } from "../components/ui";
 import { api, mediaUrl, isPhoto, type HouseRun, type Moment } from "../lib/api";
 import { bidFor, loadHouse, saveBid, useAsync, type SavedBid } from "../lib/data";
-import { acctUrl, countdown, price, txUrl, usd } from "../lib/format";
+import { priceSteps } from "../lib/history";
+import { acctUrl, countdown, price, ticker, txUrl, usd } from "../lib/format";
 import { ThemeSwitch } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
 import { HoldButton, Pond, type PondEvent, type PondHandle } from "../pond/pond";
@@ -101,7 +103,7 @@ function Launch({ id }: { id: string }) {
       <button className="icon-btn" onClick={() => (history.length > 1 ? nav(-1) : nav("/app"))} aria-label="Back"><Icon d={I.back} /></button>
       <button className="launch-id" onClick={() => setAbout(true)} aria-label={`About ${title}`}>
         <Thumb m={moment.data} />
-        <span><b>{title}</b><span className="mono">${c.meta.slug}</span></span>
+        <span><b>{title}</b><span className="mono">{ticker(c.meta.slug)}</span></span>
       </button>
       {label && <span className="chip chip-lilac">{label}</span>}
       <div className="launch-tools">
@@ -187,7 +189,7 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
   };
   const onEvent = (e: PondEvent) => {
     if (e === "closed") void seal();
-    if (e === "over") setOver(true);
+    if (e === "catch") setOver(true);
   };
 
   // Your bid opens itself once bidding closes, if this browser holds its secret. The button stays for a retry.
@@ -332,7 +334,7 @@ function Result({ c, bids, bid, onDone }: { c: CoinView; bids: Bid[]; bid: Bid; 
     <section className="result" data-won={won > 0}>
       <h2>{won ? <>You won <b>{won} coins</b></> : bid.revealed ? "Under water" : "Never opened"}</h2>
       <p>
-        {won ? <><span className="mono">{price(c.state.clearing_price)}</span> each, you bid <span className="mono">{price(bid.max_price)}</span></>
+        {won ? <><span className="mono">{price(c.state.clearing_price)} USDC</span> each, you bid <span className="mono">{price(bid.max_price)}</span></>
           : bid.revealed ? <>You bid <span className="mono">{price(bid.max_price)}</span>, the price was <span className="mono">{price(c.state.clearing_price)}</span></>
           : "It lost 1% of what it locked."}
       </p>
@@ -363,6 +365,11 @@ function TopUp({ need }: { need: bigint }) {
 function Market({ c, bids, bal, practice, onDone }: { c: CoinView; bids: Bid[]; bal: bigint; practice: boolean; onDone: () => void }) {
   const w = useWallet();
   const [stage, setStage] = useState<"price" | "pond">("price");
+  const [curved, setCurved] = useState(false);
+  const events = useAsync(() => api.coinEvents(c.id), [c.id, c.state.trades]);
+  const steps = useMemo(() => (events.data ? priceSteps(c, events.data) : []), [c, events.data]);
+  // Before the first trade there is no price over time, only the curve that will make it.
+  const traded = steps.length > 1;
   const [order, setOrder] = useState(0);
   const pond = useRef<PondHandle>(null);
   const bid = w.address ? (bids.find((b) => b.bidder === w.address) ?? null) : null;
@@ -377,10 +384,13 @@ function Market({ c, bids, bal, practice, onDone }: { c: CoinView; bids: Bid[]; 
             <button aria-pressed={stage === "pond"} onClick={() => setStage("pond")}>Launch</button>
           </div>
         </div>
-        {stage === "price" ? <CurveStage c={c} order={order} /> : (
+        {stage === "price" ? (traded ? <PriceStage c={c} steps={steps} order={order} /> : <CurveStage c={c} order={order} />) : (traded && curved) ? (
+          <div className="market-pond open"><CurveStage c={c} order={order} /><button className="btn btn-ghost btn-sm market-replay" onClick={() => setCurved(false)}>Pond</button></div>
+        ) : (
           <div className="market-pond">
             <Pond view={view} handle={pond} top={36} bottom={26} loud label={view.ladder.sold > 0 ? `The opening: one price, ${price(view.ladder.price)} USDC, for ${view.ladder.sold} coins.` : "The opening had no winning bid."}>
               {bids.length > 0 && <button className="btn btn-ghost btn-sm market-replay" onClick={() => pond.current?.play()}><Icon d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5" size={16} stroke={2.6} /> Replay</button>}
+              {traded && <button className="btn btn-ghost btn-sm market-replay to-curve" onClick={() => setCurved(true)}>Curve</button>}
             </Pond>
           </div>
         )}
@@ -457,7 +467,7 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
               else sound.refused();
             }}
           >
-            {a.busy ? <Spinner label={a.busy} /> : side === "buy" ? `Buy ${qty} $${c.meta.slug}` : bal === 0n ? "Nothing to sell" : viaFloor ? `Redeem ${qty} at the floor` : `Sell ${qty} $${c.meta.slug}`}
+            {a.busy ? <Spinner label={a.busy} /> : side === "buy" ? `Buy ${qty} ${ticker(c.meta.slug)}` : bal === 0n ? "Nothing to sell" : viaFloor ? `Redeem ${qty} at the floor` : `Sell ${qty} ${ticker(c.meta.slug)}`}
           </button>
         )}
         {side === "buy" && <p className="risk">Price can fall to the floor.</p>}
