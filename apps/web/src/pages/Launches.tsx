@@ -24,6 +24,7 @@ import { useWallet } from "../lib/wallet";
 import { Pond, type PondHandle } from "../pond/pond";
 import { SoundSwitch } from "../pond/sound";
 import { pondView } from "../pond/view";
+import "../components/scene.css";
 import "./launches.css";
 
 export default function Launches({ startups = false }: { startups?: boolean }) {

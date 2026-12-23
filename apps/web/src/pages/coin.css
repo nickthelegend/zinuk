@@ -150,7 +150,19 @@
 .ms-line b { font-size: 21px; line-height: 1.15; font-weight: 600; letter-spacing: -0.015em; }
 .ms-line > div span, .ms-line > div a { font-size: 16px; font-weight: 600; color: var(--muted); }
 .ms-line > div a { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; text-underline-offset: 4px; }
-.raise-act { display: grid; gap: 16px; padding: 26px; }
+.raise-act { display: grid; gap: 16px; padding: 26px; align-content: center; }
+.raise-act > .txlink { justify-self: center; }
+.opening-top { display: grid; justify-items: center; gap: 14px; text-align: center; }
+.opening-top > img { order: -1; width: min(62%, 220px) !important; height: auto !important; }
+.opening-lead { font-size: 18px; font-weight: 600; }
+.countdown { margin-top: 4px; font-size: clamp(46px, 4.6vw, 72px); line-height: 1; font-weight: 600; letter-spacing: -0.03em; }
+.mybid { display: grid; gap: 4px; justify-items: center; padding: 18px 20px; border-radius: 22px; background: rgba(255, 255, 255, 0.1); text-align: center; }
+.mybid b { font-size: 24px; line-height: 1.15; font-weight: 600; }
+.mybid span { font-size: 16px; font-weight: 500; }
+.opening-small { margin: 0; font-size: 15px; font-weight: 500; text-align: center; }
+.raise-act .composer > span { font-size: 16px; font-weight: 600; }
+.raise-act .qty { display: flex; align-items: baseline; justify-content: space-between; }
+.raise-act .qty b { font-size: 40px; line-height: 1; font-weight: 600; }
 .raise-end { display: grid; justify-items: center; gap: 18px; text-align: center; padding: 20px 0 10px; }
 .raise-end h2 { margin: 0; font-size: clamp(32px, 3.2vw, 46px); line-height: 1; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
 .raise-end p { margin: 0; font-weight: 600; }
