@@ -1,4 +1,4 @@
-//! Juno moment coin: one contract per moment (or creator, or startup).
+//! Zinuk moment coin: one contract per moment (or creator, or startup).
 //!
 //! Life of a coin:
 //! 1. **Sealed-bid opening auction.** During the commit window anyone posts a
@@ -7,15 +7,17 @@
 //!    their bids. `settle` sorts the revealed bids by max price and fills
 //!    `auction_units` coins at ONE clearing price (the lowest winning max
 //!    price), so every winner pays the same. Bids that are never revealed lose
-//!    1% of their escrow to the creator and get the rest back. Settlement opens
+//!    1% of their escrow to the floor vault and get the rest back. Settlement opens
 //!    when the reveal window ends, or as soon as every bid has been opened:
 //!    no bid can be added or changed after that point, so waiting adds nothing.
-//! 2. **Curve.** After settlement the coin trades on Juno's 16-segment curve
+//! 2. **Curve.** After settlement the coin trades on Zinuk's 16-segment curve
 //!    (see `curve.rs`) in the quote token (USDC on testnet).
-//! 3. **Floor vault.** Half the auction proceeds, 20% on top of every curve
-//!    buy and half of every 1% trade fee go into a floor vault. Any holder can
+//! 3. **Floor vault.** Half the auction proceeds, a floor part on top of every
+//!    curve buy (20% of its price, or the vault's share per coin if that is
+//!    more) and half of every 1% trade fee go into a floor vault. Any holder can
 //!    redeem coins against it pro rata at any time, and a sell never pays less
-//!    than the floor.
+//!    than the floor (minus the fee). What the vault holds per coin never falls:
+//!    see `buy_math`.
 //!
 //! The coin itself is a SEP-41 token (0 decimals, whole coins), so it can be
 //! sent, gifted or held by any Stellar account or contract.
@@ -27,7 +29,7 @@ mod test;
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token,
-    xdr::ToXdr, Address, Bytes, BytesN, Env, IntoVal, MuxedAddress, String, Symbol, Val, Vec,
+    xdr::ToXdr, Address, Bytes, BytesN, Env, IntoVal, Map, MuxedAddress, String, Symbol, Val, Vec,
 };
 
 const DAY_LEDGERS: u32 = 17_280;
@@ -36,6 +38,13 @@ const BUMP: u32 = 30 * DAY_LEDGERS;
 /// Unrevealed bids forfeit this share of escrow (basis points).
 pub const NO_REVEAL_PENALTY_BPS: i128 = 100;
 pub const MAX_BIDS_CAP: u32 = 64;
+/// Longest texts, in bytes. They share one 64 KB entry with the list of
+/// bidders, so a long text would leave no room for bids.
+pub const MAX_SLUG: u32 = 12;
+pub const MAX_TITLE: u32 = 200;
+pub const MAX_MEDIA: u32 = 300;
+/// "did:plc:" and 24 characters.
+pub const MAX_DID: u32 = 32;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -94,6 +103,8 @@ pub struct Config {
     /// Escrow must be a positive multiple of this (hides the bid inside a lot).
     pub escrow_lot: i128,
     pub max_bids: u32,
+    /// Knows which Bluesky account belongs to which address.
+    pub kol: Address,
 }
 
 #[contracttype]
@@ -186,6 +197,10 @@ pub struct Settled {
     pub sold: u32,
     pub revealed: u32,
     pub bids: u32,
+    /// Coins per winner, all in this one event: an event for each winner
+    /// passes the network's 16 KB of events per transaction near 54 winners,
+    /// and an opening that can't settle would keep every escrow.
+    pub won: Map<Address, u32>,
 }
 
 #[contractevent(topics = ["juno", "trade"])]
@@ -334,6 +349,9 @@ impl Coin {
             || config.escrow_lot <= 0
             || config.max_bids == 0
             || config.max_bids > MAX_BIDS_CAP
+            || meta.slug.len() > MAX_SLUG
+            || meta.title.len() > MAX_TITLE
+            || meta.media.len() > MAX_MEDIA
         {
             panic_with_error!(&env, Error::BadConfig);
         }
@@ -454,72 +472,74 @@ impl Coin {
         if phase_of(&c, &s, now(&env)) < 2 {
             panic_with_error!(&env, Error::SettleWindow);
         }
-        let mut bids = Self::book(env.clone());
+        let who = bidders(&env);
+        let mut book: [Option<Bid>; MAX_BIDS_CAP as usize] = core::array::from_fn(|i| who.get(i as u32).and_then(|w| bid_entry(&env, &w)));
         // Order revealed bids by max price, highest first; earlier commits win ties.
-        let mut order: Vec<u32> = Vec::new(&env);
-        for i in 0..bids.len() {
-            if !bids.get_unchecked(i).revealed {
+        let mut order = [(0usize, 0i128); MAX_BIDS_CAP as usize];
+        let mut opened = 0;
+        for (i, b) in book.iter().enumerate() {
+            let Some(b) = b else { break };
+            if !b.revealed {
                 continue;
             }
-            let p = bids.get_unchecked(i).max_price;
-            let mut pos = order.len();
-            for j in 0..order.len() {
-                if bids.get_unchecked(order.get_unchecked(j)).max_price < p {
-                    pos = j;
-                    break;
-                }
+            let mut pos = opened;
+            while pos > 0 && order[pos - 1].1 < b.max_price {
+                order[pos] = order[pos - 1];
+                pos -= 1;
             }
-            order.insert(pos, i);
+            order[pos] = (i, b.max_price);
+            opened += 1;
         }
         let mut left = c.auction_units;
         let mut clearing: i128 = 0;
-        for i in order.iter() {
-            let mut b = bids.get_unchecked(i);
-            let take = if b.amount < left { b.amount } else { left };
-            b.allocated = take;
-            if take > 0 {
-                clearing = b.max_price;
-                left -= take;
+        for (i, price) in order[..opened].iter() {
+            if left == 0 {
+                break;
             }
-            bids.set(i, b);
+            if let Some(b) = &mut book[*i] {
+                b.allocated = if b.amount < left { b.amount } else { left };
+                left -= b.allocated;
+                clearing = *price;
+            }
         }
         let sold = c.auction_units - left;
         let mut proceeds: i128 = 0;
-        for i in 0..bids.len() {
-            let mut b = bids.get_unchecked(i);
+        let mut penalties: i128 = 0;
+        let mut won: Map<Address, u32> = Map::new(&env);
+        for b in book.iter_mut().flatten() {
             if b.revealed {
                 let paid = b.allocated as i128 * clearing;
                 b.refund = b.escrow - paid;
                 proceeds += paid;
                 if b.allocated > 0 {
-                    set_bal(&env, &b.bidder, bal(&env, &b.bidder) + b.allocated as i128);
-                    Traded {
-                        kind: Symbol::new(&env, "auction"),
-                        who: b.bidder.clone(),
-                        quantity: b.allocated as i128,
-                        value: paid,
-                        supply: s.supply + b.allocated as i128,
-                        floor_vault: s.floor_vault,
-                    }
-                    .publish(&env);
-                    s.supply += b.allocated as i128;
+                    // The first coins there are: nobody has a balance before this.
+                    set_bal(&env, &b.bidder, b.allocated as i128);
+                    won.set(b.bidder.clone(), b.allocated);
                 }
             } else {
                 let penalty = b.escrow * NO_REVEAL_PENALTY_BPS / 10_000;
                 b.refund = b.escrow - penalty;
-                s.creator_earnings += penalty;
+                penalties += penalty;
             }
-            put_persist(&env, &Key::Bid(b.bidder.clone()), &b);
+            put_persist(&env, &Key::Bid(b.bidder.clone()), &*b);
         }
+        s.supply = sold as i128;
         s.floor_vault += proceeds / 2;
         s.creator_earnings += proceeds - proceeds / 2;
+        // Never to the creator while somebody holds coins: a creator who bids
+        // from many addresses and opens only one would get the penalty back.
+        if sold > 0 {
+            s.floor_vault += penalties;
+        } else {
+            s.creator_earnings += penalties;
+        }
         s.volume += proceeds;
         s.auction_sold = sold;
         s.clearing_price = clearing;
         s.curve_base = if clearing > c.base_price { clearing } else { c.base_price };
         s.settled = true;
         put_st(&env, &s);
-        Settled { clearing_price: clearing, sold, revealed: s.revealed, bids: s.bids }.publish(&env);
+        Settled { clearing_price: clearing, sold, revealed: s.revealed, bids: s.bids, won }.publish(&env);
         clearing
     }
 
@@ -544,22 +564,32 @@ impl Coin {
 
     // ---------------------------------------------------------------- curve
 
-    /// Total a buyer pays for `quantity` coins: curve cost + 20% floor + 1% fee.
-    pub fn quote_buy(env: Env, quantity: u32) -> i128 {
-        let c = cfg(&env);
-        let s = st(&env);
+    /// (curve cost, floor part, fee) of a buy. The floor part is 20% of the
+    /// curve cost, and never less than the share of the floor vault that the
+    /// new coins could take out: so no buy lowers the floor per coin, and
+    /// buying to redeem or sell at the floor can't pay.
+    fn buy_math(env: &Env, c: &Config, s: &State, quantity: u32) -> (i128, i128, i128) {
         let gross = curve::range_cost(s.curve_base as u128, c.curve_units as u128, s.curve_sold as u128, quantity as u128, true)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::BadQuantity)) as i128;
-        gross + gross / 5 + gross / 100
+            .unwrap_or_else(|| panic_with_error!(env, Error::BadQuantity)) as i128;
+        let fifth = gross / 5;
+        let share = if s.supply > 0 { (s.floor_vault * quantity as i128 + s.supply - 1) / s.supply } else { 0 };
+        (gross, if share > fifth { share } else { fifth }, gross / 100)
+    }
+
+    /// Total a buyer pays for `quantity` coins: curve cost + floor part + 1% fee.
+    pub fn quote_buy(env: Env, quantity: u32) -> i128 {
+        let (gross, floor, fee) = Self::buy_math(&env, &cfg(&env), &st(&env), quantity);
+        gross + floor + fee
     }
 
     /// What a seller receives for `quantity` coins (after the 1% fee).
     pub fn quote_sell(env: Env, quantity: u32) -> i128 {
-        let (_, payout, _) = Self::sell_math(&env, quantity);
-        payout
+        Self::sell_math(&env, quantity).1
     }
 
-    fn sell_math(env: &Env, quantity: u32) -> (i128, i128, bool) {
+    /// (curve cost, payout, 1% fee) of a sale. The seller gets the curve cost
+    /// or their share of the floor vault, whichever is higher, minus the fee.
+    fn sell_math(env: &Env, quantity: u32) -> (i128, i128, i128) {
         let c = cfg(env);
         let s = st(env);
         if quantity == 0 || quantity > s.curve_sold || s.supply <= 0 {
@@ -567,10 +597,41 @@ impl Coin {
         }
         let gross = curve::range_cost(s.curve_base as u128, c.curve_units as u128, (s.curve_sold - quantity) as u128, quantity as u128, false)
             .unwrap() as i128;
-        let floor_gross = s.floor_vault * quantity as i128 / s.supply;
-        let from_floor = gross < floor_gross;
-        let actual = if from_floor { floor_gross } else { gross };
-        (actual, actual - actual / 100, from_floor)
+        let share = s.floor_vault * quantity as i128 / s.supply;
+        let actual = if share > gross { share } else { gross };
+        (gross, actual - actual / 100, actual / 100)
+    }
+
+    /// `left` coins will exist. When that is fewer than the curve sold, the
+    /// curve's top coins are gone and nobody can sell them back: the money
+    /// kept for them joins the floor vault.
+    fn close_top(c: &Config, s: &mut State, left: i128) {
+        if s.curve_sold as i128 > left {
+            let mut kept = curve::range_cost(s.curve_base as u128, c.curve_units as u128, 0, left as u128, true).unwrap_or(0) as i128;
+            if kept > s.curve_reserve {
+                kept = s.curve_reserve;
+            }
+            s.floor_vault += s.curve_reserve - kept;
+            s.curve_reserve = kept;
+            s.curve_sold = left as u32;
+        }
+    }
+
+    /// With no coin left, the last cents belong to the creator, not to nobody.
+    fn close_empty(s: &mut State) {
+        if s.supply == 0 {
+            s.creator_earnings += s.floor_vault + s.curve_reserve;
+            s.floor_vault = 0;
+            s.curve_reserve = 0;
+        }
+    }
+
+    fn burn_supply(env: &Env, amount: i128) {
+        let mut s = st(env);
+        Self::close_top(&cfg(env), &mut s, s.supply - amount);
+        s.supply -= amount;
+        Self::close_empty(&mut s);
+        put_st(env, &s);
     }
 
     pub fn buy(env: Env, buyer: Address, quantity: u32, max_cost: i128) -> i128 {
@@ -580,10 +641,7 @@ impl Coin {
         if !s.settled {
             panic_with_error!(&env, Error::NotSettled);
         }
-        let gross = curve::range_cost(s.curve_base as u128, c.curve_units as u128, s.curve_sold as u128, quantity as u128, true)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::BadQuantity)) as i128;
-        let floor = gross / 5;
-        let fee = gross / 100;
+        let (gross, floor, fee) = Self::buy_math(&env, &c, &s, quantity);
         let total = gross + floor + fee;
         if total > max_cost {
             panic_with_error!(&env, Error::Slippage);
@@ -609,27 +667,22 @@ impl Coin {
         if !s.settled {
             panic_with_error!(&env, Error::NotSettled);
         }
-        let (actual, payout, from_floor) = Self::sell_math(&env, quantity);
+        let (gross, payout, fee) = Self::sell_math(&env, quantity);
         if payout < min_out {
             panic_with_error!(&env, Error::Slippage);
         }
         Self::burn_from_balance(&env, &seller, quantity as i128);
-        let fee = actual - payout;
-        if from_floor {
-            if s.floor_vault < actual {
-                panic_with_error!(&env, Error::Reserve);
-            }
-            s.floor_vault -= actual;
-        } else {
-            if s.curve_reserve < actual {
-                panic_with_error!(&env, Error::Reserve);
-            }
-            s.curve_reserve -= actual;
+        // The curve's own money first; the floor vault only adds what is missing.
+        if s.curve_reserve < gross {
+            panic_with_error!(&env, Error::Reserve);
         }
+        s.curve_reserve -= gross;
+        s.floor_vault -= payout + fee - gross;
         s.creator_earnings += fee / 2;
         s.floor_vault += fee - fee / 2;
         s.supply -= quantity as i128;
         s.curve_sold -= quantity;
+        Self::close_empty(&mut s);
         s.volume += payout;
         s.trades += 1;
         put_st(&env, &s);
@@ -648,11 +701,12 @@ impl Coin {
             panic_with_error!(&env, Error::BadQuantity);
         }
         Self::burn_from_balance(&env, &holder, quantity);
+        Self::close_top(&cfg(&env), &mut s, s.supply - quantity);
         let pro_rata = s.floor_vault * quantity / s.supply;
         let payout = pro_rata - pro_rata / 100;
         s.floor_vault -= payout;
         s.supply -= quantity;
-        // Redeemed coins come off the auction allocation first, then the curve.
+        Self::close_empty(&mut s);
         s.trades += 1;
         put_st(&env, &s);
         quote(&env).transfer(&env.current_contract_address(), &holder, &payout);
@@ -674,12 +728,18 @@ impl Coin {
         amount
     }
 
-    /// Marks the coin as belonging to a Bluesky account. The Kol contract is
-    /// asked who that DID is bound to (bound only by an ATProto signed-commit
-    /// proof); it must be this coin's creator.
-    pub fn verify_creator(env: Env, kol: Address, did: String) {
+    /// Marks the coin as belonging to a Bluesky account. The creator signs, and
+    /// the Kol contract the factory set at launch is asked who that DID is
+    /// bound to (bound only by a proof of the account's own post): it must be
+    /// this coin's creator.
+    pub fn verify_creator(env: Env, did: String) {
         let mut s = st(&env);
-        let bound: Option<Address> = env.invoke_contract(&kol, &Symbol::new(&env, "bound_to"), soroban_sdk::vec![&env, did.clone().into_val(&env)]);
+        s.creator.require_auth();
+        if did.len() > MAX_DID {
+            panic_with_error!(&env, Error::NotVerified);
+        }
+        let bound: Option<Address> =
+            env.invoke_contract(&cfg(&env).kol, &Symbol::new(&env, "bound_to"), soroban_sdk::vec![&env, did.clone().into_val(&env)]);
         if bound != Some(s.creator.clone()) {
             panic_with_error!(&env, Error::NotVerified);
         }
@@ -733,7 +793,7 @@ impl Coin {
     pub fn commitment_for(env: Env, bidder: Address, amount: u32, max_price: i128, salt: BytesN<32>) -> BytesN<32> {
         bid_hash(&env, &bidder, amount, max_price, &salt)
     }
-    /// Holder utility, read by the app and by Juno's other contracts.
+    /// Holder utility, read by the app and by Zinuk's other contracts.
     pub fn perks(env: Env, holder: Address) -> Perks {
         let b = bal(&env, &holder);
         Perks { balance: b, priority: b >= 1, call_discount_bps: if b >= 10 { 2_000 } else { 0 }, drops: b >= 25 }
@@ -787,9 +847,7 @@ impl token::TokenInterface for Coin {
     fn burn(env: Env, from: Address, amount: i128) {
         from.require_auth();
         Self::burn_from_balance(&env, &from, amount);
-        let mut s = st(&env);
-        s.supply -= amount;
-        put_st(&env, &s);
+        Self::burn_supply(&env, amount);
         Burn { from, amount }.publish(&env);
     }
 
@@ -797,9 +855,7 @@ impl token::TokenInterface for Coin {
         spender.require_auth();
         Self::spend_allowance(&env, &from, &spender, amount);
         Self::burn_from_balance(&env, &from, amount);
-        let mut s = st(&env);
-        s.supply -= amount;
-        put_st(&env, &s);
+        Self::burn_supply(&env, amount);
         Burn { from, amount }.publish(&env);
     }
 

@@ -1,4 +1,4 @@
-//! Juno's 16-segment weighted bonding curve.
+//! Zinuk's 16-segment weighted bonding curve.
 //!
 //! Ported from the NEAR edition (projects/juno-near/packages/contract/src/curve.rs),
 //! which in turn ports juno-wif/stylus/curve-math. The only change: the base
