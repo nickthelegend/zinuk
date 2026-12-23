@@ -7,7 +7,8 @@ import { useState } from "react";
 import { atproto, tipBluesky, toUnits } from "@juno/sdk";
 const claimText = atproto.claimText;
 import { Art, ErrorBox, I, Icon, Spinner, Tx } from "../components/ui";
-import { AmountWell, GetUsdc, MoneyFrame, QuickChips, UiArtImg } from "../components/kit";
+import { AmountWell, GetUsdc, MoneyFrame, QuickChips } from "../components/kit";
+import { Scene } from "../components/scene";
 import { api } from "../lib/api";
 import { usd, short } from "../lib/format";
 import { useAsync } from "../lib/data";
@@ -75,25 +76,24 @@ export default function Kol() {
   }
   const pendingTotal = prof ? prof.pending.reduce((s, t) => s + BigInt(t.amount), 0n) : 0n;
 
+  const mode = (
+    <div className="seg" role="group" aria-label="Mode">
+      <button aria-pressed={tab === "tip"} onClick={() => setTab("tip")}>Tip</button>
+      <button aria-pressed={tab === "claim"} onClick={() => setTab("claim")}>Claim</button>
+    </div>
+  );
   const makeWallet = (
-    <button className="btn btn-ink btn-huge btn-block" disabled={!!w.creating} onClick={() => void w.create()}>
-      {w.creating ? <Spinner label={w.creating} /> : <span className="lime">Make a wallet</span>}
+    <button className="btn btn-lime btn-huge btn-block" disabled={!!w.creating} onClick={() => void w.create()}>
+      {w.creating ? <Spinner label={w.creating} /> : "Make a wallet"}
     </button>
   );
 
   return (
     <main className="page wide">
-      <div className="page-head">
-        <h1>Bluesky tips</h1>
-        <div className="seg on-sage" role="group" aria-label="Mode">
-          <button aria-pressed={tab === "tip"} onClick={() => setTab("tip")}>Tip</button>
-          <button aria-pressed={tab === "claim"} onClick={() => setTab("claim")}>Claim</button>
-        </div>
-      </div>
-
-      <div className="kol-grid">
+      <h1 className="sr-only">Bluesky tips</h1>
+      <div className="halves tips">
         {tab === "tip" ? (
-          <MoneyFrame title="Tip any account" right={<span className="chip chip-ink"><span className="dot" /> testnet</span>}>
+          <MoneyFrame title="Tip any Bluesky account" right={mode}>
             <form className="find" onSubmit={(e) => { e.preventDefault(); void lookup(); }}>
               <input className="input" placeholder="@handle.bsky.social" value={handle} onChange={(e) => setHandle(e.target.value)} aria-label="Bluesky handle" autoCapitalize="none" autoCorrect="off" />
               <button className="btn btn-ink" disabled={!handle.trim() || !!busy}>Find</button>
@@ -110,9 +110,9 @@ export default function Kol() {
             <AmountWell label="Tip amount in USDC" value={amount} onChange={setAmount} unit="USDC" sub={w.balances ? `You have ${usd(toUnits(w.balances.usdc || "0"))}` : undefined} />
             <QuickChips options={["1", "2", "5", "10"]} value={amount} onPick={setAmount} fmt={(v) => v} />
             <ErrorBox error={err ?? (w.address ? null : w.error)} />
-            {!w.address ? makeWallet : w.balances && Number(amount) > Number(w.balances.usdc || 0) && !busy ? <GetUsdc /> : (
-              <button className="btn btn-ink btn-huge btn-block" disabled={!!busy || !w.signer || !prof || !Number(amount)} onClick={sendTip}>
-                {busy ? <Spinner label={busy} /> : <span className="lime ellipsis">{prof ? `Tip @${prof.handle} ${amount} USDC` : `Tip ${amount || 0} USDC`}</span>}
+            {!w.address ? makeWallet : w.balances && Number(amount) > Number(w.balances.usdc || 0) && !busy ? <GetUsdc tone="lime" /> : (
+              <button className="btn btn-lime btn-huge btn-block" disabled={!!busy || !w.signer || !prof || !Number(amount)} onClick={sendTip}>
+                {busy ? <Spinner label={busy} /> : <span className="ellipsis">{prof ? `Tip @${prof.handle} ${amount} USDC` : `Tip ${amount || 0} USDC`}</span>}
               </button>
             )}
             <p className="muted fine">Unclaimed tips can come back after 30 days.</p>
@@ -120,16 +120,16 @@ export default function Kol() {
             <Tx hash={tx} />
           </MoneyFrame>
         ) : (
-          <MoneyFrame title="Claim my tips" right={<span className="chip chip-ink"><span className="dot" /> testnet</span>}>
+          <MoneyFrame title="Claim my tips" right={mode}>
             {!w.address ? (
               <>
-                <div className="kol-jar"><UiArtImg name="tip-jar" size={260} /></div>
+                <div className="kol-jar"><Art name="tip-bird" size={260} /></div>
                 <ErrorBox error={w.error} />
                 {makeWallet}
               </>
             ) : claimed ? (
               <>
-                <div className="kol-jar"><UiArtImg name="tip-jar" size={220} /></div>
+                <div className="kol-jar"><Art name="tip-bird" size={220} /></div>
                 <Landed className="ok-box">{claimed.claimTx ? `${usd(claimed.claimed)} USDC is yours.` : "Linked. No tips were waiting yet."}</Landed>
                 <Tx hash={claimed.bindTx} label="On-chain proof check" />
                 <Tx hash={claimed.claimTx} label="Tips paid out" />
@@ -151,24 +151,24 @@ export default function Kol() {
                   <input className="input" placeholder="https://bsky.app/profile/…" value={post} onChange={(e) => setPost(e.target.value)} aria-label="Bluesky post link" />
                 </label>
                 <ErrorBox error={err} />
-                <button className="btn btn-ink btn-huge btn-block" disabled={!!busy || !post.trim()} onClick={claim}>
-                  {busy ? <Spinner label={busy} /> : <span className="lime">Claim my tips</span>}
+                <button className="btn btn-lime btn-huge btn-block" disabled={!!busy || !post.trim()} onClick={claim}>
+                  {busy ? <Spinner label={busy} /> : "Claim my tips"}
                 </button>
               </>
             )}
           </MoneyFrame>
         )}
 
-        <section className="kol-wait" aria-label="Tips waiting for @bsky.app">
-          <Art name="bluesky-tip" size={420} />
+        <Scene name="pond" className="tip-pond" label="Tips waiting for @bsky.app">
+          <Art name="tip-bird" size={440} />
           {known.data && (
-            <div>
-              <div className="bigprice">{usd(known.data.pending.reduce((n, t) => n + BigInt(t.amount), 0n))} <small>USDC</small></div>
+            <div className="tip-wait">
+              <b>{usd(known.data.pending.reduce((n, t) => n + BigInt(t.amount), 0n))} <small>USDC</small></b>
               <span>waiting for @bsky.app</span>
-              <span className="chip">test tips</span>
+              <span className="chip chip-lilac">test tips</span>
             </div>
           )}
-        </section>
+        </Scene>
       </div>
     </main>
   );
