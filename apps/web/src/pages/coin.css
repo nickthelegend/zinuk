@@ -151,7 +151,7 @@
 .ms-line > div span, .ms-line > div a { font-size: 16px; font-weight: 600; color: var(--muted); }
 .ms-line > div a { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; text-underline-offset: 4px; }
 .raise-act { display: grid; gap: 16px; padding: 26px; align-content: center; }
-.raise-act > .txlink { justify-self: center; }
+.raise-act > .txlink { justify-self: center; color: rgba(244, 239, 255, 0.8); }
 .opening-top { display: grid; justify-items: center; gap: 14px; text-align: center; }
 .opening-top > img { order: -1; width: min(62%, 220px) !important; height: auto !important; }
 .opening-lead { font-size: 18px; font-weight: 600; }

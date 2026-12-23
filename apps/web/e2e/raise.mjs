@@ -74,7 +74,7 @@ async function visit(which) {
       await button("Make a wallet to raise").click();
       await button("Start a raise").click({ timeout: 120_000 });
       const code = `Z${Date.now().toString(36).toUpperCase().slice(-6)}`;
-      await page.getByLabel("Project name").fill(`E2E test raise ${which} (not a real project)`);
+      await page.getByLabel("Project name").fill(`E2E test raise ${which}, not real`);
       await page.getByLabel("Token code").fill(code);
       await button("Open the raise").click();
       const cost = page.getByRole("dialog", { name: "Network cost" });

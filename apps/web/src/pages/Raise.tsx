@@ -33,7 +33,8 @@ export default function Raise() {
   const rid = Number(id);
   const nav = useNavigate();
   const w = useWallet();
-  const now = useNow();
+  // The contract goes by the last closed ledger's time, a few seconds behind this clock.
+  const now = useNow() - 8;
   const raise = useAsync(() => getRaise(rid), [rid], 10_000);
   const r = raise.data;
   const saft = useAsync(async () => (r ? saftName(r.params.saft) : null), [r?.params.saft]);
@@ -57,8 +58,10 @@ export default function Raise() {
       void pos.reload();
       void beaconHas.reload();
       void w.refresh();
+      return true;
     } catch (e) {
       setErr((e as Error).message);
+      return false;
     } finally {
       setBusy(null);
     }
@@ -67,13 +70,13 @@ export default function Raise() {
   /** The amount and the salt stay in this browser until now: this is the call that makes them public. */
   const openBid = (mine: SavedTicket) => run("Opening…", () => revealPrivate(w.signer!, rid, w.address!, BigInt(mine.amount), Buffer.from(mine.salt, "hex")));
   const mine = loadTickets().find((x) => x.id === rid && x.investor === w.address);
-  // The window to open a private bid is short, so an open page does it by itself, once. If that fails, the button is there.
+  // The window to open a private bid is short, so an open page does it by itself, and again after 6 seconds if that fails. The button is there as well.
   const tried = useRef(false);
   useEffect(() => {
     if (tried.current || busy || !mine || !w.signer || !r || r.status !== 0 || !pos.data?.commitment || pos.data.private_amount) return;
     if (now < Number(r.params.private_end) || now >= Number(r.params.public_start)) return;
     tried.current = true;
-    void openBid(mine);
+    void openBid(mine).then((ok) => ok || setTimeout(() => { tried.current = false; }, 6000));
   });
 
   if (raise.loading && !r) return <main className="page"><Skeleton h={260} /></main>;

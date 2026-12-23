@@ -1,18 +1,31 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { approveCost } from "./cost";
 
 /**
  * Money that isn't a launch, from a fresh wallet on Stellar testnet: a swap on
  * the DEX, a gift paid in USDC and one paid in XLM, the gift claimed with a
  * passkey by somebody who has no wallet, a tip for a Bluesky account and a tip
- * for a clip. Every transaction the page links to is looked up on Horizon.
+ * for a clip. Every transaction the page links to is looked up on Horizon, and
+ * a run that got through is written to deployments/e2e.
  */
+const started = new Date().toISOString();
+const txs: { label: string; tx: string; successful: true }[] = [];
+test.afterEach(({}, info) => {
+  if (info.status !== "passed") return void (txs.length = 0);
+  const { width, height } = info.project.use.viewport!;
+  const which = info.title.startsWith("tip") ? "web-tips" : "web-money";
+  mkdirSync("../../deployments/e2e", { recursive: true });
+  writeFileSync(`../../deployments/e2e/${started.replace(/[:.]/g, "-")}-${which}.json`, JSON.stringify({ started, finished: new Date().toISOString(), which, via: "apps/web in Chrome (Playwright)", viewport: `${width}x${height}`, txs: txs.splice(0) }, null, 2) + "\n");
+});
+
 async function landed(link: Locator, label: string) {
   await expect(link).toBeVisible({ timeout: 120_000 });
   const hash = (await link.getAttribute("href"))!.match(/[0-9a-f]{64}/)![0];
   const seen = (await (await fetch(`https://horizon-testnet.stellar.org/transactions/${hash}`)).json()) as { successful?: boolean };
   expect(seen.successful, `${label} ${hash}`).toBe(true);
   console.log(`${label}: ${hash}`);
+  txs.push({ label, tx: hash, successful: true });
   return hash;
 }
 async function makeWallet(page: Page) {

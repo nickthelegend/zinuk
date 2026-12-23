@@ -52,12 +52,42 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
   await page.locator(".btn-buy").click();
   await approveCost(page);
   await expect(page.locator(".trade .txlink")).toBeVisible();
-  await succeeded(await page.locator(".trade .txlink").getAttribute("href"));
+  const link = page.locator(".trade .txlink");
+  let last = await link.getAttribute("href");
+  await succeeded(last);
+
+  // The curve buys back what it sold; coins won in the launch cash in at the floor.
+  await page.getByRole("group", { name: "Side" }).getByRole("button", { name: "Sell" }).click();
+  for (const [coins, name] of [[3, /^Sell 3 /], [20, /^Redeem 20 at the floor/]] as const) {
+    await page.locator(".trade").getByRole("slider", { name: "Coins" }).fill(String(coins));
+    await page.getByRole("button", { name }).click();
+    await approveCost(page);
+    await expect.poll(() => link.getAttribute("href").catch(() => last), { timeout: 60_000 }).not.toBe(last);
+    last = await link.getAttribute("href");
+    await succeeded(last);
+  }
+  await expect(page.getByRole("button", { name: "Play another launch" })).toBeVisible();
+
+  // The garden: the launch grew into a plant that leads back to the coin.
+  await page.goto("/app/me");
+  const plant = page.getByRole("list", { name: "Launches you joined" }).getByRole("link");
+  await expect(plant).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.locator(".me-coin")).toContainText("42 coins");
+  await expect(page.getByRole("list", { name: "Badges earned" }).getByRole("listitem").first()).toBeVisible();
+  await plant.click();
+  await page.waitForURL(`**/app/coin/${coin}`);
 
   await page.goto(`/share/${coin}`);
   await expect(page.getByRole("button", { name: "Save the picture" })).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save the picture" }).click()]);
   expect(download.suggestedFilename()).toMatch(/^zinuk-.+\.png$/);
+
+  // Removing the key asks first, then this browser has no wallet.
+  await page.goto("/app/me");
+  await page.getByRole("button", { name: "Show my address" }).click();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Remove wallet" }).click();
+  await expect(page.getByRole("button", { name: "Make my wallet" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -87,6 +117,30 @@ test("while testnet doesn't answer, no page says that something is missing, and 
   await page.unroute(rpc);
   await expect(page.getByRole("button", { name: "Launch", exact: true })).toBeVisible();
   await expect(page.getByText("Testnet isn't answering. Still trying.")).toHaveCount(0);
+});
+
+test("coins can be sorted and the hidden ones shown; a clip can be heard, shared, sent and bid on", async ({ page }) => {
+  await page.goto("/app/trade");
+  const rows = page.locator(".crows .crow");
+  await expect(rows.first()).toBeVisible({ timeout: 45_000 });
+  for (const t of ["Top", "New"]) {
+    await page.getByRole("tab", { name: t }).click();
+    await expect(page.getByRole("list", { name: `Coins, ${t.toLowerCase()}. Price and volume in USDC.` })).toBeVisible();
+  }
+  const before = await rows.count();
+  await page.getByRole("group", { name: "Also show" }).getByRole("button", { name: /practice/ }).click();
+  await expect.poll(async () => (await rows.count()) + (await page.getByRole("button", { name: /^All \d+/ }).count())).toBeGreaterThan(before);
+
+  await page.goto("/app/reels");
+  const clip = page.locator(".reel").first();
+  await expect(clip.locator("video")).toBeVisible({ timeout: 45_000 });
+  await clip.getByRole("button", { name: "Sound on" }).click();
+  await expect(clip.getByRole("button", { name: "Sound off" })).toBeVisible();
+  await clip.getByRole("button", { name: "Copy link" }).click();
+  await expect(clip.getByText("Copied")).toBeVisible();
+  await expect(clip.getByRole("link", { name: "Send money home with this moment" })).toHaveAttribute("href", /\/app\/send\?moment=/);
+  await clip.locator(".reel-bar a").click();
+  await page.waitForURL(/\/app\/coin\/C[A-Z2-7]{55}$/);
 });
 
 test("every page loads with real data, no sideways scroll and no text under 13 px", async ({ page }) => {
