@@ -87,7 +87,7 @@ export default function TabsLayout() {
           borderTopWidth: 0,
           backgroundColor: night ? "rgba(20,10,46,0.92)" : theme.colors.ink,
           overflow: "visible",
-          shadowColor: theme.colors.text,
+          shadowColor: "#12063a",
           shadowOpacity: 0.28,
           shadowRadius: 22,
           shadowOffset: { width: 0, height: 10 },
@@ -269,7 +269,7 @@ const PostDisc = styled.View<{ $night: boolean }>`
   background-color: ${(p) => p.theme.colors.accent};
   align-items: center;
   justify-content: center;
-  shadow-color: #1a0b4a;
+  shadow-color: #12063a;
   shadow-opacity: 0.35;
   shadow-radius: 12px;
   shadow-offset: 0px 6px;

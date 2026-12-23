@@ -295,7 +295,7 @@ const s = StyleSheet.create({
   liveText: { color: theme.colors.onInkMuted, fontSize: theme.type.micro.size, fontWeight: "600", ...tabular },
   figure: {
     marginTop: 10,
-    color: c.accent,
+    color: c.accentText,
     fontSize: theme.type.display.size,
     lineHeight: theme.type.display.height,
     letterSpacing: theme.type.display.tracking,
@@ -317,7 +317,7 @@ const s = StyleSheet.create({
   splitValue: { color: c.onInk, fontSize: theme.type.body.size, fontWeight: "700", marginTop: 2, ...tabular },
   splitHint: { color: theme.colors.onInkMuted, fontSize: theme.type.micro.size, marginTop: 1 },
   seeAll: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 44, marginBottom: -8 },
-  seeAllText: { color: c.accent, fontSize: theme.type.label.size, fontWeight: "600" },
+  seeAllText: { color: c.accentText, fontSize: theme.type.label.size, fontWeight: "600" },
 
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {

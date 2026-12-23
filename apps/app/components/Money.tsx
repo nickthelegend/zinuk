@@ -120,7 +120,7 @@ export function BodyText({ children, night, strong }: { children: React.ReactNod
 
 export function BigFigure({ children, unit, night }: { children: React.ReactNode; unit?: string; night?: boolean }) {
   return (
-    <Text style={[m.big, night ? { color: c.accent } : null]} numberOfLines={1} adjustsFontSizeToFit>
+    <Text style={[m.big, night ? { color: c.accentText } : null]} numberOfLines={1} adjustsFontSizeToFit>
       {children}
       {unit ? <Text style={[m.bigUnit, night ? { color: c.onInk } : null]}> {unit}</Text> : null}
     </Text>
@@ -194,7 +194,7 @@ export function Chips<T extends string>({ items, value, onPick, label = (v: T) =
         const on = item === value;
         return (
           <Pressable key={item} onPress={() => onPick(item)} style={[m.chip, night ? m.chipNight : null, on ? (night ? m.chipNightOn : m.chipOn) : null]} accessibilityRole="button" accessibilityState={{ selected: on }}>
-            <Text style={[m.chipText, night ? { color: on ? c.ink : c.onInk } : on ? m.chipTextOn : null]}>{label(item)}</Text>
+            <Text style={[m.chipText, night ? { color: on ? c.onAccent : c.onInk } : on ? m.chipTextOn : null]}>{label(item)}</Text>
           </Pressable>
         );
       })}
@@ -222,7 +222,7 @@ function ArrowOut({ size = 12, color = c.focus }: { size?: number; color?: strin
 export function TxLink({ hash, label, night }: { hash: string; label?: string; night?: boolean }) {
   return (
     <Pressable testID="tx-link" onPress={() => void Linking.openURL(explorer("tx", hash))} accessibilityRole="link" style={m.txLink}>
-      <Text style={[m.txText, night ? { color: c.accent } : null]}>
+      <Text style={[m.txText, night ? { color: c.accentText } : null]}>
         {label ? `${label} on ${EXPLORER_NAME}` : `View on ${EXPLORER_NAME}`}
       </Text>
       <ArrowOut color={night ? c.accent : c.focus} />
@@ -320,7 +320,7 @@ const m = StyleSheet.create({
   chipNight: { minWidth: 52, borderColor: "rgba(244,239,255,0.28)" },
   chipNightOn: { backgroundColor: c.accent, borderColor: c.accent },
   chipText: { color: c.text, fontSize: theme.type.label.size, fontWeight: "700", ...tabular },
-  chipTextOn: { color: c.accent },
+  chipTextOn: { color: c.accentText },
   notice: { borderRadius: theme.radius.md, padding: 12, backgroundColor: c.surfaceAlt },
   noticeSetup: { backgroundColor: c.accentSoft },
   noticeError: { backgroundColor: theme.colors.negSoft },

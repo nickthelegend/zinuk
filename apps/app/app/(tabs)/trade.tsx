@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   podiumPlace: { fontSize: theme.type.heading.size, fontWeight: "800" },
   king: { backgroundColor: theme.colors.ink, borderRadius: theme.radius.lg, padding: 18, gap: 16 },
   kingPill: { backgroundColor: theme.colors.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
-  kingPillText: { color: theme.colors.ink, fontSize: theme.type.caption.size, fontWeight: "800" },
+  kingPillText: { color: theme.colors.onAccent, fontSize: theme.type.caption.size, fontWeight: "800" },
   kingName: { color: theme.colors.onInk, fontSize: theme.type.heading.size, fontWeight: "800", letterSpacing: -0.6 },
   kingCap: { color: theme.colors.accentText, fontSize: theme.type.title.size, fontWeight: "800", fontVariant: ["tabular-nums"] },
   kingMeta: { color: theme.colors.onInkMuted, fontSize: theme.type.caption.size, fontWeight: "600" },

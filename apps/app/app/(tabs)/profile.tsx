@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, height: 44, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   tabOn: { backgroundColor: c.ink },
   tabText: { fontSize: theme.type.label.size, fontWeight: "700", color: c.muted },
-  tabTextOn: { color: c.accent },
+  tabTextOn: { color: c.accentText },
   list: { backgroundColor: c.surface, borderRadius: theme.radius.lg, paddingHorizontal: 14, paddingVertical: 4, ...theme.shadow.card },
   holding: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   ruled: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.lineStrong },
