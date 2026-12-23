@@ -28,8 +28,13 @@ export function coinKind(meta: { slug: string; media_hash?: Uint8Array | string 
   if (/^[A-Z0-9]{2,8}-[A-Z0-9]{3}$/.test(meta.slug)) return "practice";
   return "moment";
 }
-/** Raises our end-to-end runs created name themselves as tests. */
-export const isTestRaise = (name: string) => /\be2e\b|juno ui raise/i.test(name);
+/**
+ * Raises our end-to-end runs created name themselves as tests. Our samples say
+ * so in their name too, and are listed in samples.ts: with the number given, a
+ * raise that only borrows the name, or a sample run that broke off, is a test.
+ */
+export const isTestRaise = (name: string, id?: number) =>
+  /\be2e\b|juno ui raise/i.test(name) || (id !== undefined && /\(zinuk sample\)/i.test(name) && !SAMPLES.raises.includes(id));
 
 export const PRACTICE_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 /** A practice coin's ticker: the moment's ticker plus three characters, e.g. TOAST-7K2. */

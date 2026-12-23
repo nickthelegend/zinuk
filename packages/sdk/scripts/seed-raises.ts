@@ -7,7 +7,8 @@
  *      the production 72-hour veto window, so anyone can buy a ticket. Without
  *      the demo label the contract wants an hour between the private round and
  *      the sale, so the first tickets are bought an hour after it opens.
- * Every transaction is kept in deployments/samples.json.
+ * Every transaction is kept in deployments/samples.json. The open sale is kept
+ * there as soon as it is open, so a run that broke off can be started again.
  *
  *   tsx scripts/seed-raises.ts
  */
@@ -21,7 +22,7 @@ import {
 import { cast, inTurn, prepare, root, samplesFile, type Member, type Step } from "./lib/cast.js";
 
 const file = samplesFile();
-const done = (code: string) => file.raises.some((r) => r.code === code);
+const kept = (code: string) => file.raises.find((r) => r.code === code);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Waits for a ledger time, with one ledger of slack. */
 const until = (unix: number) => sleep(Math.max(0, unix * 1000 - Date.now() + 6000));
@@ -31,7 +32,7 @@ const recorder = (code: string) => {
   return { steps, log: (m: Member, did: string, tx?: string | null) => { if (tx) { steps.push({ at: new Date().toISOString(), who: m.name, did, tx }); console.log(`  ${code} ${m.name} ${did}  ${tx}`); } } };
 };
 function keep(r: (typeof file.raises)[number]) {
-  file.raises.push(r);
+  file.raises = [...file.raises.filter((x) => x.code !== r.code), r];
   file.raises.sort((a, b) => a.id - b.id);
   file.save();
   const ts = join(root, "packages/sdk/src/samples.ts");
@@ -47,7 +48,7 @@ async function issue(m: Member, code: string, log: (m: Member, did: string, tx?:
 
 async function wholeLife() {
   const code = "PBOAT";
-  if (done(code)) return;
+  if (kept(code)) return;
   const { steps, log } = recorder(code);
   const [cat, fox, bunny, duck] = cast as [Member, Member, Member, Member, Member];
   const saft = await issue(duck, code, log);
@@ -90,24 +91,32 @@ async function wholeLife() {
 /** Opens the second raise and gives back the step that buys the first tickets, an hour later. */
 async function openSale(): Promise<() => Promise<void>> {
   const code = "LNTRN";
-  if (done(code)) return async () => undefined;
-  const { steps, log } = recorder(code);
   const [, fox, bunny, , owl] = cast as [Member, Member, Member, Member, Member];
-  const saft = await issue(owl, code, log);
-  const t = now();
-  const end = t + 30 * 86_400;
-  const p: RaiseParams = {
-    name: "Lantern Night, a short film (Zinuk sample)", saft: saft.sac, quote: TESTNET.usdcSac, price: toUnits("0.01"), soft_cap: toUnits("20"), hard_cap: toUnits("60"), private_cap: toUnits("10"), private_lot: toUnits("1"),
-    private_end: BigInt(t + 60), public_start: BigInt(t + 60 + 3_600), public_end: BigInt(end), ticket_size: toUnits("2"), max_tickets: 5, lottery_round: BigInt(roundAt(end) + 10),
-    milestones: [{ bps: 5000, title: "Storyboard and river scout" }, { bps: 5000, title: "Final cut" }], veto_secs: 259_200n, veto_bps: 3000, refund_bonus: toUnits("1"), demo: false,
-  };
-  const made = await inTurn(owl, () => createRaise(owl.signer, p, []));
-  const id = made.result;
-  log(owl, `opened raise #${id}`, made.txHash);
+  const { steps, log } = recorder(code);
+  const open = kept(code);
+  if (!open) {
+    const saft = await issue(owl, code, log);
+    const t = now();
+    const end = t + 30 * 86_400;
+    const p: RaiseParams = {
+      name: "Lantern Night, a short film (Zinuk sample)", saft: saft.sac, quote: TESTNET.usdcSac, price: toUnits("0.01"), soft_cap: toUnits("20"), hard_cap: toUnits("60"), private_cap: toUnits("10"), private_lot: toUnits("1"),
+      private_end: BigInt(t + 60), public_start: BigInt(t + 60 + 3_600), public_end: BigInt(end), ticket_size: toUnits("2"), max_tickets: 5, lottery_round: BigInt(roundAt(end) + 10),
+      milestones: [{ bps: 5000, title: "Storyboard and river scout" }, { bps: 5000, title: "Final cut" }], veto_secs: 259_200n, veto_bps: 3000, refund_bonus: toUnits("1"), demo: false,
+    };
+    const made = await inTurn(owl, () => createRaise(owl.signer, p, []));
+    log(owl, `opened raise #${made.result}`, made.txHash);
+    keep({ id: made.result, name: p.name, code, steps });
+  } else steps.push(...open.steps);
+  const { id, name } = kept(code)!;
   return async () => {
-    await until(t + 60 + 3_600);
-    for (const [m, n] of [[fox, 3], [bunny, 4]] as [Member, number][]) log(m, `bought ${n} lottery tickets`, (await inTurn(m, () => enterSale(m.signer, id, n))).txHash);
-    keep({ id, name: p.name, code, steps });
+    const raise = await getRaise(id);
+    if (!raise) throw new Error(`raise #${id} is gone`);
+    await until(Number(raise.params.public_start));
+    for (const [m, n] of [[fox, 3], [bunny, 4]] as [Member, number][]) {
+      if (steps.some((x) => x.who === m.name)) continue;
+      log(m, `bought ${n} lottery tickets`, (await inTurn(m, () => enterSale(m.signer, id, n))).txHash);
+      keep({ id, name, code, steps });
+    }
   };
 }
 

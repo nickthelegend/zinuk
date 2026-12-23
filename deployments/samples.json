@@ -1,7 +1,7 @@
 {
   "note": "Sample accounts, coins, raises and tips run by Zinuk on Stellar testnet. They are not users.",
   "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF",
-  "launchpad": "CAXHNY6GTSDOGQJJEHS6DNI425PQSO5CN4LIJHXYDMFA5GV2NABTNVGO",
+  "launchpad": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
   "kol": "CAWZDAJRPE73RCEE72PGMT3FVTOVX64XYLEGDAI3PAQCYZYSGBE3P57W",
   "accounts": [
     {
@@ -1024,7 +1024,154 @@
       ]
     }
   ],
-  "raises": [],
+  "raises": [
+    {
+      "id": 1,
+      "name": "Lantern Night, a short film (Zinuk sample)",
+      "code": "LNTRN",
+      "steps": [
+        {
+          "at": "2026-12-23T22:00:58.000Z",
+          "who": "Owl",
+          "did": "issued the frozen SAFT LNTRN",
+          "tx": "893db7ac294d5e98349891f4f7a03df5e9090054f9ba836f5a894a4fb54534be"
+        },
+        {
+          "at": "2026-12-23T22:01:08.000Z",
+          "who": "Owl",
+          "did": "gave its admin to the launchpad",
+          "tx": "b826a9be7829ab66bbca3d8ae50002907db628814da850058e9d54e6b79ee63d"
+        },
+        {
+          "at": "2026-12-23T22:01:13.000Z",
+          "who": "Owl",
+          "did": "locked the issuer for good",
+          "tx": "04700c57c110aa59bc9c1190a5f05faf25e2df4a0e0342760c9f3e1254dd8f10"
+        },
+        {
+          "at": "2026-12-23T22:01:18.000Z",
+          "who": "Owl",
+          "did": "opened raise #1",
+          "tx": "1c843b59fb8bba0b100ecb9a09b33586c0d45ab5f2f054e3bd890cbf60010aac"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Paper Boats, the game (Zinuk sample)",
+      "code": "PBOAT",
+      "steps": [
+        {
+          "at": "2026-12-23T22:09:40.046Z",
+          "who": "Duck",
+          "did": "issued the frozen SAFT PBOAT",
+          "tx": "0ee0f3d5ad258146fdf1b246e37d5213dcd815fd30f3b8d9416ffc6f38cddf76"
+        },
+        {
+          "at": "2026-12-23T22:09:40.047Z",
+          "who": "Duck",
+          "did": "gave its admin to the launchpad",
+          "tx": "0254dce073d645cf45d2000e2503fc4e9e093209f6cf82780cd5463a334712d8"
+        },
+        {
+          "at": "2026-12-23T22:09:40.047Z",
+          "who": "Duck",
+          "did": "locked the issuer for good",
+          "tx": "ddd60f0fd6798d8176f600dbd12f6474eadfef159833470764f056a879cf44d3"
+        },
+        {
+          "at": "2026-12-23T22:09:50.405Z",
+          "who": "Duck",
+          "did": "opened raise #7",
+          "tx": "5c197966aa8ce46e96bf129189527cdc2c0c8528fd53f2f2077540c73e73a263"
+        },
+        {
+          "at": "2026-12-23T22:09:54.960Z",
+          "who": "Cat",
+          "did": "sealed a private ticket",
+          "tx": "314f44dfe21e748771716f3e298a04dbdcede8b33f1e27043cd7bd45a16bddae"
+        },
+        {
+          "at": "2026-12-23T22:11:25.616Z",
+          "who": "Cat",
+          "did": "opened the private ticket: 6 USDC",
+          "tx": "f4e67106bd5ce4fbceeb195e11535fac09044466063fb0ecc9f58aa6b0a4dd04"
+        },
+        {
+          "at": "2026-12-23T22:12:25.629Z",
+          "who": "Fox",
+          "did": "bought 5 lottery tickets",
+          "tx": "42c83fa015105eb356890a6da40f0816f2c03520a08a24daecebcfc23dd92322"
+        },
+        {
+          "at": "2026-12-23T22:12:30.197Z",
+          "who": "Bunny",
+          "did": "bought 4 lottery tickets",
+          "tx": "8804b823e30cf014574b34743754194a7d30c922fe41c4b7b4c505224d579ddf"
+        },
+        {
+          "at": "2026-12-23T22:14:15.363Z",
+          "who": "Duck",
+          "did": "put drand round 35086892 on chain",
+          "tx": "529b2f27316e1ed8656c9e1579668746e4ffd298280438e589bf195f776c1e1f"
+        },
+        {
+          "at": "2026-12-23T22:14:19.927Z",
+          "who": "Duck",
+          "did": "drew the lottery",
+          "tx": "a51355d06a5eca3adf70acf9a2995526f067f3533d4340d5ae98b14fa807468c"
+        },
+        {
+          "at": "2026-12-23T22:14:24.477Z",
+          "who": "Cat",
+          "did": "collected the frozen SAFT and any refund",
+          "tx": "5431dd15ee9931fd85b7498b1c0bb642fcbcf7e391fe836325908375d4a1ec1c"
+        },
+        {
+          "at": "2026-12-23T22:14:30.818Z",
+          "who": "Fox",
+          "did": "collected the frozen SAFT and any refund",
+          "tx": "9016466b626120564316b0c9b5fe57c51d8691f5b6b7fbaa42897efd081932bb"
+        },
+        {
+          "at": "2026-12-23T22:14:35.367Z",
+          "who": "Duck",
+          "did": "claimed milestone 1",
+          "tx": "e3a1fd343b1b6c913558c585937ebd8f564b93f044776398a0a9eea79422c94c"
+        },
+        {
+          "at": "2026-12-23T22:15:50.292Z",
+          "who": "Duck",
+          "did": "milestone 1 paid, nobody vetoed",
+          "tx": "84fdfcdc9d2b67eca78715fdb793323e4eace06189c9816246f2ec477eaec42e"
+        },
+        {
+          "at": "2026-12-23T22:15:55.004Z",
+          "who": "Duck",
+          "did": "claimed milestone 2",
+          "tx": "cda347e94bc36a1582616822c3515959c561a43217b55b9827cbff3063babd17"
+        },
+        {
+          "at": "2026-12-23T22:17:09.546Z",
+          "who": "Duck",
+          "did": "milestone 2 paid, nobody vetoed",
+          "tx": "ba535309486a076dcc8bead653762034ae36b88c796b5ffe833a5381dc7176e2"
+        },
+        {
+          "at": "2026-12-23T22:17:15.920Z",
+          "who": "Duck",
+          "did": "launched: every SAFT unfroze in one call",
+          "tx": "63081a24e799c9cbbc14bf7c11609066b4388ec6a71f1de464324549fe81b0b8"
+        },
+        {
+          "at": "2026-12-23T22:17:20.510Z",
+          "who": "Bunny",
+          "did": "collected the token after the launch, free to trade",
+          "tx": "0e6666a371eb6bed90ff568b86f84b99704eb2801558a4bbe5250cc9b3d6ac67"
+        }
+      ]
+    }
+  ],
   "tips": [
     {
       "at": "2026-12-23T21:24:49.623Z",

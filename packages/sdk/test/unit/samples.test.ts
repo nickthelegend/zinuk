@@ -33,7 +33,8 @@ describe("sample moments", () => {
 
   it("no sample is taken for a test coin, and test coins are never taken for moments", () => {
     for (const m of moments) expect(coinKind({ slug: m.ticker, media_hash: m.mediaHash })).toBe(m.note === "Sample made by Zinuk" ? "moment" : "test");
-    for (const r of file.raises) expect(isTestRaise(r.name)).toBe(false);
+    for (const r of file.raises) expect(isTestRaise(r.name, r.id)).toBe(false);
+    expect(isTestRaise(file.raises[0]!.name, 4_000_000)).toBe(true); // borrows a sample's name
     expect(isTestRaise("E2E test raise (not a real project)")).toBe(true);
   });
 });

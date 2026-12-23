@@ -28,8 +28,8 @@ export default function RaisesScreen() {
   const raises = useApi(loadRaises, [], { pollMs: 20_000 });
   const [open, setOpen] = useState(false);
   const [tests, setTests] = useState(false);
-  const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name)).length;
-  const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));
+  const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name, r.id)).length;
+  const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name, r.id));
 
   return (
     <SubScreen title="Launchpad" refreshing={raises.refreshing} onRefresh={raises.refresh} right={<Button label={open ? "Close" : "New raise"} variant={open ? "quiet" : "ink"} onPress={() => setOpen(!open)} style={{ paddingHorizontal: 18 }} />}>

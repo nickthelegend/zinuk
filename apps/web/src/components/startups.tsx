@@ -134,8 +134,8 @@ export function StartRaise() {
 export function Startups() {
   const raises = useAsync(() => listRaises(), [], 20_000);
   const [tests, setTests] = useState(false);
-  const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name)).length;
-  const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name));
+  const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name, r.id)).length;
+  const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name, r.id));
   return (
     <>
       <ErrorBox error={raises.error} />
