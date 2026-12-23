@@ -18,62 +18,13 @@ import { useWallet } from "../lib/wallet";
 import { SoundSwitch } from "../pond/sound";
 import { Brand } from "./mark";
 
-/* ---------- art ---------- */
-export type UiArt = "coin-face" | "sealed-envelope" | "coin-stack" | "randomness-orb" | "veto-shield" | "empty-stage" | "empty-wallet" | "split-ticket"
-  | "lost-compass" | "setup-plug" | "rain-cloud" | "hourglass" | "milestone-flag" | "milestone-unlock" | "refund-coin" | "alarm-clock"
-  | "tip-jar" | "passkey" | "anchor-bank" | "open-envelope" | "balance-scale" | "pencil-sparkle" | "rocket-rest" | "flame-vault"
-  | "gift-check" | "key-ring" | "swap-coins";
-const UI_ALT: Record<UiArt, string> = {
-  "coin-face": "A lilac coin with a lime rim and a small smiling face",
-  "sealed-envelope": "A lilac envelope sealed with a lime padlock seal",
-  "coin-stack": "A short stack of lime coins",
-  "randomness-orb": "A lilac orb with a lime die floating inside",
-  "veto-shield": "A lilac shield with a raised lime hand",
-  "empty-stage": "An empty little stage under a lime spotlight",
-  "empty-wallet": "An open, empty lilac wallet",
-  "split-ticket": "A ticket torn in two, both halves high-fiving",
-  "lost-compass": "A puzzled lilac compass with a spinning lime needle",
-  "setup-plug": "A lilac plug waiting beside a lime socket",
-  "rain-cloud": "A worried lilac cloud with a small lime lightning bolt",
-  hourglass: "A lilac hourglass with lime sand running",
-  "milestone-flag": "A lime flag planted on a little lilac hill",
-  "milestone-unlock": "An open lilac padlock with lime coins popping out",
-  "refund-coin": "A lime coin riding a return arrow back",
-  "alarm-clock": "A sleepy lilac alarm clock",
-  "tip-jar": "A jar of lime coins with a butterfly on the lid",
-  passkey: "A lilac key whose bow is a fingerprint",
-  "anchor-bank": "A little lilac bank with a coin flying out of the door",
-  "open-envelope": "An opened lilac envelope with a card rising out",
-  "balance-scale": "A lilac balance scale with both pans level",
-  "pencil-sparkle": "A lilac pencil writing a lime squiggle",
-  "rocket-rest": "A sleeping lilac rocket on its launch stand",
-  "flame-vault": "A lilac vault with a lime flame melting a coin",
-  "gift-check": "A lilac gift box with a lime check badge",
-  "key-ring": "A key ring holding a lilac phone fob and a lime fob",
-  "swap-coins": "A lilac coin and a lime coin swapping places",
-};
-/** One of the redo's generated pieces (Codex image tool, see README art credits). */
-export function UiArtImg({ name, size = 96, float = true, delay = 0 }: { name: UiArt; size?: number; float?: boolean; delay?: 0 | 1 | 2 | 3 }) {
-  return (
-    <img
-      src={`/art/ui/${name}.webp`}
-      width={size}
-      height={size}
-      alt={UI_ALT[name]}
-      loading="lazy"
-      decoding="async"
-      className={float ? `float-s d${delay}` : ""}
-      style={{ width: size, height: size, objectFit: "contain", flex: "none" }}
-    />
-  );
-}
-
 /* ---------- avatars (kit defaults; nobody has a profile photo on chain) ---------- */
-/** A default animal avatar picked from the address, with Juno's ring. */
+/** A default animal picked from the address. The SDK calls the last one an alien; here it is an otter. */
+export const faceOf = (address: string) => `/pond/face-${avatarOf(address).replace("alien", "otter")}.webp`;
 export function KitAvatar({ address, size = 40, ring = false }: { address: string; size?: number; ring?: boolean }) {
   return (
     <img
-      src={`/art/kit/avatar-${avatarOf(address)}.png`}
+      src={faceOf(address)}
       width={size}
       height={size}
       alt=""
@@ -250,17 +201,17 @@ export function More({ label, children, start = false }: { label: string; childr
 
 /* ---------- reaction tray: each reaction is a real USDC tip ---------- */
 export const REACTIONS = [
-  { k: "love", usdc: "0.5", label: "Love" },
+  { k: "heart", usdc: "0.5", label: "Love" },
   { k: "fire", usdc: "1", label: "Fire" },
-  { k: "clap", usdc: "2", label: "Clap" },
-  { k: "money", usdc: "5", label: "Money eyes" },
+  { k: "laugh", usdc: "2", label: "Laugh" },
+  { k: "star", usdc: "5", label: "Star" },
 ] as const;
 export function ReactionTray({ onReact, busy, dark = false }: { onReact: (usdc: string, label: string) => void; busy?: string | null; dark?: boolean }) {
   return (
     <div className={`rtray ${dark ? "dark" : ""}`} role="group" aria-label="React with a tip">
       {REACTIONS.map((r) => (
         <button key={r.k} type="button" disabled={!!busy} onClick={() => onReact(r.usdc, r.label)} aria-label={`${r.label}: tip ${r.usdc} USDC`}>
-          <img src={`/art/kit/react-${r.k}.png`} width={40} height={40} alt="" />
+          <img src={`/pond/react-${r.k}.webp`} width={40} height={40} alt="" />
           <span className="mono">{r.usdc}</span>
         </button>
       ))}

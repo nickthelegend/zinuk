@@ -6,29 +6,21 @@ import { AnimatePresence, m, Pill, SPRING } from "./motion";
 import { useReducedMotion } from "motion/react";
 import { FeeDeclined } from "@juno/sdk";
 
-type ArtName =
-  | "money-home" | "gift-piece" | "bluesky-tip" | "dual-cam" | "launch-rocket" | "safe-ticket" | "lottery" | "call-creator" | "human-badge";
+/** The pieces drawn for Zinuk, in `public/pond` (see docs/ART.md). */
+export type ArtName =
+  | "bank-dock" | "bud-bloom" | "bud-closed" | "bud-under" | "camera-two" | "coin-face" | "drops-swap" | "empty-net" | "foggy-pond" | "frog-count" | "frog-letter" | "frog-sleep"
+  | "frog-sorry" | "frog-veto" | "frog-wave" | "gift" | "key-vine" | "lantern" | "launch-pad" | "launch-pad-dim" | "plug" | "quill" | "seed-jar" | "sealed-letter"
+  | "plant-bell" | "plant-fern" | "plant-moonlily" | "plant-mushroom" | "plant-orchid" | "plant-reed" | "stone-cracked" | "stone-lit" | "stone-unlit" | "tip-bird" | "tip-butterfly" | "wallet";
 
-const ALT: Record<ArtName, string> = {
-  "money-home": "A smiling phone sending a heart-shaped envelope to a little house",
-  "gift-piece": "An open gift box with a gold bar and a coin inside",
-  "bluesky-tip": "A lilac speech bubble with a butterfly on top",
-  "dual-cam": "A camera next to a mirror showing its other side",
-  "launch-rocket": "A lilac rocket lifting off beside a ladder",
-  "safe-ticket": "A ticket with a padlock on it",
-  lottery: "A lottery drum full of lilac and lime balls",
-  "call-creator": "A phone ringing with a contact bubble",
-  "human-badge": "A fingerprint badge with a check mark",
-};
-
-/** One of the ten new Juno Stellar pieces (ChatGPT image model), with size, alt and a gentle float. */
+/** One piece of art. The words beside it say what it stands for, so it has no text of its own. */
 export function Art({ name, size = 120, float = true, delay = 0, className = "" }: { name: ArtName; size?: number; float?: boolean; delay?: 0 | 1 | 2 | 3; className?: string }) {
   return (
     <img
-      src={`/art/new/${name}.png`}
+      src={`/pond/${name}.webp`}
       width={size}
       height={size}
-      alt={ALT[name]}
+      alt=""
+      aria-hidden="true"
       loading="lazy"
       decoding="async"
       className={`${float ? `float d${delay}` : ""} ${className}`}
@@ -53,6 +45,7 @@ export const I = {
   back: "M15 5l-7 7 7 7",
   heart: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
   send: "M21 3 10 14M21 3l-7 18-4-7-7-4z",
+  bank: "M3 9.5 12 4l9 5.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3 20h18",
   gift: "M4 11h16v10H4zM2 7h20v4H2zM12 7v14M12 7S10.5 3 8 3a2 2 0 0 0 0 4M12 7s1.5-4 4-4a2 2 0 0 1 0 4",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   copy: "M8 8h12v12H8zM4 16V4h12",

@@ -89,11 +89,8 @@
     repeating-linear-gradient(90deg, var(--tick) 0 2px, transparent 2px 8px) 0 50% / 100% 10px no-repeat; }
 .slider::-webkit-slider-thumb { -webkit-appearance: none; width: var(--bar); height: var(--bar); border: 0; border-radius: 99px; background: radial-gradient(circle, var(--fill) 0 5.5px, var(--ring) 6px 9px, var(--fill) 9.5px); }
 .slider::-moz-range-thumb { width: var(--bar); height: var(--bar); border: 0; border-radius: 99px; background: radial-gradient(circle, var(--fill) 0 5.5px, var(--ring) 6px 9px, var(--fill) 9.5px); }
-.slider:focus-visible { outline: none; }
-.slider:focus-visible::-webkit-slider-runnable-track { outline: 3px solid var(--focus); outline-offset: 2px; }
-.slider:focus-visible::-moz-range-track { outline: 3px solid var(--focus); outline-offset: 2px; }
-.ink-panel .slider:focus-visible::-webkit-slider-runnable-track { outline-color: #fff; }
-.ink-panel .slider:focus-visible::-moz-range-track { outline-color: #fff; }
+.slider:focus-visible { outline: 3px solid var(--focus); outline-offset: -4px; border-radius: 99px; }
+.ink-panel .slider:focus-visible { outline-color: #fff; }
 .slider[disabled] { opacity: 0.45; cursor: not-allowed; }
 
 /* a row that opens its detail in place */
@@ -122,7 +119,6 @@
 
 /* profile header */
 .phead { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 28px 16px 24px; background: var(--surface); border-radius: var(--r-xl); position: relative; overflow: hidden; }
-.phead::before { content: ""; position: absolute; inset: 0 0 auto; height: 92px; background: url(/art/kit/bg-blob.webp) center / cover; }
 .phead > * { position: relative; }
 .phead-addr { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: none; font-size: 16px; font-weight: 600; cursor: pointer; }
 .phead-addr:hover { background: var(--surface-alt); }
