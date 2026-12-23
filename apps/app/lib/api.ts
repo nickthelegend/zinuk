@@ -16,6 +16,7 @@ import {
   factory,
   launchMoment,
   momentFor,
+  quoteBuy,
   redeem as redeemCoin,
   revealBid,
   sealBid,
@@ -415,8 +416,10 @@ export type SwapQuote = {
   /** USDC a buy costs (fee and floor share included). */
   amountIn: number;
   fee: number;
-  /** USDC a buy adds to the redeemable floor (20% of the curve price). */
+  /** USDC a buy adds to the redeemable floor. */
   toFloor: number;
+  /** USDC the same coins would bring if they were sold back right after the buy. */
+  back?: number;
   priceImpact: number;
   /** Paid from the floor rather than the curve (the floor is higher). */
   fromFloor: boolean;
@@ -841,7 +844,7 @@ function quoteFor(coin: Coin, side: "buy" | "sell" | "redeem", quantity: number)
   const empty: SwapQuote = { side, amountOut: 0, amountIn: 0, fee: 0, toFloor: 0, priceImpact: 0, fromFloor: false };
   if (q <= 0n) return empty;
   if (side === "buy") {
-    const b = buyTotal(base, units, sold, q);
+    const b = buyTotal(base, units, sold, q, vault, supply);
     if (!b) return empty;
     const average = usdc(b.gross) / quantity;
     return { side, amountOut: quantity, amountIn: usdc(b.total), fee: usdc(b.fee), toFloor: usdc(b.floor), priceImpact: spotNow > 0 ? Math.max(0, average / spotNow - 1) : 0, fromFloor: false };
@@ -854,6 +857,14 @@ function quoteFor(coin: Coin, side: "buy" | "sell" | "redeem", quantity: number)
   }
   const out = redeemPayout(vault, supply, q);
   return { side, amountOut: usdc(out), amountIn: 0, fee: usdc(out / 99n), toFloor: 0, priceImpact: 0, fromFloor: true };
+}
+
+/** A buy as the contract prices it: price, floor part and fee, and what the coins would bring if sold back at once. */
+async function contractBuy(coin: Coin, quantity: number): Promise<SwapQuote> {
+  const q = await quoteBuy(coin.address, quantity);
+  const average = usdc(q.price) / quantity;
+  const spotNow = coin.priceQuote ?? 0;
+  return { side: "buy", amountOut: quantity, amountIn: usdc(q.total), fee: usdc(q.fee), toFloor: usdc(q.floor), back: usdc(q.back), priceImpact: spotNow > 0 ? Math.max(0, average / spotNow - 1) : 0, fromFloor: false };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1101,8 +1112,8 @@ export const juno = {
     const left = coin.chain.curveUnits - coin.chain.curveSold;
     if (input.side === "buy" && quantity > left) throw new ApiError(`Only ${left} coins are left on the curve`, 400);
     if (input.side === "sell" && quantity > coin.chain.curveSold) throw new ApiError(`At most ${coin.chain.curveSold} can be sold back to the curve`, 400);
-    const quote = quoteFor(coin, input.side, quantity);
     const id = coin.address;
+    const quote = input.side === "buy" ? await contractBuy(coin, quantity) : quoteFor(coin, input.side, quantity);
     if (input.side === "buy") {
       // 1% headroom for a buy that lands first; the contract refuses anything above max_cost (Slippage).
       const maxCost = toUnits(quote.amountIn) + toUnits(quote.amountIn) / 100n + 1n;
@@ -1127,7 +1138,9 @@ export const juno = {
   /** Quote only, for a signed-out visitor or while typing. */
   quoteSwap: async (input: { curve: string; side: "buy" | "sell" | "redeem"; amountOut: number }) => {
     const { coin } = await juno.coin(input.curve);
-    return quoteFor(coin, input.side, Math.floor(input.amountOut));
+    const quantity = Math.floor(input.amountOut);
+    // A buy is priced by the contract, with its parts. While the opening still runs there is no price to ask for.
+    return input.side === "buy" && coin.chain.phase === "curve" && quantity > 0 && quantity <= coin.chain.curveUnits - coin.chain.curveSold ? contractBuy(coin, quantity) : quoteFor(coin, input.side, quantity);
   },
 
   /** True when a coin already uses this ticker (the factory keeps tickers unique). */

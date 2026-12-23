@@ -27,7 +27,7 @@ import { Pop } from "./Motion";
  * guard and the sell a 99% min-out guard, so a moved price fails on chain
  * instead of filling worse.
  *
- * - **Buy** pays the curve, plus 20% into the floor and a 1% creator fee.
+ * - **Buy** pays the curve, a part into the floor and a 1% fee, as the contract quotes them.
  * - **Sell** returns coins to the curve (or the floor share, if higher),
  *   minus 1%.
  * - **Redeem** burns coins against the floor at any time, minus 1% that
@@ -278,6 +278,12 @@ export function TradeSheet({
               <Line>
                 <Label muted>Goes into the floor</Label>
                 <Mono_ style={{ color: theme.colors.pos }}>{quote ? money(quote.toFloor, "USDC", { compact: false }) : quoting ? "…" : "—"}</Mono_>
+              </Line>
+            ) : null}
+            {side === "buy" ? (
+              <Line>
+                <Label muted>Sold back right now</Label>
+                <Mono_>{quote?.back !== undefined ? money(quote.back, "USDC", { compact: false }) : quoting ? "…" : "—"}</Mono_>
               </Line>
             ) : null}
             <Line>

@@ -12,10 +12,10 @@
 import { Platform } from "react-native";
 import {
   CLASSIC_FEE,
-  ContractHandle,
   claimLink,
   claimMilestone,
   claimRaise,
+  checkRaise,
   commitPrivate,
   createRaise,
   draw,
@@ -28,7 +28,7 @@ import {
   launchSaft,
   newClaimKey,
   position,
-  raiseCount,
+  listRaises,
   refundGift,
   refundVetoed,
   release,
@@ -37,6 +37,7 @@ import {
   saftFee,
   sealTicket,
   sendGift,
+  refundTip,
   tipBluesky,
   TESTNET,
   veto,
@@ -85,17 +86,16 @@ async function writeJson(key: string, value: unknown) {
 
 export const RAISE_LABEL = ["Open", "Funded", "Refunding", "Vetoed", "Launched"] as const;
 
-export async function loadRaises(): Promise<Raise[]> {
-  const n = await raiseCount();
-  const all = await Promise.all(Array.from({ length: n }, (_, i) => getRaise(i + 1).catch(() => undefined)));
-  return (all.filter(Boolean) as Raise[]).reverse();
-}
+/** Only raises that pass Zinuk's check (packages/sdk/src/raise-check.ts). */
+export const loadRaises = () => listRaises();
 
 export const raised = (r: Raise) => r.private_accepted + r.public_accepted;
 
 export type RaiseDetail = {
   raise: Raise;
   saft: { code: string; issuer: string } | null;
+  /** Why Zinuk doesn't list it. Nobody can put money into such a raise from here. */
+  problems: string[];
   me: Position | null;
   beaconReady: boolean;
 };
@@ -103,21 +103,15 @@ export type RaiseDetail = {
 export async function loadRaise(id: number, viewer: string | null): Promise<RaiseDetail | null> {
   const raise = await getRaise(id);
   if (!raise) return null;
-  const [saft, me, beaconReady] = await Promise.all([
-    ContractHandle.connect(raise.params.saft, {})
-      .then((c) => c.read<string>("name"))
-      .then((n) => {
-        const [code, issuer] = n.split(":");
-        return code && issuer ? { code, issuer } : null;
-      })
-      .catch(() => null),
+  const [check, me, beaconReady] = await Promise.all([
+    checkRaise(raise),
     viewer ? position(id, viewer).catch(() => null) : Promise.resolve(null),
     drand
       .beaconRandomness(Number(raise.params.lottery_round))
       .then((r) => !!r)
       .catch(() => false),
   ]);
-  return { raise, saft, me, beaconReady };
+  return { raise, saft: check.token, problems: check.problems, me, beaconReady };
 }
 
 /** The raise's schedule as a stage: 0 private, 1 reveal, 2 public, 3 lottery, 4 settled. */
@@ -146,7 +140,7 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
     {
       label: `Issue the ${input.code} SAFT`,
       receiverId: "Stellar testnet",
-      methodName: "create_account, set_options, create_stellar_asset_contract, set_admin",
+      methodName: "create_account, set_options, create_stellar_asset_contract, take_token",
       args: { Code: input.code, Admin: "the launchpad", Issuer: "locked after setup" },
       spend: "4 XLM",
       fee: async () => (await saftFee(input.founder, input.code)).simulated,
@@ -206,7 +200,7 @@ export function buildNewRaise(input: { founder: string; name: string; code: stri
 const TICKETS = "juno-stellar.tickets.v1";
 type SavedTicket = { id: number; investor: string; amount: string; salt: string };
 
-const SAMPLE_TAG = / ?\(Juno sample\)$/i;
+const SAMPLE_TAG = / ?\((Juno|Zinuk) sample\)$/i;
 /** Our two sample raises say so in their name on chain. The app shows that as a chip. */
 export const isSampleRaise = (name: string) => SAMPLE_TAG.test(name);
 export const raiseName = (name: string) => name.replace(SAMPLE_TAG, "");
@@ -289,20 +283,22 @@ export function buildDraw(r: Raise): TxStep {
   };
 }
 
-export function buildClaimRaise(r: Raise, investor: string, saft: { code: string; issuer: string } | null): TxStep {
+export function buildClaimRaise(r: Raise, me: Position, investor: string, token: { code: string; issuer: string } | null): TxStep {
+  const saft = me.saft > 0n ? token : null;
   return {
-    label: r.status === 1 ? "Claim my SAFT and any refund" : "Claim my refund",
+    label: me.saft === 0n ? "Claim my refund" : me.refunded ? "Collect my SAFT" : "Claim my SAFT and any refund",
     receiverId: TESTNET.launchpad,
     methodName: "claim",
-    args: { Raise: `#${r.id}`, ...(r.status === 1 && saft ? { Adds: `${saft.code} to your wallet` } : {}) },
+    args: { Raise: `#${r.id}`, ...(saft ? { Adds: `${saft.code} to your wallet` } : {}) },
     spend: null,
     // The trustline is signed first; the claim itself is asked about again if it costs over 1 XLM.
-    ...(saft && r.status === 1 ? { fee: async () => CLASSIC_FEE } : {}),
+    ...(saft ? { fee: async () => CLASSIC_FEE } : {}),
     run: async (signer) => {
-      if (saft && r.status === 1) {
+      if (saft) {
         const kp = await deviceKeypair();
         if (!kp) throw new Error("Sign in to continue.");
-        await ensureTrustline(kp, new Asset(saft.code, saft.issuer));
+        // Only the token needs this. If it fails, the claim still pays the USDC back, and the token can be claimed again.
+        await ensureTrustline(kp, new Asset(saft.code, saft.issuer)).catch((e) => { if (me.refunded) throw e; });
       }
       return (await claimRaise(signer, r.id, investor)).txHash;
     },
@@ -342,14 +338,16 @@ export type KolProfile = {
   handle: string;
   displayName?: string;
   avatar?: string;
-  pending: { id: string; amount: string; from: string }[];
+  waiting: { count: number; amount: string };
   bound: string | null;
+  /** From Bluesky's first months: it can't claim yet. */
+  early: boolean;
 };
 
 export const kolProfile = (handle: string) => request<KolProfile>(`/api/kol/profile?handle=${encodeURIComponent(handle.trim().replace(/^@/, ""))}`);
 
 export const kolClaim = (post: string, claimant: string) =>
-  request<{ did: string; bindTx: string; claimTx: string | null; claimed: string }>("/api/kol/claim", {
+  request<{ did: string; bindTx: string | null; claimTxs: string[]; claimed: string; left: number }>("/api/kol/claim", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ post, claimant }),
@@ -361,11 +359,21 @@ export function buildTip(profile: KolProfile, amount: string): TxStep {
     label: `Tip @${profile.handle}`,
     receiverId: TESTNET.kol,
     methodName: "tip",
-    args: { To: `@${profile.handle}`, Unclaimed: "back to you in 30 days" },
+    args: { To: `@${profile.handle}`, Unclaimed: "you can take it back after 30 days" },
     spend: `${amount} USDC`,
     run: async (signer) => (await tipBluesky(signer, profile.did, units, `https://bsky.app/profile/${profile.handle}`)).txHash,
   };
 }
+
+/** A tip nobody claimed in 30 days, back to its sender. */
+export const buildTipBack = (id: bigint): TxStep => ({
+  label: "Take the tip back",
+  receiverId: TESTNET.kol,
+  methodName: "refund",
+  args: { Tip: `#${id}` },
+  spend: null,
+  run: async (signer) => (await refundTip(signer, id)).txHash,
+});
 
 /* ------------------------------------------------------------------ */
 /* Money home (gifts)                                                  */

@@ -117,7 +117,7 @@ const REASONS: Record<string, string> = {
   NotOpen: "This gift was already claimed or returned.",
   Expired: "This gift expired and went back to the sender.",
   SelfTip: "You cannot tip yourself.",
-  NoClaimText: "The post doesn't contain juno:<your address>.",
+  NoClaimText: "The post doesn't contain zinuk:<your address>.",
   NotBound: "This Bluesky account hasn't claimed yet.",
   Window: "That step isn't open right now.",
   NotAllowlisted: "This wallet isn't on the private round's allowlist.",

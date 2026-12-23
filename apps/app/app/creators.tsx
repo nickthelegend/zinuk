@@ -2,14 +2,14 @@ import * as Clipboard from "expo-clipboard";
 import { Image as ExpoImage } from "expo-image";
 import { useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
-import { atproto } from "@zinuk/sdk";
+import { atproto, refundableAt, tipsFrom } from "@zinuk/sdk";
 
 import { Identicon } from "../components/art";
 import { Object3D } from "../components/art3d";
 import { Button, Segmented } from "../components/kit";
 import { BodyText, Card, CardTitle, Chips, Field, Notice, Scene, SenderStatus, SubScreen, TxLink, useSender } from "../components/Money";
 import { shortAddress } from "../lib/chain";
-import { buildTip, kolClaim, kolProfile, usdcOf, type KolProfile } from "../lib/extras";
+import { buildTip, buildTipBack, kolClaim, kolProfile, usdcOf, type KolProfile } from "../lib/extras";
 import { useApi } from "../lib/useApi";
 import { juno } from "../lib/api";
 import { useWallet } from "../lib/wallet";
@@ -18,7 +18,7 @@ import { theme } from "../theme";
 /**
  * Creators: tip any Bluesky account in USDC, even one that has never heard of
  * Zinuk. The tip waits in `contracts/kol` under the account's DID. The author
- * claims by posting `juno:<address>`; the contract re-derives the DID from its
+ * claims by posting `zinuk:<address>`; the contract re-derives the DID from its
  * PLC log, checks the repo commit's signature and the Merkle path to the
  * post, and pays out. Unclaimed tips go back to the tipper after 30 days.
  *
@@ -64,7 +64,6 @@ function Tip() {
       setLooking(false);
     }
   }
-  const pending = profile ? profile.pending.reduce((t, x) => t + BigInt(x.amount), 0n) : 0n;
   const usdc = balances.data?.usdc ?? null;
 
   return (
@@ -84,20 +83,20 @@ function Tip() {
                 @{profile.handle}
               </Text>
               <Text style={[s.state, profile.bound ? { color: theme.colors.pos } : null]}>
-                {profile.bound ? `Claims to ${shortAddress(profile.bound)}` : `${usdcOf(pending).toFixed(2)} USDC waiting`}
+                {profile.bound ? `Claims to ${shortAddress(profile.bound)}` : `${usdcOf(profile.waiting.amount).toFixed(2)} USDC waiting`}
               </Text>
             </View>
           </View>
           <Field label={`Tip amount · USDC${usdc !== null ? ` (you have ${usdc.toFixed(2)})` : ""}`} value={amount} onChange={setAmount} numeric testID="kol-amount" />
           <Chips items={["1", "2", "5", "10"] as const} value={amount} onPick={setAmount} label={(v) => `${v} USDC`} />
-          <BodyText>Unclaimed tips can come back after 30 days.</BodyText>
+          {profile.early ? <Notice tone="setup">This account is from Bluesky's first months and can't claim yet.</Notice> : <SentTips address={wallet.address} sent={sender.hashes.length} />}
           <SenderStatus sender={sender} labels={["Tip sent"]} />
           {sender.hashes.length ? <Notice tone="ok">Tip sent.</Notice> : null}
           <Button
             label={`Tip @${profile.handle} ${amount || 0} USDC`}
             tall
             loading={!!sender.busy}
-            disabled={!!sender.busy || !Number(amount) || (usdc !== null && Number(amount) > usdc)}
+            disabled={!!sender.busy || profile.early || !(Number(amount) >= 0.1) || (usdc !== null && Number(amount) > usdc)}
             onPress={() =>
               void sender.run("Tipping", () => [buildTip(profile, amount)], async () => {
                 setProfile(await kolProfile(profile.handle).catch(() => profile));
@@ -107,6 +106,30 @@ function Tip() {
         </>
       ) : null}
     </Card>
+  );
+}
+
+/** Your own tips nobody has claimed yet, with the day from which they can come back. */
+function SentTips({ address, sent }: { address: string | null; sent: number }) {
+  const sender = useSender();
+  const tips = useApi(async () => (address ? tipsFrom(address) : []), [address, sent, sender.hashes.length]);
+  const now = Date.now() / 1000;
+  return (
+    <>
+      {(tips.data ?? []).slice(0, 5).map((t) => (
+        <View key={String(t.id)} style={[s.row, { alignItems: "center", justifyContent: "space-between" }]}>
+          <Text style={[s.did, { flexShrink: 1 }]} numberOfLines={1}>
+            {usdcOf(t.amount).toFixed(2)} USDC to {/bsky\.app\/profile\/([^/]+)/.exec(t.uri)?.[1] ?? shortAddress(t.did)}
+          </Text>
+          {now >= refundableAt(t) ? (
+            <Button label="Take it back" variant="quiet" disabled={!!sender.busy} onPress={() => void sender.run("Taking it back", () => [buildTipBack(t.id)])} />
+          ) : (
+            <Text style={s.did}>Back from {new Date(refundableAt(t) * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</Text>
+          )}
+        </View>
+      ))}
+      <SenderStatus sender={sender} labels={["Tip came back"]} />
+    </>
   );
 }
 
@@ -124,7 +147,14 @@ function Claim() {
     setBusy(true);
     setError(null);
     try {
-      setClaimed(await kolClaim(post.trim(), wallet.address));
+      // The server pays the tips in groups: ask until nothing is left.
+      let sum = 0n;
+      for (;;) {
+        const r = await kolClaim(post.trim(), wallet.address);
+        sum += BigInt(r.claimed);
+        setClaimed((was) => ({ ...r, bindTx: r.bindTx ?? was?.bindTx ?? null, claimTxs: [...(was?.claimTxs ?? []), ...r.claimTxs], claimed: String(sum) }));
+        if (!r.left || !r.claimTxs.length) break;
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -159,12 +189,12 @@ function Claim() {
       {error ? <Notice tone={/setup required/i.test(error) ? "setup" : "error"}>{error}</Notice> : null}
       {claimed ? (
         <>
-          {claimed.claimTx ? <View style={{ alignItems: "center" }}><Object3D art="partyPopper" alt="" size={88} float /></View> : null}
+          {claimed.claimTxs.length ? <View style={{ alignItems: "center" }}><Object3D art="partyPopper" alt="" size={88} float /></View> : null}
           <Notice tone="ok">
-            {claimed.claimTx ? `${usdcOf(claimed.claimed).toFixed(2)} USDC is yours.` : "It's you. No tips waiting yet."}
+            {claimed.claimTxs.length ? `${usdcOf(claimed.claimed).toFixed(2)} USDC is yours.` : "It's you. No tips waiting yet."}
           </Notice>
-          <TxLink hash={claimed.bindTx} label="On-chain proof check" />
-          {claimed.claimTx ? <TxLink hash={claimed.claimTx} label="Tips paid out" /> : null}
+          {claimed.bindTx ? <TxLink hash={claimed.bindTx} label="On-chain proof check" /> : null}
+          {claimed.claimTxs.length ? <TxLink hash={claimed.claimTxs[claimed.claimTxs.length - 1]!} label="Tips paid out" /> : null}
         </>
       ) : (
         <Button label={busy ? "Verifying on chain…" : "Verify on chain and claim"} tall loading={busy} disabled={busy || !post.trim() || !wallet.address} onPress={() => void claim()} />
