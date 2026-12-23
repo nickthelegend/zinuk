@@ -17,7 +17,7 @@ import { ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
 import { useWide } from "../components/wide";
 import { api, type MarketEvent } from "../lib/api";
 import { isPost, loadFeed, loadHouse, onePerClip, useAsync, type FeedItem } from "../lib/data";
-import { ago, countdown, price, txUrl } from "../lib/format";
+import { ago, countdown, price, ticker, txUrl } from "../lib/format";
 import { ThemeSwitch } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
 import { Pond, type PondHandle } from "../pond/pond";
@@ -116,10 +116,10 @@ function Hero({ id, slug, sample, onBusy }: { id: string; slug: string; sample: 
   const left = Math.max(0, windows(c, now).commitLeft);
   return (
     <Pond view={view} handle={pond} loud={loud} top={wide ? 74 : 86} bottom={wide ? 132 : 206}
-      label={settled ? `The last launch, $${slug}: ${l.rows.length} sealed bids opened together. ${winners} won and paid one price, ${price(l.price)} USDC a coin.` : `$${slug} takes sealed bids: ${c.state.bids} so far.`}>
+      label={settled ? `The last launch, ${ticker(slug)}: ${l.rows.length} sealed bids opened together. ${winners} won and paid one price, ${price(l.price)} USDC a coin.` : `${ticker(slug)} takes sealed bids: ${c.state.bids} so far.`}>
       <div className="lx-dock">
         <div>
-          <Link to={`/app/coin/${id}`} className="lx-star"><span className="mono">${slug}</span>{sample && <span className="chip">Sample</span>}</Link>
+          <Link to={`/app/coin/${id}`} className="lx-star"><span className="mono">{ticker(slug)}</span>{sample && <span className="chip">Sample</span>}</Link>
           <h1>{settled ? <>{l.rows.length} bids.<br />One price.</> : ph === "bidding" ? <><span className="mono">{countdown(left)}</span><br />to bid</> : "Opening now."}</h1>
         </div>
         <div className="lx-acts">
@@ -152,7 +152,7 @@ function Activity({ items }: { items?: FeedItem[] | null }) {
       <ol>
         {rows.map((e) => (
           <li key={e.id}>
-            <span><b>{nameOf(e.who ?? "")}</b> {SAID[e.kind]!(e)} <Link to={`/app/coin/${e.coin}`}>${known.get(e.coin)}</Link></span>
+            <span><b>{nameOf(e.who ?? "")}</b> {SAID[e.kind]!(e)} <Link to={`/app/coin/${e.coin}`}>{ticker(known.get(e.coin)!)}</Link></span>
             <a href={txUrl(e.txHash)} target="_blank" rel="noreferrer" aria-label={`Transaction on stellar.expert, ${ago(e.at)} ago`}>{ago(e.at)}</a>
           </li>
         ))}

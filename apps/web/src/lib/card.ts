@@ -3,7 +3,7 @@
  * the coin contract's numbers and its bid book. Nothing on it is typed in.
  */
 import { ladder, sampleAccount, type Bid, type CoinView } from "@juno/sdk";
-import { price, short } from "./format";
+import { price, short, ticker } from "./format";
 import { mediaUrl, isPhoto, type Moment } from "./api";
 
 const W = 1080, H = 1350, P = 64;
@@ -72,7 +72,7 @@ export async function drawCard(canvas: HTMLCanvasElement, v: CoinView, bids: Bid
   x.shadowBlur = 0;
 
   x.font = '600 34px "Pitagon Sans Mono", monospace';
-  const tag = `$${v.meta.slug}`;
+  const tag = ticker(v.meta.slug);
   const tw = x.measureText(tag).width + 44;
   x.fillStyle = VIOLET;
   round(x, P, top - 118, tw, 60, 30);

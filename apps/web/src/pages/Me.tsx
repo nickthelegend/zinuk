@@ -13,7 +13,7 @@ import { CashOut } from "../components/cashout";
 import { Art, ErrorBox, I, Icon, Sheet, Skeleton, Spinner } from "../components/ui";
 import { loadFeed, savedBids, useAsync } from "../lib/data";
 import { isPhoto, mediaUrl } from "../lib/api";
-import { acctUrl, price, usd } from "../lib/format";
+import { acctUrl, price, ticker, usd } from "../lib/format";
 import { loadPasskey } from "../lib/passkey";
 import { useWallet } from "../lib/wallet";
 
@@ -154,7 +154,7 @@ export default function Me() {
             {mine.map((x, i) => (
               <MLink {...enter(i)} {...tap} key={x.moment!.id} to={x.coin ? `/app/coin/${x.coin.id}` : "/app/reels"} className="tile" aria-label={x.moment!.title}>
                 {isPhoto(x.moment!) ? <img src={mediaUrl(x.moment!)} alt="" /> : <video src={`${mediaUrl(x.moment!)}#t=0.5`} poster={x.moment!.poster} muted playsInline preload="metadata" />}
-                <span>${x.coin?.meta.slug ?? x.moment!.ticker}</span>
+                <span>{ticker(x.coin?.meta.slug ?? x.moment!.ticker)}</span>
               </MLink>
             ))}
             <Link to="/app/post" className="tile tile-new" aria-label="Post a moment"><Icon d={I.plus} size={28} stroke={2.8} /></Link>
@@ -166,7 +166,7 @@ export default function Me() {
             {held.map(({ it, bal }, i) => (
               <MLink {...enter(i)} {...tap} key={it.coin!.id} to={`/app/coin/${it.coin!.id}`} className="holding me-coin">
                 {it.moment && (isPhoto(it.moment) ? <img src={mediaUrl(it.moment)} alt="" /> : <video src={`${mediaUrl(it.moment)}#t=0.5`} poster={it.moment.poster} muted playsInline preload="metadata" aria-hidden="true" />)}
-                <span className="ellipsis"><b>${it.coin!.meta.slug}</b><em>{String(bal)} coins</em></span>
+                <span className="ellipsis"><b>{ticker(it.coin!.meta.slug)}</b><em>{String(bal)} coins</em></span>
                 <span><b>{usd(it.coin!.spot * bal)}</b><em>USDC</em></span>
               </MLink>
             ))}
@@ -182,7 +182,7 @@ export default function Me() {
                 <Link key={b.coin} to={`/app/coin/${b.coin}`} className="well me-bid">
                   <Icon d={I.lock} size={20} />
                   <div>
-                    <b className="ellipsis">${c!.meta.slug}, {b.amount} coins</b>
+                    <b className="ellipsis">{ticker(c!.meta.slug)}, {b.amount} coins</b>
                     <span className="muted">up to {price(b.maxPrice)} USDC</span>
                   </div>
                   <span className={`chip ${reveal ? "chip-lime" : "chip-ink"}`}>{reveal ? "Open it now" : win.commitLeft > 0 ? "Sealed" : "Settling"}</span>

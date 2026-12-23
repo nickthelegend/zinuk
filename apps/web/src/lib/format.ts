@@ -4,6 +4,9 @@ export const short = (a?: string | null, n = 4) => (a ? `${a.slice(0, n)}…${a.
 export const txUrl = (h: string) => `https://stellar.expert/explorer/testnet/tx/${h}`;
 export const acctUrl = (a: string) => (a.startsWith("C") ? `https://stellar.expert/explorer/testnet/contract/${a}` : `https://stellar.expert/explorer/testnet/account/${a}`);
 
+/** A coin's ticker as people read it. The factory adds a dash and three characters when a name is taken; only the proof shows those. */
+export const ticker = (slug: string) => `$${slug.replace(/-[A-Z0-9]{3}$/, "")}`;
+
 /** 7-decimal stroop-style units -> "1.25". */
 export function usd(units: bigint | number | string, max = 2): string {
   const n = Number(BigInt(units)) / 1e7;

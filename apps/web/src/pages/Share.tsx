@@ -6,7 +6,7 @@ import { ErrorBox, I, Icon, Skeleton, State } from "../components/ui";
 import { api, type Moment } from "../lib/api";
 import { drawCard } from "../lib/card";
 import { loadHouse, useAsync } from "../lib/data";
-import { acctUrl } from "../lib/format";
+import { acctUrl, ticker } from "../lib/format";
 
 export default function Share() {
   const { id = "" } = useParams();
@@ -38,7 +38,7 @@ export default function Share() {
   });
   const copy = act(async () => (await navigator.clipboard.writeText(link), "Link copied."));
   const send = act(async () => {
-    await navigator.share({ files: [await file()], title: `$${d!.view.meta.slug} on Zinuk`, url: link });
+    await navigator.share({ files: [await file()], title: `${ticker(d!.view.meta.slug)} on Zinuk`, url: link });
     return null;
   });
   const canShare = typeof navigator.canShare === "function" && navigator.canShare({ files: [new File([""], "a.png", { type: "image/png" })] });
@@ -55,10 +55,10 @@ export default function Share() {
         <div className="share-grid">
           <div className="share-card">
             {!ready && <Skeleton h={560} />}
-            <canvas ref={ref} style={{ display: ready ? "block" : "none" }} role="img" aria-label={d ? `Share card for $${d.view.meta.slug}, ${d.view.meta.title}` : "Share card"} />
+            <canvas ref={ref} style={{ display: ready ? "block" : "none" }} role="img" aria-label={d ? `Share card for ${ticker(d.view.meta.slug)}, ${d.view.meta.title}` : "Share card"} />
           </div>
           <div className="share-side">
-            <h1>Share <span>${d?.view.meta.slug ?? "…"}</span></h1>
+            <h1>Share <span>{d ? ticker(d.view.meta.slug) : "…"}</span></h1>
             <ErrorBox error={err} />
             <button className="btn btn-lime btn-huge" disabled={!ready} onClick={save}>Save the picture</button>
             <div className="share-row">

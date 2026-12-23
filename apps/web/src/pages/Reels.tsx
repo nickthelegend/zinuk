@@ -8,7 +8,7 @@ import { I, Icon, Spinner } from "../components/ui";
 import { useWallet } from "../lib/wallet";
 import { isPost, loadFeed, onePerClip, useAsync, type FeedItem } from "../lib/data";
 import { isPhoto, mediaUrl, type Moment } from "../lib/api";
-import { price, txUrl } from "../lib/format";
+import { price, ticker, txUrl } from "../lib/format";
 
 function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; setMuted: (m: boolean) => void; onTip: (m: Moment) => void }) {
   const m = it.moment!;
@@ -86,7 +86,7 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
       </div>
       <div className="reel-bar">
         <div style={{ minWidth: 0, flex: 1 }}>
-          <span>${c?.meta.slug ?? m.ticker}</span>
+          <span>{ticker(c?.meta.slug ?? m.ticker)}</span>
           <b>{c ? (c.state.settled ? `${price(c.spot)} USDC` : ph?.chip) : "No coin yet"}</b>
         </div>
         {c && (
