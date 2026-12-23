@@ -1,0 +1,42 @@
+{
+  "started": "2026-12-23T22:14:46.803Z",
+  "finished": "2026-12-23T22:35:58.232Z",
+  "which": "web-raise-refund",
+  "via": "apps/web in Chrome (Playwright)",
+  "viewport": "1440x900 dark",
+  "raise": 8,
+  "token": "Z0OXNGV",
+  "txs": [
+    {
+      "label": "seal a private bid",
+      "tx": "891e9c41666c9cc58751ca4783db7044ef28f7dde3c7e2f87ec6965aeab52660",
+      "successful": true,
+      "at": "2026-12-23T22:15:36.093Z"
+    },
+    {
+      "label": "the page opens the private bid",
+      "tx": "204a906604bb7f95e42c42953fc5b6d13309dce3412b4934af1d40b736f117bb",
+      "successful": true,
+      "at": "2026-12-23T22:20:17.181Z"
+    },
+    {
+      "label": "bring the drand round on chain",
+      "tx": "185b14d7ba4c46f7b6e716da6fd1662e64fddaead2c440b517e5d0eb22e4a6da",
+      "successful": true,
+      "at": "2026-12-23T22:35:20.920Z"
+    },
+    {
+      "label": "draw the lottery",
+      "tx": "0b0b7f6bf335105dbb35be3573cdb6d1cfc390e1002db8c45de6e0f09b6215ab",
+      "successful": true,
+      "at": "2026-12-23T22:35:36.024Z"
+    },
+    {
+      "label": "claim the refund",
+      "tx": "29e63c96d342596c084090c2248eeb2acc2cec1c943c98241d7e8689f11e34fa",
+      "successful": true,
+      "at": "2026-12-23T22:35:51.030Z"
+    }
+  ],
+  "pageErrors": []
+}

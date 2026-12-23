@@ -38,6 +38,11 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
   await expect.poll(async () => Number(await top.inputValue())).toBeGreaterThan(before);
   await page.locator(".hold").click();
   await expect(page.locator(".hold")).toContainText("Hold to seal");
+  // Above what the sample bidders ever bid, because the rest of this test sells coins it won.
+  await page.getByRole("button", { name: "6×" }).click();
+  await page.getByRole("slider").first().focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowUp");
+  expect(Number(await top.inputValue())).toBeGreaterThanOrEqual(0.0064);
 
   await holdToSeal(page);
   await approveCost(page);
@@ -46,7 +51,7 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
   expect(await wide(page)).toBeLessThanOrEqual(0);
 
   // The bud opens by itself once bidding closes, then the house settles.
-  await expect(page.getByRole("heading", { name: /^(You won|Under water)/ })).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByRole("heading", { name: /^You won/ })).toBeVisible({ timeout: 150_000 });
   await page.getByRole("button", { name: /^Collect/ }).click();
   await expect(page.getByText(/^Collected/)).toBeVisible();
   await succeeded(await page.locator(".result a").getAttribute("href"));

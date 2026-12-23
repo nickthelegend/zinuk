@@ -1,0 +1,34 @@
+{
+  "started": "2026-12-23T22:23:33.504Z",
+  "finished": "2026-12-23T22:25:15.646Z",
+  "which": "web-money",
+  "via": "apps/web in Chrome (Playwright)",
+  "viewport": "1440x900",
+  "txs": [
+    {
+      "label": "swap XLM for 5 USDC",
+      "tx": "a9879611d377489ebf7235fab62424fb87f5e0c5c6300f0dd8c5fba8ba27b35a",
+      "successful": true
+    },
+    {
+      "label": "send 1 USDC",
+      "tx": "cb49c2388323c57a5f82c829adf7651d95edff7292336bb805d25cb74d86698d",
+      "successful": true
+    },
+    {
+      "label": "XLM into 1 USDC for a gift",
+      "tx": "82d059cba8aa27e1d8d6d7b0aa41c23f4165cb71bc1dc5d15d2241da87e9b409",
+      "successful": true
+    },
+    {
+      "label": "send it",
+      "tx": "8e9720c3b49b0dc38cb8b59fde4c29acab4448ed1e1eeda4b4ac099144e9febb",
+      "successful": true
+    },
+    {
+      "label": "claim it to a passkey account, fee paid for them",
+      "tx": "b9f406a316d6860b90032fd24850de8cc56c948ad711c3df4bea50309617c3a8",
+      "successful": true
+    }
+  ]
+}

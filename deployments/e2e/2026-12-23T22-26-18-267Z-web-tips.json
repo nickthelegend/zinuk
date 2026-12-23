@@ -1,0 +1,19 @@
+{
+  "started": "2026-12-23T22:26:18.267Z",
+  "finished": "2026-12-23T22:26:52.533Z",
+  "which": "web-tips",
+  "via": "apps/web in Chrome (Playwright)",
+  "viewport": "1440x900",
+  "txs": [
+    {
+      "label": "tip @testaccount.bsky.social 1 USDC",
+      "tx": "dace0468e61d02e9e1b1fcf3747107e1d69a3150e0008aa30555c0b3ba0d7702",
+      "successful": true
+    },
+    {
+      "label": "tip a clip 0.5 USDC",
+      "tx": "107623ca82a9532c590d556e49f9b0e942daf090ff2887198089d709bccb5e3d",
+      "successful": true
+    }
+  ]
+}

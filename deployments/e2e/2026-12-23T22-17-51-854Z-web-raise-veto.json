@@ -1,0 +1,66 @@
+{
+  "started": "2026-12-23T22:17:51.854Z",
+  "finished": "2026-12-23T22:44:04.404Z",
+  "which": "web-raise-veto",
+  "via": "apps/web in Chrome (Playwright)",
+  "viewport": "390x844 light",
+  "raise": 9,
+  "token": "Z0P1QT3",
+  "txs": [
+    {
+      "label": "seal a private bid",
+      "tx": "587db1d2a5a8af7d18364eddb6a657b76528af7a5a34a1e6b3c67333541b2bc3",
+      "successful": true,
+      "at": "2026-12-23T22:18:47.105Z"
+    },
+    {
+      "label": "the page opens the private bid",
+      "tx": "729762fafc36eb088e23b866000fdc09cb6f52284aa84d2c751968cd54ad582a",
+      "successful": true,
+      "at": "2026-12-23T22:22:37.852Z"
+    },
+    {
+      "label": "enter the public round with 5 tickets",
+      "tx": "f6575c0e7013a2275e18a84b093d7a35834d42090bfa5281112689da0ded0aee",
+      "successful": true,
+      "at": "2026-12-23T22:26:06.039Z"
+    },
+    {
+      "label": "bring the drand round on chain",
+      "tx": "bcd96e1a5388f2d4e259fa19de70f74ee20061ca2647ca393a30f0e253997363",
+      "successful": true,
+      "at": "2026-12-23T22:42:36.696Z"
+    },
+    {
+      "label": "draw the lottery",
+      "tx": "22cf369d75599a25ea3feedc8361fa118c0a23a27ea222de5806f4cc3f0aacf0",
+      "successful": true,
+      "at": "2026-12-23T22:42:51.877Z"
+    },
+    {
+      "label": "claim the tokens",
+      "tx": "24c1a99bfcffd67b686da705dbaf78b505572ee076cce2ec57d602eaf6158382",
+      "successful": true,
+      "at": "2026-12-23T22:43:11.013Z"
+    },
+    {
+      "label": "claim the milestone",
+      "tx": "a6a3a6daa946621c6caa77f31e14cb19d7380c436c4a7622fd6363a4e079e167",
+      "successful": true,
+      "at": "2026-12-23T22:43:26.464Z"
+    },
+    {
+      "label": "veto the milestone",
+      "tx": "4c8a26f451c0fc8f319a0ed9e103f01d788d5fc3bfce0e4ffbeb250d6f61f379",
+      "successful": true,
+      "at": "2026-12-23T22:43:41.436Z"
+    },
+    {
+      "label": "take the locked share back",
+      "tx": "3331c7d777a85a3819b9884cdca97b46e314f35c91aa50012c8cbf75e1cc0ee8",
+      "successful": true,
+      "at": "2026-12-23T22:43:56.923Z"
+    }
+  ],
+  "pageErrors": []
+}
