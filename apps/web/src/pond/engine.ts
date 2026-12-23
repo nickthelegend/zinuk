@@ -6,8 +6,10 @@
  */
 import type { Ladder } from "@juno/sdk";
 import {
-  beatAt, damp, FINISHED, heightOf, hold, ladderPlaces, leapAt, OPEN_HOLD, PLOT, scaleFor, sealedPlaces, standAt, waterAt, widthOf, type Beat, type Hold, type Place, type Scale,
+  BEAT, beatAt, catchAt, clamp, coinAt, damp, FINISHED, headingAt, heightOf, hold, ladderPlaces, leapAt, OPEN_HOLD, over, PLOT, poseAt, scaleFor, sealedPlaces, smooth, standAt, waterAt, widthOf,
+  type Arc, type Beat, type Hold, type Place, type Pose, type Scale,
 } from "./rules";
+import { FROG } from "./poses";
 
 export interface BudView {
   id: string;
@@ -36,23 +38,28 @@ const TAN = Math.tan((FOV * Math.PI) / 360);
 export const FRONT = 0.6;
 const FLOOR = -0.35;
 const SKY = 1.5;
-export interface Camera { y: number; z: number; pitch: number; /** Pixels per unit at the front. */ u: number; /** Width of the row of buds. */ span: number; /** Height of the picture's top edge. */ sky: number; w: number; h: number }
+export interface Camera { x: number; y: number; z: number; pitch: number; /** Pixels per unit at the front. */ u: number; /** Width of the row of buds. */ span: number; /** Height of the picture's top edge. */ sky: number; w: number; h: number; /** How large the frog is, and its pads: a wide pond is drawn small, and the frog must not be. */ frog: number; pad: number; /** Too narrow for pads beside the bids: they lie behind them. */ tight: boolean }
 export function cameraFor(s: Size): Camera {
   const u = Math.max(18, (s.h - s.top - s.bottom) / (PLOT - FLOOR + SKY));
   const dist = s.h / u / 2 / TAN;
   const foot = 1 - (2 * (s.h - s.bottom)) / s.h;
   const look = FLOOR - (foot * dist * TAN) / Math.cos(PITCH);
-  return { y: look + dist * Math.sin(PITCH), z: FRONT + dist * Math.cos(PITCH), pitch: PITCH, u, span: Math.min(12.4, s.w / u - 0.7), sky: look + s.h / u / 2, w: s.w, h: s.h };
+  const span = Math.min(12.4, s.w / u - 0.7);
+  const wide = s.w / u / 2 - span / 2 > 5.4;
+  const frog = wide ? clamp((0.25 * s.h) / u / FROG, 1.15, 1.9) : 1;
+  return { tight: !wide, frog, pad: wide ? 1 + (frog - 1) * 0.55 : 1, x: 0, y: look + dist * Math.sin(PITCH), z: FRONT + dist * Math.cos(PITCH), pitch: PITCH, u, span, sky: look + s.h / u / 2, w: s.w, h: s.h };
 }
 /** Where the launch pad floats: beside the bids when the pond is wide enough, else behind the ones on the right. */
-export const padAt = (c: Camera) => (c.w / c.u / 2 - c.span / 2 > 5.4 ? c.span / 2 + 2.2 : c.span * 0.33);
+export const padAt = (c: Camera) => (c.tight ? c.span * 0.33 : c.span / 2 + 1 + 1.15 * c.pad);
+/** How far behind the bids the pads float. */
+export const BACK = -3.4;
 /** World point to pixels in the picture. */
 export function project(c: Camera, x: number, y: number, z = FRONT): [number, number] {
   const dy = y - c.y, dz = z - c.z;
   const depth = -dy * Math.sin(c.pitch) - dz * Math.cos(c.pitch);
   const up = dy * Math.cos(c.pitch) - dz * Math.sin(c.pitch);
   const half = c.h / 2 / (depth * TAN);
-  return [c.w / 2 + x * half, c.h / 2 - up * half];
+  return [c.w / 2 + (x - c.x) * half, c.h / 2 - up * half];
 }
 /** The height at a pixel row, on the glass front. */
 export function heightAt(c: Camera, py: number): number {
@@ -71,6 +78,8 @@ export interface Bud extends Place {
   asleep: number;
   /** 0 to 1: how much of a winner it is (the amber heart). */
   won: number;
+  /** Swells while coins land in it. */
+  gulp: number;
   view: BudView;
   /** False until its first frame has placed it. */
   placed: boolean;
@@ -82,15 +91,40 @@ export interface Frame {
   calm: number;
   line: boolean;
   scale: Scale;
-  frog: { x: number; y: number; z: number; crouch: number; stretch: number; turn: number; gone: boolean; lookX: number; lookY: number };
+  frog: Frog;
+  /** The pad it lands on: where, and how far it has come up. */
+  shore: { x: number; up: number };
+  /** Coins between the frog and the flowers that won. */
+  coins: { x: number; y: number; z: number; turn: number }[];
   beat: Beat | null;
   /** Rings on the water: where, and how many seconds old. */
   rings: { x: number; z: number; age: number; size: number }[];
 }
-export type PondEvent = "closed" | "arrive" | "open" | "rise" | "stop" | "win" | "leap" | "over";
+export type PondEvent = "closed" | "arrive" | "open" | "rise" | "stop" | "leap" | "win" | "catch" | "land" | "over";
+export interface Frog {
+  x: number;
+  y: number;
+  z: number;
+  /** 1 on the pad, more while it flies towards you. */
+  size: number;
+  /** 0 on the pad, 1 at the top of the leap. */
+  near: number;
+  /** The angle of its flight. */
+  heading: number;
+  /** Below 1 pressed together, above 1 stretched. */
+  squash: number;
+  pose: Pose;
+  /** The pose before, and how far it has given way to the new one. */
+  was: Pose;
+  mix: number;
+}
 
 /** A flower's head, foot to tip, for a width. */
 export const headOf = (w: number) => 0.62 * w;
+/** Points of the ribbon behind the leap. */
+export const TAIL = 26;
+/** Coins that fall into a flower that won: yours gets the most. */
+const COINS = { mine: 14, other: 5 };
 
 export class PondEngine {
   frame: Frame;
@@ -104,13 +138,18 @@ export class PondEngine {
   on: (e: PondEvent, bud?: Bud) => void = () => undefined;
   private view: PondView;
   private buds = new Map<string, Bud>();
+  /** The camera at rest; `camera` breathes with the leap. */
+  private rest: Camera = this.camera;
+  private arc: Arc = { from: 0, to: 0, high: 3, grow: 1 };
+  private up = 0;
+  private age = 0;
 
   constructor(view: PondView, draft: { price: bigint; amount: number }) {
     this.view = view;
     this.draft = draft;
     // One that settled before you came is shown finished; play() runs it.
     if (view.settled) this.clock = Infinity;
-    this.frame = { buds: [], level: 0, calm: view.settled ? 1 : 0, line: view.settled, scale: scaleFor(view.base, []), beat: null, rings: [], frog: { x: 0, y: 0, z: -3.4, crouch: 0, stretch: 1, turn: 0, gone: false, lookX: 0, lookY: 0 } };
+    this.frame = { buds: [], level: 0, calm: view.settled ? 1 : 0, line: view.settled, scale: scaleFor(view.base, []), beat: null, rings: [], frog: { x: 0, y: 0, z: BACK, size: 1, near: 0, heading: 0, squash: 1, pose: "sit", was: "sit", mix: 1 }, shore: { x: 0, up: 0 }, coins: [] };
     this.step(0);
   }
 
@@ -128,7 +167,7 @@ export class PondEngine {
     if (this.still) this.on("over");
   }
   resize(s: Size) {
-    this.camera = cameraFor(s);
+    this.camera = this.rest = cameraFor(s);
   }
   /** Lets go of the bud and opens it again, after a refusal or for a new bid. */
   release() {
@@ -140,7 +179,8 @@ export class PondEngine {
   }
 
   step(dt: number) {
-    const { view, frame: f, camera: c } = this;
+    const { view, frame: f, rest: c } = this;
+    this.age += dt;
     const instant = this.still || dt === 0;
     const ease = (from: number, to: number, rate: number) => (instant ? to : damp(from, to, rate, dt));
 
@@ -153,7 +193,6 @@ export class PondEngine {
     const t = this.clock;
     const settled = view.settled && t !== null;
     const beat = settled ? (t === Infinity ? FINISHED : beatAt(t!)) : null;
-    if (settled && t !== Infinity && t0 !== null) this.pass(t0, t!);
 
     // the measure
     const mine = view.buds.find((b) => b.me);
@@ -176,7 +215,7 @@ export class PondEngine {
     f.buds = view.buds.map((v, i) => {
       let b = this.buds.get(v.id);
       if (!b) {
-        b = { id: v.id, me: v.me, x: from[i]!.x, y: f.level, w: from[i]!.w, open: 0, asleep: 0, won: 0, view: v, placed: false };
+        b = { id: v.id, me: v.me, x: from[i]!.x, y: f.level, w: from[i]!.w, open: 0, asleep: 0, won: 0, gulp: 0, view: v, placed: false };
         this.buds.set(v.id, b);
       }
       alive.add(v.id);
@@ -223,21 +262,84 @@ export class PondEngine {
     });
     for (const id of this.buds.keys()) if (!alive.has(id)) this.buds.delete(id);
 
-    // the frog, on its pad
+    // the leap: over everybody who won, as high as the picture has room for
+    const jumps = !!beat && view.ladder.sold > 0;
+    const pad = padAt(c);
+    if (jumps) {
+      const room = c.sky + 0.5 - f.level;
+      const arc: Arc = { from: pad, to: -pad, high: 0, grow: clamp((room - 2.2) / (FROG * c.frog), 1, 1.85) };
+      const need = Math.max(2.2, ...f.buds.filter((b) => b.won > 0 || b.open > 0.3).map((b) => (b.y + headOf(b.w) * 0.7 + 0.7 - f.level) / leapAt(over(b.x, arc), { ...arc, high: 1 }).y));
+      arc.high = clamp(need, 2.2, Math.max(2.2, room - FROG * c.frog * arc.grow));
+      this.arc = arc;
+    }
+    const { arc } = this;
+    if (settled && t !== Infinity && t0 !== null) this.pass(t0, t!);
+
+    // the frog
     const g = f.frog;
-    g.x = padAt(c);
-    const jump = leapAt(beat && view.ladder.sold > 0 ? beat.leap : 0, c.sky + 3 - f.level);
-    g.y = f.level + jump.y;
-    g.z = -3.4 + jump.z;
-    g.turn = jump.turn;
-    g.stretch = beat?.leap ? jump.stretch : 1;
-    g.crouch = beat && view.ladder.sold > 0 ? beat.crouch : 0;
-    g.gone = !!beat && beat.leap >= 1 && view.ladder.sold > 0;
-    const eye = f.buds.find((b) => b.me) ?? f.buds[0];
-    g.lookX = ease(g.lookX, eye ? Math.max(-1, Math.min(1, (eye.x - g.x) / 5)) : 0, 7);
-    g.lookY = ease(g.lookY, eye ? Math.max(-1, Math.min(1, (eye.y - f.level - 1.2) / 3)) : 0, 7);
+    const p = jumps ? beat!.leap : 0;
+    const flies = p > 0 && p < 1;
+    // On a phone it does not stay behind the winners: a small hop takes it home.
+    const back = jumps && c.tight ? beat!.home : 0;
+    const hops = back > 0 && back < 1;
+    const small: Arc = { from: -pad, to: pad, high: 1.9, grow: 1 };
+    const at = back > 0 ? leapAt(back, small) : leapAt(p, arc);
+    g.x = jumps ? at.x : pad;
+    g.y = f.level + (flies || hops ? at.y : 0);
+    g.near = flies ? at.near : 0;
+    g.size = c.frog * (flies ? at.size : 1);
+    g.z = BACK + 5.2 * smooth(0, 0.55, g.near);
+    g.heading = flies ? headingAt(p, arc) : 0;
+    const crouch = jumps ? beat!.crouch : 0;
+    const landed = jumps ? beat!.landed : 0;
+    const thud = landed > 0 ? Math.exp(-landed * 7) * Math.cos(landed * 17) : 0;
+    const hop = landed > BEAT.cheer - BEAT.land && landed < BEAT.sit - BEAT.land ? Math.sin((landed - BEAT.cheer + BEAT.land) * 11) : 0;
+    g.squash = 1 - 0.06 * crouch - 0.16 * thud + 0.04 * hop + (flies ? 0.07 * smooth(0.02, 0.1, p) * (1 - smooth(0.2, 0.5, p)) : 0);
+    if (hop > 0) g.y += hop * 0.22;
+    const eye = f.buds.find((b) => b.me);
+    this.up = ease(this.up, eye && !beat ? clamp((eye.y - f.level - 1.4) / 2.6, 0, 1) : 0, 7);
+    const pose = t === Infinity && this.still && jumps ? "cheer" : poseAt(beat, jumps, this.up, this.still ? 0 : this.age, c.tight);
+    if (pose !== g.pose) {
+      g.was = g.pose;
+      g.pose = pose;
+      g.mix = instant ? 1 : 0;
+    }
+    g.mix = Math.min(1, g.mix + dt / 0.05);
+    f.shore = { x: -pad, up: jumps ? (t === Infinity ? 1 : smooth(1.7, 3, t!)) : 0 };
+
+    // coins for the flowers that won
+    f.coins = [];
+    for (const b of f.buds) {
+      b.gulp = 0;
+      if (!jumps || b.won < 0.5 || t === Infinity) continue;
+      const n = b.me ? COINS.mine : COINS.other;
+      const heart = b.y + headOf(b.w) * 0.3 - f.level;
+      for (let i = 0; i < n; i++) {
+        const coin = coinAt(t!, i, b.x, heart, arc);
+        if (coin) f.coins.push({ x: coin.x, y: f.level + coin.y, z: 0.5 + 1.3 * coin.near, turn: coin.turn });
+      }
+      const since = t! - catchAt(b.x, arc);
+      if (since > 0 && since < n * 0.055 + 0.4) b.gulp = Math.abs(Math.sin(since * 21)) * Math.exp(-Math.max(0, since - n * 0.055) * 9);
+    }
+
+    // The camera breathes with it: closer while it gathers, back and up while it flies.
+    this.camera = { ...c, x: g.x * 0.05 * g.near, y: c.y + 0.7 * g.near - 0.12 * crouch, z: c.z + 1.6 * g.near - 1.3 * crouch };
 
     f.rings = f.rings.map((r) => ({ ...r, age: r.age + dt })).filter((r) => r.age < 2.6);
+  }
+
+  /** Where the frog has just been, newest first, with the direction across its path. Null while it sits. */
+  path() {
+    const p = this.frame.beat?.leap ?? 0;
+    // It runs after the frog and is gone a moment after the landing.
+    const back = Math.min(p, 0.66) - 2.2 * (this.frame.beat?.landed ?? 0);
+    if (back <= 0.02 || this.view.ladder.sold === 0) return null;
+    return Array.from({ length: TAIL }, (_, i) => {
+      const q = p - back * (i / (TAIL - 1));
+      const at = leapAt(q, this.arc), h = headingAt(q, this.arc);
+      const dir = Math.sign(this.arc.to - this.arc.from) || 1;
+      return { x: at.x, y: this.frame.level + at.y + FROG * 0.38 * at.size * this.rest.frog, z: BACK + 5.1 * smooth(0, 0.55, at.near) - 0.1, size: at.size * this.rest.frog, nx: -Math.sin(h) * dir, ny: Math.cos(h) };
+    });
   }
 
   /** Fires what lies between two moments of the opening, each once. */
@@ -249,12 +351,26 @@ export class PondEngine {
       this.ring(0, -1, 2.4);
       this.on("stop");
     }
-    if (at(3.7) && this.view.ladder.rows.some((r) => r.won > 0 && this.view.buds.some((v) => v.me && v.id === r.bidder))) this.on("win");
-    if (at(4.7) && this.view.ladder.sold > 0) {
-      this.ring(this.frame.frog.x, -3.4, 1.8);
-      this.on("leap");
-    }
-    if (at(6.4)) {
+    if (this.view.ladder.sold > 0) {
+      const { arc } = this;
+      if (at(2)) this.ring(arc.to, BACK, 1.2);
+      if (at(BEAT.leap)) {
+        this.ring(arc.from, BACK, 1.9);
+        this.on("leap");
+      }
+      // The coins reach your flower and the words come in the same moment.
+      const mine = this.frame.buds.find((x) => x.me && x.won > 0);
+      if (at(catchAt(mine?.x ?? 0, arc))) {
+        if (mine) this.on("win");
+        this.on("catch");
+      }
+      if (at(BEAT.land)) {
+        this.ring(arc.to, BACK, 2);
+        this.on("land");
+      }
+      if (at(BEAT.home) && this.rest.tight) this.ring(-arc.to, BACK, 1.2);
+    } else if (at(BEAT.bloom)) this.on("catch");
+    if (at(BEAT.end)) {
       this.clock = Infinity;
       this.on("over");
     }

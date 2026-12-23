@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ladder, type Bid } from "@juno/sdk";
-import { cameraFor, FRONT, heightAt, headOf, PondEngine, project, type BudView, type PondView, type PondEvent } from "./engine";
+import { cameraFor, FRONT, heightAt, headOf, padAt, PondEngine, project, type BudView, type PondView, type PondEvent } from "./engine";
+import { FROG, placeFrog, POSES } from "./poses";
 import { heightOf, HOLD_SECS, PLOT } from "./rules";
 
 const BASE = 10_000n;
@@ -18,6 +19,18 @@ function view(stage: "draft" | "sealed" | "settled", n = 5): PondView {
 }
 const DRAFT = () => ({ price: 30_000n, amount: 60 });
 const run = (e: PondEngine, secs: number, hz = 60) => { for (let i = 0; i < Math.round(secs * hz); i++) e.step(1 / hz); };
+
+describe("the painted frog", () => {
+  it("has the same head in every pose", () => {
+    const g = new PondEngine(view("draft"), DRAFT()).frame.frog;
+    const heads = Object.entries(POSES).map(([pose, d]) => placeFrog({ ...g, pose: pose as keyof typeof POSES, mix: 1 })[0]!.side * d.helmet);
+    for (const h of heads) expect(h).toBeCloseTo(heads[0]!, 6);
+  });
+  it("is never half see-through while one pose gives way to the next", () => {
+    const g = { ...new PondEngine(view("draft"), DRAFT()).frame.frog, was: "sit" as const, pose: "air" as const };
+    for (let mix = 0; mix <= 1; mix += 0.05) expect(Math.max(...placeFrog({ ...g, mix }).map((p) => p.alpha))).toBe(1);
+  });
+});
 
 describe("the camera", () => {
   for (const [name, s] of [["phone", { w: 390, h: 760, top: 64, bottom: 230 }], ["desktop", { w: 1200, h: 900, top: 80, bottom: 150 }]] as const) {
@@ -70,21 +83,58 @@ describe("the pond while bids are sealed", () => {
 describe("the pond when it settles", () => {
   it("plays once, in order, and ends where the contract ended", () => {
     const e = new PondEngine(view("sealed"), DRAFT());
+    e.resize({ w: 1280, h: 720, top: 150, bottom: 230 });
     const said: PondEvent[] = [];
     e.on = (x) => said.push(x);
     run(e, 0.5);
     e.show(view("settled"));
-    run(e, 9);
+    run(e, 10);
     e.show(view("settled"));
     run(e, 2);
-    expect(said).toEqual(["open", "rise", "stop", "win", "leap", "over"]);
+    expect(said).toEqual(["open", "rise", "stop", "leap", "win", "catch", "land", "over"]);
     expect(e.frame.level).toBeCloseTo(heightOf(45_000n, e.frame.scale));
     expect(e.frame.line).toBe(true);
-    expect(e.frame.frog.gone).toBe(true);
+    // It has crossed the pond and sits on the other pad.
+    expect(e.frame.frog.x).toBeCloseTo(-padAt(e.camera));
+    expect(e.frame.frog.y).toBeCloseTo(e.frame.level);
+    expect(e.frame.coins).toEqual([]);
     const slept = e.frame.buds.filter((b) => b.asleep > 0.9).map((b) => b.id);
     expect(slept).toEqual(["d", "e"]);
     for (const b of e.frame.buds) if (b.asleep > 0.9) expect(b.y + headOf(b.w)).toBeLessThan(e.frame.level);
   });
+  for (const [name, s] of [["phone", { w: 390, h: 844, top: 150, bottom: 280 }], ["desktop", { w: 1280, h: 720, top: 150, bottom: 230 }], ["the strip on Launches", { w: 1208, h: 576, top: 74, bottom: 132 }]] as const) {
+    it(`leaps over the winners and stays in the picture (${name})`, () => {
+      const e = new PondEngine(view("sealed"), DRAFT());
+      e.resize({ ...s });
+      run(e, 0.3);
+      e.show(view("settled"));
+      let top = Infinity, wide = 0, large = 0, coins = 0;
+      const mine: number[] = [];
+      let clock = 0, caught = 0;
+      e.on = (x) => { if (x === "win") caught = clock; };
+      for (; clock < 8.6; clock += 1 / 60) {
+        e.step(1 / 60);
+        const g = e.frame.frog;
+        if (g.near > 0) {
+          const [x, y] = project(e.camera, g.x, g.y + FROG * 0.88 * g.size, g.z);
+          top = Math.min(top, y);
+          wide = Math.max(wide, Math.abs(x - s.w / 2));
+          large = Math.max(large, g.size);
+        }
+        coins = Math.max(coins, e.frame.coins.length);
+        const me = e.frame.buds.find((b) => b.me)!;
+        if (me.gulp > 0.2) mine.push(clock);
+      }
+      expect(top).toBeGreaterThan(0);
+      expect(wide).toBeLessThan(s.w / 2);
+      expect(large).toBeGreaterThan(1);
+      expect(coins).toBeGreaterThan(5);
+      // Where it ends nothing stands in front of it: the far pad on a wide screen, its own on a phone.
+      expect(Math.sign(e.frame.frog.x)).toBe(name === "phone" ? 1 : -1);
+      // the words come while the coins land
+      expect(Math.abs(caught - mine[0]!)).toBeLessThan(0.25);
+    });
+  }
   it("shows an old one finished, without a word, and plays it when asked", () => {
     const e = new PondEngine(view("settled"), DRAFT());
     const said: PondEvent[] = [];
@@ -95,7 +145,7 @@ describe("the pond when it settles", () => {
     e.play();
     run(e, 0.2);
     expect(e.frame.line).toBe(false);
-    run(e, 8);
+    run(e, 8.4);
     expect(said.at(-1)).toBe("over");
   });
   it("goes straight to the end when motion is off", () => {
@@ -111,6 +161,7 @@ describe("the pond when it settles", () => {
     e.show({ base: BASE, units: 200, settled: true, buds: [], ladder: ladder([], 200) });
     run(e, 8);
     expect(e.frame.line).toBe(false);
-    expect(e.frame.frog.gone).toBe(false);
+    expect(e.frame.frog.x).toBeCloseTo(padAt(e.camera));
+    expect(e.frame.shore.up).toBe(0);
   });
 });

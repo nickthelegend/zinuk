@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ladder, type Bid } from "@juno/sdk";
 import {
-  BEAT, beatAt, damp, FINISHED, heightOf, hold, HOLD_SECS, ladderPlaces, leapAt, nudge, OPEN_HOLD, PLOT, priceAt, scaleFor, sealedPlaces, standAt, ticksFor, waterAt, waveAt, widthOf, type Hold,
+  BEAT, beatAt, catchAt, coinAt, damp, FINISHED, headingAt, heightOf, hold, HOLD_SECS, ladderPlaces, leapAt, nudge, OPEN_HOLD, PLOT, priceAt, scaleFor, sealedPlaces, standAt, ticksFor, waterAt, waveAt, widthOf, type Hold,
 } from "./rules";
 
 const BASE = 10_000n;
@@ -107,7 +107,7 @@ describe("where the buds stand", () => {
 describe("the opening", () => {
   it("moves forward only, and the water never passes the one price", () => {
     let last = beatAt(0);
-    for (let t = 0; t <= 7; t += 1 / 60) {
+    for (let t = 0; t <= BEAT.end + 1 / 60; t += 1 / 60) {
       const b = beatAt(t);
       for (const k of ["open", "stand", "water", "bloom", "leap"] as const) {
         expect(b[k]).toBeGreaterThanOrEqual(last[k]);
@@ -115,7 +115,7 @@ describe("the opening", () => {
       }
       last = b;
     }
-    expect(last).toEqual(FINISHED);
+    expect({ ...last, landed: 0 }).toEqual({ ...FINISHED, landed: 0 });
     expect(beatAt(BEAT.stop).water).toBe(1);
   });
   it.each(REAL)("%s: the water stops at the price the contract settled on", (_, bids, onePrice) => {
@@ -164,9 +164,26 @@ describe("motion", () => {
     const run = (hz: number) => Array.from({ length: hz }).reduce<number>((v) => damp(v, 10, 4, 1 / hz), 0);
     expect(run(30)).toBeCloseTo(run(144), 6);
   });
-  it("takes the frog off the top of the picture", () => {
-    expect(leapAt(0, 9)).toMatchObject({ y: 0, z: 0 });
-    expect(leapAt(1, 9).y).toBeCloseTo(9);
+  it("takes the frog from one pad to the other, highest in the middle", () => {
+    const arc = { from: 8, to: -8, high: 5, grow: 1.6 };
+    expect(leapAt(0, arc)).toMatchObject({ x: 8, y: 0, size: 1 });
+    expect(leapAt(0.5, arc).y).toBeCloseTo(5);
+    expect(leapAt(0.5, arc).size).toBeCloseTo(1.6);
+    expect(leapAt(1, arc).x).toBeCloseTo(-8);
+    expect(leapAt(1, arc).y).toBeCloseTo(0);
+    expect(headingAt(0.02, arc)).toBeGreaterThan(0.5);
+    expect(headingAt(0.98, arc)).toBeLessThan(-0.5);
+  });
+  it("drops each coin from the frog into the flower", () => {
+    const arc = { from: 8, to: -8, high: 5, grow: 1.6 };
+    const lands = catchAt(-3, arc);
+    expect(lands).toBeGreaterThan(BEAT.leap);
+    expect(lands).toBeLessThan(BEAT.land);
+    expect(coinAt(BEAT.leap, 0, -3, 1, arc)).toBeNull();
+    const last = coinAt(lands - 0.005, 0, -3, 1, arc)!;
+    expect(last.x).toBeCloseTo(-3, 0);
+    expect(last.y).toBeCloseTo(1, 0);
+    expect(coinAt(BEAT.end, 13, -3, 1, arc)).toBeNull();
   });
   it("flattens the water for the price line", () => expect(waveAt(3, 1, 7, 1)).toBeCloseTo(0));
 });

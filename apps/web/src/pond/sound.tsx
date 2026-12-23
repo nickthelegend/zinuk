@@ -123,10 +123,20 @@ export const sound = {
   stop() {
     [196, 293.7, 392].forEach((f) => tone(f, { len: 1.5, vol: 0.14, echo: 0.5 }));
   },
-  win: () => [392, 523.3, 659.3, 784].forEach((f, i) => tone(f, { at: i * 0.085, len: 0.6, vol: 0.15, type: "triangle", echo: 0.6 })),
+  /** Coins into your flower, and the chord they make. */
+  win() {
+    [392, 523.3, 659.3, 784].forEach((f, i) => tone(f, { at: i * 0.085, len: 0.6, vol: 0.15, type: "triangle", echo: 0.6 }));
+    for (let i = 0; i < 12; i++) tone(NOTES[(i * 5) % 7 + 5]! * 2, { at: i * 0.055, len: 0.09, vol: 0.06, type: "triangle", echo: 0.2 });
+  },
   leap() {
     tone(180, { len: 0.7, vol: 0.2, to: 1150, type: "triangle" });
     water(0.8, 300, 2600, 0.24);
+  },
+  /** Back on a pad: a soft thud and a splash. */
+  land() {
+    tone(150, { len: 0.2, vol: 0.32, to: 74, echo: 0.2 });
+    water(0.5, 900, 300, 0.22);
+    drop(480, 0.14, 0.06);
   },
   collect: () => [523.3, 784].forEach((f, i) => tone(f, { at: i * 0.07, len: 0.3, vol: 0.16, type: "triangle" })),
 };

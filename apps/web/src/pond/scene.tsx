@@ -5,23 +5,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot, extend, useFrame, useThree, type ReconcilerRoot } from "@react-three/fiber";
 import {
-  BufferAttribute, BufferGeometry, CapsuleGeometry, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, PerspectiveCamera, PlaneGeometry, Points, SphereGeometry, TorusGeometry, Vector3,
+  BufferAttribute, BufferGeometry, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, Object3D, PerspectiveCamera, PlaneGeometry, Points, Texture, TorusGeometry, Vector3,
   type ShaderMaterial,
   type WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Theme } from "../lib/theme";
-import { FOV, FRONT, headOf, type PondEngine } from "./engine";
+import { BACK, FOV, FRONT, headOf, padAt, TAIL, type PondEngine } from "./engine";
 import { lookOf } from "./colors";
-import { bubble, dress, glass, halo, points, rgb, shared, soft, surface } from "./looks";
-import { ball, launchPad, pad, petal, plain } from "./shapes";
+import { dress, glass, halo, painted, points, rgb, shared, soft, surface, trail } from "./looks";
+import { loadFrog, PAD, PAD_AT, PAD_FLAT, PAD_LIT, PAD_WIDE, placeFrog, POSES, type Pictures } from "./poses";
+import { ball, pad, petal, plain } from "./shapes";
 
 const MAX = 64;
 /** Three rings of petals: how many, how far they lean out when open, and how long they are. */
 const RINGS = [
-  { n: 8, lean: 1.3, size: 1, turn: 0 },
-  { n: 6, lean: 0.86, size: 0.94, turn: 0.4 },
-  { n: 5, lean: 0.42, size: 0.76, turn: 0.1 },
+  { n: 8, lean: 1.36, size: 1, turn: 0 },
+  { n: 6, lean: 0.92, size: 0.92, turn: 0.4 },
+  { n: 5, lean: 0.52, size: 0.72, turn: 0.1 },
 ];
 const PETALS = RINGS.reduce((s, r) => s + r.n, 0);
 const FLIES = 7;
@@ -39,7 +40,7 @@ function Driver({ engine, drive, theme, onSlow }: { engine: PondEngine; drive: (
     drive(dt);
     const f = engine.frame, c = engine.camera;
     const cam = camera as PerspectiveCamera;
-    cam.position.set(0, c.y, c.z);
+    cam.position.set(c.x, c.y, c.z);
     cam.rotation.set(-c.pitch, 0, 0);
     if (cam.fov !== FOV || cam.aspect !== size.width / size.height) {
       cam.fov = FOV;
@@ -48,7 +49,7 @@ function Driver({ engine, drive, theme, onSlow }: { engine: PondEngine; drive: (
     }
     shared.time.value += dt;
     shared.level.value = f.level;
-    shared.moon.value = f.frog.x;
+    shared.moon.value = padAt(engine.camera);
     shared.calm.value = f.calm;
     shared.lit.value += ((f.line ? 1 : 0) - shared.lit.value) * (1 - Math.exp(-9 * dt));
     shared.pixel.value = c.u * gl.getPixelRatio();
@@ -110,8 +111,8 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
       mesh.count = 0;
       return mesh;
     };
-    const petals = tinted(petal(), soft({ foot: look.foot, tip: look.tip, gloss: 0.42, veins: 0.3, double: true, kind: "petal" }), MAX * PETALS);
-    petals.geometry.setAttribute("open", new InstancedBufferAttribute(new Float32Array(MAX * PETALS), 1));
+    const petals = tinted(petal(), soft({ foot: look.foot, tip: look.tip, gloss: 0.42, veins: 0.18, double: true, kind: "petal" }), MAX * PETALS);
+    petals.geometry.setAttribute("open", new InstancedBufferAttribute(new Float32Array(MAX * PETALS * 3), 3));
     const stems = tinted(plain(new CylinderGeometry(0.035, 0.05, 1, 8).translate(0, -0.5, 0)), soft({ foot: look.stem, tip: look.stem, gloss: 0.1 }), MAX);
     const leaves = tinted(pad(0.02), soft({ foot: look.pad, tip: look.padRim, gloss: 0.2, double: true, kind: "leaf" }), MAX);
     const hearts = tinted(ball(1, 0.92, 1, 0, 22), soft({ foot: "#ffc043", tip: "#ffc043", gloss: 0.6 }), MAX);
@@ -144,12 +145,12 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
         for (let j = 0; j < r.n; j++) {
           spin.makeRotationY((j / r.n) * Math.PI * 2 + r.turn + turns[i]! * 0.2);
           lean.makeRotationX(r.lean * b.open + 0.02 * ring);
-          const s = tall * r.size * (1 - 0.05 * ring);
-          grow.makeScale(s * (0.92 + 0.3 * b.open + squeeze), s * (1 - squeeze), s * (0.92 + squeeze));
+          const s = tall * r.size * (1 - 0.05 * ring) * (1 + 0.06 * b.gulp);
+          grow.makeScale(s * (0.92 + 0.12 * b.open + squeeze), s * (1 - squeeze), s * (0.92 + squeeze));
           o.matrix.copy(place).multiply(spin).multiply(lean).multiply(grow);
           petals.setMatrixAt(k, o.matrix);
           petals.instanceColor!.setXYZ(k, c.x, c.y, c.z);
-          opened.setX(k, b.open);
+          opened.setXYZ(k, b.open, b.won, ring / (RINGS.length - 1));
           k++;
         }
         ring++;
@@ -176,8 +177,8 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
         seals.setMatrixAt(sealed++, o.matrix);
       }
       if (b.won > 0.01) {
-        const s = tall * 0.24 * b.won;
-        o.position.set(b.x + sway, b.y + LIFT + tall * 0.27, tall * 0.1);
+        const s = tall * 0.13 * b.won * (1 + 0.4 * b.gulp);
+        o.position.set(b.x + sway, b.y + LIFT + tall * 0.33, tall * 0.12);
         o.rotation.set(0, 0, 0);
         o.scale.set(s, s, s);
         o.updateMatrix();
@@ -203,117 +204,132 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
   );
 }
 
-const at = (g: BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
-  if (rx) g.rotateX(rx);
-  if (ry) g.rotateY(ry);
-  if (rz) g.rotateZ(rz);
-  return g.translate(x, y, z);
-};
+/** The painted pictures as textures. Colours stay as painted, and edges as clean as in the picture. */
+function texturesOf(pictures: Pictures) {
+  return new Map(Object.entries(pictures).map(([name, img]) => {
+    const t = new Texture(img);
+    t.premultiplyAlpha = true;
+    t.minFilter = LinearMipmapLinearFilter;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return [name, t];
+  }));
+}
+/** One painted picture standing in the pond, facing the camera. Mirrored in the water it is drawn a second time, under it. */
+function card(map: Texture, kind?: "MIRROR") {
+  const m = new Mesh(SQUARE, painted(map, kind));
+  m.frustumCulled = false;
+  m.visible = false;
+  return m;
+}
+const SQUARE = new PlaneGeometry(1, 1);
+type Look = { x: number; y: number; z: number; at: [number, number]; side: number; wide?: number; tall?: number; turn?: number; alpha: number };
+function show(m: Mesh, p: Look, over = false) {
+  const u = (m.material as ShaderMaterial).uniforms;
+  u.place!.value.set(p.x, p.y, p.z);
+  u.at!.value.set(p.at[0], 1 - p.at[1]);
+  u.shape!.value.set(p.side * (p.wide ?? 1), p.side * (p.tall ?? 1), p.turn ?? 0);
+  u.alpha!.value = p.alpha;
+  m.visible = p.alpha > 0.004;
+  (m.material as ShaderMaterial).depthTest = !over;
+}
 
-/** The mascot, after its model sheet: small, round, violet; big amber eyes, orange toe pads, a clear bubble for a helmet. */
-function Frog({ engine }: { engine: PondEngine }) {
+/** The frog, its pads, their mirror images, the ribbon behind it and the coins it drops. All of it follows the engine's frame. */
+function Frog({ engine, art }: { engine: PondEngine; art: Map<string, Texture> }) {
   const parts = useMemo(() => {
-    const skin = mergeGeometries([
-      at(ball(0.54, 0.5, 0.48, 1.15), 0, 0.5, 0),
-      at(ball(0.72, 0.5, 0.56, 1), 0, 1.02, 0.08),
-      ...[-1, 1].map((s) => at(ball(0.31, 0.31, 0.27, 0, 24), s * 0.43, 1.3, 0.16)),
-    ]);
-    const both = (f: (s: number) => BufferGeometry[]) => mergeGeometries([-1, 1].flatMap(f));
-    const toe = (r: number) => ball(r, r * 0.86, r, 0, 16);
-    // Arms turn about the shoulder, legs about the hip, each with its own toes.
-    const arm = at(plain(new CapsuleGeometry(0.1, 0.38, 6, 14)), 0, -0.26, 0.12, -0.42);
-    const hand = mergeGeometries([-0.5, 0, 0.5].map((k) => at(toe(0.095), k * 0.29, -0.52, 0.42 - Math.abs(k) * 0.1)));
-    const legs = both((s) => [
-      at(ball(0.34, 0.31, 0.42, 0, 24), s * 0.56, 0.32, -0.02, 0, s * 0.45),
-      at(plain(new CapsuleGeometry(0.09, 0.34, 6, 12)), s * 0.74, 0.1, 0.28, Math.PI / 2, s * 0.35),
-    ]).translate(0, -0.34, 0.05);
-    const toes = both((s) => [-0.5, 0, 0.5].map((k) => at(toe(0.105), s * 0.84 + k * 0.34, 0.08, 0.58 - Math.abs(k) * 0.12))).translate(0, -0.34, 0.05);
-    const smile = plain(new TorusGeometry(0.22, 0.017, 6, 26, Math.PI * 0.66));
-    smile.rotateZ(Math.PI + Math.PI * 0.17).scale(1, 0.5, 1).translate(0, 0.95, 0.64);
-    const lamps = mergeGeometries(Array.from({ length: 17 }, (_, i) => {
-      const a = 0.46 + (i / 16) * (Math.PI * 2 - 0.92);
-      return at(ball(0.024, 0.024, 0.024, 0, 8), Math.sin(a) * 0.93, 0.15, Math.cos(a) * 0.93);
-    }));
-    return {
-      skin, arm, hand, legs, toes, smile, lamps,
-      rim: ball(0.235, 0.245, 0.14, 0, 26), iris: ball(0.2, 0.21, 0.14, 0, 26), pupil: ball(0.125, 0.145, 0.07, 0, 22), spark: ball(0.045, 0.045, 0.02, 0, 12), sparkle: ball(0.02, 0.02, 0.014, 0, 8),
-      helmet: new SphereGeometry(1, 44, 30), collar: plain(new TorusGeometry(0.57, 0.065, 12, 48).rotateX(Math.PI / 2)),
-      violet: soft({ foot: "#6a34d8", tip: "#dcb4ff", gloss: 0.5 }), orange: soft({ foot: "#ff9420", tip: "#ff9420", gloss: 0.55 }), ring: soft({ foot: "#ff8a14", tip: "#ff8a14", gloss: 0.4 }), amber: soft({ foot: "#ffc02e", tip: "#ffc02e", gloss: 0.3 }),
-      dark: soft({ foot: "#2a0b4a", tip: "#2a0b4a", gloss: 0.5 }), white: soft({ foot: "#ffffff", tip: "#ffffff" }), band: soft({ foot: "#5a2fc4", tip: "#5a2fc4", gloss: 0.8 }), glass: bubble(),
-      padBig: launchPad(), padLook: soft({ foot: "#9a62ff", tip: "#5a2bc8", gloss: 0.4, double: true, kind: "launch" }),
-      lampOff: soft({ foot: "#cdb8ff", tip: "#cdb8ff" }), lampOn: soft({ foot: "#ffd27a", tip: "#ffd27a", gloss: 0.8 }),
-    };
-  }, []);
-  const root = useRef<Group>(null), body = useRef<Group>(null), legs = useRef<Group>(null), arms = useRef<Group>(null), eyes = useRef<Group>(null), pupils = useRef<Group>(null), raft = useRef<Group>(null), lamps = useRef<Mesh>(null);
+    const sit = art.get(POSES.sit.file)!, pad = art.get(PAD)!, lit = art.get(PAD_LIT)!;
+    const pads = [0, 1].map(() => ({ up: card(pad), lit: card(lit), under: card(pad, "MIRROR") }));
+    const frogs = [0, 1].map(() => ({ up: card(sit), under: card(sit, "MIRROR") }));
+    for (const p of pads) [p.under, p.up, p.lit].forEach((m, i) => (m.renderOrder = 2 + i * 0.01));
+    for (const f of frogs) (f.under.renderOrder = 1.5, f.up.renderOrder = 5);
+    const tail = new BufferGeometry();
+    tail.setAttribute("position", new BufferAttribute(new Float32Array(TAIL * 6), 3));
+    tail.setAttribute("place", new BufferAttribute(new Float32Array(Array.from({ length: TAIL * 2 }, (_, i) => [Math.floor(i / 2) / (TAIL - 1), i % 2]).flat()), 2));
+    tail.setIndex(Array.from({ length: TAIL - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3]).flat());
+    const ribbon = new Mesh(tail, trail());
+    ribbon.frustumCulled = false;
+    ribbon.renderOrder = 4.8;
+    const coins = new InstancedMesh(
+      mergeGeometries([plain(new CylinderGeometry(0.16, 0.16, 0.034, 26)), plain(new TorusGeometry(0.16, 0.024, 8, 30).rotateX(Math.PI / 2))].map((g) => g.toNonIndexed())),
+      soft({ foot: "#ffbd3a", tip: "#ffbd3a", gloss: 0.22 }), 96);
+    coins.frustumCulled = false;
+    coins.count = 0;
+    coins.renderOrder = 5.1;
+    return { pads, frogs, ribbon, coins };
+  }, [art]);
+  useEffect(() => () => {
+    for (const m of [...parts.pads.flatMap((p) => [p.up, p.lit, p.under]), ...parts.frogs.flatMap((f) => [f.up, f.under])]) (m.material as ShaderMaterial).dispose();
+    parts.ribbon.geometry.dispose();
+    (parts.ribbon.material as ShaderMaterial).dispose();
+    parts.coins.geometry.dispose();
+    (parts.coins.material as ShaderMaterial).dispose();
+    parts.coins.dispose();
+  }, [parts]);
   useFrame(() => {
-    const g = engine.frame.frog;
-    const t = shared.time.value;
-    const bob = Math.sin(t * 1.1) * 0.03 * (1 - engine.frame.calm * 0.5);
-    raft.current!.position.set(g.x, engine.frame.level + 0.05 + bob - g.crouch * 0.09, -3.4);
-    raft.current!.rotation.set(0.02, 0.12, Math.sin(t * 0.8) * 0.02);
-    lamps.current!.material = shared.lit.value > 0.5 ? parts.lampOn : parts.lampOff;
-    root.current!.visible = !g.gone;
-    const breathe = Math.sin(t * 2.1) * 0.012;
-    root.current!.position.set(g.x, g.y + 0.29 + bob * (g.y > engine.frame.level + 0.01 ? 0 : 1) - g.crouch * 0.09, g.z);
-    root.current!.rotation.set(-g.turn * 0.35, -0.2 + g.lookX * 0.4, 0);
-    body.current!.scale.set((1 + g.crouch * 0.16 - breathe) / Math.sqrt(g.stretch), (1 - g.crouch * 0.3 + breathe) * g.stretch, (1 + g.crouch * 0.12) / Math.sqrt(g.stretch));
-    // In the air it lets its legs hang and reaches for the moon.
-    const air = Math.min(1, Math.max(0, (g.y - engine.frame.level) / 0.7));
-    legs.current!.rotation.x = 1.05 * air;
-    legs.current!.scale.set(1 - 0.28 * air, 1, 1 + 0.45 * air);
-    arms.current!.children.forEach((arm, i) => {
-      const s = i ? 1 : -1;
-      arm.rotation.set(0.5 * air, 0, s * (0.1 + 1.9 * air));
-      arm.position.x = s * (0.31 + 0.2 * air);
-      arm.scale.y = 1 + 0.3 * air;
+    const f = engine.frame, g = f.frog, t = shared.time.value;
+    const bob = (x: number) => Math.sin(t * 1.1 + x) * 0.03 * (1 - f.calm * 0.5);
+    const start = padAt(engine.camera), big = engine.camera.frog, wide = engine.camera.pad;
+    const home = Math.abs(g.x - start) < 0.01, away = Math.abs(g.x - f.shore.x) < 0.01;
+    // the two pads
+    [{ x: start, up: 1, lit: shared.lit.value, weight: home ? 1 - g.squash : 0, on: home }, { ...f.shore, lit: (f.beat?.landed ?? 0) > 0 ? 1 : 0, weight: away ? 1 - g.squash : 0, on: away && f.shore.up > 0 }].forEach((p, i) => {
+      const { up, lit, under } = parts.pads[i]!;
+      const look = { x: p.x, y: f.level + 0.05 + bob(p.x) - 0.7 * (1 - p.up) - Math.max(0, p.weight) * 0.3, z: BACK, at: PAD_AT, side: PAD_WIDE * wide, tall: PAD_FLAT, alpha: p.up };
+      show(up, look);
+      const was = (lit.userData.lit as number | undefined) ?? 0;
+      lit.userData.lit = was + (p.lit - was) * 0.12;
+      show(lit, { ...look, alpha: p.up * lit.userData.lit });
+      show(under, { ...look, alpha: p.up * 0.34 });
+      shared.shade.value[i]!.set(p.x, BACK + 0.5, p.up * 0.5, 2.5 * wide);
+      // the frog's own shadow on the pad
+      for (const m of [up, lit]) (m.material as ShaderMaterial).uniforms.dark!.value = p.on ? 0.55 : 0;
     });
-    const blink = Math.max(0, 1 - Math.abs(((t + 1.3) % 4.1) - 0.09) * 14);
-    eyes.current!.scale.y = 1 - 0.9 * blink;
-    pupils.current!.position.set(g.lookX * 0.055, g.lookY * 0.05, 0);
+    shared.shade.value[2]!.set(g.x, Math.min(0.2, g.z), g.near * 0.42, (1.5 + g.near) * big);
+    // the frog
+    const lift = home || away ? 0.09 + bob(g.x) - Math.max(0, 1 - g.squash) * 0.3 : 0;
+    const placed = placeFrog(g, Math.sin(t * 2.1));
+    parts.frogs.forEach(({ up, under }, i) => {
+      const p = placed[i];
+      if (!p) return void (up.visible = under.visible = false);
+      const map = art.get(p.file)!;
+      for (const m of [up, under]) (m.material as ShaderMaterial).uniforms.map!.value = map;
+      const look = { ...p, y: p.y + lift };
+      show(up, look, g.near > 0.35);
+      show(under, { ...look, alpha: p.alpha * (engine.camera.tight ? 0.3 : 0.75) * (1 - g.near) });
+      (up.material as ShaderMaterial).uniforms.moonlit!.value = 1;
+      // Beside the bids there is open water below the pad, so its picture runs on over the cut side.
+      (under.material as ShaderMaterial).uniforms.front!.value = engine.camera.tight ? 0.58 : 99;
+    });
+    // the ribbon
+    const { ribbon, coins } = parts;
+    const path = engine.path();
+    ribbon.visible = !!path;
+    if (path) {
+      const pos = ribbon.geometry.getAttribute("position") as BufferAttribute;
+      path.forEach((q, i) => {
+        const w = (0.06 + 0.42 * (1 - i / (TAIL - 1)) ** 0.75) * q.size;
+        pos.setXYZ(i * 2, q.x + q.nx * w, q.y + q.ny * w, q.z);
+        pos.setXYZ(i * 2 + 1, q.x - q.nx * w, q.y - q.ny * w, q.z);
+      });
+      pos.needsUpdate = true;
+    }
+    // the coins
+    coins.count = Math.min(96, f.coins.length);
+    for (let i = 0; i < coins.count; i++) {
+      const c = f.coins[i]!;
+      o.position.set(c.x, c.y, c.z);
+      o.rotation.set(1.1 + c.turn, 0.4, c.turn * 0.7);
+      o.scale.setScalar(1.35);
+      o.updateMatrix();
+      coins.setMatrixAt(i, o.matrix);
+    }
+    coins.instanceMatrix.needsUpdate = true;
   });
   return (
     <>
-      <group ref={raft} scale={[1.95, 1.5, 1.75]}>
-        <mesh geometry={parts.padBig} material={parts.padLook} renderOrder={2} />
-        <mesh ref={lamps} geometry={parts.lamps} material={parts.lampOff} renderOrder={2} />
-      </group>
-      <group ref={root} scale={1.2}>
-        <group ref={body}>
-          <mesh geometry={parts.skin} material={parts.violet} renderOrder={3} />
-          <group ref={arms}>
-            {[-1, 1].map((s) => (
-              <group key={s} position={[s * 0.31, 0.6, 0.3]}>
-                <mesh geometry={parts.arm} material={parts.violet} renderOrder={3} />
-                <mesh geometry={parts.hand} material={parts.orange} renderOrder={3} />
-              </group>
-            ))}
-          </group>
-          <group ref={legs} position={[0, 0.34, -0.05]}>
-            <mesh geometry={parts.legs} material={parts.violet} renderOrder={3} />
-            <mesh geometry={parts.toes} material={parts.orange} renderOrder={3} />
-          </group>
-          <mesh geometry={parts.smile} material={parts.dark} renderOrder={3} />
-          <group ref={eyes} position={[0, 1.31, 0.33]}>
-            {[-1, 1].map((s) => (
-              <group key={s} position={[s * 0.44, 0, 0]} rotation={[0, s * 0.2, 0]}>
-                <mesh geometry={parts.rim} material={parts.ring} renderOrder={3} />
-                <mesh geometry={parts.iris} material={parts.amber} position={[0, 0, 0.022]} renderOrder={3} />
-              </group>
-            ))}
-            <group ref={pupils}>
-              {[-1, 1].map((s) => (
-                <group key={s} position={[s * 0.46, 0, 0.112]}>
-                  <mesh geometry={parts.pupil} material={parts.dark} renderOrder={3} />
-                  <mesh geometry={parts.spark} material={parts.white} position={[0.035, 0.06, 0.055]} renderOrder={3} />
-                  <mesh geometry={parts.sparkle} material={parts.white} position={[-0.04, -0.05, 0.06]} renderOrder={3} />
-                </group>
-              ))}
-            </group>
-          </group>
-          <mesh geometry={parts.collar} material={parts.band} position={[0, 0.62, 0.05]} renderOrder={3} />
-          <mesh geometry={parts.helmet} material={parts.glass} position={[0, 1.15, 0.08]} scale={[0.94, 0.86, 0.86]} renderOrder={5} />
-        </group>
-      </group>
+      {parts.pads.flatMap((p, i) => [p.under, p.up, p.lit].map((m, k) => <primitive key={`p${i}${k}`} object={m} />))}
+      {parts.frogs.flatMap((f, i) => [f.under, f.up].map((m, k) => <primitive key={`f${i}${k}`} object={m} />))}
+      <primitive object={parts.ribbon} />
+      <primitive object={parts.coins} />
     </>
   );
 }
@@ -343,7 +359,6 @@ function Sparks({ engine, theme }: { engine: PondEngine; theme: Theme }) {
     return {
       stars: cloud(150, 7, (r) => [(r() - 0.5) * 62, 3 + r() * 17, -22 - r() * 6], (r) => 0.05 + r() * r() * 0.16), starLook: points("#e4d8ff", true),
       motes: cloud(30, 21, (r) => [(r() - 0.5) * 16, r() * 7, -6 + r() * 5], (r) => 0.05 + r() * 0.09), moteLook: points(theme === "dark" ? "#b79bff" : "#ffffff"),
-      trail: cloud(34, 5, () => [0, -99, 0], (r) => 0.12 + r() * 0.26), trailLook: points(theme === "dark" ? "#d9caff" : "#8a55f5"),
       flies: cloud(16 * FLIES, 11, () => [0, -99, 0], (r) => 0.1 + r() * 0.13), flyLook: points("#ffc043"),
     };
   }, [theme]);
@@ -365,20 +380,11 @@ function Sparks({ engine, theme }: { engine: PondEngine; theme: Theme }) {
     }
     pos.needsUpdate = true;
     parts.flyLook.uniforms.show!.value = shared.lit.value;
-    // what the frog leaves behind on its way up
-    const g = engine.frame.frog, tail = parts.trail.getAttribute("position") as BufferAttribute;
-    const flying = g.y > engine.frame.level + 0.05 && !g.gone;
-    for (let i = 0; i < tail.count; i++) {
-      const down = (i / tail.count) ** 1.3 * Math.min(5.5, g.y - engine.frame.level);
-      tail.setXYZ(i, flying ? g.x + Math.sin(i * 2.4 + t * 5) * (0.12 + down * 0.1) : 0, flying ? g.y - down : -99, g.z - 0.3);
-    }
-    tail.needsUpdate = true;
   });
   return (
     <>
       <points geometry={parts.stars} material={parts.starLook} frustumCulled={false} renderOrder={0} />
       <group ref={motes}><points geometry={parts.motes} material={parts.moteLook} frustumCulled={false} renderOrder={5} /></group>
-      <points geometry={parts.trail} material={parts.trailLook} frustumCulled={false} renderOrder={2} />
       <points geometry={parts.flies} material={parts.flyLook} frustumCulled={false} renderOrder={8} />
     </>
   );
@@ -394,6 +400,7 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
   const root = useRef<ReconcilerRoot<HTMLCanvasElement> | null>(null);
   const warm = useRef(false);
   const warming = useRef<Promise<unknown> | null>(null);
+  const art = useRef<Map<string, Texture> | null>(null);
   const [size, setSize] = useState<{ width: number; height: number; top: number; left: number } | null>(null);
   useEffect(() => {
     const el = box.current!;
@@ -413,6 +420,8 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
       root.current = null;
       warm.current = false;
       warming.current = null;
+      art.current?.forEach((t) => t.dispose());
+      art.current = null;
       canvas.remove();
     };
   }, [onLost]);
@@ -426,13 +435,15 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
       gl: { antialias: true, alpha: true, powerPreference: "high-performance" },
       camera: { fov: FOV, near: 1, far: 90 },
     }).then(async () => {
+      const pictures = await loadFrog();
       if (!on) return;
+      art.current ??= texturesOf(pictures);
       const store = r.render(
         <>
           <Driver engine={engine} drive={drive} theme={theme} onSlow={onLost} />
           <Water />
           <Buds engine={engine} theme={theme} />
-          <Frog engine={engine} />
+          <Frog engine={engine} art={art.current} />
           <Sparks engine={engine} theme={theme} />
         </>,
       );
@@ -442,6 +453,12 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
       if (!on) return;
       // One compile for the scene, however often new bids or a new size bring us back here. A card that takes longer than this draws anyway.
       const { gl, scene, camera } = store.getState();
+      // The pictures go to the graphics card now, one a frame, and not in the middle of the leap.
+      if (!warming.current) for (const t of art.current.values()) {
+        (gl as WebGLRenderer).initTexture(t);
+        await nextFrame();
+        if (!on) return;
+      }
       warming.current ??= Promise.race([(gl as WebGLRenderer).compileAsync(scene, camera), new Promise((r) => setTimeout(r, 6000))]);
       await warming.current;
       if (!on) return;

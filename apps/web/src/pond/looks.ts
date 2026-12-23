@@ -1,5 +1,5 @@
 /** The pond's shaders. Colours are used as written, so what a designer picks is what shows. */
-import { DoubleSide, FrontSide, ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
+import { DoubleSide, FrontSide, ShaderMaterial, Vector2, Vector3, Vector4, type Texture } from "three";
 import type { Theme } from "../lib/theme";
 import { lookOf } from "./colors";
 
@@ -12,6 +12,8 @@ export const shared = {
   near: { value: new Vector3() }, far: { value: new Vector3() }, glassTop: { value: new Vector3() }, glassDeep: { value: new Vector3() },
   edge: { value: new Vector3() }, glint: { value: new Vector3() }, amber: { value: rgb("#ffc043") }, alpha: { value: new Vector2(0.3, 0.9) },
   rings: { value: Array.from({ length: 5 }, () => new Vector4(0, 0, -1, 0)) }, star: { value: 1 }, moon: { value: 4 },
+  /** Dark places on the water: the two pads and the frog above it. Where (x, z), how dark, how wide. */
+  shade: { value: Array.from({ length: 3 }, () => new Vector4(0, 0, 0, 1)) },
 };
 export function dress(t: Theme) {
   const l = lookOf(t);
@@ -39,8 +41,8 @@ const WAVE = /* glsl */ `
     return s;
   }`;
 
-/** Everything solid: petals, stems, pads, the frog. Soft light from the moon, a rim, and the water's colour below the surface. */
-export function soft({ foot, tip, gloss = 0, veins = 0, double = false, kind }: { foot: string; tip: string; gloss?: number; veins?: number; double?: boolean; /** Glass with lit edges: a petal, a lily pad, or the launch pad with its panes. */ kind?: "petal" | "leaf" | "launch" }) {
+/** Everything solid: petals, stems, leaves, coins. Soft light from the moon, a rim, and the water's colour below the surface. */
+export function soft({ foot, tip, gloss = 0, veins = 0, double = false, kind }: { foot: string; tip: string; gloss?: number; veins?: number; double?: boolean; /** Glass with lit edges: a petal or a lily pad. */ kind?: "petal" | "leaf" }) {
   return new ShaderMaterial({
     side: double ? DoubleSide : FrontSide,
     defines: kind ? { [kind.toUpperCase()]: "" } : {},
@@ -48,7 +50,8 @@ export function soft({ foot, tip, gloss = 0, veins = 0, double = false, kind }: 
     vertexShader: /* glsl */ `
       attribute vec3 tone;
       #ifdef PETAL
-        attribute float open;
+        /** How far it is open, how much of a winner it is, and which ring it belongs to: 0 outside, 1 innermost. */
+        attribute vec3 open; attribute vec3 full, fullN; varying vec2 vOpen; varying float vRing;
       #endif
       varying vec3 vTone; varying vec3 vN; varying vec3 vP; varying vec3 vC; varying vec3 vL;
       void main() {
@@ -56,11 +59,10 @@ export function soft({ foot, tip, gloss = 0, veins = 0, double = false, kind }: 
         vec4 p = vec4(position, 1.0); vec3 n = normal;
         vC = vec3(1.0);
         #ifdef PETAL
-          float v = tone.x;
-          float body = smoothstep(0.1, 0.62, v) * (1.0 - pow(v, 7.0));
-          p.x += open * tone.z * 0.2 * body;
-          p.z += open * (0.16 * v * v * v - 0.12 * body * tone.z * tone.z);
-          n = normalize(n + vec3(-tone.z * 0.35, 0.0, 0.0) * open * body);
+          float k = smoothstep(0.0, 1.0, open.x);
+          p.xyz = mix(position, full, k);
+          n = normalize(mix(normal, fullN, k));
+          vOpen = open.xy; vRing = open.z;
         #endif
         #ifdef USE_INSTANCING
           p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
@@ -75,6 +77,9 @@ export function soft({ foot, tip, gloss = 0, veins = 0, double = false, kind }: 
     fragmentShader: /* glsl */ `
       uniform vec3 key, amb, rim, deep, foot, tip; uniform float gloss, veins, level;
       varying vec3 vTone; varying vec3 vN; varying vec3 vP; varying vec3 vC; varying vec3 vL;
+      #ifdef PETAL
+        varying vec2 vOpen; varying float vRing;
+      #endif
       /** A window's reflection: four small panes, the way the moon lights enamel. */
       float window(vec3 n, vec3 v) {
         vec3 r = reflect(-v, n);
@@ -96,23 +101,28 @@ export function soft({ foot, tip, gloss = 0, veins = 0, double = false, kind }: 
         float edge = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 2.6);
         c += rim * edge * 0.42;
         vec3 h = normalize(l + v);
-        c += gloss * vec3(1.0) * pow(max(dot(n, h), 0.0), 46.0);
-        c += gloss * vec3(0.96, 0.9, 1.0) * window(n, v) * 0.8;
+        #ifdef PETAL
+          // Satin shines broadly and softly; only a closed bud has a polish.
+          float shut = 1.0 - smoothstep(0.0, 0.4, vOpen.x);
+          c += vec3(0.86, 0.74, 1.0) * pow(max(dot(n, h), 0.0), 9.0) * 0.2;
+          c += gloss * vec3(0.96, 0.9, 1.0) * window(n, v) * 0.55 * shut;
+        #else
+          c += gloss * vec3(1.0) * pow(max(dot(n, h), 0.0), 46.0);
+          c += gloss * vec3(0.96, 0.9, 1.0) * window(n, v) * 0.55;
+        #endif
         float under = clamp((level - vP.y) * 0.5, 0.0, 0.55);
-        // Glass catches light along its edges.
+        // Satin petals: a soft pale edge, and a dark heart between them.
         #ifdef PETAL
           float s = 1.0 - abs(vTone.z);
-          c += vec3(0.9, 0.78, 1.0) * vC * (hair(s, 1.7) * 0.75 + 0.3 * exp(-s * 9.0)) * smoothstep(0.02, 0.3, vTone.x);
+          float up = smoothstep(0.02, 0.4, vTone.x);
+          c = mix(c, vec3(0.84, 0.72, 1.0) * vC, (0.34 * exp(-s * 13.0) + 0.16 * smoothstep(0.8, 1.0, vTone.x)) * up);
+          // The inside of the petal is in the shade of the others, and warm where the light of a winner falls on it.
+          c *= mix(gl_FrontFacing ? 0.72 : 0.6, 1.0, smoothstep(0.0, gl_FrontFacing ? 0.46 : 0.85, vTone.x));
+          c = mix(c, vec3(1.0, 0.7, 0.36), vOpen.y * (gl_FrontFacing ? 0.18 : 0.85) * exp(-vTone.x * mix(5.0, 2.1, vRing)) * mix(0.55, 1.0, vRing));
         #endif
         #ifdef LEAF
           float ra = length(vL.xz), an = atan(vL.x, vL.z);
           c = mix(c, vec3(0.82, 0.71, 1.0), clamp(hair(sin(an * 4.5) * ra, 1.2) * 0.4 * (1.0 - ra) + hair(ra - 0.93, 1.4) * 0.45, 0.0, 1.0) * (1.0 - under));
-        #endif
-        #ifdef LAUNCH
-          float ra = length(vL.xz), an = atan(vL.x, vL.z);
-          float top = step(0.03, vL.y) * step(0.3, n.y);
-          float panes = hair(cos(an * 4.5) * ra, 1.8) * step(0.45, ra) * step(ra, 0.85);
-          c = mix(c, vec3(0.87, 0.77, 1.0), clamp(top * (panes * 0.5 + hair(ra - 0.43, 1.8) * 0.8 + hair(ra - 0.86, 1.4) * 0.5 + 0.16 * exp(-abs(ra - 0.43) * 22.0)), 0.0, 1.0));
         #endif
         c = mix(c, deep, under);
         gl_FragColor = vec4(c, 1.0);
@@ -132,7 +142,9 @@ export const surface = () =>
         gl_Position = projectionMatrix * viewMatrix * p;
       }`,
     fragmentShader: WAVE + /* glsl */ `
-      uniform vec3 near, far, glint, amber; uniform float moon, lit; varying vec3 vP;
+      uniform vec3 near, far, glint, amber, deep; uniform float moon, lit; uniform vec4 shade[3]; varying vec3 vP;
+      /** 1 where a wave is wide enough to draw, 0 where it would be finer than a pixel and flicker. */
+      float clear(float phase) { return 1.0 - smoothstep(0.35, 1.25, fwidth(phase)); }
       void main() {
         float d = clamp((0.6 - vP.z) / 17.0, 0.0, 1.0);
         float k = sqrt(d);
@@ -140,10 +152,11 @@ export const surface = () =>
         vec2 q = vec2(vP.x, vP.z * 2.6);
         float ripple = sin(q.y * 2.1 + sin(q.x * 0.9 + time * 0.5) * 1.6 + time * 0.9) * 0.5 + 0.5;
         ripple *= sin(q.x * 1.7 + q.y * 0.6 - time * 0.6) * 0.5 + 0.5;
-        c += (ripple - 0.25) * 0.07;
+        c += (ripple - 0.25) * 0.07 * clear(q.y * 2.1);
         float path = exp(-pow((vP.x - moon) / (0.9 + 3.4 * d), 2.0));
-        float dash = smoothstep(0.42, 0.95, sin(q.y * 4.6 + sin(q.x * 2.3 + time) * 1.2 + time * 1.3) * 0.5 + 0.5);
+        float dash = mix(0.34, smoothstep(0.42, 0.95, sin(q.y * 4.6 + sin(q.x * 2.3 + time) * 1.2 + time * 1.3) * 0.5 + 0.5), clear(q.y * 4.6));
         c = mix(c, glint, path * (0.12 + 0.55 * dash) * (0.35 + 0.65 * k));
+        for (int i = 0; i < 3; i++) { vec2 e = (vP.xz - shade[i].xy) / (shade[i].w * vec2(1.0, 0.62)); c = mix(c, deep, shade[i].z * exp(-dot(e, e) * 1.6)); }
         c = mix(c, glint, clamp(ringAt(vP.xz) * 0.6, 0.0, 0.8));
         c = mix(c, amber, lit * exp(-(0.6 - vP.z) * 2.4) * 0.5);
         gl_FragColor = vec4(c, mix(0.94, 0.0, smoothstep(0.62, 1.0, d)));
@@ -192,22 +205,64 @@ export const halo = () =>
     fragmentShader: `uniform vec3 amber; uniform float lit; varying float vY; void main() { gl_FragColor = vec4(amber, lit * exp(-vY * 5.5) * 0.42); }`,
   });
 
-export const bubble = () =>
+/**
+ * A painted picture that stands in the pond and faces the camera. As a MIRROR it
+ * lies upside down under the surface: broken by the ripples, fading with depth,
+ * and gone where the water ends at the front.
+ */
+export const painted = (map: Texture, kind?: "MIRROR") =>
   new ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { ...shared, strong: { value: 1 } },
-    vertexShader: `varying vec3 vN; varying vec3 vP; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: /* glsl */ `
-      varying vec3 vN; varying vec3 vP;
+    transparent: true, depthWrite: false, premultipliedAlpha: true, side: DoubleSide, defines: kind ? { [kind]: "" } : {},
+    uniforms: { ...shared, map: { value: map }, place: { value: new Vector3() }, at: { value: new Vector2() }, shape: { value: new Vector3(1, 1, 0) }, alpha: { value: 1 }, dark: { value: 0 }, moonlit: { value: 0 }, front: { value: 0.58 } },
+    vertexShader: /* glsl */ `
+      uniform vec3 place, shape; uniform vec2 at; uniform float level; varying vec2 vUv; varying vec3 vP;
       void main() {
-        vec3 v = normalize(cameraPosition - vP); vec3 n = normalize(vN);
-        float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.4);
-        // Two window panes high on the left and a small one on the right, clear of the eyes.
-        float turn = atan(n.x, n.y), out1 = length(n.xy);
-        float shell = smoothstep(0.79, 0.81, out1) * (1.0 - smoothstep(0.9, 0.92, out1)) * step(0.0, n.z);
-        float left = smoothstep(-1.12, -1.09, turn) * (1.0 - smoothstep(-0.55, -0.52, turn)) * smoothstep(0.012, 0.03, abs(turn + 0.94));
-        float right = smoothstep(0.62, 0.65, turn) * (1.0 - smoothstep(0.86, 0.89, turn));
-        float shine = shell * (left * 0.8 + right * 0.6);
-        gl_FragColor = vec4(mix(vec3(0.82, 0.74, 1.0), vec3(1.0), shine), clamp(0.05 + f * 0.62 + shine, 0.0, 0.95));
+        vUv = uv;
+        vec2 q = uv - at;
+        float s = sin(shape.z), c = cos(shape.z);
+        q = vec2(q.x * c - q.y * s, q.x * s + q.y * c) * shape.xy;
+        vP = place + vec3(q, 0.0);
+        #ifdef MIRROR
+          vP.y = 2.0 * level - vP.y;
+        #endif
+        gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map; uniform float alpha, dark, level, time, moonlit, front, star; uniform vec3 deep, shape; varying vec2 vUv; varying vec3 vP;
+      void main() {
+        vec2 p = vUv; float a = alpha;
+        #ifdef MIRROR
+          vec3 hit = mix(cameraPosition, vP, (level - cameraPosition.y) / (vP.y - cameraPosition.y));
+          if (hit.z > front || vP.y > level) discard;
+          p.x += sin(hit.z * 9.0 + time * 1.7) * 0.012;
+          a *= exp(-(level - vP.y) * 0.75);
+        #endif
+        vec4 c = texture2D(map, p) * a;
+        #ifndef MIRROR
+          vec2 e = (vUv - vec2(0.5, 0.53)) * vec2(3.4, 5.6);
+          c.rgb = mix(c.rgb, deep * c.a, dark * exp(-dot(e, e)));
+          // At night the moon stands to its right: a soft bright edge on that side, whichever way it is turned.
+          float s = sin(shape.z), k = cos(shape.z);
+          vec2 to = vec2(0.86, 0.5); to = vec2(to.x * k + to.y * s, to.y * k - to.x * s);
+          float past = texture2D(map, p + to * 0.02, 2.5).a * a;
+          c.rgb = c.rgb * (1.0 + 0.14 * moonlit * star) + vec3(0.83, 0.76, 1.0) * c.a * clamp(c.a - past, 0.0, 1.0) * 0.75 * moonlit * star;
+        #endif
+        gl_FragColor = c;
+      }`,
+  });
+
+/** The light a leap leaves behind: bright where the frog is, thin and gone where it was. */
+export const trail = () =>
+  new ShaderMaterial({
+    transparent: true, depthWrite: false, side: DoubleSide, uniforms: { ...shared },
+    vertexShader: `attribute vec2 place; varying vec2 vQ; void main() { vQ = place; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vQ; uniform float star, time;
+      void main() {
+        float s = abs(vQ.y * 2.0 - 1.0), core = exp(-s * s * 12.0);
+        vec3 veil = mix(vec3(0.5, 0.27, 0.95), vec3(0.64, 0.42, 1.0), star), heart = mix(vec3(0.72, 0.5, 1.0), vec3(0.95, 0.88, 1.0), star);
+        // small amber lights ride along, as on the frog's back
+        vec2 at = vec2(vQ.x * 15.0, 0.0); float lamp = exp(-(pow((fract(at.x) - 0.5) * 1.7, 2.0) + pow((vQ.y - 0.5 - 0.17 * sin(floor(at.x) * 2.4)) * 4.6, 2.0)) * 26.0);
+        gl_FragColor = vec4(mix(mix(veil, heart, core), vec3(1.0, 0.76, 0.3), lamp), min(1.0, (1.0 - s * s) * (0.5 + 0.35 * core) + lamp * 0.9) * pow(1.0 - vQ.x, 0.65) * smoothstep(0.0, 0.1, vQ.x));
       }`,
   });
 

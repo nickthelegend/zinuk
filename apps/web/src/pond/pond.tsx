@@ -9,6 +9,7 @@ import { price as fmt } from "../lib/format";
 import { useTheme } from "../lib/theme";
 import { FRONT, headOf, heightAt, padAt, PondEngine, project, type Bud, type BudView, type PondEvent, type PondView } from "./engine";
 import { drawFlat, loadArt, type Art } from "./flat";
+import { FROG, loadFirst, loadFrog, type Pictures } from "./poses";
 import { heightOf, nudge, priceAt, ticksFor } from "./rules";
 import { buzz, sound } from "./sound";
 import "./pond.css";
@@ -79,7 +80,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
   const [sized, setSized] = useState(false);
   const dirty = useRef(true);
   const owner = useRef<"flat" | "3d">("flat");
-  const art = useRef<Art>({});
+  const art = useRef<Art>({}), frog = useRef<Pictures>({});
   engine.still = still;
   dirty.current = true;
 
@@ -94,6 +95,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       else if (e === "stop") (sound.stop(), buzz(30));
       else if (e === "win") (sound.win(), buzz([20, 40, 20]));
       else if (e === "leap") sound.leap();
+      else if (e === "land") (sound.land(), buzz(24));
     }
     event.current?.(e);
   };
@@ -109,20 +111,25 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     const put = (el: HTMLElement | null | undefined, x: number, y: number) => {
       if (el) el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     };
+    // Numbers step aside while the frog passes in front of them.
+    const g = f.frog;
+    const [fx, fy] = project(c, g.x, g.y + FROG * 0.42 * g.size, g.z);
+    const reach = g.near > 0.05 ? FROG * 0.5 * g.size * c.u : 0;
     for (const b of f.buds) {
       const el = tags.current.get(b.id);
       if (!el) continue;
       // A sealed bud's name hangs under the surface, a sleeper's numbers under its foot, the rest stand on the flower.
       const sleeps = b.asleep > 0.5;
       const hangs = !f.beat && !b.me;
-      const [x, y] = hangs ? project(c, b.x, f.level, FRONT) : project(c, b.x, sleeps ? b.y : b.y + 0.1 + headOf(b.w) * (1.02 - 0.36 * b.open), 0);
+      const [x, y] = hangs ? project(c, b.x, f.level, FRONT) : project(c, b.x, sleeps ? b.y : b.y + 0.1 + headOf(b.w) * (1.02 - 0.14 * b.open), 0);
       put(el, x, hangs ? y + 9 : sleeps ? y + 6 : y - 7);
       const way = hangs || sleeps ? "1" : "0";
       if (el.dataset.hang !== way) el.dataset.hang = way;
       const room = Math.round(b.w * c.u);
       const size = b.me ? "me" : room < 40 ? "none" : room < 58 ? "num" : "all";
       if (el.dataset.size !== size) el.dataset.size = size;
-      const show = !f.beat || f.beat.stand > 0.55 ? "1" : "0";
+      const hidden = reach > 0 && Math.abs(x - fx) < reach + 26 && Math.abs(y - 20 - fy) < reach * 0.8 + 18;
+      const show = (!f.beat || f.beat.stand > (b.me ? 0.55 : 0.93)) && !hidden ? "1" : "0";
       if (el.dataset.show !== show) el.dataset.show = show;
       if (b.me && grip.current) {
         put(grip.current, x, project(c, b.x, b.y + headOf(b.w) * 0.5, 0)[1]);
@@ -170,11 +177,17 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       if (still && !dirty.current && !engine.pressed && engine.holding.p === 0) return;
       dirty.current = false;
       if (owner.current === "flat") drive(dt);
-      if (flat.current) drawFlat(flat.current, engine, theme, art.current);
+      if (flat.current) drawFlat(flat.current, engine, theme, art.current, frog.current);
     };
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
   }, [mode, awake, still, theme, engine, drive, sized]);
+
+  useEffect(() => {
+    const show = (p: Pictures) => ((frog.current = p), (dirty.current = true));
+    void loadFirst().then(show);
+    loadFrog().then(show, (e: unknown) => console.warn("A picture of the frog is missing.", e));
+  }, []);
 
   // 3D comes after the first paint, and never for people who asked for no motion
   const stay = useCallback(() => {
@@ -233,6 +246,11 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     return heightAt(engine.camera, e.clientY - r.top - from.current!.dy);
   };
 
+  /** On a phone the lowest price shows only while you pull. */
+  const pull = (on: boolean) => {
+    if (low.current) low.current.dataset.pull = String(on);
+  };
+
   const ticks = ticksFor(engine.frame.scale);
   const sold = view.settled && view.ladder.sold > 0;
   return (
@@ -250,8 +268,8 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
 
       <div className="pond-over" aria-hidden="true" data-lit={view.settled}>
         {ticks.map((v) => <span key={v} className="pond-tick mono" ref={(el) => void (el ? marks.current.set(v, el) : marks.current.delete(v))}><i />{fmt(BigInt(v))}</span>)}
-        {!view.settled && <div className="pond-low" ref={low}><span className="mono">{fmt(view.base)}</span> lowest</div>}
-        <div className="pond-line" ref={line} data-on="false">{sold && <span><b className="mono">{fmt(view.ladder.price)}</b> each</span>}</div>
+        {!view.settled && <div className="pond-low" ref={low} data-pull="false"><span className="mono">{fmt(view.base)}</span> lowest</div>}
+        <div className="pond-line" ref={line} data-on="false">{sold && <span><b className="mono">{fmt(view.ladder.price)}</b> USDC each</span>}</div>
         {view.buds.map((b) => (
           <div key={b.id} className={`pond-tag${b.me ? " me" : ""}`} data-state={b.state} ref={(el) => void (el ? tags.current.set(b.id, el) : tags.current.delete(b.id))}>
             <Tag b={b} view={view} draft={draft} />
@@ -275,12 +293,15 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
             const r = box.current!.getBoundingClientRect();
             const foot = project(engine.camera, 0, heightOf(engine.draft.price, engine.frame.scale), 0)[1];
             from.current = { dy: e.clientY - r.top - foot };
+            pull(true);
             if (loud) sound.press();
             buzz(6);
           }}
           onPointerMove={(e) => from.current && move(priceAt(toPrice(e), engine.frame.scale, view.base))}
-          onPointerUp={() => (from.current = null)}
-          onPointerCancel={() => (from.current = null)}
+          onPointerUp={() => ((from.current = null), pull(false))}
+          onPointerCancel={() => ((from.current = null), pull(false))}
+          onFocus={(e) => e.currentTarget.matches(":focus-visible") && pull(true)}
+          onBlur={() => pull(false)}
           onKeyDown={(e) => {
             const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
             if (by) (e.preventDefault(), move(nudge(engine.draft.price, by, view.base)));
@@ -298,7 +319,7 @@ function Tag({ b, view, draft }: { b: BudView; view: PondView; draft: { price: b
     const row = view.ladder.rows.find((r) => r.bidder === b.id);
     return <>{row ? <b className="mono">{fmt(row.maxPrice)}</b> : null}<span>{b.name}</span></>;
   }
-  if (b.me) return <b className="mono">{b.state === "draft" && <svg width="10" height="18" viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 6 5 2l3.5 4M1.5 12 5 16l3.5-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}{fmt(b.state === "draft" ? draft.price : (b.price ?? 0n))}</b>;
+  if (b.me) return <b className="mono">{b.state === "draft" && <svg width="10" height="18" viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 6 5 2l3.5 4M1.5 12 5 16l3.5-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}{fmt(b.state === "draft" ? draft.price : (b.price ?? 0n))}<small>USDC</small></b>;
   return <span>{b.name}</span>;
 }
 

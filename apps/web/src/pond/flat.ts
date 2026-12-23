@@ -4,8 +4,9 @@
  * who asked for no motion.
  */
 import type { Theme } from "../lib/theme";
-import { FRONT, headOf, project, type PondEngine } from "./engine";
+import { BACK, FRONT, headOf, padAt, project, type Camera, type PondEngine } from "./engine";
 import { lookOf } from "./colors";
+import { PAD, PAD_AT, PAD_FLAT, PAD_LIT, PAD_WIDE, placeFrog, type Pictures, type Placed } from "./poses";
 
 const rgba = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",")},${a})`;
 
@@ -20,9 +21,9 @@ function petal(x: CanvasRenderingContext2D, len: number, wide: number, turn: num
   x.bezierCurveTo(wide * 0.8, -len * 0.78, wide, -len * 0.3, 0, 0);
   x.fillStyle = fill;
   x.fill();
-  // glass catches light along its edge
-  x.strokeStyle = "rgba(238,222,255,0.6)";
-  x.lineWidth = Math.max(0.8, len * 0.014);
+  // a soft pale edge
+  x.strokeStyle = "rgba(214,184,255,0.4)";
+  x.lineWidth = Math.max(0.8, len * 0.02);
   x.stroke();
   x.restore();
 }
@@ -63,10 +64,10 @@ const oval = (x: CanvasRenderingContext2D, cx: number, cy: number, rx: number, r
 };
 
 /* ---------- the drawn pictures, for a pond that stays drawn ---------- */
-const ART = { sit: "frog-sit-dim", pad: "launch-pad", closed: "bud-closed", half: "bud-half", bloom: "bud-bloom" } as const;
+const ART = { closed: "bud-closed", half: "bud-half", bloom: "bud-bloom-front" } as const;
 export type Art = Partial<Record<keyof typeof ART, HTMLImageElement>>;
 /** Where the flower sits in its square picture, without the little stem below it: left, top, right, bottom. */
-const HEAD = { closed: [0.2, 0.06, 0.8, 0.745], half: [0.13, 0.075, 0.87, 0.72], bloom: [0.015, 0.065, 0.99, 0.72] } as const;
+const HEAD = { closed: [0.2, 0.06, 0.8, 0.745], half: [0.13, 0.075, 0.87, 0.72], bloom: [0.014, 0.204, 0.986, 0.805] } as const;
 let pictures: Art | null = null;
 /** Loads the pictures once. Only called when the 3D scene isn't coming. */
 export function loadArt(done: () => void): Art {
@@ -85,7 +86,21 @@ function flower(x: CanvasRenderingContext2D, img: HTMLImageElement, kind: keyof 
   x.drawImage(img, l * s, t * s, (r - l) * s, (b - t) * s, bx - w / 2, foot - high, w, high);
 }
 
-export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: Theme, art: Art = {}) {
+/** One painted picture, placed as the 3D pond places it. */
+function painted(x: CanvasRenderingContext2D, c: Camera, img: HTMLImageElement | undefined, p: Pick<Placed, "x" | "y" | "z" | "side" | "at"> & Partial<Placed>) {
+  if (!img || (p.alpha ?? 1) <= 0.004) return;
+  const [px, py] = project(c, p.x, p.y, p.z);
+  const s = (project(c, p.x + 1, p.y, p.z)[0] - px) * p.side;
+  x.save();
+  x.globalAlpha *= p.alpha ?? 1;
+  x.translate(px, py);
+  x.scale(p.wide ?? 1, p.tall ?? 1);
+  x.rotate(-(p.turn ?? 0));
+  x.drawImage(img, -p.at[0] * s, -p.at[1] * s, s, s);
+  x.restore();
+}
+
+export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: Theme, art: Art = {}, frog: Pictures = {}) {
   const { camera: c, frame: f } = engine;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.round(c.w * dpr), h = Math.round(c.h * dpr);
@@ -107,58 +122,16 @@ export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: T
   x.fillStyle = top;
   x.fillRect(0, far, c.w, edge - far);
 
-  // the pad and the frog
+  // the pads and the frog
   const g = f.frog;
-  const [px, py] = project(c, g.x, f.level, -3.4);
-  const u = project(c, g.x + 1, f.level, -3.4)[0] - px;
-  const sits = art.sit && !g.gone && g.y <= f.level + 0.05;
-  if (sits) {
-    const s = u * 5.1;
-    x.drawImage(art.sit!, px - s * 0.5, py - s * 0.81, s, s);
-  } else if (art.pad && g.gone) {
-    const s = u * 4.15;
-    x.drawImage(art.pad, px - s * 0.5, py - s * 0.33, s, s * 0.56);
-  } else {
-  lily(x, px, py - u * 0.1, u * 1.95, 0.2, u * 0.16, "#5a2bc8", "#8a55f0", "rgba(222,196,255,0.7)");
-  oval(x, px, py - u * 0.14, u * 0.82, u * 0.16, "#9a62ff");
-  for (let i = 0; i < 17; i++) {
-    const a = 0.46 + (i / 16) * (Math.PI * 2 - 0.92);
-    oval(x, px + Math.sin(a) * u * 1.84, py - u * 0.12 + Math.cos(a) * u * 0.37, u * 0.035, u * 0.03, f.line ? "#ffd27a" : "#cdb8ff");
+  const start = padAt(c);
+  for (const p of [{ x: start, up: 1, lit: f.line }, { ...f.shore, lit: (f.beat?.landed ?? 0) > 0 }]) {
+    const look = { x: p.x, y: f.level + 0.05 - 0.7 * (1 - p.up), z: BACK, side: PAD_WIDE * c.pad, at: PAD_AT, tall: PAD_FLAT, alpha: p.up };
+    painted(x, c, frog[PAD], look);
+    if (p.lit) painted(x, c, frog[PAD_LIT], look);
   }
-  }
-  if (!g.gone && !sits) {
-    const [fx, fy] = project(c, g.x, g.y, g.z);
-    const s = (project(c, g.x + 1, g.y, g.z)[0] - fx) * 1.16;
-    x.save();
-    x.translate(fx, fy - s * 0.1);
-    x.scale((1 + g.crouch * 0.16) / Math.sqrt(g.stretch), (1 - g.crouch * 0.3) * g.stretch);
-    for (const k of [-1, 1]) {
-      oval(x, k * s * 0.62, -s * 0.2, s * 0.26, s * 0.2, "#6c3fe0");
-      for (const j of [-1, 0, 1]) oval(x, k * s * 0.84 + j * s * 0.13, -s * 0.03, s * 0.09, s * 0.06, "#ff8a3d");
-    }
-    oval(x, 0, -s * 0.46, s * 0.58, s * 0.44, "#7d4bf0");
-    oval(x, 0, -s * 0.4, s * 0.36, s * 0.32, "#dccbff");
-    oval(x, 0, -s * 0.94, s * 0.68, s * 0.48, "#8a58f7");
-    for (const k of [-1, 1]) {
-      oval(x, k * s * 0.4, -s * 1.32, s * 0.24, s * 0.24, "#8a58f7");
-      oval(x, k * s * 0.4, -s * 1.34, s * 0.17, s * 0.17, "#ffb52e");
-      oval(x, k * s * 0.4 + g.lookX * s * 0.05, -s * (1.34 + g.lookY * 0.045), s * 0.09, s * 0.07, "#170a33");
-    }
-    x.beginPath();
-    x.arc(0, -s * 0.98, s * 0.26, Math.PI * 0.18, Math.PI * 0.82);
-    x.lineWidth = Math.max(1.4, s * 0.035);
-    x.strokeStyle = "#170a33";
-    x.lineCap = "round";
-    x.stroke();
-    x.beginPath();
-    x.ellipse(0, -s * 1.06, s * 0.9, s * 0.82, 0, 0, Math.PI * 2);
-    x.strokeStyle = "rgba(255,255,255,0.6)";
-    x.lineWidth = Math.max(1, s * 0.03);
-    x.stroke();
-    x.fillStyle = "rgba(220,205,255,0.1)";
-    x.fill();
-    x.restore();
-  }
+  const jumper = () => placeFrog(g).forEach((p) => painted(x, c, frog[p.file], { ...p, y: p.y + (g.near === 0 ? 0.09 : 0) }));
+  if (g.near <= 0.35) jumper();
 
   for (const b of f.buds) {
     const [bx, by] = project(c, b.x, b.y, 0);
@@ -198,6 +171,12 @@ export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: T
     }
     if (b.won > 0.02) oval(x, 0, -len * 0.24, len * 0.16 * b.won, len * 0.12 * b.won, "#ffc043");
     x.restore();
+  }
+
+  if (g.near > 0.35) jumper();
+  for (const k of f.coins) {
+    const [cx, cy] = project(c, k.x, k.y, k.z);
+    oval(x, cx, cy, 0.17 * c.u * (0.35 + 0.65 * Math.abs(Math.cos(k.turn))), 0.17 * c.u, "#ffbd3a");
   }
 
   // the cut side of the water, over the feet

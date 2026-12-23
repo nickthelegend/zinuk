@@ -112,13 +112,15 @@ export function sealedPlaces(count: number, mine: number, width: number, myWidth
 /** After the opening: highest price first, each as wide as its amount, side by side. */
 export function ladderPlaces(l: Ladder, width: number): Place[] {
   const span = Math.max(l.wanted, l.units, 1);
-  return l.rows.map((r) => ({ x: ((r.from + r.to) / 2 / span) * width - width / 2, w: ((r.to - r.from) / span) * width }));
+  // A little water between them, so flowers and numbers stand clear of each other.
+  const gap = Math.min(0.5, width * 0.045), room = width - gap * Math.max(0, l.rows.length - 1);
+  return l.rows.map((r, i) => ({ x: ((r.from + r.to) / 2 / span) * room + i * gap - width / 2, w: ((r.to - r.from) / span) * room }));
 }
 /** How wide a bud of `amount` coins is, on the same measure for the draft and the result. */
 export const widthOf = (amount: number, units: number, width: number) => (amount / Math.max(1, units * 1.35)) * width;
 
 /* ---------- the opening, second by second ---------- */
-export const BEAT = { open: 0, rise: 1.5, stop: 3.3, bloom: 4.1, crouch: 4.3, leap: 4.7, gone: 6.2, end: 6.4 } as const;
+export const BEAT = { open: 0, rise: 1.5, stop: 3.3, bloom: 4.0, crouch: 3.75, leap: 4.2, land: 5.85, cheer: 6.05, sit: 7.25, home: 8.0, end: 8.2 } as const;
 export interface Beat {
   /** Buds from sealed (0) to half open (1), all in the same second. */
   open: number;
@@ -130,9 +132,12 @@ export interface Beat {
   line: boolean;
   /** Winners from half open (0) to full bloom (1). */
   bloom: number;
-  /** The frog: 0 to 1 while it crouches, then 0 to 1 through the leap. */
+  /** The frog: 0 to 1 while it crouches, 0 to 1 through the leap, then how long ago it landed, in seconds. */
   crouch: number;
   leap: number;
+  landed: number;
+  /** On a phone the winners stand in front of the pad it landed on, so it hops back to the free one: 0 to 1. */
+  home: number;
   over: boolean;
 }
 export function beatAt(t: number): Beat {
@@ -143,7 +148,9 @@ export function beatAt(t: number): Beat {
     line: t >= BEAT.stop,
     bloom: smooth(BEAT.stop, BEAT.bloom, t),
     crouch: smooth(BEAT.crouch, BEAT.leap, t) * (1 - smooth(BEAT.leap, BEAT.leap + 0.12, t)),
-    leap: clamp((t - BEAT.leap) / (BEAT.gone - BEAT.leap), 0, 1),
+    leap: clamp((t - BEAT.leap) / (BEAT.land - BEAT.leap), 0, 1),
+    landed: Math.max(0, t - BEAT.land),
+    home: clamp((t - BEAT.sit) / (BEAT.home - BEAT.sit), 0, 1),
     over: t >= BEAT.end,
   };
 }
@@ -173,11 +180,68 @@ export function standAt(beat: Beat, row: { maxPrice: bigint; won: number }, s: S
   return { y: Math.min(y, level - head - 0.12), open: 0, asleep };
 }
 
-/** The frog's flight for 0..1: a hop, a breath in the air, then up and out over the top edge (`sky` units up). */
-export function leapAt(p: number, sky: number) {
+/* ---------- the leap ---------- */
+export interface Arc {
+  /** Where it jumps off and where it lands. */
+  from: number;
+  to: number;
+  /** Height of the highest point above the water. */
+  high: number;
+  /** How much larger it is there than on its pad. */
+  grow: number;
+}
+/** How the height runs through a leap: fast up, wide over the top, fast down. */
+const bow = (p: number) => 1 - Math.abs(2 * p - 1) ** 2.4;
+/** The frog's place at 0..1 of the leap: across in even steps, over the top in a bow, towards you and away again, and larger while it is near. */
+export function leapAt(p: number, arc: Arc) {
   const q = clamp(p, 0, 1);
-  const hop = 1 - (1 - Math.min(1, q / 0.42)) ** 2;
-  return { y: sky * (0.24 * hop + 0.76 * q ** 3), z: 3 * q * q, turn: q * q * 0.5, stretch: 1 + 0.3 * smooth(0, 0.1, q) * (1 - 0.8 * smooth(0.2, 0.45, q)) + 0.3 * smooth(0.5, 0.8, q) };
+  const near = Math.sin(Math.PI * q);
+  return { x: arc.from + (arc.to - arc.from) * q, y: arc.high * bow(q), near, size: 1 + (arc.grow - 1) * near ** 0.8 };
+}
+/** Which way it flies: the angle of its path, up being positive. */
+export function headingAt(p: number, arc: Arc) {
+  const a = leapAt(p - 0.012, arc), b = leapAt(p + 0.012, arc);
+  return Math.atan2(b.y - a.y, Math.abs(b.x - a.x) || 1e-6);
+}
+/** When the frog is right over a place, as 0..1 of the leap. */
+export const over = (x: number, arc: Arc) => clamp((x - arc.from) / (arc.to - arc.from || 1), 0.12, 0.88);
+
+/** Seconds a coin needs from the frog to a flower. */
+const FALL = 0.62;
+/** Seconds between two coins. */
+const GAP = 0.055;
+/** The moment (seconds of the opening) the first coin lands in a flower standing at `x`. */
+export const catchAt = (x: number, arc: Arc) => BEAT.leap + over(x, arc) * (BEAT.land - BEAT.leap) + FALL * 0.55;
+/**
+ * Coin number `i` on its way from the frog into a flower whose heart is at
+ * (x, y) above the water; null before it drops and after it is in.
+ */
+export function coinAt(t: number, i: number, x: number, y: number, arc: Arc) {
+  const drop = catchAt(x, arc) - FALL + i * GAP;
+  const k = (t - drop) / FALL;
+  if (k <= 0 || k >= 1) return null;
+  const p = clamp((drop - BEAT.leap) / (BEAT.land - BEAT.leap), 0, 1);
+  const a = leapAt(p, arc);
+  const side = Math.sin(i * 2.4) * 0.5 * Math.sin(Math.PI * k);
+  return { x: a.x + (x - a.x) * k + side, y: a.y + 0.7 + 0.9 * k * (1 - k) * 2 + (y - a.y - 0.7) * k * k, near: a.near * (1 - k), turn: t * 9 + i };
+}
+
+export type Pose = "sit" | "blink" | "lookup" | "crouch" | "push" | "air" | "peak" | "land" | "cheer";
+/** What the frog does at a beat. `up` is how high it has to look, 0 to 1. */
+const flight = (p: number): Pose => (p < 0.16 ? "push" : p < 0.56 ? "air" : p < 0.9 ? "peak" : "land");
+/** `back`: it hops home again after the cheer. */
+export function poseAt(beat: Beat | null, sold: boolean, up: number, t: number, back = false): Pose {
+  if (beat && sold) {
+    // Upright, with its arms up: it only faces one way.
+    if (back && beat.home > 0 && beat.home < 1) return beat.home < 0.9 ? "cheer" : "land";
+    if (beat.landed > 0 && beat.landed < BEAT.cheer - BEAT.land) return "land";
+    if (beat.landed > 0 && beat.landed < BEAT.sit - BEAT.land) return "cheer";
+    if (beat.leap > 0 && beat.leap < 1) return flight(beat.leap);
+    if (beat.crouch > 0.12) return "crouch";
+    if (beat.water > 0 && beat.leap === 0) return "lookup";
+  }
+  if ((t + 1.3) % 4.1 < 0.13) return "blink";
+  return up > 0.45 ? "lookup" : "sit";
 }
 
 /* ---------- water ---------- */
