@@ -5,6 +5,7 @@
  * Without a key it fails with "Setup required"; nothing is answered locally.
  */
 import { coinView, fromUnits } from "@zinuk/sdk";
+import { askClaude } from "./claude.js";
 import { anthropicKey, MODEL } from "./env.js";
 import { market } from "./indexer.js";
 
@@ -13,8 +14,7 @@ export const askReady = () => (anthropicKey() ? null : "Setup required: ANTHROPI
 const usdc = (v: bigint | string | number) => `${fromUnits(BigInt(v), 7, 7).replace(/\.?0+$/, "")} USDC`;
 
 export async function ask(coin: string, question: string): Promise<{ answer: string; reads: { label: string; value: string }[] }> {
-  const key = anthropicKey();
-  if (!key) throw new Error(askReady()!);
+  if (askReady()) throw new Error(askReady()!);
   const [v, m] = await Promise.all([coinView(coin), market(coin)]);
   const ev = m.events;
   const trades = ev.filter((e) => ["auction", "buy", "sell", "redeem"].includes(e.kind));
@@ -48,20 +48,13 @@ export async function ask(coin: string, question: string): Promise<{ answer: str
         : "none",
     },
   ];
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 400,
-      system:
-        "You explain one Zinuk moment coin on Stellar testnet. Zinuk coins open with a sealed-bid auction (all winners pay one clearing price), then trade on a bonding curve in USDC; part of each buy (at least 20% of the curve price) goes to a floor vault any holder can redeem against. Answer in at most 4 short plain sentences, using ONLY the live reads given. If the reads don't answer the question, say so. Never give financial advice or predictions; this is testnet with no real money.",
-      messages: [{ role: "user", content: `Live reads:\n${reads.map((x) => `- ${x.label}: ${x.value}`).join("\n")}\n\nQuestion: ${question.slice(0, 400)}` }],
-    }),
+  const j = await askClaude({
+    model: MODEL,
+    max_tokens: 400,
+    system:
+      "You explain one Zinuk moment coin on Stellar testnet. Zinuk coins open with a sealed-bid auction (all winners pay one clearing price), then trade on a bonding curve in USDC; part of each buy (at least 20% of the curve price) goes to a floor vault any holder can redeem against. Answer in at most 4 short plain sentences, using ONLY the live reads given. If the reads don't answer the question, say so. Never give financial advice or predictions; this is testnet with no real money.",
+    messages: [{ role: "user", content: `Live reads:\n${reads.map((x) => `- ${x.label}: ${x.value}`).join("\n")}\n\nQuestion: ${question.slice(0, 400)}` }],
   });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const j: any = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`Claude answered ${r.status}: ${j?.error?.message ?? "no detail"}`);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const answer = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
   if (!answer) throw new Error("Claude returned no answer.");

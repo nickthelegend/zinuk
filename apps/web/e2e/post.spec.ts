@@ -52,7 +52,7 @@ test("when a launch fails, the reason is on screen next to the button", async ({
   await expect(go).toBeEnabled({ timeout: 60_000 });
   await page.getByLabel("Title").fill("");
   await go.click();
-  const why = page.getByRole("alert");
-  await expect(why).toHaveText("A moment needs a title and a caption.");
+  const why = page.getByRole("alert").filter({ hasText: "A moment needs a title and a caption." });
+  await expect(why).toHaveCount(1);
   await expect(why).toBeInViewport({ ratio: 1 });
 });
