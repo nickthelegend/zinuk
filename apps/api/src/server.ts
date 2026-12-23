@@ -10,13 +10,13 @@ import { randomBytes } from "node:crypto";
 import { xdr } from "@stellar/stellar-sdk";
 import {
   TESTNET, keypairSigner, deployAccount, prepareAccountCall, finishAccountCall, claimGift, getGift, coinView, factory,
-  bindBluesky, claimBluesky, boundTo, pendingTips, atproto, type PreparedAccountCall, type WebAuthnAssertion,
+  bindBluesky, claimBluesky, boundTo, waitingFor, atproto, type PreparedAccountCall, type WebAuthnAssertion,
 } from "@zinuk/sdk";
 import { PORT, sponsorKey, sponsorNow } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
 import { addMoment, listMoments, mediaPath, receiveMedia, saveMedia, sweepMedia, updateMoment, EXT, MEDIA_TYPES, type Moment } from "./store.js";
 import { Limit, Refusal, limits, visitor } from "./guard.js";
-import { market, marketPacked, startIndexer } from "./indexer.js";
+import { market, marketPacked, startIndexer, knownCoins } from "./indexer.js";
 import { ask, askReady } from "./ask.js";
 import * as social from "./social.js";
 import { serveWeb } from "./static.js";
@@ -126,7 +126,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     }
     return;
   }
-  if (req.method === "GET" && p === "/api/moments") return send(res, 200, { moments: listMoments() });
+  if (req.method === "GET" && p === "/api/moments") return send(res, 200, { moments: listMoments().filter((x) => !x.coin || x.factory === TESTNET.factory) });
   if (req.method === "POST" && p === "/api/moments/write") {
     const b = await json<{ frames: string[]; note?: string; seconds: number }>(req, 4 * 1048576);
     if (!Array.isArray(b.frames) || b.frames.length === 0) throw new HttpError(400, "send 1 to 3 frames");
@@ -186,7 +186,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (!isAddr(b.coin) || !(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Zinuk's factory");
     const v = await coinView(b.coin);
     if (Buffer.from(v.meta.media_hash).toString("hex") !== mom.mediaHash) throw new HttpError(400, "that coin's media_hash is a different clip");
-    return send(res, 200, updateMoment(mom.id, { coin: b.coin }));
+    return send(res, 200, updateMoment(mom.id, { coin: b.coin, factory: TESTNET.factory }));
   }
 
   // ---- passkey accounts (fee sponsored) ---------------------------------
@@ -293,9 +293,14 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const handle = url.searchParams.get("handle") ?? "";
     if (!handle) throw new HttpError(400, "handle required");
     const did = await atproto.resolveHandle(handle);
-    const prof = await atproto.profile(did).catch(() => ({ did, handle }));
-    const [tips, bound] = await Promise.all([pendingTips(did), boundTo(did)]);
-    return send(res, 200, { ...prof, did, pending: tips, bound: bound ?? null });
+    const [prof, waiting, bound, early] = await Promise.all([
+      atproto.profile(did).catch(() => ({ did, handle })),
+      waitingFor(did),
+      boundTo(did),
+      // The directory may be slow or down; then the contract says it at the claim.
+      atproto.auditLog(did).then(atproto.isEarlyAccount, () => false),
+    ]);
+    return send(res, 200, { ...prof, did, waiting, bound: bound ?? null, early });
   }
   if (req.method === "POST" && p === "/api/kol/claim") {
     spend(req, limits.claims);
@@ -304,16 +309,17 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const pm = /bsky\.app\/profile\/([^/]+)\/post\/([a-z0-9]+)/i.exec(b.post ?? "") ?? /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([a-z0-9]+)$/i.exec(b.post ?? "");
     if (!pm) throw new HttpError(400, "paste the link to your Bluesky post");
     const did = await atproto.resolveHandle(pm[1]);
-    const proof = await atproto.recordProof(did, "app.bsky.feed.post", pm[2], undefined, askOutside);
-    if (!atproto.verifyCommitOffchain(proof)) throw new HttpError(400, "the post's repo signature did not verify");
-    if (!proof.text?.includes(`juno:${b.claimant}`)) throw new HttpError(400, `the post must contain juno:${b.claimant}`);
-    const sp = keypairSigner(await sponsorKey());
-    const { bind, claim } = await sponsored(async () => {
-      const bind = await bindBluesky(sp, did, b.claimant, proof);
-      const tips = await pendingTips(did);
-      return { bind, claim: tips.length ? await claimBluesky(sp, did) : null };
-    });
-    return send(res, 200, { did, bindTx: bind.txHash, claimTx: claim?.txHash ?? null, claimed: claim?.result ?? 0n });
+    // Linked to this very address already: anybody may have the rest paid out.
+    let bindTx: string | null = null;
+    if ((await boundTo(did)) !== b.claimant) {
+      const proof = await atproto.recordProof(did, "app.bsky.feed.post", pm[2], undefined, askOutside);
+      if (!atproto.verifyCommitOffchain(proof)) throw new HttpError(400, "the post's repo signature did not verify");
+      // Posts from before Dec 23 2026 say "juno:". The contract takes both.
+      if (!["zinuk", "juno"].some((n) => proof.text?.includes(`${n}:${b.claimant}`))) throw new HttpError(400, `the post must contain zinuk:${b.claimant}`);
+      bindTx = (await sponsored(async () => bindBluesky(keypairSigner(await sponsorKey()), did, b.claimant, proof))).txHash;
+    }
+    const { txHashes, amount, left } = await sponsored(async () => claimBluesky(keypairSigner(await sponsorKey()), did));
+    return send(res, 200, { did, bindTx, claimTxs: txHashes, claimed: amount, left });
   }
 
   if (req.method === "GET" && !p.startsWith("/api/") && serveWeb(res, p)) return;
@@ -338,7 +344,11 @@ async function socialRoute(req: IncomingMessage, res: ServerResponse, url: URL) 
   if (get && p === "/api/social/likes") return send(res, 200, social.likes((q("coins") ?? "").split(",").filter(Boolean), q("viewer")));
   if (get && p === "/api/social/follow") return send(res, 200, social.follow(q("wallet") ?? "", q("viewer")));
   if (get && p === "/api/social/comments") return send(res, 200, social.comments(q("coin") ?? ""));
-  if (get && p === "/api/social/posts") return send(res, 200, social.posts({ coin: q("coin"), author: q("author"), limit: Number(q("limit") ?? 30) }));
+  if (get && p === "/api/social/posts") {
+    // The index may be a few seconds behind; the moment knows its coin at once.
+    const ours = new Set([...knownCoins(), ...listMoments().flatMap((x) => (x.factory === TESTNET.factory && x.coin ? [x.coin] : []))]);
+    return send(res, 200, social.posts({ coin: q("coin"), author: q("author"), limit: Number(q("limit") ?? 30) }, (c) => ours.has(c)));
+  }
   const pm = /^\/api\/social\/posts\/([0-9a-f]{16})$/.exec(p);
   if (get && pm) return send(res, 200, social.post(pm[1]));
   if (get && p === "/api/social/saved") return send(res, 200, social.saved(q("wallet") ?? "", q("coin") ?? ""));

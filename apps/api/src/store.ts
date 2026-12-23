@@ -27,6 +27,8 @@ export interface Moment {
   ticker: string;
   createdAt: string;
   coin: string | null;
+  /** The factory that made the coin. A coin of an earlier one is no longer shown. */
+  factory?: string;
   tipKey: string;
   poster?: string;
 }

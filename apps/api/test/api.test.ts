@@ -4,7 +4,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,8 +16,16 @@ import { TESTNET, friendbot } from "@zinuk/sdk";
 
 process.env.ZINUK_DATA = mkdtempSync(join(tmpdir(), "juno-api-test-"));
 
-const COIN = "CCTKG27VFJXVILXD3UMWSFP57YJMJZ4KTKEMVKYJGV6DQPMV6AEP2L3D";
-const LAUNCH_TX = "5dbf63c10086d29a13835b738b4b01a17c3f4962c6bf5ec849342dfc3ebfe49a";
+// The coin of the last scripted run on today's factory (packages/sdk/scripts/e2e-testnet.ts coins): it went through every kind of trade.
+const RUNS = new URL("../../../deployments/e2e/", import.meta.url);
+const run = readdirSync(RUNS).filter((f) => f.endsWith("-coins.json")).sort().reverse()
+  .map((f) => JSON.parse(readFileSync(new URL(f, RUNS), "utf8")) as { factory?: string; facts: { coin: string }; txs: { label: string; tx: string }[] })
+  .find((r) => r.factory === TESTNET.factory);
+if (!run) throw new Error("no scripted coin on today's factory: run `tsx --conditions=source scripts/e2e-testnet.ts coins` in packages/sdk");
+const COIN = run.facts.coin;
+const txOf = (label: string) => run.txs.find((t) => t.label.startsWith(label))!;
+const LAUNCH = txOf("launch coin ");
+const LAUNCH_TX = LAUNCH.tx;
 let base = "";
 let server: Server;
 const me = Keypair.random();
@@ -156,12 +164,17 @@ describe("event index (live testnet)", () => {
     const r = await get(`/api/market?coin=${COIN}`);
     expect(r.status).toBe(200);
     const coin = r.json.coins.find((c: any) => c.id === COIN);
-    expect(coin).toMatchObject({ slug: "E2ERNQ5KA", launchTx: LAUNCH_TX });
+    expect(coin).toMatchObject({ slug: LAUNCH.label.split(" ")[2], launchTx: LAUNCH_TX });
     const kinds = r.json.events.map((e: any) => e.kind);
     for (const k of ["launch", "commit", "reveal", "auction", "settle", "buy", "sell", "redeem"]) expect(kinds).toContain(k);
     const buy = r.json.events.find((e: any) => e.kind === "buy");
-    expect(buy).toMatchObject({ quantity: "20", txHash: "2bcf5788bb26bf87c673d882da8d08793e2221d637e2f4f166f34d23b91b4a39" });
-    expect(r.json.syncedLedger).toBeGreaterThan(6_298_603);
+    expect(buy).toMatchObject({ quantity: "20", txHash: txOf("A buys 20").tx });
+    // Everybody who won stands in the settlement's own event, at the one price.
+    const settled = r.json.events.find((e: any) => e.kind === "settle");
+    const won = r.json.events.filter((e: any) => e.kind === "auction");
+    expect(won.reduce((n: number, e: any) => n + Number(e.quantity), 0)).toBe(settled.sold);
+    expect(won.every((e: any) => BigInt(e.value) === BigInt(e.quantity) * BigInt(settled.clearingPrice))).toBe(true);
+    expect(r.json.syncedLedger).toBeGreaterThanOrEqual(buy.ledger);
   });
 
   it("rejects a malformed coin filter", async () => {

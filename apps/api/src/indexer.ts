@@ -52,13 +52,12 @@ export interface IndexedCoin {
 }
 
 export interface IndexFile {
+  /** Whose coins these are. An index of an earlier factory is left aside. */
+  factory: string;
   cursor: number;
   coins: IndexedCoin[];
   events: IndexedEvent[];
 }
-
-/** The ledger the factory was deployed in (tx 41bf2ce1…2547): nothing of Zinuk's is older. */
-export const FACTORY_LEDGER = 6_298_603;
 
 const FILE = () => join(DATA, "events.json");
 const server = () => new rpc.Server(TESTNET.rpcUrl);
@@ -70,7 +69,10 @@ let running: Promise<void> | null = null;
 
 function load(): IndexFile {
   if (state) return state;
-  const read = (f: string): IndexFile => (existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as IndexFile) : { cursor: 0, coins: [], events: [] });
+  const read = (f: string): IndexFile => {
+    const kept = existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as IndexFile) : null;
+    return kept?.factory === TESTNET.factory ? kept : { factory: TESTNET.factory, cursor: 0, coins: [], events: [] };
+  };
   state = merge(read(FILE()), read(join(SEED, "events.json")));
   return state;
 }
@@ -80,6 +82,7 @@ export function merge(a: IndexFile, b: IndexFile): IndexFile {
   const coins = new Map([...b.coins, ...a.coins].map((c) => [c.id, c]));
   const events = new Map([...b.events, ...a.events].map((e) => [e.id, e]));
   return {
+    factory: a.factory,
     cursor: Math.max(a.cursor, b.cursor),
     coins: [...coins.values()].sort((x, y) => x.index - y.index),
     events: [...events.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)),
@@ -120,7 +123,7 @@ async function fetchAll(filters: rpc.Api.EventFilter[], start: number, end: numb
   return out;
 }
 
-function decode(e: rpc.Api.EventResponse, coin: string): IndexedEvent | null {
+function decode(e: rpc.Api.EventResponse, coin: string): IndexedEvent[] {
   const t = e.topic;
   const head = sym(t[0]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -128,25 +131,32 @@ function decode(e: rpc.Api.EventResponse, coin: string): IndexedEvent | null {
   try {
     v = scValToNative(e.value);
   } catch {
-    return null;
+    return [];
   }
   const base = { id: e.id, coin, ledger: e.ledger, at: new Date(e.ledgerClosedAt).toISOString(), txHash: e.txHash };
   if (head === "juno") {
     const sub = sym(t[1]);
-    if (sub === "commit") return { ...base, kind: "commit", who: sym(t[2]), index: Number(v.index), escrow: str(v.escrow) };
-    if (sub === "reveal") return { ...base, kind: "reveal", who: sym(t[2]), amount: str(v.amount), maxPrice: str(v.max_price) };
-    if (sub === "settle")
-      return { ...base, kind: "settle", clearingPrice: str(v.clearing_price), sold: Number(v.sold), revealed: Number(v.revealed), bids: Number(v.bids) };
+    if (sub === "commit") return [{ ...base, kind: "commit", who: sym(t[2]), index: Number(v.index), escrow: str(v.escrow) }];
+    if (sub === "reveal") return [{ ...base, kind: "reveal", who: sym(t[2]), amount: str(v.amount), maxPrice: str(v.max_price) }];
+    if (sub === "settle") {
+      const settled: IndexedEvent = { ...base, kind: "settle", clearingPrice: str(v.clearing_price), sold: Number(v.sold), revealed: Number(v.revealed), bids: Number(v.bids) };
+      return [settled, ...winners(settled, v.won ?? {})];
+    }
     if (sub === "trade") {
       const kind = sym(t[2]);
-      if (!["auction", "buy", "sell", "redeem"].includes(kind)) return null;
-      return { ...base, kind: kind as EventKind, who: sym(t[3]), quantity: str(v.quantity), value: str(v.value), supply: str(v.supply), floorVault: str(v.floor_vault) };
+      if (!["buy", "sell", "redeem"].includes(kind)) return [];
+      return [{ ...base, kind: kind as EventKind, who: sym(t[3]), quantity: str(v.quantity), value: str(v.value), supply: str(v.supply), floorVault: str(v.floor_vault) }];
     }
-    return null;
+    return [];
   }
-  if (head === "transfer") return { ...base, kind: "transfer", who: sym(t[1]), to: sym(t[2]), amount: str(typeof v === "object" && v && "amount" in v ? v.amount : v) };
-  if (head === "burn") return { ...base, kind: "burn", who: sym(t[1]), amount: str(typeof v === "object" && v && "amount" in v ? v.amount : v) };
-  return null;
+  if (head === "transfer") return [{ ...base, kind: "transfer", who: sym(t[1]), to: sym(t[2]), amount: str(typeof v === "object" && v && "amount" in v ? v.amount : v) }];
+  if (head === "burn") return [{ ...base, kind: "burn", who: sym(t[1]), amount: str(typeof v === "object" && v && "amount" in v ? v.amount : v) }];
+  return [];
+}
+
+/** Settling writes one event for the whole auction, with a map of who won how much. Everybody paid the same price. */
+export function winners({ id, clearingPrice, sold: _s, revealed: _r, bids: _b, kind: _k, ...at }: IndexedEvent, won: Record<string, unknown>): IndexedEvent[] {
+  return Object.entries(won).map(([who, n], i) => ({ ...at, id: `${id}-${String(i).padStart(3, "0")}`, kind: "auction", who, quantity: String(n), value: String(BigInt(n as number) * BigInt(clearingPrice!)) }));
 }
 
 async function syncOnce() {
@@ -156,7 +166,7 @@ async function syncOnce() {
   const latest = health.latestLedger;
   const oldest = (health as unknown as { oldestLedger?: number }).oldestLedger ?? latest - 100_000;
   latestLedger = latest;
-  const start = Math.max(st.cursor + 1, oldest + 2, FACTORY_LEDGER);
+  const start = Math.max(st.cursor + 1, oldest + 2, TESTNET.factoryLedger);
   if (start > latest) return;
   // 1. New coins from the factory.
   const launches = await fetchAll([{ type: "contract", contractIds: [TESTNET.factory] }], start, latest);
@@ -192,8 +202,8 @@ async function syncOnce() {
       const coin = typeof e.contractId === "string" ? e.contractId : e.contractId?.contractId();
       if (!coin || !ids.includes(coin) || seen.has(e.id)) continue;
       const d = decode(e, coin);
-      if (d) {
-        st.events.push(d);
+      if (d.length) {
+        st.events.push(...d);
         seen.add(e.id);
       }
     }
@@ -216,6 +226,9 @@ export async function sync(force = false): Promise<void> {
     });
   return running;
 }
+
+/** The coins of today's factory, as far as the index has read. */
+export const knownCoins = () => new Set(load().coins.map((c) => c.id));
 
 export async function market(coin?: string) {
   await sync();
