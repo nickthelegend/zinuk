@@ -111,10 +111,11 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     const put = (el: HTMLElement | null | undefined, x: number, y: number) => {
       if (el) el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     };
-    // Numbers step aside while the frog passes in front of them.
+    // Numbers step aside while the frog passes in front of them, and where they would stand on its face. Yours stays there.
     const g = f.frog;
     const [fx, fy] = project(c, g.x, g.y + FROG * 0.42 * g.size, g.z);
-    const reach = g.near > 0.05 ? FROG * 0.5 * g.size * c.u : 0;
+    const flies = g.near > 0.05;
+    const reach = flies ? FROG * 0.5 * g.size * c.u : f.beat ? FROG * 0.42 * g.size * c.u : 0;
     for (const b of f.buds) {
       const el = tags.current.get(b.id);
       if (!el) continue;
@@ -128,7 +129,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       const room = Math.round(b.w * c.u);
       const size = b.me ? "me" : room < 40 ? "none" : room < 58 ? "num" : "all";
       if (el.dataset.size !== size) el.dataset.size = size;
-      const hidden = reach > 0 && Math.abs(x - fx) < reach + 26 && Math.abs(y - 20 - fy) < reach * 0.8 + 18;
+      const hidden = reach > 0 && (flies || !b.me) && Math.abs(x - fx) < reach + 26 && Math.abs(y - 20 - fy) < reach * 0.8 + 18;
       const show = (!f.beat || f.beat.stand > (b.me ? 0.55 : 0.93)) && !hidden ? "1" : "0";
       if (el.dataset.show !== show) el.dataset.show = show;
       if (b.me && grip.current) {
