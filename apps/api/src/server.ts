@@ -19,7 +19,7 @@ import { market, startIndexer } from "./indexer.js";
 import { ask, askReady } from "./ask.js";
 import * as social from "./social.js";
 import { serveWeb } from "./static.js";
-import { HouseBusy, houseInfo, inviteBidders, openPractice, prepareHouse, runOf } from "./house.js";
+import { HouseBusy, HouseClosed, houseInfo, inviteBidders, openPractice, prepareHouse, resumeHouse, runOf } from "./house.js";
 
 class HttpError extends Refusal {}
 
@@ -361,11 +361,12 @@ export const server = createServer((req, res) => {
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
   route(req, res).catch((e) => {
     const noHandle = e instanceof atproto.HandleError;
-    const known = e instanceof Refusal || e instanceof social.SocialError || e instanceof HouseBusy || noHandle;
-    const status = e instanceof HouseBusy ? 409 : noHandle ? (e.unknown ? 404 : 502) : known ? (e as HttpError).status : 502;
+    const known = e instanceof Refusal || e instanceof social.SocialError || e instanceof HouseBusy || e instanceof HouseClosed || noHandle;
+    const status = e instanceof HouseBusy || e instanceof HouseClosed ? 409 : noHandle ? (e.unknown ? 404 : 502) : known ? (e as HttpError).status : 502;
     const msg = (e as Error).message ?? String(e);
     if (!known) console.error(`${req.method} ${req.url}: ${msg.slice(0, 300)}`);
     const reason = e instanceof social.SocialError ? e.reason : undefined;
+    if (!res.headersSent && e instanceof HouseBusy) return send(res, status, { error: msg, wait: e.wait });
     if (!res.headersSent) send(res, status, reason ? { error: msg.slice(0, 500), reason } : { error: msg.slice(0, 500) });
   });
 });
@@ -376,7 +377,11 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
   setInterval(sweepMedia, 3_600_000).unref();
   // Funds the sample bidders while you read the first page, so an opening starts at once.
   prepareHouse().then(
-    () => console.log("juno api: sample bidders ready"),
+    async () => {
+      console.log("juno api: sample bidders ready");
+      const n = await resumeHouse();
+      if (n) console.log(`juno api: went on with ${n} launch${n === 1 ? "" : "es"} from before the restart`);
+    },
     (e) => console.error(`juno api: sample bidders not ready: ${(e as Error).message.slice(0, 200)}`),
   );
   server.listen(PORT, () => {

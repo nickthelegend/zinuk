@@ -1,26 +1,28 @@
 /**
- * The house: five testnet accounts this API runs so one person can go through
- * a whole sealed-bid opening alone. One launches a practice coin, four place
- * real sealed bids, open them, and settle. Every step is a transaction on
- * Stellar testnet. The accounts are ours, not users: each carries a
- * `juno.sample` data entry on chain and every screen labels them.
+ * The house: testnet accounts this API runs so one person can go through a
+ * whole sealed-bid opening alone. They come in casts of five: one launches a
+ * practice coin, four place real sealed bids, open them, and settle. Every
+ * step is a transaction on Stellar testnet. The accounts are ours, not users:
+ * each carries a `juno.sample` data entry on chain and every screen labels them.
+ * JUNO_CASTS says how many casts there are; one is enough for a few people.
  *
  * Amounts and prices are drawn at random for each opening, and the house bids
  * under the same rules as anyone: its bids are hashes until the reveal and it
  * cannot read yours.
  *
  * Keys come from JUNO_HOUSE_SECRET or .secrets/house.json (gitignored), made
- * and friendbot-funded on first start.
+ * and friendbot-funded on first start. Openings and the secrets of the house's
+ * own bids are kept in the data folder, so a restart picks them up again.
  */
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import {
-  SAMPLE_DATA_KEY, SAMPLE_DATA_VALUE, TESTNET, balances, buyUsdc, claimRefund, coinNow, commitBid, escrowFor, friendbot, keypairSigner,
+  SAMPLE_DATA_KEY, SAMPLE_DATA_VALUE, TESTNET, balances, bidCommitment, bidOf, buyUsdc, claimRefund, coinNow, commitBid, escrowFor, friendbot, keypairSigner,
   launchMoment, practiceSlug, revealBid, sealBid, settle, windows, withdrawEarnings, type Animal, type CoinView, type SampleAccount, type Signer,
 } from "@juno/sdk";
-import { ROOT } from "./env.js";
+import { DATA, ROOT } from "./env.js";
 import { EXT, type Moment } from "./store.js";
 
 const CAST: { name: string; animal: Animal }[] = [
@@ -31,8 +33,9 @@ const CAST: { name: string; animal: Animal }[] = [
   { name: "Owl", animal: "owl" },
 ];
 export const WINDOW_SECS = 60;
-/** Practice openings this API runs at once. */
-const MAX_LIVE = 3;
+/** An account sends one transaction at a time, about 5 seconds each, so a cast can keep this many openings on time. */
+const PER_CAST = 3;
+const CASTS = Math.max(1, Math.min(6, Number(process.env.JUNO_CASTS || 1)));
 
 interface Member extends SampleAccount {
   kp: Keypair;
@@ -53,6 +56,12 @@ export interface Run {
   steps: RunStep[];
   done: boolean;
 }
+/** What the server alone knows of an opening: who plays in it, and the secrets of their sealed bids. */
+interface Kept extends Run {
+  cast: number;
+  endsAt: number;
+  bids: Record<string, { amount: number; maxPrice: string; salt: string }>;
+}
 
 function secret(): Buffer {
   const env = process.env.JUNO_HOUSE_SECRET;
@@ -66,15 +75,17 @@ function secret(): Buffer {
   return Buffer.from((JSON.parse(readFileSync(file, "utf8")) as { seed: string }).seed, "hex");
 }
 
-let cast: Member[] | null = null;
-function members(): Member[] {
-  if (cast) return cast;
+let casts: Member[][] | null = null;
+function allCasts(): Member[][] {
+  if (casts) return casts;
   const s = secret();
-  cast = CAST.map((c, i) => {
-    const kp = Keypair.fromRawEd25519Seed(createHash("sha256").update(s).update(`juno-house-${i}`).digest());
-    return { ...c, address: kp.publicKey(), kp, signer: keypairSigner(kp) };
-  });
-  return cast;
+  casts = Array.from({ length: CASTS }, (_, n) =>
+    CAST.map((c, i) => {
+      const kp = Keypair.fromRawEd25519Seed(createHash("sha256").update(s).update(`juno-house-${n * CAST.length + i}`).digest());
+      return { ...c, address: kp.publicKey(), kp, signer: keypairSigner(kp) };
+    }),
+  );
+  return casts;
 }
 
 /** One transaction at a time per account: two at once would share a sequence number. */
@@ -105,74 +116,139 @@ async function prepare(m: Member) {
   await label(m);
 }
 
-let ready: Promise<void> | null = null;
+const ready = new Set<number>();
+let preparing: Promise<void> | null = null;
 let status: { state: "starting" | "ready" | "error"; error?: string } = { state: "starting" };
-/** Funds the accounts once; a failure is reported and tried again on the next call. */
+/** Funds the first cast, then the others while people already play. A failure is reported and tried again on the next call. */
 export function prepareHouse(): Promise<void> {
-  if (ready) return ready;
+  if (preparing) return preparing;
   status = { state: "starting" };
-  ready = Promise.all(members().map((m) => inTurn(m, () => prepare(m)))).then(
-    () => void (status = { state: "ready" }),
+  const fund = async (n: number) => {
+    await Promise.all(allCasts()[n]!.map((m) => inTurn(m, () => prepare(m))));
+    ready.add(n);
+  };
+  preparing = fund(0).then(
+    () => {
+      status = { state: "ready" };
+      void (async () => {
+        for (let n = 1; n < CASTS; n++) await fund(n).catch((e) => console.error(`house: sample accounts ${n + 1} are not ready: ${fails(e)}`));
+      })();
+    },
     (e) => {
-      ready = null;
+      preparing = null;
       status = { state: "error", error: (e as Error).message.slice(0, 300) };
       throw e;
     },
   );
-  return ready;
+  return preparing;
 }
 
-const runs = new Map<string, Run>();
+const FILE = join(DATA, "house.json");
+const runs = new Map<string, Kept>();
 const live = () => [...runs.values()].filter((r) => !r.done);
 const pub = ({ address, name, animal }: Member): SampleAccount => ({ address, name, animal });
+const seen = ({ coin, slug, practice, startedAt, steps, done }: Kept): Run => ({ coin, slug, practice, startedAt, steps, done });
 
-export const houseInfo = () => ({ ...status, accounts: members().map(pub), windowSecs: WINDOW_SECS, live: live().map(({ coin, slug }) => ({ coin, slug })) });
-export const runOf = (coin: string): Run | null => runs.get(coin) ?? null;
+export const houseInfo = () => ({ ...status, accounts: allCasts().flat().map(pub), windowSecs: WINDOW_SECS, live: live().map(({ coin, slug }) => ({ coin, slug })) });
+export const runOf = (coin: string): Run | null => {
+  const r = runs.get(coin);
+  return r ? seen(r) : null;
+};
 
-const log = (run: Run, kind: RunStep["kind"], who: string, text: string, txHash: string | null = null) => run.steps.push({ at: new Date().toISOString(), kind, who, text, txHash });
+/** Written before a bid is sent: without its secret a sealed bid can never be opened. */
+function keep() {
+  writeFileSync(FILE + ".part", JSON.stringify([...runs.values()]), { mode: 0o600 });
+  renameSync(FILE + ".part", FILE);
+}
+/** Goes on with the openings that a restart cut off. */
+export async function resumeHouse(): Promise<number> {
+  if (!existsSync(FILE)) return 0;
+  for (const r of JSON.parse(readFileSync(FILE, "utf8")) as Kept[]) if (r.cast < CASTS) runs.set(r.coin, r);
+  const open = live();
+  if (open.length) await prepareHouse();
+  for (const r of open) void play(r).catch((e) => finish(r, e));
+  return open.length;
+}
+
+/** When an opening stops needing its cast: after the bids are in, unless bidding closes soon. A launch that runs for a day keeps nobody busy. */
+const freeAt = (r: Kept, now = Date.now()) => (r.endsAt - now < 150_000 ? r.endsAt : Date.parse(r.startedAt) + 60_000);
+
+/** The cast with the least to do. When all are busy, says when the next one is free. */
+const promised: number[] = [];
+function freeCast(): number {
+  const now = Date.now();
+  const busy = live().filter((r) => r.endsAt - now < 150_000 || freeAt(r, now) > now);
+  const load = (n: number) => busy.filter((r) => r.cast === n).length + promised.filter((x) => x === n).length;
+  const best = [...ready].sort((x, y) => load(x) - load(y))[0];
+  if (best !== undefined && load(best) < PER_CAST) return best;
+  const next = busy.length ? Math.min(...busy.map((r) => freeAt(r, now))) : now + 30_000;
+  throw new HouseBusy(Math.max(5, Math.ceil((next - now) / 1000)));
+}
+
+const log = (run: Kept, kind: RunStep["kind"], who: string, text: string, txHash: string | null = null) => {
+  run.steps.push({ at: new Date().toISOString(), kind, who, text, txHash });
+  keep();
+};
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const fails = (e: unknown) => (e as Error).message.slice(0, 200);
 
 /** Launches a practice coin on a sample moment and starts the sample bidders on it. */
 export async function openPractice(m: Moment, caption: string): Promise<{ coin: string; slug: string; txHash: string }> {
-  if (live().length >= MAX_LIVE) throw new HouseBusy(`${MAX_LIVE} openings are already running here. Join one of them, or wait a minute.`);
   await prepareHouse();
-  const host = members()[0]!;
-  const slug = practiceSlug(m.ticker || "JUNO", () => randomInt(0, 1 << 30) / (1 << 30));
-  const ext = EXT[m.mime.split(";")[0]!];
-  const { result: coin, txHash } = await inTurn(host, () =>
-    launchMoment(host.signer, { slug, title: caption, media: `/media/${m.mediaHash}.${ext}`, media_hash: Buffer.from(m.mediaHash, "hex"), kind: 0 }, WINDOW_SECS, WINDOW_SECS),
-  );
-  const run = startRun(coin, slug, true);
-  log(run, "launch", host.name, `launched $${slug}`, txHash);
-  void play(run).catch((e) => finish(run, e));
-  return { coin, slug, txHash };
+  const cast = freeCast();
+  promised.push(cast);
+  try {
+    const host = allCasts()[cast]![0]!;
+    const slug = practiceSlug(m.ticker || "JUNO", () => randomInt(0, 1 << 30) / (1 << 30));
+    const ext = EXT[m.mime.split(";")[0]!];
+    const { result: coin, txHash } = await inTurn(host, () =>
+      launchMoment(host.signer, { slug, title: caption, media: `/media/${m.mediaHash}.${ext}`, media_hash: Buffer.from(m.mediaHash, "hex"), kind: 0 }, WINDOW_SECS, WINDOW_SECS),
+    );
+    const run = startRun(coin, slug, true, cast, WINDOW_SECS);
+    log(run, "launch", host.name, `launched $${slug}`, txHash);
+    void play(run).catch((e) => finish(run, e));
+    return { coin, slug, txHash };
+  } finally {
+    promised.splice(promised.indexOf(cast), 1);
+  }
 }
 
 /** Sends the sample bidders to a coin someone else launched. */
 export async function inviteBidders(coin: string): Promise<Run> {
   const known = runs.get(coin);
-  if (known) return known;
-  if (live().length >= MAX_LIVE) throw new HouseBusy(`${MAX_LIVE} openings are already running here. Try again in a minute.`);
+  if (known) return seen(known);
   const v = await coinNow(coin);
   const left = windows(v).commitLeft;
-  if (v.phase !== "bidding" || left < 25) throw new HouseBusy("Bidding on this coin is over, or too close to its end for the sample bidders to get in.");
+  if (v.phase !== "bidding" || left < 25) throw new HouseClosed("Bidding on this coin is over, or too close to its end for the sample bidders to get in.");
   await prepareHouse();
-  const run = startRun(coin, v.meta.slug, false);
+  const now = runs.get(coin);
+  if (now) return seen(now);
+  const run = startRun(coin, v.meta.slug, false, freeCast(), left);
   void play(run).catch((e) => finish(run, e));
-  return run;
+  return seen(run);
 }
-export class HouseBusy extends Error {}
+/** Every cast has its hands full. `wait` is how many seconds until the first of them is free. */
+export class HouseBusy extends Error {
+  constructor(readonly wait: number) {
+    super(`All sample bidders are in a launch. The next ones are free in ${wait} s.`);
+  }
+}
+export class HouseClosed extends Error {}
 
-function startRun(coin: string, slug: string, practice: boolean): Run {
-  const run: Run = { coin, slug, practice, startedAt: new Date().toISOString(), steps: [], done: false };
+function startRun(coin: string, slug: string, practice: boolean, cast: number, bidSecs: number): Kept {
+  const now = Date.now();
+  // Bids open and settle in about 25 seconds once bidding closes.
+  const run: Kept = { coin, slug, practice, startedAt: new Date(now).toISOString(), steps: [], done: false, cast, endsAt: now + (bidSecs + 25) * 1000, bids: {} };
   runs.set(coin, run);
   for (const [k, r] of runs) if (runs.size > 60 && r.done) runs.delete(k);
+  keep();
   return run;
 }
-function finish(run: Run, e?: unknown) {
-  if (e) log(run, "error", "Juno", fails(e));
+function finish(run: Kept, e?: unknown) {
+  if (e) log(run, "error", "Zinuk", fails(e));
   run.done = true;
+  run.bids = {};
+  keep();
 }
 
 /** A random bid: 40 to 95 coins at 1.4 to 6.4 times the lowest price. */
@@ -182,25 +258,28 @@ function drawBid(v: CoinView) {
   return { amount, maxPrice };
 }
 
-async function play(run: Run) {
+/** Plays an opening to its end, from wherever it stands. */
+async function play(run: Kept) {
   const first = await coinNow(run.coin);
   const { commitEnds } = windows(first);
-  const bidders = members().slice(1);
+  const [host, ...bidders] = allCasts()[run.cast]! as [Member, ...Member[]];
   const spread = Math.max(0, Math.min(26, commitEnds - Date.now() / 1000 - 28));
+  const again = Object.keys(run.bids).length > 0;
 
   // Seal: one bid every few seconds, so they can be watched arriving.
-  const sealed = await Promise.all(
+  await Promise.all(
     bidders.map(async (m, i) => {
+      if (again && (await bidOf(run.coin, m.address))) return;
       await sleep(((i + 0.4) / bidders.length) * spread * 1000);
-      const { amount, maxPrice } = drawBid(first);
-      const s = sealBid(m.address, amount, maxPrice);
+      if (windows(first).commitLeft < 3) return;
+      const s = sealBid(m.address, drawBid(first).amount, drawBid(first).maxPrice);
+      run.bids[m.name] = { amount: s.amount, maxPrice: String(s.maxPrice), salt: Buffer.from(s.salt).toString("hex") };
+      keep();
       try {
-        const { txHash } = await inTurn(m, () => commitBid(m.signer, run.coin, s.commitment, escrowFor(amount, maxPrice, first.config.escrow_lot)));
+        const { txHash } = await inTurn(m, () => commitBid(m.signer, run.coin, s.commitment, escrowFor(s.amount, s.maxPrice, first.config.escrow_lot)));
         log(run, "bid", m.name, "sealed a bid", txHash);
-        return { m, s };
       } catch (e) {
         log(run, "error", m.name, `could not bid: ${fails(e)}`);
-        return null;
       }
     }),
   );
@@ -208,19 +287,23 @@ async function play(run: Run) {
   // Open: a reveal is refused until the ledger clock passes the window, so ask until it is.
   await sleep(Math.max(0, commitEnds * 1000 - Date.now() + 500));
   await Promise.all(
-    sealed.map(async (x) => {
-      if (!x) return;
+    bidders.map(async (m) => {
+      const b = run.bids[m.name];
+      if (!b) return;
       try {
-        const { txHash } = await inTurn(x.m, () => revealBid(x.m.signer, run.coin, x.m.address, x.s.amount, x.s.maxPrice, x.s.salt, 40_000));
-        log(run, "reveal", x.m.name, `opened: ${x.s.amount} coins, up to ${Number(x.s.maxPrice) / 1e7} USDC each`, txHash);
+        const there = await bidOf(run.coin, m.address);
+        const [salt, maxPrice] = [Buffer.from(b.salt, "hex"), BigInt(b.maxPrice)];
+        // Only the bid that is really in the coin can be opened, and only once.
+        if (!there || there.revealed || !Buffer.from(there.commitment).equals(bidCommitment(m.address, b.amount, maxPrice, salt))) return;
+        const { txHash } = await inTurn(m, () => revealBid(m.signer, run.coin, m.address, b.amount, maxPrice, salt, 40_000));
+        log(run, "reveal", m.name, `opened: ${b.amount} coins, up to ${Number(maxPrice) / 1e7} USDC each`, txHash);
       } catch (e) {
-        log(run, "error", x.m.name, `could not open its bid: ${fails(e)}`);
+        log(run, "error", m.name, `could not open its bid: ${fails(e)}`);
       }
     }),
   );
 
   // Settle as soon as every bid is open, or when the reveal window ends.
-  const host = members()[0]!;
   let v = await coinNow(run.coin);
   const giveUp = Date.now() + (Number(v.config.reveal_secs) + 60) * 1000;
   while (v.phase !== "settling" && v.phase !== "trading") {
@@ -240,19 +323,19 @@ async function play(run: Run) {
 
   // Sample bidders take their refunds; yours stays for you to collect.
   await Promise.all(
-    sealed.map(async (x) => {
-      if (!x) return;
+    bidders.map(async (m) => {
       try {
-        const { txHash } = await inTurn(x.m, () => claimRefund(x.m.signer, run.coin, x.m.address));
-        log(run, "refund", x.m.name, "took its refund", txHash);
+        const there = await bidOf(run.coin, m.address);
+        if (!there || there.claimed || !there.refund) return;
+        const { txHash } = await inTurn(m, () => claimRefund(m.signer, run.coin, m.address));
+        log(run, "refund", m.name, "took its refund", txHash);
       } catch (e) {
-        log(run, "error", x.m.name, `refund: ${fails(e)}`);
+        log(run, "error", m.name, `refund: ${fails(e)}`);
       }
     }),
   );
   if (run.practice) await inTurn(host, () => withdrawEarnings(host.signer, run.coin)).catch(() => undefined);
   finish(run);
   // Keep the accounts topped up for the next opening.
-  for (const m of members()) void inTurn(m, () => prepare(m)).catch(() => undefined);
+  for (const m of [host, ...bidders]) void inTurn(m, () => prepare(m)).catch(() => undefined);
 }
-

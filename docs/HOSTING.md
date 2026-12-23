@@ -36,9 +36,9 @@ All new, made on the server at first start, mode 600, on the `secrets` volume. N
 | Key | Pays for | One use costs |
 |---|---|---|
 | Fee sponsor | passkey accounts, gift claims, Bluesky claims | to be measured |
-| Five sample accounts (one seed) | practice launches | launch 0.31, bid 0.12, settle 0.08 XLM: about 1 XLM a launch |
+| 15 sample accounts, three casts (one seed) | practice launches | launch 0.31, bid 0.12, settle 0.08 XLM: about 1 XLM a launch |
 
-Friendbot gives each account 10,000 XLM once. The host pays about 0.4 XLM a launch, so its share lasts for about 25,000. USDC is bought on the testnet exchange when an account falls under 1.5.
+Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch, so one lasts for about 25,000. USDC is bought on the testnet exchange when an account falls under 1.5.
 
 ## Before strangers may use it
 
@@ -46,8 +46,8 @@ Friendbot gives each account 10,000 XLM once. The host pays about 0.4 XLM a laun
 - [x] **Uploads have a total.** 10 an hour for each visitor, 2 GB in all. An upload that never became a launch is deleted after a day. When it is full: "There is no room for new clips here today. Pick a sample clip."
 - [x] **A visitor is counted by their own address.** Behind the proxy everybody has the proxy's, so all visitors would share one budget. Set `JUNO_PROXY_HEADER=x-real-ip`, which Traefik overwrites; without the setting the header is ignored.
 - [x] **Every route that costs something has a limit**, for each visitor and for the day. The numbers are in `apps/api/src/guard.ts`.
-- [ ] **One person alone can always finish a launch.** Today the fourth practice launch at the same time is refused. New: several casts of sample accounts, a short line with the real waiting time, and sample bidders that come to a visitor's own launch by themselves.
-- [ ] **A restart loses no launch.** The sample bidders' sealed bids live in memory, so a restart leaves them unopened. New: kept on disk and picked up again.
+- [x] **One person alone can always finish a launch.** Sample accounts come in casts of five, each good for three launches at the same time; `JUNO_CASTS=3` makes nine. When all are busy, the page waits its turn and says how many seconds. To a visitor's own launch of 1 or 2 minutes they come by themselves; a longer one has a button.
+- [x] **A restart loses no launch.** The sample bidders' sealed bids are written to disk before they are sent. Tried with four launches at once and `kill -9` while bids were arriving: all four settled after the restart.
 - [ ] **Bluesky look-ups stay outside.** The claim fetches from an address that the visitor's own Bluesky record names. New: `https` only, public addresses only, 10 seconds, 2 MB.
 - [ ] **The event list is small.** Today every open home page fetches 400 KB every 20 seconds. New: compressed once per ledger (100 KB), and "nothing new" when nothing changed.
 - [ ] **A half-dead testnet is said in a sentence**, on every screen that waits for it.
