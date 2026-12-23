@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ladder, type Bid } from "@juno/sdk";
 import { cameraFor, FRONT, heightAt, headOf, PondEngine, project, type BudView, type PondView, type PondEvent } from "./engine";
-import { FROG, placeFrog, POSES } from "./poses";
+import { FROG, HELMET, placeFrog, POSES } from "./poses";
 import { heightOf, HOLD_SECS, PLOT } from "./rules";
 
 const BASE = 10_000n;
@@ -154,10 +154,35 @@ describe("the pond when it settles", () => {
       expect(wide).toBeLessThan(s.w / 2);
       expect(large).toBeGreaterThan(1);
       expect(coins).toBeGreaterThan(5);
-      // Where it ends nothing stands in front of it: the far pad on a wide screen, its own on a phone.
-      expect(Math.sign(e.frame.frog.x)).toBe(name === "phone" ? 1 : -1);
+      // It stays where it landed.
+      expect(e.frame.frog.x).toBeCloseTo(-e.camera.side);
       // the words come while the coins land
       expect(Math.abs(caught - mine[0]!)).toBeLessThan(0.25);
+    });
+  }
+  for (const bottom of [280, 158, 400]) {
+    it(`on a phone no flower stands in front of the frog's helmet, before the leap or after it (controls ${bottom} px tall)`, () => {
+      const e = new PondEngine(view("sealed"), DRAFT());
+      e.resize({ w: 390, h: 844, top: 150, bottom });
+      run(e, 0.3);
+      e.show(view("settled"));
+      let near = Infinity, seen = 0;
+      for (let clock = 0; clock < 9; clock += 1 / 60) {
+        e.step(1 / 60);
+        const g = e.frame.frog;
+        if (clock < 0.72 || g.near > 0) continue;
+        seen++;
+        const [x] = project(e.camera, g.x, g.y, g.z);
+        const half = (HELMET / 2) * Math.abs(project(e.camera, g.x + 1, g.y, g.z)[0] - x);
+        expect(x - half).toBeGreaterThanOrEqual(0);
+        expect(x + half).toBeLessThanOrEqual(390);
+        for (const b of e.frame.buds.filter((o) => o.asleep < 0.5)) {
+          const [bx] = project(e.camera, b.x, b.y, 0);
+          near = Math.min(near, Math.abs(bx - x) - half - (b.w / 2) * e.camera.u * 0.8);
+        }
+      }
+      expect(seen).toBeGreaterThan(300);
+      expect(near).toBeGreaterThan(-6);
     });
   }
   it("shows an old one finished, without a word, and plays it when asked", () => {

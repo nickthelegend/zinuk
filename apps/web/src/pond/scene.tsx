@@ -271,7 +271,7 @@ function Frog({ engine, art }: { engine: PondEngine; art: Map<string, Texture> }
   useFrame(() => {
     const f = engine.frame, g = f.frog, t = shared.time.value;
     const bob = (x: number) => Math.sin(t * 1.1 + x) * 0.03 * (1 - f.calm * 0.5);
-    const start = engine.camera.home, big = engine.camera.frog, wide = engine.camera.pad;
+    const start = f.start, big = engine.camera.frog, wide = engine.camera.pad;
     const home = Math.abs(g.x - start) < 0.01, away = Math.abs(g.x - f.shore.x) < 0.01;
     // the two pads
     [{ x: start, up: 1, lit: shared.lit.value, weight: home ? 1 - g.squash : 0, on: home }, { ...f.shore, lit: (f.beat?.landed ?? 0) > 0 ? 1 : 0, weight: away ? 1 - g.squash : 0, on: away && f.shore.up > 0 }].forEach((p, i) => {

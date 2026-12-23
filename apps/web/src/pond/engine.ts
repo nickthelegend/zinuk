@@ -36,9 +36,11 @@ const PITCH = 0.15;
 const TAN = Math.tan((FOV * Math.PI) / 360);
 /** The glass front of the pond. Prices are read here. */
 export const FRONT = 0.6;
+/** How far behind the bids the pads float. */
+export const BACK = -3.4;
 const FLOOR = -0.35;
 const SKY = 1.5;
-export interface Camera { x: number; y: number; z: number; pitch: number; /** Pixels per unit at the front. */ u: number; /** Width of the row of buds. */ span: number; /** Height of the picture's top edge. */ sky: number; w: number; h: number; /** How large the frog is, and its pads: a wide pond is drawn small, and the frog must not be. */ frog: number; pad: number; /** Too narrow for pads beside the bids: they lie behind them. */ tight: boolean; /** Where the launch pad floats, from the middle. */ home: number }
+export interface Camera { x: number; y: number; z: number; pitch: number; /** Pixels per unit at the front. */ u: number; /** Width of the row of buds. */ span: number; /** Height of the picture's top edge. */ sky: number; w: number; h: number; /** How large the frog is, and its pads: a wide pond is drawn small, and the frog must not be. */ frog: number; pad: number; /** Too narrow for pads beside the bids: while the bids are sealed the pad lies behind them. */ tight: boolean; /** Where the launch pad floats, from the middle. */ home: number; /** Where the frog jumps off, and as far on the left where it lands. */ side: number; /** What the row of flowers gives up so the frog stands clear of it. */ gutter: number }
 export function cameraFor(s: Size): Camera {
   const u = Math.max(18, (s.h - s.top - s.bottom) / (PLOT - FLOOR + SKY));
   const dist = s.h / u / 2 / TAN;
@@ -50,10 +52,12 @@ export function cameraFor(s: Size): Camera {
   const pad = wide ? 1 + (frog - 1) * 0.55 : 1;
   // Beside the bids when the pond is wide enough, else behind the ones on the right.
   const home = wide ? span / 2 + 1 + 1.15 * pad : span * 0.33;
-  return { tight: !wide, frog, pad, home, x: 0, y: look + dist * Math.sin(PITCH), z: FRONT + dist * Math.cos(PITCH), pitch: PITCH, u, span, sky: look + s.h / u / 2, w: s.w, h: s.h };
+  // On a phone the frog stands at the edge of the picture, and the flowers keep clear of its helmet.
+  const far = dist / (dist + FRONT - BACK);
+  const side = wide ? home : s.w / 2 / u / far - 1.12;
+  const gutter = wide ? 0 : Math.max(0, span / 2 - (side - 0.8) * far);
+  return { tight: !wide, frog, pad, home, side, gutter, x: 0, y: look + dist * Math.sin(PITCH), z: FRONT + dist * Math.cos(PITCH), pitch: PITCH, u, span, sky: look + s.h / u / 2, w: s.w, h: s.h };
 }
-/** How far behind the bids the pads float. */
-export const BACK = -3.4;
 /** World point to pixels in the picture. */
 export function project(c: Camera, x: number, y: number, z = FRONT): [number, number] {
   const dy = y - c.y, dz = z - c.z;
@@ -75,6 +79,8 @@ export interface Bud extends Place {
   id: string;
   me: boolean;
   y: number;
+  /** Where it stands when the frog flies over. */
+  goal: number;
   open: number;
   asleep: number;
   /** 0 to 1: how much of a winner it is (the amber heart). */
@@ -93,6 +99,8 @@ export interface Frame {
   line: boolean;
   scale: Scale;
   frog: Frog;
+  /** Where the launch pad floats. */
+  start: number;
   /** The pad it lands on: where, and how far it has come up. */
   shore: { x: number; up: number };
   /** Coins between the frog and the flowers that won. */
@@ -150,7 +158,7 @@ export class PondEngine {
     this.draft = draft;
     // One that settled before you came is shown finished; play() runs it.
     if (view.settled) this.clock = Infinity;
-    this.frame = { buds: [], level: 0, calm: view.settled ? 1 : 0, line: view.settled, scale: scaleFor(view.base, []), beat: null, rings: [], frog: { x: 0, y: 0, z: BACK, size: 1, near: 0, heading: 0, squash: 1, pose: "sit", was: "sit", mix: 1 }, shore: { x: 0, up: 0 }, coins: [] };
+    this.frame = { buds: [], level: 0, calm: view.settled ? 1 : 0, line: view.settled, scale: scaleFor(view.base, []), beat: null, rings: [], frog: { x: 0, y: 0, z: BACK, size: 1, near: 0, heading: 0, squash: 1, pose: "sit", was: "sit", mix: 1 }, start: 0, shore: { x: 0, up: 0 }, coins: [] };
     this.step(0);
   }
 
@@ -229,12 +237,12 @@ export class PondEngine {
     const neutral = Math.min(1.7, c.span / 4.6);
     const amount = mine ? (mine.state === "draft" ? this.draft.amount : (mine.amount ?? 60)) : 0;
     const from = sealedPlaces(view.buds.length, view.buds.findIndex((b) => b.me), c.span, Math.max(0.45, widthOf(amount, view.units, c.span)), neutral);
-    const to = settled ? ladderPlaces(view.ladder, c.span) : [];
+    const to = settled ? ladderPlaces(view.ladder, c.span - c.gutter) : [];
     const alive = new Set<string>();
     f.buds = view.buds.map((v, i) => {
       let b = this.buds.get(v.id);
       if (!b) {
-        b = { id: v.id, me: v.me, x: from[i]!.x, y: f.level, w: from[i]!.w, open: 0, asleep: 0, won: 0, gulp: 0, view: v, placed: false };
+        b = { id: v.id, me: v.me, x: from[i]!.x, goal: from[i]!.x, y: f.level, w: from[i]!.w, open: 0, asleep: 0, won: 0, gulp: 0, view: v, placed: false };
         this.buds.set(v.id, b);
       }
       alive.add(v.id);
@@ -246,8 +254,10 @@ export class PondEngine {
         const row = view.ladder.rows[k];
         if (row) {
           const p = to[k]!;
-          x = place.x + (p.x - place.x) * beat!.stand;
-          w = place.w + (p.w - place.w) * beat!.stand;
+          const sorted = c.tight ? beat!.aside : beat!.stand;
+          b.goal = p.x + c.gutter / 2;
+          x = place.x + (b.goal - c.gutter * (1 - beat!.shift) - place.x) * sorted;
+          w = place.w + (p.w - place.w) * sorted;
           const st = standAt(beat!, row, s, f.level, headOf(w));
           y = st.y;
           open = st.open;
@@ -283,11 +293,12 @@ export class PondEngine {
 
     // the leap: over everybody who won, as high as the picture has room for
     const jumps = !!beat && view.ladder.sold > 0;
-    const pad = c.home;
+    const pad = c.side;
+    f.start = c.home + (pad - c.home) * (beat && to.length ? beat.aside : 0);
     if (jumps) {
       const room = c.sky + 0.5 - f.level;
       const arc: Arc = { from: pad, to: -pad, high: 0, grow: clamp((room - 2.2) / (FROG * c.frog), 1, 1.85) };
-      const need = Math.max(2.2, ...f.buds.filter((b) => b.won > 0 || b.open > 0.3).map((b) => (b.y + headOf(b.w) * 0.7 + 0.7 - f.level) / leapAt(over(b.x, arc), { ...arc, high: 1 }).y));
+      const need = Math.max(2.2, ...f.buds.filter((b) => b.won > 0 || b.open > 0.3).map((b) => (b.y + headOf(b.w) * 0.7 + 0.7 - f.level) / leapAt(over(b.goal, arc), { ...arc, high: 1 }).y));
       arc.high = clamp(need, 2.2, Math.max(2.2, room - FROG * c.frog * arc.grow));
       this.arc = arc;
     }
@@ -298,13 +309,9 @@ export class PondEngine {
     const g = f.frog;
     const p = jumps ? beat!.leap : 0;
     const flies = p > 0 && p < 1;
-    // On a phone it does not stay behind the winners: a small hop takes it home.
-    const back = jumps && c.tight ? beat!.home : 0;
-    const hops = back > 0 && back < 1;
-    const small: Arc = { from: -pad, to: pad, high: 1.9, grow: 1 };
-    const at = back > 0 ? leapAt(back, small) : leapAt(p, arc);
-    g.x = jumps ? at.x : pad;
-    g.y = f.level + (flies || hops ? at.y : 0);
+    const at = leapAt(p, arc);
+    g.x = p > 0 ? at.x : f.start;
+    g.y = f.level + (flies ? at.y : 0);
     g.near = flies ? at.near : 0;
     g.size = c.frog * (flies ? at.size : 1);
     g.z = BACK + 5.2 * smooth(0, 0.55, g.near);
@@ -317,7 +324,7 @@ export class PondEngine {
     if (hop > 0) g.y += hop * 0.22;
     const eye = f.buds.find((b) => b.me);
     this.up = ease(this.up, eye && !beat ? clamp((eye.y - f.level - 1.4) / 2.6, 0, 1) : 0, 7);
-    const pose = t === Infinity && this.still && jumps ? "cheer" : poseAt(beat, jumps, this.up, this.still ? 0 : this.age, c.tight);
+    const pose = t === Infinity && this.still && jumps ? "cheer" : poseAt(beat, jumps, this.up, this.still ? 0 : this.age);
     if (pose !== g.pose) {
       g.was = g.pose;
       g.pose = pose;
@@ -334,10 +341,10 @@ export class PondEngine {
       const n = b.me ? COINS.mine : COINS.other;
       const heart = b.y + headOf(b.w) * 0.3 - f.level;
       for (let i = 0; i < n; i++) {
-        const coin = coinAt(t!, i, b.x, heart, arc);
+        const coin = coinAt(t!, i, b.goal, heart, arc);
         if (coin) f.coins.push({ x: coin.x, y: f.level + coin.y, z: 0.5 + 1.3 * coin.near, turn: coin.turn });
       }
-      const since = t! - catchAt(b.x, arc);
+      const since = t! - catchAt(b.goal, arc);
       if (since > 0 && since < n * 0.055 + 0.4) b.gulp = Math.abs(Math.sin(since * 21)) * Math.exp(-Math.max(0, since - n * 0.055) * 9);
     }
 
@@ -379,7 +386,7 @@ export class PondEngine {
       }
       // The coins reach your flower and the words come in the same moment.
       const mine = this.frame.buds.find((x) => x.me && x.won > 0);
-      if (at(catchAt(mine?.x ?? 0, arc))) {
+      if (at(catchAt(mine?.goal ?? 0, arc))) {
         if (mine) this.on("win");
         this.on("catch");
       }
@@ -387,7 +394,6 @@ export class PondEngine {
         this.ring(arc.to, BACK, 2);
         this.on("land");
       }
-      if (at(BEAT.home) && this.rest.tight) this.ring(-arc.to, BACK, 1.2);
     } else if (at(BEAT.bloom)) this.on("catch");
     if (at(BEAT.end)) {
       this.clock = Infinity;

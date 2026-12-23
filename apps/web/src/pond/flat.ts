@@ -124,7 +124,7 @@ export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: T
 
   // the pads and the frog
   const g = f.frog;
-  const start = c.home;
+  const start = f.start;
   for (const p of [{ x: start, up: 1, lit: f.line }, { ...f.shore, lit: (f.beat?.landed ?? 0) > 0 }]) {
     const look = { x: p.x, y: f.level + 0.05 - 0.7 * (1 - p.up), z: BACK, side: PAD_WIDE * c.pad, at: PAD_AT, tall: PAD_FLAT, alpha: p.up };
     painted(x, c, frog[PAD], look);
@@ -137,8 +137,8 @@ export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: T
     const [bx, by] = project(c, b.x, b.y, 0);
     const unit = c.u;
     const len = headOf(b.w) * unit;
-    x.strokeStyle = look.stem;
-    x.lineWidth = Math.max(2, 0.08 * unit);
+    x.strokeStyle = look.padRim;
+    x.lineWidth = Math.max(2, 0.1 * unit);
     x.beginPath();
     x.moveTo(bx, by - len * 0.1);
     x.lineTo(bx, c.h + 10);

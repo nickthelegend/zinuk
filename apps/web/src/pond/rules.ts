@@ -120,7 +120,7 @@ export function ladderPlaces(l: Ladder, width: number): Place[] {
 export const widthOf = (amount: number, units: number, width: number) => (amount / Math.max(1, units * 1.35)) * width;
 
 /* ---------- the opening, second by second ---------- */
-export const BEAT = { open: 0, rise: 1.5, stop: 3.3, bloom: 4.0, crouch: 3.75, leap: 4.2, land: 5.85, cheer: 6.05, sit: 7.25, home: 8.0, end: 8.2 } as const;
+export const BEAT = { open: 0, rise: 1.5, stop: 3.3, bloom: 4.0, crouch: 3.75, leap: 4.2, land: 5.85, cheer: 6.05, sit: 7.25, end: 8.2 } as const;
 export interface Beat {
   /** Buds from sealed (0) to half open (1), all in the same second. */
   open: number;
@@ -136,8 +136,10 @@ export interface Beat {
   crouch: number;
   leap: number;
   landed: number;
-  /** On a phone the winners stand in front of the pad it landed on, so it hops back to the free one: 0 to 1. */
-  home: number;
+  /** On a phone everybody shares one row. First the frog's pad floats to the right edge and the buds take their order beside it: 0 to 1. */
+  aside: number;
+  /** While the frog is in the air the row moves over, so the pad on the left lies free when it lands: 0 to 1. */
+  shift: number;
   over: boolean;
 }
 export function beatAt(t: number): Beat {
@@ -150,7 +152,8 @@ export function beatAt(t: number): Beat {
     crouch: smooth(BEAT.crouch, BEAT.leap, t) * (1 - smooth(BEAT.leap, BEAT.leap + 0.12, t)),
     leap: clamp((t - BEAT.leap) / (BEAT.land - BEAT.leap), 0, 1),
     landed: Math.max(0, t - BEAT.land),
-    home: clamp((t - BEAT.sit) / (BEAT.home - BEAT.sit), 0, 1),
+    aside: smooth(BEAT.open, 0.7, t),
+    shift: smooth(BEAT.leap, BEAT.leap + 0.3 * (BEAT.land - BEAT.leap), t),
     over: t >= BEAT.end,
   };
 }
@@ -229,11 +232,8 @@ export function coinAt(t: number, i: number, x: number, y: number, arc: Arc) {
 export type Pose = "sit" | "blink" | "lookup" | "crouch" | "push" | "air" | "peak" | "land" | "cheer";
 /** What the frog does at a beat. `up` is how high it has to look, 0 to 1. */
 const flight = (p: number): Pose => (p < 0.16 ? "push" : p < 0.56 ? "air" : p < 0.9 ? "peak" : "land");
-/** `back`: it hops home again after the cheer. */
-export function poseAt(beat: Beat | null, sold: boolean, up: number, t: number, back = false): Pose {
+export function poseAt(beat: Beat | null, sold: boolean, up: number, t: number): Pose {
   if (beat && sold) {
-    // Upright, with its arms up: it only faces one way.
-    if (back && beat.home > 0 && beat.home < 1) return beat.home < 0.9 ? "cheer" : "land";
     if (beat.landed > 0 && beat.landed < BEAT.cheer - BEAT.land) return "land";
     if (beat.landed > 0 && beat.landed < BEAT.sit - BEAT.land) return "cheer";
     if (beat.leap > 0 && beat.leap < 1) return flight(beat.leap);
