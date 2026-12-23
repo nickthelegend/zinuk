@@ -55,5 +55,8 @@
 
 /* the startups' side of the page */
 .lx-hero .lx-pads { position: absolute; inset: 0; display: grid; align-content: end; padding: 110px 20px 40px; border-radius: 0; background-position: 72% 50%; }
+/* the words lie on the nearest pad, so it steps back a little there */
+.lx-hero .lx-pads::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(90% 90% at 12% 88%, rgba(10,5,30,0.74) 0%, rgba(10,5,30,0.52) 40%, transparent 72%); }
+:root[data-theme="light"] .lx-hero .lx-pads::before { background: radial-gradient(90% 90% at 12% 88%, rgba(246,241,255,0.72) 0%, rgba(246,241,255,0.46) 40%, transparent 72%); }
 .lx-hero .lx-pads h1 { max-width: 7.5em; font-size: clamp(44px, 6vw, 92px); }
 @media (min-width: 1000px) { .lx-hero .lx-pads { padding: 90px 36px 44px; } }

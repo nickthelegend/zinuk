@@ -80,7 +80,8 @@ describe("labels", () => {
   it("tells test coins, practice openings and moments apart", () => {
     expect(coinKind({ slug: "E2EHCTOH" })).toBe("test");
     expect(coinKind({ slug: "CLIP1LWDJ", media_hash: "2d1534e70f85cbe73509f203df37a1353ed7cf8d35bd7b3ce59bde35e072b11c" })).toBe("test");
-    expect(coinKind({ slug: "TOASTCAT" })).toBe("moment");
+    expect(coinKind({ slug: "FULLMRB78", title: "E2E full house" })).toBe("test");
+    expect(coinKind({ slug: "TOASTCAT", title: "The cat stole my toast" })).toBe("moment");
     expect(coinKind({ slug: practiceSlug("PAPERBOATS") })).toBe("practice");
     expect(practiceSlug("PAPERBOATS").length).toBeLessThanOrEqual(12);
     expect(isTestRaise("Juno e2e raise 3")).toBe(true);

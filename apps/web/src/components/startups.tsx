@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createRaise, issueSaft, listRaises, MAX_INVESTORS, roundAt, isTestRaise, toUnits, TESTNET, type Raise } from "@zinuk/sdk";
+import { createRaise, issueSaft, listRaises, MAX_INVESTORS, roundAt, toUnits, TESTNET, type Raise } from "@zinuk/sdk";
 import { ErrorBox, Sheet, Skeleton, Spinner, State } from "./ui";
 import { SegmentBar, type Seg } from "./kit";
 import { useAsync } from "../lib/data";
@@ -132,10 +132,9 @@ export function StartRaise() {
 }
 
 export function Startups() {
-  const raises = useAsync(() => listRaises(), [], 20_000);
   const [tests, setTests] = useState(false);
-  const hidden = (raises.data ?? []).filter((r) => isTestRaise(r.params.name, r.id)).length;
-  const shown = (raises.data ?? []).filter((r) => tests || !isTestRaise(r.params.name, r.id));
+  const raises = useAsync(() => listRaises(TESTNET, tests), [tests], 20_000);
+  const shown = raises.data ?? [];
   return (
     <>
       <ErrorBox error={raises.error} />
@@ -146,9 +145,9 @@ export function Startups() {
       ) : (
         <div className="raise-grid">{shown.map((r, i) => <RaiseCard key={r.id} r={r} index={i} />)}</div>
       )}
-      {hidden > 0 && (
+      {raises.data && (
         <div className="also">
-          <button type="button" aria-pressed={tests} onClick={() => setTests(!tests)}>{tests ? "Hide test runs" : `Show ${hidden} test runs`}</button>
+          <button type="button" aria-pressed={tests} onClick={() => setTests(!tests)}>{tests ? "Hide test runs" : "Show test runs"}</button>
         </div>
       )}
     </>

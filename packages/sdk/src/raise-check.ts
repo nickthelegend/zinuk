@@ -15,6 +15,7 @@
  */
 import { Address, Asset, nativeToScVal, rpc } from "@stellar/stellar-sdk";
 import { ContractHandle } from "./chain.js";
+import { isTestRaise } from "./labels.js";
 import { TESTNET, toUnits, type ZinukNetwork } from "./network.js";
 import { getRaise, raiseCount, type Raise } from "./raise.js";
 import { askAgain, horizonFor, rpcFor } from "./submit.js";
@@ -131,10 +132,10 @@ export async function sureOfRaise(id: number, net: ZinukNetwork = TESTNET): Prom
   if (problems.length) throw new Error(`Nothing was paid. ${problems.join(" ")}`);
 }
 
-/** Every raise that passes the check, newest first. */
-export async function listRaises(net: ZinukNetwork = TESTNET): Promise<Raise[]> {
+/** Every raise that passes the check, newest first. Without `tests`, our own test runs are neither checked nor listed. */
+export async function listRaises(net: ZinukNetwork = TESTNET, tests = true): Promise<Raise[]> {
   const n = await raiseCount();
-  const all = (await Promise.all(Array.from({ length: n }, (_, i) => getRaise(i + 1)))).filter((r) => r !== undefined);
+  const all = (await Promise.all(Array.from({ length: n }, (_, i) => getRaise(i + 1)))).filter((r) => r !== undefined && (tests || !isTestRaise(r.params.name, r.id))) as Raise[];
   const checks = await Promise.all(all.map((r) => checkRaise(r, net)));
   return all.filter((_, i) => !checks[i]!.problems.length).reverse();
 }

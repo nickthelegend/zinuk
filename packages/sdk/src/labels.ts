@@ -23,8 +23,8 @@ const TEST_MEDIA = new Set([
 ]);
 const hex = (b: Uint8Array | string) => (typeof b === "string" ? b : Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(""));
 
-export function coinKind(meta: { slug: string; media_hash?: Uint8Array | string }): CoinKind {
-  if (/^E2E/i.test(meta.slug) || (meta.media_hash && TEST_MEDIA.has(hex(meta.media_hash)))) return "test";
+export function coinKind(meta: { slug: string; title?: string; media_hash?: Uint8Array | string }): CoinKind {
+  if (/^E2E/i.test(meta.slug) || /^E2E\b/i.test(meta.title ?? "") || (meta.media_hash && TEST_MEDIA.has(hex(meta.media_hash)))) return "test";
   if (/^[A-Z0-9]{2,8}-[A-Z0-9]{3}$/.test(meta.slug)) return "practice";
   return "moment";
 }
