@@ -11,7 +11,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Keypair } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import {
-  atproto, balances, boundTo, coinView, getRaise, keypairSigner, pendingTips, raiseCount, recentCoins, tipBluesky, toUnits, RAISE_STATUS,
+  atproto, balances, boundTo, coinView, keypairSigner, listRaises, recentCoins, tipBluesky, toUnits, waitingFor, RAISE_STATUS,
 } from "@zinuk/sdk";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
@@ -61,12 +61,10 @@ export function createServer(env: NodeJS.ProcessEnv = process.env) {
     description: "Startup raises on Zinuk's launchpad: name, status, minimum and maximum, what was raised, investors, milestones and whether it uses the labelled demo timings. Read from the launchpad contract.",
     inputSchema: {},
   }, async () => {
-    const n = await raiseCount();
-    const all = await Promise.all(Array.from({ length: n }, (_, i) => getRaise(i + 1)));
-    return json(all.filter(Boolean).map((r) => ({
-      id: r!.id, name: r!.params.name, status: RAISE_STATUS[r!.status], demoTimings: r!.params.demo,
-      minUsdc: usdc(r!.params.soft_cap), maxUsdc: usdc(r!.params.hard_cap), raisedUsdc: usdc(r!.private_accepted + r!.public_accepted),
-      investors: r!.investors, milestones: r!.params.milestones.map((m, i) => ({ title: m.title, percent: m.bps / 100, released: r!.milestones[i]?.released ?? false })),
+    return json((await listRaises()).map((r) => ({
+      id: r.id, name: r.params.name, status: RAISE_STATUS[r.status], demoTimings: r.params.demo,
+      minUsdc: usdc(r.params.soft_cap), maxUsdc: usdc(r.params.hard_cap), raisedUsdc: usdc(r.private_accepted + r.public_accepted),
+      investors: r.investors, milestones: r.params.milestones.map((m, i) => ({ title: m.title, percent: m.bps / 100, released: r.milestones[i]?.released ?? false })),
     })));
   });
 
@@ -75,8 +73,8 @@ export function createServer(env: NodeJS.ProcessEnv = process.env) {
     inputSchema: { account: z.string().describe("Bluesky handle (alice.bsky.social) or did:plc:…") },
   }, async ({ account }) => {
     const did = await resolveDid(account);
-    const [pending, bound] = await Promise.all([pendingTips(did), boundTo(did)]);
-    return json({ did, boundTo: bound ?? null, waiting: pending.length, waitingUsdc: usdc(pending.reduce((s, t) => s + BigInt(t.amount), 0n)) });
+    const [waiting, bound] = await Promise.all([waitingFor(did), boundTo(did)]);
+    return json({ did, boundTo: bound ?? null, waiting: waiting.count, waitingUsdc: usdc(waiting.amount) });
   });
 
   tool("zinuk_pay_bluesky", {
@@ -90,7 +88,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env) {
     const kp = agentKey(env);
     if (!kp) return { isError: true, content: [{ type: "text" as const, text: "Setup required: set ZINUK_AGENT_SECRET to a Stellar testnet secret key that holds USDC. Nothing was sent." }] };
     const amount = toUnits(amountUsdc);
-    if (amount <= 0n) throw new Error("Amount must be more than 0.");
+    if (amount < 1_000_000n) throw new Error("The smallest tip is 0.10 USDC.");
     const did = await resolveDid(account);
     const bal = await balances(kp.publicKey());
     if (Number(bal.usdc ?? 0) < Number(amountUsdc)) throw new Error(`The agent account ${kp.publicKey()} has ${bal.usdc ?? 0} USDC, less than ${amountUsdc}.`);
