@@ -33,7 +33,7 @@ const LIFT = 0.1;
 function Driver({ engine, drive, theme, onSlow }: { engine: PondEngine; drive: (dt: number) => void; theme: Theme; onSlow: () => void }) {
   const { camera, gl, size, setDpr } = useThree();
   useEffect(() => dress(theme), [theme]);
-  const pace = useRef({ n: 0, sum: 0, low: false });
+  const pace = useRef({ n: -90, sum: 0, slow: 0, low: false });
   useFrame((_, raw) => {
     // A tab that slept hands over one huge step.
     const dt = Math.min(raw, 0.05);
@@ -58,18 +58,21 @@ function Driver({ engine, drive, theme, onSlow }: { engine: PondEngine; drive: (
       if (r) v.set(r.x, r.z, r.age, r.size);
       else v.set(0, 0, -1, 0);
     });
-    // Sharpness first, then the drawn pond: a slow machine keeps every move and number.
+    // Sharpness first, then the drawn pond: a slow machine keeps every move and number. The first frames share the
+    // machine with the page that is still loading, so they don't count, and one slow second is not a slow machine.
     const p = pace.current;
     if (raw < 0.25) {
       p.n++;
-      p.sum += raw;
+      if (p.n > 0) p.sum += raw;
     }
     if (p.n === 90) {
       const mean = p.sum / p.n;
-      if (mean > 0.026 && !p.low) {
+      p.slow = mean > 0.026 ? p.slow + 1 : 0;
+      if (p.slow >= 2 && !p.low) {
         p.low = true;
+        p.slow = 0;
         setDpr(1);
-      } else if (mean > 0.042) onSlow();
+      } else if (p.slow >= 2 && mean > 0.042) onSlow();
       p.n = p.sum = 0;
     }
   }, -1);
