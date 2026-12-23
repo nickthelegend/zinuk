@@ -256,7 +256,7 @@ export default function Raise() {
               <>
                 <div className="raise-end">
                   <Art name={r.status === 4 ? "launch-pad" : r.status === 3 ? "frog-veto" : r.status === 2 ? "frog-sorry" : "wallet"} size={240} />
-                  <h2>{r.status === 1 ? `${usd(r.escrow - r.released)} USDC still locked` : r.status === 2 ? "Missed its minimum" : r.status === 3 ? "Holders said no" : "Trading on Stellar"}</h2>
+                  <h2>{r.status === 1 ? `${usd(r.escrow - r.released)} USDC still locked` : r.status === 2 ? "Missed its minimum" : r.status === 3 ? "Holders said no" : "Free to trade"}</h2>
                   {r.status === 2 && <p>{total > 0n ? "Everyone gets USDC back. Open bids and tickets share the bonus." : "Everyone gets USDC back."}</p>}
                   {r.status === 3 && <p>Everyone gets USDC back, plus a bonus.</p>}
                 </div>
