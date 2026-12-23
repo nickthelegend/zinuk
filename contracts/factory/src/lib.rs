@@ -1,8 +1,9 @@
-//! Juno factory: one call turns a moment into its own coin contract.
+//! Zinuk factory: one call turns a moment into its own coin contract.
 //!
 //! The factory pins the coin wasm, the quote token (USDC) and the bounds a
 //! creator may pick for the opening auction, then deploys a fresh `juno-coin`
-//! per moment with its constructor. Slugs are unique.
+//! per moment with its constructor. Slugs are unique, and only capital letters,
+//! digits and dashes, so that no two of them can look the same.
 #![no_std]
 
 #[cfg(test)]
@@ -49,6 +50,7 @@ pub struct Config {
     pub base_price: i128,
     pub escrow_lot: i128,
     pub max_bids: u32,
+    pub kol: Address,
 }
 
 #[contracttype]
@@ -64,6 +66,8 @@ pub struct Settings {
     pub max_bids: u32,
     pub min_window: u64,
     pub max_window: u64,
+    /// The Kol contract every coin asks for its creator's Bluesky mark.
+    pub kol: Address,
 }
 
 #[contracttype]
@@ -117,6 +121,12 @@ impl Factory {
         if n == 0 || n > 12 {
             panic_with_error!(&env, Error::BadSlug);
         }
+        let mut letters = [0u8; 12];
+        let letters = &mut letters[..n as usize];
+        meta.slug.copy_into_slice(letters);
+        if !letters.iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'-') {
+            panic_with_error!(&env, Error::BadSlug);
+        }
         if commit_secs < s.min_window || reveal_secs < s.min_window || commit_secs > s.max_window || reveal_secs > s.max_window {
             panic_with_error!(&env, Error::BadWindow);
         }
@@ -137,6 +147,7 @@ impl Factory {
             base_price: s.base_price,
             escrow_lot: s.escrow_lot,
             max_bids: s.max_bids,
+            kol: s.kol.clone(),
         };
         let coin = env.deployer().with_current_contract(salt).deploy_contract(
             soroban_sdk::ContractExecutable::Wasm(s.coin_wasm.clone()),
