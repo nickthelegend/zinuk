@@ -1,0 +1,68 @@
+# Putting Zinuk online
+
+What the public copy needs, written on Dec 23 2026, before it is built. Nothing is online yet.
+A box is ticked when the code is on the branch and a test proves it.
+
+## Shape
+
+| Part | Where | What it holds |
+|---|---|---|
+| Page | `https://zinuk-stellar.vercel.app` | the built web app, and the phone app at `/mobile` |
+| Server | `/opt/hk/zinuk/`, `https://zinuk-api.201-18-198-162.sslip.io` | the API in `apps/api`: clips, sample bidders, fee sponsor, event index |
+| Chain | Stellar testnet | the contracts in `packages/sdk/src/network.ts`, storage paid until Jun 20 2027 |
+
+The page's address is final from the first visitor on: a passkey belongs to it for good.
+The page calls the server directly (`VITE_JUNO_API`), because clips are too big for a proxy. The server answers only that origin (`JUNO_ORIGIN`).
+Launching, bidding, trading and raising go from the browser straight to testnet. If the server is down, those still work for coins already open; clips, practice launches, gifts and Bluesky claims don't.
+
+## Size
+
+Measured on Dec 23 on a Mac, to be measured again on the server.
+
+| | Today | Hard limit |
+|---|---|---|
+| Memory, idle | 61 MB | 300 MB for the container, 160 MB for the Node heap |
+| Seed clips and records | 11 MB | part of the image |
+| Uploads | no limit | 2 GB and 2,000 files in all |
+| Log | no limit | 3 files of 10 MB |
+| Processor | mostly waiting for testnet | 0.5 of one CPU |
+
+No database and no published port. It runs without root and read-only, with two volumes: `data` (clips, index) and `secrets` (keys).
+
+## Keys
+
+All new, made on the server at first start, mode 600, on the `secrets` volume. No contract knows any of them, so losing them loses test money and nothing else.
+
+| Key | Pays for | One use costs |
+|---|---|---|
+| Fee sponsor | passkey accounts, gift claims, Bluesky claims | to be measured |
+| Five sample accounts (one seed) | practice launches | launch 0.31, bid 0.12, settle 0.08 XLM: about 1 XLM a launch |
+
+Friendbot gives each account 10,000 XLM once. The host pays about 0.4 XLM a launch, so its share lasts for about 25,000. USDC is bought on the testnet exchange when an account falls under 1.5.
+
+## Before strangers may use it
+
+- [ ] **Uploads go to disk as they arrive.** Today a clip of up to 60 MB is held in memory, so five at once would pass the limit. New: 20 MB a clip, 5 MB a picture, two at a time.
+- [ ] **Uploads have a total.** 10 an hour for each visitor, 2 GB in all. An upload that never became a launch is deleted after a day. When it is full: "No room for new clips today. Pick a sample clip."
+- [ ] **A visitor is counted by their own address.** Behind the proxy everybody has the proxy's, so all visitors would share one budget. The server trusts only the address Traefik adds.
+- [ ] **Every route that costs something has a limit**, for each visitor and for the day. Today uploads, new posts, AI words and `accounts/submit` have none.
+- [ ] **One person alone can always finish a launch.** Today the fourth practice launch at the same time is refused. New: several casts of sample accounts, a short line with the real waiting time, and sample bidders that come to a visitor's own launch by themselves.
+- [ ] **A restart loses no launch.** The sample bidders' sealed bids live in memory, so a restart leaves them unopened. New: kept on disk and picked up again.
+- [ ] **Bluesky look-ups stay outside.** The claim fetches from an address that the visitor's own Bluesky record names. New: `https` only, public addresses only, 10 seconds, 2 MB.
+- [ ] **The event list is small.** Today every open home page fetches 400 KB every 20 seconds. New: compressed once per ledger (100 KB), and "nothing new" when nothing changed.
+- [ ] **A half-dead testnet is said in a sentence**, on every screen that waits for it.
+- [ ] **A clip can be taken down** with one command on the server, and stays down.
+
+## Decisions
+
+1. **Strangers' clips on the shared pages.** Proposed: a new clip shows on its own launch page, to anybody with the link, and under You. Launches, Trade and Feed list it only after somebody has looked at it.
+2. **Claude's words for a title.** It needs an Anthropic key on the server. Proposed: 5 an hour for each visitor, 100 a day in all. Without a key, people type the title themselves and the button says why.
+
+## Going online
+
+1. Build here from a clean checkout of the commit; scan the page for keys and for paths of this Mac.
+2. Copy the commit to the server, build there with `nice` and the shared build lock, start, wait for `/api/health`.
+3. Check as a stranger: 390 and 1440, one launch from start to end with a new wallet, a gift link, a share link opened directly.
+4. Compare `free -m` and `docker stats` before and after. If another app on the box suffers, ours stops.
+
+To stop it: `docker compose down` in `/opt/hk/zinuk`, without `-v`, so that the clips and keys stay.
