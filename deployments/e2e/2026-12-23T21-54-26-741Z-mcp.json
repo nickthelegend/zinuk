@@ -1,0 +1,32 @@
+{
+  "at": "2026-12-23T21:54:26.741Z",
+  "which": "mcp",
+  "agent": "GDQ7JZG5PXH4HSHTRFGZK7UCXJ3VB7QOPRMCZLHFAGCTHULKRTDRZGO4",
+  "tools": [
+    "juno_coins",
+    "zinuk_coins",
+    "juno_raises",
+    "zinuk_raises",
+    "juno_bluesky_tips",
+    "zinuk_bluesky_tips",
+    "juno_pay_bluesky",
+    "zinuk_pay_bluesky"
+  ],
+  "txs": [
+    {
+      "label": "agent buys USDC with XLM on the DEX (path payment)",
+      "tx": "53a71b9a0584564b007d3b43a02b8664934f3c818c2eea2debb0021f90ec49b0",
+      "note": "608.8653589 USDC"
+    },
+    {
+      "label": "zinuk_pay_bluesky: agent tips @bsky.app 1 USDC through the MCP server",
+      "tx": "07c6bbd2cb8a7bad36d7b65b958c858e164794d03bafc679dead19fa6266a3ae",
+      "note": "did:plc:z72i7hdynmk6r22z27h6tvur"
+    }
+  ],
+  "facts": {
+    "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+    "waitingBefore": 1,
+    "waitingAfter": 2
+  }
+}

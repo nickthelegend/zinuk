@@ -2,7 +2,7 @@
 
 A startup raise whose money unlocks step by step: the pre-sale token is a real Stellar asset frozen until launch, private amounts stay hidden until close, the public lottery uses a drand round checked on chain, and each milestone's money can be stopped by a holder veto.
 
-Contract: `contracts/raise` (deployed as [`CAXHNY6G…TNVGO`](https://stellar.expert/explorer/testnet/contract/CAXHNY6GTSDOGQJJEHS6DNI425PQSO5CN4LIJHXYDMFA5GV2NABTNVGO)). Randomness: Lathra's drand quicknet beacon [`CDZBPWVZ…3ZD7`](https://stellar.expert/explorer/testnet/contract/CDZBPWVZRELKP7FWRLJAD7G7XQXWTVUVPYEFRIFI4RSJWWXUSOOU3ZD7).
+Contract: `contracts/raise` (deployed as [`CB55HOQZ…D2B2`](https://stellar.expert/explorer/testnet/contract/CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2)). Randomness: Lathra's drand quicknet beacon [`CDZBPWVZ…3ZD7`](https://stellar.expert/explorer/testnet/contract/CDZBPWVZRELKP7FWRLJAD7G7XQXWTVUVPYEFRIFI4RSJWWXUSOOU3ZD7).
 
 ## Coin openings and raises have a fixed number of places
 

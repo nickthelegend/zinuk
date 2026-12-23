@@ -1,4 +1,5 @@
 // Talks to the MCP server through a real MCP client and reads live Stellar testnet. No mocks.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -28,9 +29,11 @@ describe("juno mcp", () => {
 
   it("reads raises from the testnet launchpad", async () => {
     const raises = body(await (await connect()).callTool({ name: "zinuk_raises", arguments: {} }));
-    const e2e = raises.find((r: any) => r.id === 1);
-    expect(e2e.status).toBe("Launched");
-    expect(e2e.demoTimings).toBe(true);
+    // Our sample raise, whose whole life is in deployments/samples.json.
+    const { raises: samples } = JSON.parse(readFileSync(new URL("../../../deployments/samples.json", import.meta.url), "utf8"));
+    const boats = raises.find((r: any) => r.id === samples.find((x: any) => x.code === "PBOAT").id);
+    expect(boats.status).toBe("Launched");
+    expect(boats.demoTimings).toBe(true);
   });
 
   it("resolves a real Bluesky handle and reads its waiting tips", async () => {
