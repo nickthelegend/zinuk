@@ -166,11 +166,11 @@ async function raise(founder: Keypair, vip: Keypair, b: Keypair, c: Keypair) {
     private_cap: toUnits("2"),
     private_lot: toUnits("1"),
     private_end: BigInt(now + 75),
-    public_start: BigInt(now + 120),
-    public_end: BigInt(now + 210),
+    public_start: BigInt(now + 135),
+    public_end: BigInt(now + 225),
     ticket_size: toUnits("1"),
     max_tickets: 3,
-    lottery_round: BigInt(roundAt(now + 210) + 5),
+    lottery_round: BigInt(roundAt(now + 225) + 5),
     milestones: [
       { bps: 5000, title: "Testnet beta" },
       { bps: 5000, title: "Mainnet launch" },
@@ -189,10 +189,10 @@ async function raise(founder: Keypair, vip: Keypair, b: Keypair, c: Keypair) {
   log("vip commits a hidden private ticket", (await commitPrivate(keypairSigner(vip), id, t.commitment, toUnits("2"))).txHash);
   await until(now + 75, "private round close");
   log("vip reveals the private ticket after close", (await revealPrivate(keypairSigner(vip), id, vip.publicKey(), toUnits("2"), t.salt)).txHash);
-  await until(now + 120, "public sale start");
+  await until(now + 135, "public sale start");
   log("b enters the public sale (3 tickets)", (await enterSale(keypairSigner(b), id, 3)).txHash);
   log("c enters the public sale (2 tickets) -> oversubscribed", (await enterSale(keypairSigner(c), id, 2)).txHash);
-  await until(Math.max(now + 210, roundTime(Number(p.lottery_round))), "sale close + drand round");
+  await until(Math.max(now + 225, roundTime(Number(p.lottery_round))), "sale close + drand round");
   const sub = await drand.submitRound(fs, Number(p.lottery_round));
   log(`submit drand round ${p.lottery_round} to the Lathra beacon (BLS-verified)`, sub?.txHash);
   const d = await draw(fs, id);
