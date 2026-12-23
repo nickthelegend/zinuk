@@ -4,7 +4,7 @@
  * who asked for no motion.
  */
 import type { Theme } from "../lib/theme";
-import { BACK, FRONT, headOf, padAt, project, type Camera, type PondEngine } from "./engine";
+import { BACK, FRONT, headOf, project, type Camera, type PondEngine } from "./engine";
 import { lookOf } from "./colors";
 import { PAD, PAD_AT, PAD_FLAT, PAD_LIT, PAD_WIDE, placeFrog, type Pictures, type Placed } from "./poses";
 
@@ -124,7 +124,7 @@ export function drawFlat(canvas: HTMLCanvasElement, engine: PondEngine, theme: T
 
   // the pads and the frog
   const g = f.frog;
-  const start = padAt(c);
+  const start = c.home;
   for (const p of [{ x: start, up: 1, lit: f.line }, { ...f.shore, lit: (f.beat?.landed ?? 0) > 0 }]) {
     const look = { x: p.x, y: f.level + 0.05 - 0.7 * (1 - p.up), z: BACK, side: PAD_WIDE * c.pad, at: PAD_AT, tall: PAD_FLAT, alpha: p.up };
     painted(x, c, frog[PAD], look);

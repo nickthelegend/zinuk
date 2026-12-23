@@ -211,7 +211,7 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
     sound.tick(left === 1);
   }, [left, step]);
 
-  // The pond keeps clear of whatever floats over its foot.
+  // The pond keeps clear of whatever floats over its foot. While the bids open nothing does, so they open as large as they were sealed.
   const dock = useRef<HTMLDivElement>(null);
   const [foot, setFoot] = useState(230);
   useEffect(() => {
@@ -229,7 +229,7 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
   const said = settled ? (row ? (row.won ? `Settled at ${price(l.price)}. You won ${row.won} coins.` : `Settled at ${price(l.price)}. Your bid went under; your USDC comes back.`) : `Settled at ${price(l.price)}.`) : step === 1 ? `${c.state.revealed} of ${c.state.bids} opened.` : sent === "sealed" || bid ? "Your bid is sealed." : sent === "sending" ? "Sealing your bid." : "";
 
   return (
-    <Pond view={view} draft={draft} onPrice={drawing && sent === "draft" ? setTop : undefined} onEvent={onEvent} handle={pond} top={150} bottom={foot} label={words} loud>
+    <Pond view={view} draft={draft} onPrice={drawing && sent === "draft" ? setTop : undefined} onEvent={onEvent} handle={pond} top={150} bottom={settled && !over ? Math.min(foot, 170) : foot} label={words} loud>
       {bar}
       <div className="launch-clock" data-hide={settled}>
         <ol aria-label="Where this launch is">{PHASES.map((p, i) => <li key={p} className={i < step ? "past" : i === step ? "now" : ""} aria-current={i === step ? "step" : undefined}><span className="sr-only">{p}</span></li>)}</ol>

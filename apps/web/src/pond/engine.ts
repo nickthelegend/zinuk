@@ -38,7 +38,7 @@ const TAN = Math.tan((FOV * Math.PI) / 360);
 export const FRONT = 0.6;
 const FLOOR = -0.35;
 const SKY = 1.5;
-export interface Camera { x: number; y: number; z: number; pitch: number; /** Pixels per unit at the front. */ u: number; /** Width of the row of buds. */ span: number; /** Height of the picture's top edge. */ sky: number; w: number; h: number; /** How large the frog is, and its pads: a wide pond is drawn small, and the frog must not be. */ frog: number; pad: number; /** Too narrow for pads beside the bids: they lie behind them. */ tight: boolean }
+export interface Camera { x: number; y: number; z: number; pitch: number; /** Pixels per unit at the front. */ u: number; /** Width of the row of buds. */ span: number; /** Height of the picture's top edge. */ sky: number; w: number; h: number; /** How large the frog is, and its pads: a wide pond is drawn small, and the frog must not be. */ frog: number; pad: number; /** Too narrow for pads beside the bids: they lie behind them. */ tight: boolean; /** Where the launch pad floats, from the middle. */ home: number }
 export function cameraFor(s: Size): Camera {
   const u = Math.max(18, (s.h - s.top - s.bottom) / (PLOT - FLOOR + SKY));
   const dist = s.h / u / 2 / TAN;
@@ -47,10 +47,11 @@ export function cameraFor(s: Size): Camera {
   const span = Math.min(12.4, s.w / u - 0.7);
   const wide = s.w / u / 2 - span / 2 > 5.4;
   const frog = wide ? clamp((0.25 * s.h) / u / FROG, 1.15, 1.9) : 1;
-  return { tight: !wide, frog, pad: wide ? 1 + (frog - 1) * 0.55 : 1, x: 0, y: look + dist * Math.sin(PITCH), z: FRONT + dist * Math.cos(PITCH), pitch: PITCH, u, span, sky: look + s.h / u / 2, w: s.w, h: s.h };
+  const pad = wide ? 1 + (frog - 1) * 0.55 : 1;
+  // Beside the bids when the pond is wide enough, else behind the ones on the right.
+  const home = wide ? span / 2 + 1 + 1.15 * pad : span * 0.33;
+  return { tight: !wide, frog, pad, home, x: 0, y: look + dist * Math.sin(PITCH), z: FRONT + dist * Math.cos(PITCH), pitch: PITCH, u, span, sky: look + s.h / u / 2, w: s.w, h: s.h };
 }
-/** Where the launch pad floats: beside the bids when the pond is wide enough, else behind the ones on the right. */
-export const padAt = (c: Camera) => (c.tight ? c.span * 0.33 : c.span / 2 + 1 + 1.15 * c.pad);
 /** How far behind the bids the pads float. */
 export const BACK = -3.4;
 /** World point to pixels in the picture. */
@@ -166,8 +167,25 @@ export class PondEngine {
     this.frame.rings = [];
     if (this.still) this.on("over");
   }
+  private size: Size = { w: 0, h: 0, top: 0, bottom: 0 };
+  /** What the picture keeps clear right now, on its way to `size`. */
+  private clear = { top: 0, bottom: 0 };
+  /** A new size is there at once. When only the controls over the picture grow or shrink, the camera glides. */
   resize(s: Size) {
+    const same = this.size.w === s.w && this.size.h === s.h;
+    this.size = s;
+    if (same && !this.still) return;
+    this.clear = { top: s.top, bottom: s.bottom };
     this.camera = this.rest = cameraFor(s);
+  }
+  private glide(dt: number) {
+    const { size, clear } = this;
+    if (!size.w) return;
+    const near = (now: number, to: number, by: number) => (Math.abs(to - now) < by ? to : damp(now, to, 3.4, dt));
+    clear.top = near(clear.top, size.top, 0.5);
+    clear.bottom = near(clear.bottom, size.bottom, 0.5);
+    const { frog, pad, home } = this.rest, c = cameraFor({ ...size, ...clear });
+    this.rest = { ...c, frog: near(frog, c.frog, 0.005), pad: near(pad, c.pad, 0.005), home: near(home, c.home, 0.01) };
   }
   /** Lets go of the bud and opens it again, after a refusal or for a new bid. */
   release() {
@@ -179,6 +197,7 @@ export class PondEngine {
   }
 
   step(dt: number) {
+    if (dt > 0) this.glide(dt);
     const { view, frame: f, rest: c } = this;
     this.age += dt;
     const instant = this.still || dt === 0;
@@ -264,7 +283,7 @@ export class PondEngine {
 
     // the leap: over everybody who won, as high as the picture has room for
     const jumps = !!beat && view.ladder.sold > 0;
-    const pad = padAt(c);
+    const pad = c.home;
     if (jumps) {
       const room = c.sky + 0.5 - f.level;
       const arc: Arc = { from: pad, to: -pad, high: 0, grow: clamp((room - 2.2) / (FROG * c.frog), 1, 1.85) };

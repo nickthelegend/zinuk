@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ladder, type Bid } from "@juno/sdk";
-import { cameraFor, FRONT, heightAt, headOf, padAt, PondEngine, project, type BudView, type PondView, type PondEvent } from "./engine";
+import { cameraFor, FRONT, heightAt, headOf, PondEngine, project, type BudView, type PondView, type PondEvent } from "./engine";
 import { FROG, placeFrog, POSES } from "./poses";
 import { heightOf, HOLD_SECS, PLOT } from "./rules";
 
@@ -80,6 +80,31 @@ describe("the pond while bids are sealed", () => {
   });
 });
 
+describe("the camera", () => {
+  it("glides when the controls over the picture change, and never jumps, even where the frog changes its place", () => {
+    const e = new PondEngine(view("sealed"), DRAFT());
+    e.resize({ w: 1048, h: 720, top: 150, bottom: 310 });
+    run(e, 0.5);
+    expect(e.camera.tight).toBe(false);
+    e.resize({ w: 1048, h: 720, top: 150, bottom: 158 });
+    let [x, y] = project(e.camera, e.frame.frog.x, e.frame.frog.y, e.frame.frog.z), step = 0;
+    for (let t = 0; t < 3; t += 1 / 60) {
+      e.step(1 / 60);
+      const [nx, ny] = project(e.camera, e.frame.frog.x, e.frame.frog.y, e.frame.frog.z);
+      step = Math.max(step, Math.hypot(nx - x, ny - y));
+      [x, y] = [nx, ny];
+    }
+    expect(step).toBeLessThan(20);
+    expect(e.camera).toMatchObject(cameraFor({ w: 1048, h: 720, top: 150, bottom: 158 }));
+  });
+  it("is there at once when the window itself changes", () => {
+    const e = new PondEngine(view("sealed"), DRAFT());
+    e.resize({ w: 1048, h: 720, top: 150, bottom: 310 });
+    e.resize({ w: 390, h: 844, top: 150, bottom: 158 });
+    expect(e.camera).toEqual(cameraFor({ w: 390, h: 844, top: 150, bottom: 158 }));
+  });
+});
+
 describe("the pond when it settles", () => {
   it("plays once, in order, and ends where the contract ended", () => {
     const e = new PondEngine(view("sealed"), DRAFT());
@@ -95,7 +120,7 @@ describe("the pond when it settles", () => {
     expect(e.frame.level).toBeCloseTo(heightOf(45_000n, e.frame.scale));
     expect(e.frame.line).toBe(true);
     // It has crossed the pond and sits on the other pad.
-    expect(e.frame.frog.x).toBeCloseTo(-padAt(e.camera));
+    expect(e.frame.frog.x).toBeCloseTo(-e.camera.home);
     expect(e.frame.frog.y).toBeCloseTo(e.frame.level);
     expect(e.frame.coins).toEqual([]);
     const slept = e.frame.buds.filter((b) => b.asleep > 0.9).map((b) => b.id);
@@ -161,7 +186,7 @@ describe("the pond when it settles", () => {
     e.show({ base: BASE, units: 200, settled: true, buds: [], ladder: ladder([], 200) });
     run(e, 8);
     expect(e.frame.line).toBe(false);
-    expect(e.frame.frog.x).toBeCloseTo(padAt(e.camera));
+    expect(e.frame.frog.x).toBeCloseTo(e.camera.home);
     expect(e.frame.shore.up).toBe(0);
   });
 });

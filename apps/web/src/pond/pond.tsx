@@ -7,7 +7,7 @@ import { Component, lazy, Suspense, useCallback, useEffect, useImperativeHandle,
 import { useReducedMotion } from "motion/react";
 import { price as fmt } from "../lib/format";
 import { useTheme } from "../lib/theme";
-import { FRONT, headOf, heightAt, padAt, PondEngine, project, type Bud, type BudView, type PondEvent, type PondView } from "./engine";
+import { cameraFor, FRONT, headOf, heightAt, PondEngine, project, type Bud, type BudView, type PondEvent, type PondView } from "./engine";
 import { drawFlat, loadArt, type Art } from "./flat";
 import { FROG, loadFirst, loadFrog, type Pictures } from "./poses";
 import { heightOf, nudge, priceAt, ticksFor } from "./rules";
@@ -150,10 +150,11 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     const fit = () => {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      engine.resize({ w: r.width, h: r.height, top, bottom });
+      const size = { w: r.width, h: r.height, top, bottom }, ends = cameraFor(size);
+      engine.resize(size);
       el.dataset.narrow = String(r.width < 760);
       // The moon hangs over the launch pad, so the frog leaps across it.
-      el.style.setProperty("--moon", `${(r.width / 2 + padAt(engine.camera) * engine.camera.u * 0.94).toFixed(0)}px`);
+      el.style.setProperty("--moon", `${(r.width / 2 + ends.home * ends.u * 0.94).toFixed(0)}px`);
       el.style.setProperty("--moon-top", `${Math.round(top * 0.62)}px`);
       dirty.current = true;
       setSized(true);

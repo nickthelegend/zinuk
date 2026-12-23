@@ -11,7 +11,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Theme } from "../lib/theme";
-import { BACK, FOV, FRONT, headOf, padAt, TAIL, type PondEngine } from "./engine";
+import { BACK, FOV, FRONT, headOf, TAIL, type PondEngine } from "./engine";
 import { lookOf } from "./colors";
 import { dress, glass, halo, painted, points, rgb, shared, soft, surface, trail } from "./looks";
 import { loadFrog, PAD, PAD_AT, PAD_FLAT, PAD_LIT, PAD_WIDE, placeFrog, POSES, type Pictures } from "./poses";
@@ -49,7 +49,7 @@ function Driver({ engine, drive, theme, onSlow }: { engine: PondEngine; drive: (
     }
     shared.time.value += dt;
     shared.level.value = f.level;
-    shared.moon.value = padAt(engine.camera);
+    shared.moon.value = engine.camera.home;
     shared.calm.value = f.calm;
     shared.lit.value += ((f.line ? 1 : 0) - shared.lit.value) * (1 - Math.exp(-9 * dt));
     shared.pixel.value = c.u * gl.getPixelRatio();
@@ -268,7 +268,7 @@ function Frog({ engine, art }: { engine: PondEngine; art: Map<string, Texture> }
   useFrame(() => {
     const f = engine.frame, g = f.frog, t = shared.time.value;
     const bob = (x: number) => Math.sin(t * 1.1 + x) * 0.03 * (1 - f.calm * 0.5);
-    const start = padAt(engine.camera), big = engine.camera.frog, wide = engine.camera.pad;
+    const start = engine.camera.home, big = engine.camera.frog, wide = engine.camera.pad;
     const home = Math.abs(g.x - start) < 0.01, away = Math.abs(g.x - f.shore.x) < 0.01;
     // the two pads
     [{ x: start, up: 1, lit: shared.lit.value, weight: home ? 1 - g.squash : 0, on: home }, { ...f.shore, lit: (f.beat?.landed ?? 0) > 0 ? 1 : 0, weight: away ? 1 - g.squash : 0, on: away && f.shore.up > 0 }].forEach((p, i) => {
