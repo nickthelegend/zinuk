@@ -11,6 +11,7 @@ import { TransactionBuilder, rpc, type FeeBumpTransaction, type Keypair, type Op
 import { JunoError } from "./errors.js";
 import { FEE_LIMIT, SentError, hashesOf, payWith, sendOnce } from "./fee-bump.js";
 import type { JunoNetwork } from "./network.js";
+import { rpcFor } from "./submit.js";
 
 /** A transaction's own fee field is a u32 of stroops: 429.4967295 XLM. Past it, the fee needs a fee bump (fee-bump.ts). */
 export const MAX_FEE = BigInt(FEE_LIMIT);
@@ -110,7 +111,7 @@ async function simulate(net: JunoNetwork, server: rpc.Server, source: string, op
 
 /** What one operation would cost right now. Nothing is signed or sent. */
 export async function simulatedFee(net: JunoNetwork, source: string, op: Op, call: string): Promise<NetworkFee> {
-  const { sim } = await simulate(net, new rpc.Server(net.rpcUrl), source, op);
+  const { sim } = await simulate(net, rpcFor(net), source, op);
   const simulated = BigInt(sim.minResourceFee);
   return { call, simulated, most: withMargin(simulated) + INCLUSION_FEE };
 }
@@ -154,7 +155,7 @@ export async function landSoroban(
   net: JunoNetwork,
   o: { payer: Keypair; op: Op; margin?: bigint; room?: (data: xdr.SorobanTransactionData, fee: bigint) => SorobanDataBuilder },
 ): Promise<{ hash: string; returnValue?: xdr.ScVal }> {
-  const server = new rpc.Server(net.rpcUrl);
+  const server = rpcFor(net);
   for (let attempt = 0; ; attempt++) {
     const { tx, sim } = await simulate(net, server, o.payer.publicKey(), o.op);
     const simulated = BigInt(sim.minResourceFee);

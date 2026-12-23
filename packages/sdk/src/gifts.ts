@@ -13,6 +13,7 @@ import { GIFT_ERRORS } from "./errors.js";
 import { TESTNET } from "./network.js";
 import { b64url, concat, fromB64url, u64be } from "./bytes.js";
 import { addressXdr } from "./coin.js";
+import { rpcFor } from "./submit.js";
 
 export const CLAIM_DOMAIN = new TextEncoder().encode("juno-gift-claim-v1");
 
@@ -83,7 +84,7 @@ export async function getGift(id: bigint): Promise<Gift | undefined> {
 
 /** The newest gifts on the contract. Ids count up from 1, and `next` in instance storage is one past the last. */
 export async function recentGifts(n: number): Promise<Gift[]> {
-  const s = new rpc.Server(TESTNET.rpcUrl);
+  const s = rpcFor(TESTNET);
   const res = await s.getLedgerEntries(new Contract(TESTNET.gifts).getFootprint());
   const d = res.entries[0]?.val;
   if (d?.type !== "contractData" || d.contractData.val.type !== "scvContractInstance") return [];

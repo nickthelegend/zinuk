@@ -13,6 +13,7 @@ import { coin, factory, type Bid, type CoinConfig, type CoinMeta, type CoinState
 import { floorOf, spot } from "./curve.js";
 import { bytesToHex } from "./bytes.js";
 import { TESTNET } from "./network.js";
+import { rpcFor } from "./submit.js";
 
 /** Mirrors the contract's `phase`. A coin on the first wasm waits out the whole reveal window even when every bid is open. */
 export function phaseAt(v: { state: CoinState; config: CoinConfig; wasm?: string }, nowSecs = Math.floor(Date.now() / 1000)): Phase {
@@ -48,7 +49,7 @@ export function viewFromInstance(id: string, instance: xdr.ScContractInstance, n
 /** Every coin asked for, 200 per request. Ids the network doesn't know, or that aren't coins, are left out. */
 export async function coinViews(ids: string[]): Promise<Map<string, CoinView>> {
   const out = new Map<string, CoinView>();
-  const s = new rpc.Server(TESTNET.rpcUrl);
+  const s = rpcFor(TESTNET);
   for (let i = 0; i < ids.length; i += 200) {
     const res = await s.getLedgerEntries(...ids.slice(i, i + 200).map((id) => new Contract(id).getFootprint()));
     for (const e of res.entries) {
@@ -76,7 +77,7 @@ export async function coinNow(id: string): Promise<CoinView> {
 /** One holder's balance in many coins, in one read per 200 coins. Coins they never held are left out. */
 export async function coinBalances(ids: string[], holder: string): Promise<Map<string, bigint>> {
   const out = new Map<string, bigint>();
-  const s = new rpc.Server(TESTNET.rpcUrl);
+  const s = rpcFor(TESTNET);
   const name = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Balance"), new Address(holder).toScVal()]);
   const keys = ids.map((id) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ contract: new Address(id).toScAddress(), key: name, durability: xdr.ContractDataDurability.persistent })));
   for (let i = 0; i < keys.length; i += 200) {
@@ -112,7 +113,7 @@ export async function allCoins(): Promise<Launched[]> {
 
 /** Factory records by index, read as ledger entries (200 per request). */
 async function launchesAt(indexes: number[]): Promise<Launched[]> {
-  const s = new rpc.Server(TESTNET.rpcUrl);
+  const s = rpcFor(TESTNET);
   const out: { index: number; rec: Launched }[] = [];
   const f = new Contract(TESTNET.factory).address().toScAddress();
   for (let i = 0; i < indexes.length; i += 200) {

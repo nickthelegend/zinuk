@@ -13,6 +13,7 @@ import { landSoroban } from "./fees.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
 import { b64url, concat, randomBytes } from "./bytes.js";
 import { sorobanCall } from "./raise.js";
+import { rpcFor } from "./submit.js";
 
 export interface WebAuthnAssertion {
   authenticatorData: Uint8Array;
@@ -72,7 +73,7 @@ export interface PreparedAccountCall {
  * source and work out what the passkey must sign.
  */
 export async function prepareAccountCall(sponsorPublicKey: string, accountId: string, contract: string, fn: string, args: xdr.ScVal[], net: JunoNetwork = TESTNET): Promise<PreparedAccountCall> {
-  const server = new rpc.Server(net.rpcUrl);
+  const server = rpcFor(net);
   const op = Operation.invokeContractFunction({ contract, function: fn, args });
   const src = await server.getAccount(sponsorPublicKey);
   const draft = new TransactionBuilder(src, { fee: "100000", networkPassphrase: net.passphrase }).addOperation(op).setTimeout(120).build();

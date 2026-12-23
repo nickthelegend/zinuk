@@ -1,5 +1,5 @@
 /** Sending transactions so that a slow answer or a second tap can't lose or repeat a payment. */
-import { Horizon, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
+import { Horizon, rpc, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import type { JunoNetwork } from "./network.js";
 
@@ -20,6 +20,9 @@ export function inTurn<T>(address: string, run: () => Promise<T>): Promise<T> {
 }
 
 export const horizonFor = (net: JunoNetwork) => new Horizon.Server(net.horizonUrl, { allowHttp: /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(net.horizonUrl) });
+
+/** Testnet's RPC. Without an answer in 20 seconds a call fails, so that nothing waits forever on a half-dead node. */
+export const rpcFor = (net: JunoNetwork) => new rpc.Server(net.rpcUrl, { timeout: 20_000 });
 
 /** Longer than the 60 s time bound on Juno's classic transactions, so by then the outcome is final. */
 const SETTLED_MS = 75_000;

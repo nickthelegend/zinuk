@@ -7,7 +7,7 @@ import { explain, JunoError } from "./errors.js";
 import { payWith } from "./fee-bump.js";
 import { FEE_MARGIN, INCLUSION_FEE, MAX_FEE, Refused, feeRanOutTwice, feeRefusal, overLimit, refundableFeeRanOut, sendSoroban, withMargin, type NetworkFee, type OnFee } from "./fees.js";
 import { TESTNET, type JunoNetwork } from "./network.js";
-import { inTurn } from "./submit.js";
+import { inTurn, rpcFor } from "./submit.js";
 
 export interface Signer {
   publicKey: string;
@@ -56,6 +56,7 @@ export class ContractHandle {
       contractId,
       networkPassphrase: net.passphrase,
       rpcUrl: net.rpcUrl,
+      server: rpcFor(net),
       publicKey: signer?.publicKey ?? READ_ACCOUNT,
       signTransaction: signer?.signTransaction,
       signAuthEntry: signer?.signAuthEntry,
@@ -110,7 +111,7 @@ export class ContractHandle {
   /** Sends a signed transaction and waits until it is in a ledger. */
   private async deliver(tx: Transaction | FeeBumpTransaction): Promise<{ txHash: string; resp: rpc.Api.GetTransactionResponse }> {
     try {
-      const { hash, got } = await sendSoroban(new rpc.Server(this.net.rpcUrl), tx);
+      const { hash, got } = await sendSoroban(rpcFor(this.net), tx);
       return { txHash: hash, resp: got };
     } catch (e) {
       if (!(e instanceof Refused)) throw e;
