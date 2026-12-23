@@ -63,7 +63,9 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
 
 test("someone who asked for no motion sees the same launch, drawn and already settled", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app");
+  // One settled launch, not the home page: that one shows whatever takes bids right now.
+  await page.goto("/app/coin/CCFV7ZW3Y7B5P46BCBTSQAOUKBTS2QIKTWPOKBU2DWTRNXXWEZG5YGB3");
+  await page.getByRole("button", { name: "Launch", exact: true }).click();
   await expect(page.locator('.pond-over[data-lit="true"]')).toBeAttached();
   await expect(page.locator(".pond")).toHaveAttribute("data-mode", "flat");
   await expect(page.locator(".pond-gl")).toHaveCount(0);
