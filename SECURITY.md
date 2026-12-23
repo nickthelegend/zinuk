@@ -44,20 +44,23 @@ Report a problem by opening an issue on the repository. Please don't post a work
 - Unclaimed tips go back to the tipper after 30 days; anyone can call `refund`.
 
 **Raise.**
+- **The money never waits for the token.** `claim` pays back what wasn't accepted first, once. A founder who breaks the token after the draw, by switching freezing off or closing the issuer's account, holds up the token and nobody's USDC, also after a veto. Before the launch nobody gets a token that can't be frozen; after it, whoever is still waiting can claim theirs.
+- A token is handed over with `take_token`, signed by whoever runs it, for one founder. Only that founder can open a raise with it, so nobody can step in between and raise money under a startup's real token. Only a Stellar asset's own contract is taken, as the token and as the money: a contract somebody wrote themselves could use up a transaction's whole budget, and then no claim would ever go through.
 - A token belongs to one raise for good. "Only the contract mints" was true before as well, and not enough: until Dec 23 2026 anybody could open a second raise with another startup's token and have it minted for next to nothing. `create` now refuses a token that already has a raise.
 - The veto weighs what the raise sold a holder, not what lies in their wallet, so tokens from anywhere else have no vote.
 - Tokens are frozen until `launch`. Who claims later gets them unfrozen.
+- A ticket buys at least 0.001 token, and a private bid that buys nothing is refused. Otherwise somebody would pay, get nothing and have no vote.
 - Taking every place with one small ticket each can't make a raise fail: `create` only accepts numbers where that already reaches the minimum.
 - A full raise fits into one transaction with room to spare, for the draw and for the launch. A test runs both with every place taken and the longest texts, against the network's limits. (With 100 places, the limit until Dec 23 2026, the launch would never have gone through.) One holder whose token can't be unfrozen doesn't stop the others, and neither does a founder who can't be paid: a milestone's money or the bonus is then owed to them, and can be fetched later.
 - No deposit is ever stuck. If a draw doesn't come for 30 days, anyone can call the raise off. If a founder stops, holders can veto the missing milestone after 90 days. If a founder never launches, anyone can, seven days after the last window. If that one big transaction should ever stop fitting, because the network changed its limits, say, then 30 days later anyone can end the raise with `launch_one_by_one`, and every holder is unfrozen in a transaction of their own.
 - The bonus of a missed minimum goes to those whose money was at risk: opened bids as far as the private cap would have taken them, and tickets. Never a bid that stayed sealed.
 - The drand round is fixed at creation, must come after the sale and is BLS-verified by the beacon.
 - Veto windows shorter than 72 h are refused unless the raise is flagged `demo`, and the app shows that flag.
-- Each attack above is a test in `contracts/raise/src/test/attacks.rs`. 20 of those tests failed against the contract that was on testnet until Dec 23 2026.
+- Each attack above is a test in `contracts/raise/src/test/attacks.rs`. 20 of those tests failed against the contract that was on testnet until Dec 23 2026, and 7 more against the draft that was to replace it.
 
-What the raise contract can't see, the app checks before it lists a raise (`packages/sdk/src/raise-check.ts`): the money is Circle's testnet USDC, the token is a real Stellar asset, its issuing account is locked, and no tokens exist that the raise didn't make. A raise that fails isn't in the list, and its page says why and takes no money.
+**What the raise contract can't see: whether the issuer is locked.** Our app locks it; the contract can't demand that. A founder who opens a raise without our app and doesn't lock it can print more tokens and unfreeze friends. So before the app lists a raise it looks on Stellar itself (`packages/sdk/src/raise-check.ts`): the issuing account has master weight 0 and no other signer, freezing is switched on, no tokens exist that the raise didn't make, and the money is Circle's testnet USDC. A raise that fails isn't in the list, and its page says why and takes no money.
 
-What nobody can check: a founder who buys most of their own raise, from other wallets, can't be outvoted. And because a veto pays the founder's bonus out, holders gain a little by using it. Both follow from letting the money vote. See [docs/LAUNCHPAD.md](docs/LAUNCHPAD.md) for the numbers.
+What nobody can check: a founder can buy their own tokens under other names, and with enough of them the others can't reach the veto. No vote by tokens prevents that. And because a veto pays the founder's bonus out, holders gain a little by using it. Both follow from letting the money vote. See [docs/LAUNCHPAD.md](docs/LAUNCHPAD.md) for the numbers.
 
 **Account.**
 - The WebAuthn check requires the challenge to be the Soroban auth payload and the user-presence flag to be set.

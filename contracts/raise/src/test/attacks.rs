@@ -1,7 +1,9 @@
 //! What a founder, a bidder or a stranger could try against a raise. Twenty of
-//! these 31 failed against the first version of the contract (on testnet from
-//! Dec 17 to 23, 2026); two passed there too, and nine test functions and rules that
-//! came with the fixes, so they never ran against it. TESTING.md lists the twenty.
+//! these tests failed against the first version of the contract (on testnet from
+//! Dec 17 to 23, 2026), and seven more against the draft that fixed those twenty
+//! and was read again before it went anywhere. The rest passed on the first
+//! version too, or test functions and rules that came with the fixes. TESTING.md
+//! names the twenty-seven.
 use super::*;
 use soroban_sdk::{testutils::MockAuth, testutils::MockAuthInvoke, xdr, IntoVal, TryFromVal};
 
@@ -79,7 +81,7 @@ fn tokens_from_outside_the_raise_have_no_vote() {
     let crowd = Address::generate(&t.env);
     let mint = StellarAssetClient::new(&t.env, &sac.address());
     mint.mint(&crowd, &(1_000_000 * SAFT_UNIT));
-    mint.set_admin(&t.lp.address);
+    hand_over(&t.lp, &sac.address(), &t.founder);
     let buyer = t.investor(1_000 * USDC);
     let mut p = t.params(100 * USDC, 1_000 * USDC);
     p.saft = sac.address();
@@ -186,28 +188,21 @@ fn many_friends_never_get_past_the_private_cap() {
     assert_eq!(t.lp.try_create(&t.founder, &p, &Vec::new(&t.env)), Err(Ok(Error::BadParams)));
 }
 
-/// A token that freezes and mints like the real one, but fails for one holder at the launch.
-/// (With the real one this can't be arranged: a frozen balance keeps its trustline, and a trustline its account.)
+/// A token that can't wake one of its holders. The real one can't be brought to that: a frozen balance keeps its
+/// trustline, and a trustline its account. So the test puts this one in its place, straight into the raise's entry.
 #[contract]
 struct Moody;
 #[contractimpl]
 impl Moody {
-    pub fn __constructor(env: Env, admin: Address) {
-        env.storage().instance().set(&0u32, &admin);
-    }
-    pub fn admin(env: Env) -> Address {
-        env.storage().instance().get(&0u32).unwrap()
-    }
     pub fn upset(env: Env, holder: Address) {
-        env.storage().instance().set(&1u32, &holder);
+        env.storage().instance().set(&0u32, &holder);
     }
     pub fn set_authorized(env: Env, id: Address, authorize: bool) {
-        if env.storage().instance().get::<_, Address>(&1u32) == Some(id.clone()) {
+        if env.storage().instance().get::<_, Address>(&0u32) == Some(id.clone()) {
             panic!("trustline entry is missing");
         }
         env.storage().persistent().set(&id, &authorize);
     }
-    pub fn mint(_env: Env, _to: Address, _amount: i128) {}
     pub fn authorized(env: Env, id: Address) -> bool {
         env.storage().persistent().get(&id).unwrap_or(false)
     }
@@ -216,11 +211,8 @@ impl Moody {
 #[test]
 fn one_holder_in_trouble_does_not_stop_the_launch_for_the_others() {
     let t = setup();
-    let moody = MoodyClient::new(&t.env, &t.env.register(Moody, (&t.lp.address,)));
-    let mut p = t.params(100 * USDC, 1_000 * USDC);
-    p.saft = moody.address.clone();
     let all: std::vec::Vec<Address> = (0..3).map(|_| t.investor(1_000 * USDC)).collect();
-    let id = t.lp.create(&t.founder, &p, &Vec::new(&t.env));
+    let id = t.lp.create(&t.founder, &t.params(100 * USDC, 1_000 * USDC), &Vec::new(&t.env));
     t.at(T0 + 2_500);
     for a in &all {
         t.lp.enter(&id, a, &3);
@@ -230,10 +222,13 @@ fn one_holder_in_trouble_does_not_stop_the_launch_for_the_others() {
     t.lp.draw(&id);
     for a in &all {
         t.lp.claim(&id, a);
-        assert!(!moody.authorized(a));
     }
     paid_out(&t, id);
+    let moody = MoodyClient::new(&t.env, &t.env.register(Moody, ()));
     moody.upset(&all[1]);
+    let mut r = t.lp.raise(&id).unwrap();
+    r.params.saft = moody.address.clone();
+    t.env.as_contract(&t.lp.address, || persist(&t.env, &Key::Raise(id), &r));
     assert_eq!(t.lp.try_launch(&id), Ok(Ok(2)));
     assert_eq!((moody.authorized(&all[0]), moody.authorized(&all[1]), moody.authorized(&all[2])), (true, false, true));
 }
@@ -396,7 +391,7 @@ fn a_raise_nobody_joined_gives_the_bonus_back() {
 // ---------------------------------------------------------------- a full house
 
 /// An ordinary Stellar account with a trustline for each asset, as every buyer has one on the network.
-fn account(t: &T, n: u32) -> Address {
+fn account(t: &T, n: u32, assets: &[xdr::Asset]) -> Address {
     let mut key = [7u8; 32];
     key[..4].copy_from_slice(&n.to_be_bytes());
     let id = xdr::AccountId(xdr::PublicKey::PublicKeyTypeEd25519(xdr::Uint256(key)));
@@ -419,7 +414,7 @@ fn account(t: &T, n: u32) -> Address {
             ext: xdr::AccountEntryExt::V0,
         }),
     );
-    for asset in t.assets.clone() {
+    for asset in assets.iter().cloned() {
         let asset = match asset {
             xdr::Asset::CreditAlphanum4(a) => xdr::TrustLineAsset::CreditAlphanum4(a),
             xdr::Asset::CreditAlphanum12(a) => xdr::TrustLineAsset::CreditAlphanum12(a),
@@ -448,7 +443,7 @@ fn a_full_raise_fits_the_networks_limits() {
     for _ in 0..MAX_MILESTONES {
         p.milestones.push_back(MilestoneSpec { bps: 1_250, title: long(100) });
     }
-    let all: std::vec::Vec<Address> = (0..MAX_INVESTORS).map(|n| account(&t, n)).collect();
+    let all: std::vec::Vec<Address> = (0..MAX_INVESTORS).map(|n| account(&t, n, &t.assets)).collect();
     let half = all.len() / 2;
     // As long an allowlist as the minimum leaves room for.
     let vips = list(&t, &all[..all.len() - 10].iter().collect::<std::vec::Vec<_>>());
@@ -521,6 +516,118 @@ fn opening_a_raise_needs_the_founder() {
     assert!(t.lp.try_create(&t.founder, &p, &none).is_err());
     t.env.mock_auths(&[MockAuth { address: &t.founder, invoke: &call }]);
     assert!(t.lp.try_create(&t.founder, &p, &none).is_ok());
+}
+
+// ---------------------------------------------------------------- the money and the token
+
+/// Everything back that wasn't accepted, once, and no token that can't be frozen.
+fn money_without_token(t: &T, id: u32, all: &[&Address]) {
+    for a in all {
+        let p = t.lp.position(&id, a);
+        let (before, back) = (t.usdc.balance(a), p.private_escrow + p.public_paid - p.accepted);
+        if back > 0 {
+            assert_eq!(t.lp.try_claim(&id, a), Ok(Ok(back)));
+        }
+        // Asked again, it pays nothing more.
+        let _ = t.lp.try_claim(&id, a);
+        assert_eq!((t.usdc.balance(a), t.saft.balance(a)), (before + back, 0));
+    }
+    // What is left is the raise's own money and the bonus, to the stroop.
+    let r = t.lp.raise(&id).unwrap();
+    assert_eq!(t.usdc.balance(&t.lp.address), r.escrow + r.params.refund_bonus);
+}
+#[test]
+fn a_founder_who_breaks_the_token_cannot_keep_the_money() {
+    let t = setup();
+    let (id, vip, pubs) = drawn(&t);
+    let all: std::vec::Vec<&Address> = pubs.iter().chain([&vip]).collect();
+    // The issuer was never locked, so the founder can still switch freezing off.
+    t.saft_issuer.clear_flag(IssuerFlags::RevocableFlag);
+    money_without_token(&t, id, &all);
+}
+#[test]
+fn nor_can_they_after_a_veto() {
+    let t = setup();
+    let (id, vip, pubs) = drawn(&t);
+    let all: std::vec::Vec<&Address> = pubs.iter().chain([&vip]).collect();
+    t.saft_issuer.clear_flag(IssuerFlags::RevocableFlag);
+    t.lp.claim_milestone(&id, &0, &text(&t, "trust me"));
+    for a in &all {
+        if t.lp.raise(&id).unwrap().status == 1 && t.lp.position(&id, a).saft > 0 {
+            t.lp.veto(&id, &0, a);
+        }
+    }
+    assert_eq!(t.lp.raise(&id).unwrap().status, 3);
+    money_without_token(&t, id, &all);
+    for a in &all {
+        if t.lp.position(&id, a).saft > 0 {
+            t.lp.refund_vetoed(&id, a);
+        }
+    }
+    assert!(t.usdc.balance(&t.lp.address) < 10);
+}
+#[test]
+fn whoever_has_not_added_the_token_gets_the_money_first() {
+    let t = setup();
+    let who = account(&t, 1, &t.assets[..1]);
+    t.usdc_mint.mint(&who, &(1_000 * USDC));
+    let mut p = t.params(100 * USDC, 200 * USDC);
+    p.private_cap = 0;
+    let id = t.lp.create(&t.founder, &p, &Vec::new(&t.env));
+    t.at(T0 + 2_500);
+    t.lp.enter(&id, &who, &3);
+    t.at(T0 + 3_100);
+    t.publish_round();
+    assert!(t.lp.draw(&id));
+    assert_eq!(t.lp.try_claim(&id, &who), Ok(Ok(100 * USDC)));
+    account(&t, 1, &t.assets[1..]);
+    assert_eq!(t.lp.try_claim(&id, &who), Ok(Ok(0)));
+    assert_eq!((t.usdc.balance(&who), t.saft.balance(&who)), (800 * USDC, 2_000 * SAFT_UNIT));
+    assert!(!t.saft_mint.authorized(&who));
+    assert!(t.lp.try_claim(&id, &who).is_err());
+}
+
+#[test]
+fn nobody_else_can_raise_with_your_token() {
+    let t = setup();
+    let thief = t.investor(1_000 * USDC);
+    let p = t.params(100 * USDC, 1_000 * USDC);
+    assert!(t.lp.try_create(&thief, &p, &list(&t, &[&thief])).is_err());
+    assert!(t.lp.try_create(&t.founder, &p, &Vec::new(&t.env)).is_ok());
+}
+#[test]
+fn a_token_handed_over_for_nobody_is_refused() {
+    let t = setup();
+    let sac = t.env.register_stellar_asset_contract_v2(t.founder.clone());
+    sac.issuer().set_flag(IssuerFlags::RevocableFlag);
+    StellarAssetClient::new(&t.env, &sac.address()).set_admin(&t.lp.address);
+    let mut p = t.params(100 * USDC, 1_000 * USDC);
+    p.saft = sac.address();
+    assert!(t.lp.try_create(&t.founder, &p, &Vec::new(&t.env)).is_err());
+}
+#[test]
+fn a_price_that_buys_next_to_nothing_is_refused() {
+    let t = setup();
+    let none: Vec<Address> = Vec::new(&t.env);
+    let mut p = t.params(100 * USDC, 1_000 * USDC);
+    // A ticket of 100 USDC would buy 9,999 of the smallest units, a thousandth of a token.
+    p.price = 1_000_000_000_001;
+    assert!(t.lp.try_create(&t.founder, &p, &none).is_err());
+    p.price -= 1;
+    assert!(t.lp.try_create(&t.founder, &p, &none).is_ok());
+}
+#[test]
+fn a_private_bid_that_buys_nothing_is_refused() {
+    let t = setup();
+    let vip = t.investor(1_000 * USDC);
+    let mut p = t.params(100 * USDC, 1_000 * USDC);
+    p.price = 1_000_000_000_000;
+    let id = t.lp.create(&t.founder, &p, &list(&t, &[&vip]));
+    // One stroop less than the smallest unit costs.
+    let h = t.lp.ticket_commitment(&vip, &99_999, &salt(&t.env));
+    t.lp.commit_private(&id, &vip, &h, &(50 * USDC));
+    t.at(T0 + 1_500);
+    assert!(t.lp.try_reveal_private(&id, &vip, &99_999, &salt(&t.env)).is_err());
 }
 
 // ---------------------------------------------------------------- what the new contract can do on top
@@ -743,4 +850,57 @@ fn the_raise_counts_every_token_it_makes_and_owns_its_token() {
         assert_eq!(t.lp.raise(&id).unwrap().minted, held);
     }
     assert_eq!(held, t.lp.raise(&id).unwrap().saft_total);
+}
+
+#[test]
+fn a_broken_token_still_arrives_after_the_launch() {
+    let t = setup();
+    let (id, vip, pubs) = drawn(&t);
+    t.saft_issuer.clear_flag(IssuerFlags::RevocableFlag);
+    t.lp.claim(&id, &vip);
+    let p = t.lp.position(&id, &vip);
+    assert_eq!((p.refunded, p.claimed), (true, false));
+    assert_eq!(t.lp.try_claim(&id, &vip), Err(Ok(Error::TokenNotReady)));
+    paid_out(&t, id);
+    // Nobody has a token to wake, and that doesn't stop the launch.
+    assert_eq!(t.lp.launch(&id), 0);
+    let all: std::vec::Vec<&Address> = pubs.iter().chain([&vip]).collect();
+    for a in &all {
+        let _ = t.lp.try_claim(&id, a);
+        assert_eq!(t.saft.balance(a), t.lp.position(&id, a).saft);
+        assert_eq!(t.lp.try_claim(&id, a), Err(Ok(Error::AlreadyClaimed)));
+    }
+    t.saft.transfer(&vip, &pubs[0], &SAFT_UNIT);
+    let r = t.lp.raise(&id).unwrap();
+    assert_eq!(r.minted, r.saft_total);
+    assert_eq!(t.usdc.balance(&t.lp.address), 0);
+}
+
+#[test]
+fn handing_a_token_over_takes_the_signature_of_whoever_runs_it() {
+    let t = setup();
+    let (issuer, stranger) = (Address::generate(&t.env), Address::generate(&t.env));
+    let token = t.env.register_stellar_asset_contract_v2(issuer.clone()).address();
+    let signed = |by: &Address, founder: &Address| {
+        let admin = [MockAuthInvoke { contract: &token, fn_name: "set_admin", args: (&t.lp.address,).into_val(&t.env), sub_invokes: &[] }];
+        let call = MockAuthInvoke { contract: &t.lp.address, fn_name: "take_token", args: (&token, founder).into_val(&t.env), sub_invokes: &admin };
+        t.env.mock_auths(&[MockAuth { address: by, invoke: &call }]);
+    };
+    signed(&stranger, &stranger);
+    assert!(t.lp.try_take_token(&token, &stranger).is_err());
+    // A signature for one founder is worth nothing to another.
+    signed(&issuer, &t.founder);
+    assert!(t.lp.try_take_token(&token, &stranger).is_err());
+    signed(&issuer, &t.founder);
+    assert_eq!(t.lp.try_take_token(&token, &t.founder), Ok(Ok(())));
+    // Handed over once, it stays that founder's.
+    t.env.mock_all_auths();
+    assert_eq!(t.lp.try_take_token(&token, &stranger), Err(Ok(Error::SaftTaken)));
+    // A contract somebody wrote themselves isn't a Stellar asset.
+    let own = t.env.register(Moody, ());
+    assert_eq!(t.lp.try_take_token(&own, &t.founder), Err(Ok(Error::BadToken)));
+    // The money of a raise has to be one as well.
+    let mut p = t.params(100 * USDC, 1_000 * USDC);
+    p.quote = own;
+    assert_eq!(t.lp.try_create(&t.founder, &p, &Vec::new(&t.env)), Err(Ok(Error::BadToken)));
 }

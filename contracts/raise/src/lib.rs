@@ -1,10 +1,11 @@
 //! Zinuk launchpad: startup raises whose money unlocks step by step.
 //!
 //! * **Pre-ICO SAFT as a real Stellar asset.** The startup issues a classic
-//!   asset, deploys its Stellar Asset Contract and makes THIS contract the SAC
-//!   admin. One asset belongs to one raise for good. Every SAFT is minted here
-//!   and immediately frozen (`set_authorized(false)`), so nobody can sell it
-//!   before launch. `launch` re-authorizes every holder in one transaction, so
+//!   asset, deploys its Stellar Asset Contract and hands it over with
+//!   `take_token`: from then on THIS contract is the SAC admin, and only the
+//!   founder named there can raise with it. One asset belongs to one raise for
+//!   good. Every SAFT is minted here and immediately frozen
+//!   (`set_authorized(false)`), so nobody can sell it before launch. `launch` re-authorizes every holder in one transaction, so
 //!   nobody can sell before the others, and the asset trades on SDEX. Whoever
 //!   claims later gets it unfrozen.
 //! * **Private round, hidden until close.** Allowlisted investors post a hash of
@@ -23,6 +24,9 @@
 //!   founder's refund bonus.
 //! * **A founder who disappears.** 90 days without a new milestone and holders
 //!   may veto it unclaimed. Seven days after the last window anyone may launch.
+//! * **The money never waits for the token.** `claim` pays back what wasn't
+//!   accepted first. If the token can't be handed over yet, because the investor
+//!   hasn't added it or the founder broke it, that is claimed again later.
 //! * **Refund bonus.** The founder posts a bonus up front. If the minimum is
 //!   missed, everyone gets their money back, and the bonus is shared by those
 //!   whose money was at risk: opened bids up to the private cap, and tickets.
@@ -32,8 +36,8 @@
 mod test;
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, xdr::ToXdr, Address, Bytes, BytesN, Env, IntoVal, String,
-    Symbol, Val, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, token, xdr::ToXdr, Address, Bytes, BytesN, Env, Executable, IntoVal,
+    String, Symbol, Val, Vec,
 };
 
 const DAY_LEDGERS: u32 = 17_280;
@@ -64,6 +68,8 @@ pub const LAUNCH_GRACE_SECS: u64 = 7 * 86_400;
 /// If nobody could launch for this long after that, holders unfreeze themselves one by one.
 pub const ONE_BY_ONE_SECS: u64 = 30 * 86_400;
 pub const SAFT_UNIT: i128 = 10_000_000; // classic assets have 7 decimals
+/// A ticket buys at least 0.001 token. At an absurd price somebody would pay, get nothing and have no vote.
+pub const MIN_TICKET_UNITS: i128 = 10_000;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -93,6 +99,10 @@ pub enum Error {
     Failed = 22,
     NotVetoed = 23,
     SaftTaken = 24,
+    /// Not a Stellar asset's own contract.
+    BadToken = 25,
+    /// The money is out already; the token can't be handed over yet.
+    TokenNotReady = 26,
 }
 
 #[contracttype]
@@ -180,6 +190,9 @@ pub struct Position {
     /// Quote accepted after the private cap / lottery (set at draw).
     pub accepted: i128,
     pub saft: i128,
+    /// What wasn't accepted has been paid back.
+    pub refunded: bool,
+    /// The token has been handed over too, or there is none.
     pub claimed: bool,
     pub vetoed_refund: bool,
 }
@@ -193,7 +206,8 @@ enum Key {
     Pos(u32, Address),
     Investors(u32),
     Voted(u32, u32, Address),
-    /// The raise a SAFT belongs to.
+    /// The founder a SAFT was handed over for, and the raise it belongs to.
+    Owner(Address),
     Saft(Address),
     Beacon,
 }
@@ -253,6 +267,7 @@ fn pos(env: &Env, id: u32, who: &Address) -> Position {
         public_paid: 0,
         accepted: 0,
         saft: 0,
+        refunded: false,
         claimed: false,
         vetoed_refund: false,
     })
@@ -284,6 +299,24 @@ fn pay_or_owe(env: &Env, r: &mut Raise, amount: i128) {
     if r.owed > 0 && matches!(token::Client::new(env, &r.params.quote).try_transfer(&env.current_contract_address(), &r.founder, &r.owed), Ok(Ok(()))) {
         r.owed = 0;
     }
+}
+
+/// Mints an investor's SAFT, frozen until the launch. False if the token or the
+/// investor's account doesn't allow it now. That never stops the money.
+fn hand_out(env: &Env, r: &Raise, to: &Address, amount: i128) -> bool {
+    let sac = token::StellarAssetClient::new(env, &r.params.saft);
+    let set = |free: bool| matches!(sac.try_set_authorized(to, &free), Ok(Ok(())));
+    let launched = r.status == 4;
+    // Before the launch nobody gets a token that can't be frozen again.
+    if (!launched && !set(false)) || !set(true) {
+        return false;
+    }
+    let minted = matches!(sac.try_mint(to, &amount), Ok(Ok(())));
+    if !launched {
+        // It worked a moment ago. If it ever didn't, nothing of this may stand.
+        sac.set_authorized(to, &false);
+    }
+    minted
 }
 
 /// Both ways to end a raise that has paid every milestone. They differ in one
@@ -340,6 +373,25 @@ impl Launchpad {
         env.storage().instance().set(&Key::Beacon, &beacon);
     }
 
+    /// Takes a token over for one founder, in place of the asset's plain
+    /// `set_admin`. Whoever runs the token signs, and until there is a raise
+    /// only that founder can open one with it.
+    pub fn take_token(env: Env, saft: Address, founder: Address) -> Result<(), Error> {
+        // A token contract somebody wrote themselves could make every claim fail, and the money with it.
+        if saft.executable() != Some(Executable::StellarAsset) {
+            return Err(Error::BadToken);
+        }
+        let sac = token::StellarAssetClient::new(&env, &saft);
+        let admin = sac.admin();
+        if admin == env.current_contract_address() {
+            return Err(Error::SaftTaken);
+        }
+        admin.require_auth();
+        sac.set_admin(&env.current_contract_address());
+        persist(&env, &Key::Owner(saft), &founder);
+        Ok(())
+    }
+
     pub fn create(env: Env, founder: Address, p: Params, allowlist: Vec<Address>) -> Result<u32, Error> {
         founder.require_auth();
         let t = now(&env);
@@ -363,9 +415,9 @@ impl Launchpad {
             // One ticket in every place already reaches the minimum, so taking all places can't fail a raise.
             || allowlist.len() > MAX_INVESTORS
             || p.ticket_size * ((MAX_INVESTORS - allowlist.len()) as i128) < p.soft_cap
-            // A classic balance is an i64, and a ticket has to buy something.
+            // A classic balance is an i64.
             || p.hard_cap * SAFT_UNIT / p.price > i64::MAX as i128
-            || p.ticket_size * SAFT_UNIT / p.price == 0
+            || p.ticket_size * SAFT_UNIT / p.price < MIN_TICKET_UNITS
             || p.private_cap < 0
             || p.private_cap > p.hard_cap
             || p.private_lot <= 0
@@ -384,10 +436,14 @@ impl Launchpad {
         {
             return Err(Error::BadParams);
         }
-        // The SAFT's SAC must already answer to this contract, or nothing here holds.
-        let admin: Address = env.invoke_contract(&p.saft, &Symbol::new(&env, "admin"), Vec::new(&env));
-        if admin != env.current_contract_address() {
-            return Err(Error::NotSaftAdmin);
+        // The SAFT must have been handed over to this contract, and for this founder: its real name draws the investors.
+        let owner: Address = env.storage().persistent().get(&Key::Owner(p.saft.clone())).ok_or(Error::NotSaftAdmin)?;
+        if owner != founder {
+            return Err(Error::SaftTaken);
+        }
+        // The money has to be a Stellar asset as well. Then the books hold, whatever it is worth.
+        if p.quote.executable() != Some(Executable::StellarAsset) {
+            return Err(Error::BadToken);
         }
         // Two raises sharing a token could mint each other's: votes for one, sales for the other.
         let sk = Key::Saft(p.saft.clone());
@@ -477,7 +533,7 @@ impl Launchpad {
         if ticket_hash(&env, &investor, amount, &salt) != c {
             return Err(Error::HashMismatch);
         }
-        if amount <= 0 || amount > p.private_escrow {
+        if amount <= 0 || amount > p.private_escrow || amount * SAFT_UNIT / r.params.price == 0 {
             return Err(Error::BadEscrow);
         }
         p.private_amount = amount;
@@ -623,8 +679,10 @@ impl Launchpad {
         Ok(())
     }
 
-    /// After the draw: refunds what wasn't accepted (plus a bonus share if the
-    /// raise failed) and mints the investor's SAFT, frozen until the launch.
+    /// After the draw: pays back what wasn't accepted (plus a bonus share if the
+    /// raise failed), once, and then hands over the investor's SAFT. If only the
+    /// token fails, the money is out and the token can be claimed again; a call
+    /// that can do neither is refused. Returns what was paid back this time.
     /// Anyone may call it for anyone: it only ever pays the investor.
     pub fn claim(env: Env, id: u32, investor: Address) -> Result<i128, Error> {
         let mut r = load(&env, id)?;
@@ -639,10 +697,10 @@ impl Launchpad {
         if paid == 0 {
             return Err(Error::NothingToClaim);
         }
-        p.claimed = true;
-        persist(&env, &Key::Pos(id, investor.clone()), &p);
         let raised = r.private_accepted + r.public_accepted;
-        let refund = if r.status != 2 {
+        let refund = if p.refunded {
+            0
+        } else if r.status != 2 {
             paid - p.accepted
         } else if raised > 0 {
             // The bonus is for money that was at risk. A bid that stayed sealed, or lay above the private cap, wasn't.
@@ -650,18 +708,20 @@ impl Launchpad {
         } else {
             paid
         };
+        p.refunded = true;
+        persist(&env, &Key::Pos(id, investor.clone()), &p);
         if refund > 0 {
             token::Client::new(&env, &r.params.quote).transfer(&env.current_contract_address(), &investor, &refund);
         }
-        if p.saft > 0 {
-            let sac = token::StellarAssetClient::new(&env, &r.params.saft);
-            sac.set_authorized(&investor, &true);
-            sac.mint(&investor, &p.saft);
-            if r.status != 4 {
-                sac.set_authorized(&investor, &false);
+        if p.saft == 0 || hand_out(&env, &r, &investor, p.saft) {
+            p.claimed = true;
+            persist(&env, &Key::Pos(id, investor), &p);
+            if p.saft > 0 {
+                r.minted += p.saft;
+                persist(&env, &Key::Raise(id), &r);
             }
-            r.minted += p.saft;
-            persist(&env, &Key::Raise(id), &r);
+        } else if refund == 0 {
+            return Err(Error::TokenNotReady);
         }
         Ok(refund)
     }

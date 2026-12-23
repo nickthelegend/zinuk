@@ -5,7 +5,7 @@ extern crate std;
 
 use super::*;
 use soroban_sdk::{
-    testutils::{Address as _, IssuerFlags, Ledger, StellarAssetContract},
+    testutils::{Address as _, IssuerFlags, Ledger, StellarAssetContract, StellarAssetIssuer},
     token::{StellarAssetClient, TokenClient},
     xdr, Address, BytesN, Env, String, TryIntoVal, Vec,
 };
@@ -40,6 +40,7 @@ struct T {
     saft: TokenClient<'static>,
     saft_mint: StellarAssetClient<'static>,
     usdc_sac: StellarAssetContract,
+    saft_issuer: StellarAssetIssuer,
     /// USDC and the SAFT, as the ledger names them.
     assets: [xdr::Asset; 2],
     founder: Address,
@@ -62,10 +63,11 @@ fn setup_with(wasm: Option<&[u8]>) -> T {
     let usdc = env.register_stellar_asset_contract_v2(Address::generate(&env));
     let saft = env.register_stellar_asset_contract_v2(Address::generate(&env));
     saft.issuer().set_flag(IssuerFlags::RevocableFlag);
+    let saft_issuer = saft.issuer();
     // The network's limits are checked with the longest code a token can have, because the code is in every event.
     let (saft_asset, saft) = if wasm.is_some() { twelve_letters(&env, &saft) } else { (saft.asset(), saft.address()) };
-    StellarAssetClient::new(&env, &saft).set_admin(&lp_id);
     let founder = Address::generate(&env);
+    hand_over(&LaunchpadClient::new(&env, &lp_id), &saft, &founder);
     StellarAssetClient::new(&env, &usdc.address()).mint(&founder, &(100 * USDC));
     T {
         lp: LaunchpadClient::new(&env, &lp_id),
@@ -76,9 +78,15 @@ fn setup_with(wasm: Option<&[u8]>) -> T {
         saft_mint: StellarAssetClient::new(&env, &saft),
         assets: [usdc.asset(), saft_asset],
         usdc_sac: usdc,
+        saft_issuer,
         founder,
         env,
     }
+}
+
+/// The step in which a startup gives its token to the launchpad.
+fn hand_over(lp: &LaunchpadClient, saft: &Address, founder: &Address) {
+    lp.take_token(saft, founder);
 }
 
 /// A second token of the same issuer, with a twelve-letter code. The test kit only makes "aaa".
