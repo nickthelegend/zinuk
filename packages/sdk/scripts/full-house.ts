@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import {
   TESTNET, MAX_INVESTORS, bidBook, buyUsdc, claimMilestone, claimRaise, coinNow, commitBid, commitPrivate, createRaise, drand, draw, ensureTrustline, enterSale, escrowFor, friendbot, balances, getRaise, issueSaft,
-  keypairSigner, launchMoment, launchSaft, release, revealBid, revealPrivate, roundAt, roundTime, sealBid, sealTicket, settle, toUnits, windows, type RaiseParams,
+  keypairSigner, launchMoment, launchSaft, release, revealBid, revealPrivate, roundAt, roundTime, sealBid, sealTicket, settle, toUnits, windows, type RaiseParams, type ZinukError,
 } from "../src/index.js";
 import { root } from "./lib/cast.js";
 import { inWords, landed, type Landed } from "./lib/landed.js";
@@ -91,6 +91,10 @@ async function coinHouse() {
     const b = bids[i]!;
     return (await commitBid(keypairSigner(kp), coin, b.commitment, escrowFor(b.amount, b.maxPrice, v.config.escrow_lot))).txHash;
   });
+  // One more has to be turned away.
+  const late = sealBid(maker!.publicKey(), 3, v.config.base_price * 6n);
+  const extra = await commitBid(m, coin, late.commitment, escrowFor(3, v.config.base_price * 6n, v.config.escrow_lot)).then(() => "", (e: ZinukError) => e.code ?? e.message);
+  if (extra !== "TooManyBids") throw new Error(`bid ${bidders.length + 1} wasn't refused: ${extra || "it went through"}`);
   await until(windows(v).commitEnds, "bidding to close");
   await all(bidders, "opened bids", async (kp, i) => (await revealBid(keypairSigner(kp), coin, kp.publicKey(), bids[i]!.amount, bids[i]!.maxPrice, bids[i]!.salt, 20_000)).txHash);
   const s = await settle(m, coin, 60_000);
@@ -126,8 +130,8 @@ async function raiseHouse() {
   await until(t + 330, "the public sale");
   await all(people, "public tickets", (kp, i) => enterSale(keypairSigner(kp), id, 1 + (i % 5)));
   // One more has to be turned away.
-  const extra = await enterSale(founder, id, 1).then(() => "", (e: Error) => e.message);
-  if (!/TooManyInvestors|investors/i.test(extra)) throw new Error(`place ${people.length + 1} wasn't refused: ${extra || "it went through"}`);
+  const extra = await enterSale(founder, id, 1).then(() => "", (e: ZinukError) => e.code ?? e.message);
+  if (extra !== "TooManyInvestors") throw new Error(`place ${people.length + 1} wasn't refused: ${extra || "it went through"}`);
   await until(Math.max(t + 690, roundTime(Number(p.lottery_round))), "the drand round");
   await drand.submitRound(founder, Number(p.lottery_round));
   const drawn = await show("drawn in one transaction", (await draw(founder, id)).txHash);

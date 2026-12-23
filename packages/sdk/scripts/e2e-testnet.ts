@@ -17,7 +17,7 @@ import {
   issueSaft, createRaise, sealTicket, commitPrivate, revealPrivate, enterSale, draw, claimRaise, claimMilestone, release, launchSaft, getRaise, roundAt, roundTime,
   deployAccount, softwarePasskey, invokeAsAccount, drand,
 } from "../src/index.ts";
-import { buildTestRepo } from "../src/atproto-testrepo.ts";
+import { buildTestRepo, tid } from "../src/atproto-testrepo.ts";
 import { recordProof } from "../src/atproto.ts";
 
 const root = new URL("../../../", import.meta.url);
@@ -133,7 +133,7 @@ async function kol(tipper: Keypair, claimant: Keypair, sponsor: Keypair) {
   facts.realBlueskyVerify = { did: real.did, ops: real.ops.length, nodes: real.nodes.length, ...cost, note: "expected NoClaimText: every signature/hash/Merkle check passed, the post doesn't name an address" };
   console.log(`  real @bsky.app proof on the deployed verifier: ${JSON.stringify(facts.realBlueskyVerify)}`);
   // 2) Synthetic test identity (labelled): full tip -> bind -> claim on testnet.
-  const repo = buildTestRepo(claimant.publicKey(), { rotate: true, seeds: [21, 22, 23], rev: `3m${Date.now().toString(36)}`.slice(0, 13) });
+  const repo = buildTestRepo(claimant.publicKey(), { rotate: true, seeds: [21, 22, 23], rev: tid(Date.now()) });
   facts.syntheticDid = repo.did;
   const t = await tipBluesky(keypairSigner(tipper), repo.did, toUnits("0.75"), `at://${repo.did}/${repo.key}`);
   log("tip a Bluesky DID 0.75 USDC (synthetic test identity)", t.txHash, repo.did);
@@ -244,6 +244,6 @@ try {
 } finally {
   mkdirSync(new URL("deployments/e2e/", root), { recursive: true });
   const f = new URL(`deployments/e2e/${started.replace(/[:.]/g, "-")}-${which}.json`, root);
-  writeFileSync(f, JSON.stringify({ started, finished: new Date().toISOString(), which, accounts: { creator: creator.publicKey(), a: a.publicKey(), b: b.publicKey(), sponsor: sponsor.publicKey() }, txs: report, facts }, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2));
+  writeFileSync(f, JSON.stringify({ started, finished: new Date().toISOString(), which, factory: TESTNET.factory, accounts: { creator: creator.publicKey(), a: a.publicKey(), b: b.publicKey(), sponsor: sponsor.publicKey() }, txs: report, facts }, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2));
   console.log(`\nwrote ${decodeURIComponent(f.pathname)} (${report.length} txs)`);
 }

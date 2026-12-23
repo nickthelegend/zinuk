@@ -1,7 +1,10 @@
 /** One person with an empty browser plays a whole launch, on testnet. */
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { approveCost, holdToSeal } from "./cost";
 
+/** A sample coin that went through its launch long ago. */
+const SETTLED = (JSON.parse(readFileSync(new URL("../../../deployments/samples.json", import.meta.url), "utf8")) as { coins: { coin: string }[] }).coins[0]!.coin;
 const HORIZON = "https://horizon-testnet.stellar.org";
 const wide = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const succeeded = async (href: string | null) => {
@@ -56,9 +59,9 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
   let last = await link.getAttribute("href");
   await succeeded(last);
 
-  // The curve buys back what it sold; coins won in the launch cash in at the floor.
+  // The curve buys back what it sold. More than that goes out from the floor, behind the same button.
   await page.getByRole("group", { name: "Side" }).getByRole("button", { name: "Sell" }).click();
-  for (const [coins, name] of [[3, /^Sell 3 /], [20, /^Redeem 20 at the floor/]] as const) {
+  for (const [coins, name] of [[3, /^Sell 3 /], [20, /^Sell 20 /]] as const) {
     await page.locator(".trade").getByRole("slider", { name: "Coins" }).fill(String(coins));
     await page.getByRole("button", { name }).click();
     await approveCost(page);
@@ -94,7 +97,7 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
 test("someone who asked for no motion sees the same launch, drawn and already settled", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   // One settled launch, not the home page: that one shows whatever takes bids right now.
-  await page.goto("/app/coin/CCFV7ZW3Y7B5P46BCBTSQAOUKBTS2QIKTWPOKBU2DWTRNXXWEZG5YGB3");
+  await page.goto(`/app/coin/${SETTLED}`);
   await page.getByRole("button", { name: "Launch", exact: true }).click();
   await expect(page.locator('.pond-over[data-lit="true"]')).toBeAttached();
   await expect(page.locator(".pond")).toHaveAttribute("data-mode", "flat");
@@ -103,7 +106,7 @@ test("someone who asked for no motion sees the same launch, drawn and already se
 });
 
 test("while testnet doesn't answer, no page says that something is missing, and it goes on by itself", async ({ page }) => {
-  const coin = "CCFV7ZW3Y7B5P46BCBTSQAOUKBTS2QIKTWPOKBU2DWTRNXXWEZG5YGB3";
+  const coin = SETTLED;
   const rpc = "https://soroban-testnet.stellar.org/**";
   await page.route(rpc, (r) => r.abort());
   for (const path of ["/", "/app", "/app/trade", `/app/coin/${coin}`, `/share/${coin}`, "/app/launch", "/app/launch/1", "/claim/1"]) {

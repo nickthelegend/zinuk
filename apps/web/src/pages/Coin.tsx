@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Buffer } from "buffer";
 import {
-  bytesToHex, buy, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, quoteBuy, quoteSell, redeem, revealBid, sampleAccount, sealBid, sell, settle,
-  toUnits, windows, withdrawEarnings, type Bid, type BuyQuote, type CoinView,
+  bytesToHex, buy, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, bestExit, quoteBuy, quoteSell, redeem, revealBid, sampleAccount, sealBid, sell, settle,
+  toUnits, windows, withdrawEarnings, type Bid, type BuyQuote, type CoinView, type Exit,
 } from "@zinuk/sdk";
 import { CurveStage } from "../components/curve-stage";
 import { PriceStage } from "../components/price-stage";
@@ -266,7 +266,7 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
                     {w.creating ? <Spinner label="Getting your test USDC" /> : <><Icon d={I.lock} size={20} /> Hold to seal</>}
                   </HoldButton>
                 )}
-                <p className="bid-note"><b>{c.state.bids} of {places}</b> places taken. {top < base ? `The lowest bid is ${price(base)}` : <>Locks <b>{usd(escrow, 4)} USDC</b>. {stayFor(win)}, or it doesn't count and 1% is lost.</>}</p>
+                <p className="bid-note"><b>{c.state.bids} of {places}</b> places taken. {top < base ? `The lowest bid is ${price(base)}` : <>You never pay more than your bid. Locks <b>{usd(escrow, 4)} USDC</b>. {stayFor(win)}, or lose 1%.</>}</p>
                 {!run && house && win.commitLeft > 30 && (
                   <button className="btn btn-block btn-ghost" disabled={!!invite.busy} onClick={() => invite.run("Sending them in", async () => { await api.inviteBidders(c.id); return { txHash: "" }; }, onDone)}>
                     {invite.busy ? <Spinner label={invite.busy} /> : "Invite sample bidders"}
@@ -427,16 +427,26 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
   const [qty, setQty] = useState(5);
   const [quote, setQuote] = useState<bigint | null>(null);
   const [parts, setParts] = useState<BuyQuote | null>(null);
+  // How a sale goes out: over the curve or from the floor, whichever pays more.
+  const [exit, setExit] = useState<Exit["via"] | null>(null);
   const [qErr, setQErr] = useState<string | null>(null);
   useEffect(() => {
     setQuote(null);
     setParts(null);
+    setExit(null);
     setQErr(null);
-    if (side === "sell" && qty > c.state.curve_sold) return;
+    const has = side === "sell" && !!w.address && bal >= BigInt(qty);
+    if (side === "sell" && !has && qty > c.state.curve_sold) return;
     let off = false;
     const t = setTimeout(async () => {
       try {
-        if (side === "sell") return void (await quoteSell(c.id, qty).then((q) => off || setQuote(q)));
+        if (side === "sell") {
+          const out = has ? await bestExit(c.id, w.address!, qty) : { via: null, pays: await quoteSell(c.id, qty) };
+          if (off) return;
+          setExit(out.via);
+          setQuote(out.pays);
+          return;
+        }
         const q = await quoteBuy(c.id, qty);
         if (off) return;
         setQuote(q.total);
@@ -449,16 +459,14 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
       off = true;
       clearTimeout(t);
     };
-  }, [c.id, side, qty, c.state.trades]);
-  // The curve buys back at most what it has sold. Past that (coins won in the opening), the floor vault pays.
-  const viaFloor = side === "sell" && qty > c.state.curve_sold;
+  }, [c.id, side, qty, bal, w.address, c.state.trades]);
+  const viaFloor = side === "sell" && exit === "redeem";
   useEffect(() => onOrder(side === "buy" ? qty : viaFloor || bal === 0n ? 0 : -qty), [side, qty, viaFloor, bal, onOrder]);
   useEffect(() => {
     if (side === "sell") setQty((q) => Math.min(q, Math.max(1, Number(bal))));
   }, [side, bal]);
-  const shown = viaFloor ? c.floor * BigInt(qty) : quote;
   const isCreator = w.address === c.state.creator;
-  const short = side === "buy" && !!w.balances && shown !== null && toUnits(w.balances.usdc || "0") < shown;
+  const short = side === "buy" && !!w.balances && quote !== null && toUnits(w.balances.usdc || "0") < quote;
 
   return (
     <>
@@ -473,7 +481,7 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
         </label>
         <div className="paywell">
           <span>{side === "buy" ? "Total" : "You get"}</span>
-          <b>{shown !== null ? `${usd(shown, 4)} USDC` : qErr ? "—" : "…"}</b>
+          <b>{quote !== null ? `${usd(quote, 4)} USDC` : qErr ? "—" : "…"}</b>
           {side === "buy" && parts && (
             <dl className="parts">
               {([["Price", parts.price], ["Into the floor", parts.floor], ["Fee", parts.fee], ["Sold back right now", parts.back]] as const).map(([what, v]) => (
@@ -481,7 +489,7 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
               ))}
             </dl>
           )}
-          {viaFloor && <small>Paid from the floor.</small>}
+          {side === "sell" && exit && <small>{viaFloor ? "From the floor: it pays more than the curve." : "From the curve: it pays more than the floor."}</small>}
         </div>
         {qErr && <ErrorBox error={qErr} />}
         <ErrorBox error={a.err} />
@@ -492,15 +500,15 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
         ) : (
           <button
             className={`btn btn-block btn-huge ${side === "buy" ? "btn-buy" : "btn-sell"}`}
-            disabled={!!a.busy || shown === null || (side === "sell" && bal < BigInt(qty))}
+            disabled={!!a.busy || quote === null || (side === "sell" && bal < BigInt(qty))}
             onClick={async () => {
-              const ok = await a.run(side === "buy" ? "Buying" : viaFloor ? "Redeeming" : "Selling", () =>
+              const ok = await a.run(side === "buy" ? "Buying" : "Selling", () =>
                 viaFloor ? redeem(w.signer!, c.id, BigInt(qty)) : side === "buy" ? buy(w.signer!, c.id, qty, (quote! * 102n) / 100n) : sell(w.signer!, c.id, qty, (quote! * 98n) / 100n), onDone);
               if (ok) sound.collect();
               else sound.refused();
             }}
           >
-            {a.busy ? <Spinner label={a.busy} /> : side === "buy" ? `Buy ${qty} ${ticker(c.meta.slug)}` : bal === 0n ? "Nothing to sell" : viaFloor ? `Redeem ${qty} at the floor` : `Sell ${qty} ${ticker(c.meta.slug)}`}
+            {a.busy ? <Spinner label={a.busy} /> : side === "buy" ? `Buy ${qty} ${ticker(c.meta.slug)}` : bal === 0n ? "Nothing to sell" : `Sell ${qty} ${ticker(c.meta.slug)}`}
           </button>
         )}
         {side === "buy" && <p className="risk">Price can fall to the floor.</p>}
@@ -512,7 +520,6 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
           {bal > 0n && (
             <div className="you-row">
               <div><b>{String(bal)} coins</b><span className="muted">{usd(c.floor * bal)} USDC at the floor</span></div>
-              <button className="btn btn-ghost" disabled={!!a.busy} onClick={() => a.run("Redeeming", () => redeem(w.signer!, c.id, bal < 5n ? bal : 5n), onDone)}>Redeem {String(bal < 5n ? bal : 5n)}</button>
             </div>
           )}
           {isCreator && c.state.creator_earnings > 0n && (

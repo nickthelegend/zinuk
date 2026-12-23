@@ -195,6 +195,29 @@ export async function quoteBuy(id: string, quantity: number) {
 export async function quoteSell(id: string, quantity: number) {
   return (await coin(id)).read<bigint>("quote_sell", { quantity });
 }
+export interface Exit {
+  via: "sell" | "redeem";
+  pays: bigint;
+}
+/**
+ * A holder has two ways out: selling to the curve, and taking their share of
+ * the floor vault. Both amounts are asked from the contract, and the one that
+ * pays more is returned. The curve buys back only what it has sold, so for
+ * coins won in the opening it can be the floor alone. Whoever sells the very
+ * last coins leaves the vault behind, so for them the floor pays the most.
+ */
+export async function bestExit(id: string, holder: string, quantity: number): Promise<Exit> {
+  const c = await coin(id);
+  const [curve, floor] = await Promise.all([
+    c.read<bigint>("quote_sell", { quantity }).catch((e: ZinukError) => {
+      if (e.code === "BadQuantity") return null;
+      throw e;
+    }),
+    // Simulated, not sent.
+    c.read<bigint>("redeem", { holder, quantity: BigInt(quantity) }),
+  ]);
+  return curve !== null && curve >= floor ? { via: "sell", pays: curve } : { via: "redeem", pays: floor };
+}
 /**
  * Testnet's nodes are a ledger or two apart. Right after a trade one may still
  * see the coin as it was before and refuse the next one, so a refused price is

@@ -8,6 +8,8 @@ Contract: `contracts/raise` (deployed as [`CAXHNY6G…TNVGO`](https://stellar.ex
 
 One Stellar transaction settles a whole coin opening, and one unfreezes every holder of a raise. So a coin opening takes 64 bids and a raise takes 70 investors, first come, first served. "Highest bids win, not fastest" holds among the bids that got a place: no later bid pushes one out, because a bid could then be thrown out in the last second with no time to answer. The app shows how many places are taken before anybody signs, and says so when all are.
 
+You never pay more than your bid. The price can rise up to it, and a coin's creator may bid like anybody else. So bid what a coin is worth to you, not what you hope it will cost.
+
 A coin bid that its bidder never opens gets its deposit back less 1%. That 1% goes into the coin's floor, which belongs to the holders, not to the creator. (If nobody won a coin there are no holders, and it goes to the creator.)
 
 ## 1. The SAFT is a frozen classic asset

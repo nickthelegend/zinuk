@@ -27,6 +27,8 @@ export interface KolTip {
 export interface Waiting {
   count: number;
   amount: bigint;
+  /** The place the next tip gets: the end of the list, empty places included. */
+  next: number;
 }
 export interface Binding {
   did: string;
@@ -69,17 +71,15 @@ export async function claimTips(submitter: Signer, did: string, ids: bigint[]) {
 export async function claimBluesky(submitter: Signer, did: string, rounds = 10): Promise<{ txHashes: string[]; amount: bigint; left: number }> {
   const txHashes: string[] = [];
   let amount = 0n;
-  const paid = new Set<bigint>();
-  for (let i = 0; i < rounds; i++) {
-    // Testnet's nodes are a ledger apart: one may still list what was paid a moment ago.
-    const ids = (await pendingPage(did, 0)).map((t) => t.id).filter((id) => !paid.has(id));
-    if (!ids.length) break;
-    const r = await claimTips(submitter, did, ids);
-    ids.forEach((id) => paid.add(id));
+  // Every tip keeps its place on the list, so what was read before the first payment stays true.
+  const ids = (await pendingTips(did, rounds * TIPS_AT_ONCE)).map((t) => t.id);
+  for (let i = 0; i < ids.length; i += TIPS_AT_ONCE) {
+    const r = await claimTips(submitter, did, ids.slice(i, i + TIPS_AT_ONCE));
     txHashes.push(r.txHash);
     amount += BigInt(r.result);
   }
-  return { txHashes, amount, left: Math.max(0, (await waitingFor(did)).count) };
+  // Read a moment ago and paid since: testnet's nodes are a ledger apart, so what was just paid isn't counted again.
+  return { txHashes, amount, left: ids.length < rounds * TIPS_AT_ONCE ? 0 : (await waitingFor(did)).count };
 }
 /** A tip nobody claimed in 30 days goes back to whoever sent it. */
 export async function refundTip(submitter: Signer, id: bigint) {
@@ -92,9 +92,14 @@ export async function verifyCost(did: string, claimant: string, proof: KolProof)
   return (await kol()).cost("verify", { did, claimant, proof: proofArg(proof) });
 }
 
-const pendingPage = async (did: string, start: number) => (await kol()).read<KolTip[]>("pending", { did, start, limit: TIPS_AT_ONCE });
-/** The first tips waiting for an account, 30 at most. `waitingFor` has the totals. */
-export const pendingTips = (did: string): Promise<KolTip[]> => pendingPage(did, 0);
+/** The tips waiting for an account, oldest first, `most` at most. A paid one leaves its place empty, so a page can come back short. `waitingFor` has the totals. */
+export async function pendingTips(did: string, most = TIPS_AT_ONCE): Promise<KolTip[]> {
+  const c = await kol();
+  const { next } = await waitingFor(did);
+  const out: KolTip[] = [];
+  for (let start = 0; start < next && out.length < most; start += TIPS_AT_ONCE) out.push(...(await c.read<KolTip[]>("pending", { did, start, limit: TIPS_AT_ONCE })));
+  return out.slice(0, most);
+}
 /** How many tips wait for an account, and how much together. */
 export async function waitingFor(did: string): Promise<Waiting> {
   return (await kol()).read<Waiting>("waiting", { did });
