@@ -638,10 +638,11 @@ impl Coin {
         (gross, actual - actual / 100, actual / 100)
     }
 
-    /// `left` coins will exist. When that is fewer than the curve sold, the
-    /// curve's top coins are gone and nobody can sell them back: the money
-    /// kept for them joins the floor vault.
-    fn close_top(c: &Config, s: &mut State, left: i128) {
+    /// When fewer coins are left than the curve sold, the curve's top coins are
+    /// gone and nobody can sell them back: the money kept for them joins the
+    /// floor vault.
+    fn close_top(c: &Config, s: &mut State) {
+        let left = s.supply;
         if s.curve_sold as i128 > left {
             let mut kept = curve::range_cost(s.curve_base as u128, c.curve_units as u128, 0, left as u128, true).unwrap_or(0) as i128;
             if kept > s.curve_reserve {
@@ -664,8 +665,8 @@ impl Coin {
 
     fn burn_supply(env: &Env, amount: i128) {
         let mut s = st(env);
-        Self::close_top(&cfg(env), &mut s, s.supply - amount);
         s.supply -= amount;
+        Self::close_top(&cfg(env), &mut s);
         Self::close_empty(&mut s);
         put_st(env, &s);
     }
@@ -733,11 +734,12 @@ impl Coin {
             panic_with_error!(&env, Error::BadQuantity);
         }
         Self::burn_from_balance(&env, &holder, quantity);
-        Self::close_top(&cfg(&env), &mut s, s.supply - quantity);
-        let pro_rata = s.floor_vault * quantity / s.supply;
+        let before = s.supply;
+        s.supply -= quantity;
+        Self::close_top(&cfg(&env), &mut s);
+        let pro_rata = s.floor_vault * quantity / before;
         let payout = pro_rata - pro_rata / 100;
         s.floor_vault -= payout;
-        s.supply -= quantity;
         Self::close_empty(&mut s);
         s.trades += 1;
         put_st(&env, &s);
