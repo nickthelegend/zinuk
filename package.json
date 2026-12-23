@@ -18,6 +18,8 @@
     "dev": "pnpm --parallel --filter @zinuk/api --filter @zinuk/web run dev",
     "verify": "bash scripts/verify.sh",
     "demo:opening": "pnpm --filter @zinuk/sdk exec tsx scripts/solo-opening.ts",
+    "seed": "pnpm --filter @zinuk/sdk exec tsx --conditions=source scripts/seed-samples.ts && pnpm --filter @zinuk/sdk exec tsx --conditions=source scripts/seed-raises.ts && pnpm --filter @zinuk/sdk exec tsx --conditions=source scripts/seed-tips.ts",
+    "full-house": "pnpm --filter @zinuk/sdk exec tsx --conditions=source scripts/full-house.ts",
     "extend:storage": "pnpm --filter @zinuk/sdk exec tsx --conditions=source scripts/extend-storage.ts"
   },
   "devDependencies": {

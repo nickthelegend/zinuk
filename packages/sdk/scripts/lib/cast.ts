@@ -22,6 +22,33 @@ export const cast = CAST.map((c, i) => {
   return { ...c, kp, address: kp.publicKey(), signer: keypairSigner(kp) as Signer };
 });
 export type Member = (typeof cast)[number];
+export interface Step { at: string; who: string; did: string; tx: string }
+interface SamplesFile {
+  note: string;
+  /** The contracts these belong to. */
+  factory: string;
+  launchpad: string;
+  kol: string;
+  accounts: { address: string; name: string; animal: Animal }[];
+  coins: { slug: string; coin: string; title: string; author: string; mediaHash: string; clearingPrice: string; steps: Step[] }[];
+  raises: { id: number; name: string; code: string; steps: Step[] }[];
+  tips: Step[];
+}
+/** deployments/samples.json. What belongs to an earlier contract is left out: git and docs/TESTNET.md still have it. */
+export function samplesFile() {
+  const path = join(root, "deployments/samples.json");
+  const old = JSON.parse(readFileSync(path, "utf8")) as Partial<SamplesFile>;
+  const { factory, launchpad, kol } = TESTNET;
+  const data: SamplesFile = {
+    note: "Sample accounts, coins, raises and tips run by Zinuk on Stellar testnet. They are not users.",
+    factory, launchpad, kol,
+    accounts: cast.map(({ address, name, animal }) => ({ address, name, animal })),
+    coins: old.factory === factory ? old.coins ?? [] : [],
+    raises: old.launchpad === launchpad ? old.raises ?? [] : [],
+    tips: old.kol === kol ? old.tips ?? [] : [],
+  };
+  return Object.assign(data, { save: () => writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`) });
+}
 /** One transaction at a time per account, so sequence numbers never clash. */
 const tails = new Map<string, Promise<unknown>>();
 export function inTurn<T>(m: Member, run: () => Promise<T>): Promise<T> {

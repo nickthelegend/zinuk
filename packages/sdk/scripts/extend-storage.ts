@@ -49,8 +49,7 @@ type Entry = { name: string; key: xdr.LedgerKey };
 const entries: Entry[] = [
   { name: "factory instance", key: instance(d.factory.contract) },
   { name: "factory code", key: code(d.factory.wasmHash) },
-  { name: "coin code v2", key: code(d.coinWasm.wasmHash) },
-  { name: "coin code v1", key: code(d.coinWasmV1.wasmHash) },
+  { name: "coin code", key: code(d.coinWasm.wasmHash) },
   ...(["gifts", "kol", "launchpad"] as const).flatMap((n) => [{ name: `${n} instance`, key: instance(d[n].contract) }, { name: `${n} code`, key: code(d[n].wasmHash) }]),
   { name: "passkey account code", key: code(d.accountWasm.wasmHash) },
   ...samples.map((s) => ({ name: `sample coin ${s.slug ?? s.coin.slice(0, 6)}`, key: instance(s.coin) })),
