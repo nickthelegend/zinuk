@@ -10,6 +10,7 @@
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
 import { TESTNET, allCoins, coinViews, factory } from "@juno/sdk";
 import { DATA, SEED } from "./env.js";
@@ -225,6 +226,15 @@ export async function market(coin?: string) {
     coins: st.coins.map(({ ledger: _l, ...c }) => c),
     events: coin ? st.events.filter((e) => e.coin === coin) : st.events,
   };
+}
+
+let packed: { tag: string; gz: Buffer } | null = null;
+/** The whole list, packed once per change instead of once per visitor. The tag stays the same while nothing new happened. */
+export async function marketPacked(): Promise<{ tag: string; gz: Buffer }> {
+  const m = await market();
+  const tag = `"${m.coins.length}-${m.events.length}-${m.events.at(-1)?.id ?? 0}"`;
+  if (packed?.tag !== tag) packed = { tag, gz: gzipSync(JSON.stringify(m)) };
+  return packed;
 }
 
 export function startIndexer(everyMs = 15_000) {

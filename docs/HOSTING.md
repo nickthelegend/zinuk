@@ -48,8 +48,9 @@ Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch
 - [x] **Every route that costs something has a limit**, for each visitor and for the day. The numbers are in `apps/api/src/guard.ts`.
 - [x] **One person alone can always finish a launch.** Sample accounts come in casts of five, each good for three launches at the same time; `JUNO_CASTS=3` makes nine. When all are busy, the page waits its turn and says how many seconds. To a visitor's own launch of 1 or 2 minutes they come by themselves; a longer one has a button.
 - [x] **A restart loses no launch.** The sample bidders' sealed bids are written to disk before they are sent. Tried with four launches at once and `kill -9` while bids were arriving: all four settled after the restart.
-- [ ] **Bluesky look-ups stay outside.** The claim fetches from an address that the visitor's own Bluesky record names. New: `https` only, public addresses only, 10 seconds, 2 MB.
-- [ ] **The event list is small.** Today every open home page fetches 400 KB every 20 seconds. New: compressed once per ledger (100 KB), and "nothing new" when nothing changed.
+- [x] **Bluesky look-ups stay outside.** The claim fetches from an address that the visitor's own Bluesky record names. It has to be `https` and public, checked where the connection is made; 10 seconds, 2 MB, no redirects.
+- [x] **The event list is small.** Every open home page asked for 400 KB every 20 seconds. Now it is packed once per change (100 KB), and the answer is "nothing new" (304) in between.
+- [x] **An idle connection stays open longer than the proxy's.** Node closes one after 5 seconds, Traefik keeps it for 90, and a call in between is a 502 that the server never saw. Now 120 seconds, and a stop takes under 10.
 - [ ] **A half-dead testnet is said in a sentence**, on every screen that waits for it.
 - [ ] **A clip can be taken down** with one command on the server, and stays down.
 

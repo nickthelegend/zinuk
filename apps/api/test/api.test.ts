@@ -185,6 +185,17 @@ describe("media types", () => {
   });
 });
 
+describe("the event list", () => {
+  it("comes packed, and says when nothing is new", async () => {
+    const first = await fetch(`${base}/api/market`);
+    expect(first.headers.get("content-encoding")).toBe("gzip");
+    expect(((await first.json()) as any).events.length).toBeGreaterThan(0);
+    const again = await fetch(`${base}/api/market`, { headers: { "if-none-match": first.headers.get("etag")! } });
+    expect([200, 304]).toContain(again.status);
+    if (again.status === 200) expect(again.headers.get("etag")).not.toBe(first.headers.get("etag"));
+  });
+});
+
 describe("the house: sample bidders for one person's opening", () => {
   it("names five labelled accounts and never shows a key", async () => {
     const { status, json } = await get("/api/house");

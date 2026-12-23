@@ -141,10 +141,13 @@ function cmp(a: Uint8Array, b: Uint8Array): number {
   return a.length - b.length;
 }
 
-export async function recordProof(did: string, collection: string, rkey: string, pds?: string): Promise<KolProof> {
+/** How a repo's own server is asked. A public API passes one that refuses addresses inside its network. */
+export type Ask = (url: string) => Promise<Response>;
+
+export async function recordProof(did: string, collection: string, rkey: string, pds?: string, ask: Ask = fetch): Promise<KolProof> {
   const host = pds ?? (await pdsOf(did));
   const url = `${host}/xrpc/com.atproto.sync.getRecord?did=${encodeURIComponent(did)}&collection=${encodeURIComponent(collection)}&rkey=${encodeURIComponent(rkey)}`;
-  const res = await fetch(url);
+  const res = await ask(url);
   if (!res.ok) throw new Error(`getRecord HTTP ${res.status}`);
   const car = await CarReader.fromBytes(new Uint8Array(await res.arrayBuffer()));
   return proofFromCar(did, `${collection}/${rkey}`, car, await auditLog(did));

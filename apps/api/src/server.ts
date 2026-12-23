@@ -15,10 +15,11 @@ import { PORT, sponsorKey, sponsorNow } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
 import { addMoment, listMoments, mediaPath, receiveMedia, saveMedia, sweepMedia, updateMoment, EXT, MEDIA_TYPES, type Moment } from "./store.js";
 import { Limit, Refusal, limits, visitor } from "./guard.js";
-import { market, startIndexer } from "./indexer.js";
+import { market, marketPacked, startIndexer } from "./indexer.js";
 import { ask, askReady } from "./ask.js";
 import * as social from "./social.js";
 import { serveWeb } from "./static.js";
+import { askOutside } from "./outside.js";
 import { HouseBusy, HouseClosed, houseInfo, inviteBidders, openPractice, prepareHouse, resumeHouse, runOf } from "./house.js";
 
 class HttpError extends Refusal {}
@@ -227,6 +228,12 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const coin = url.searchParams.get("coin");
     if (coin && !isAddr(coin)) throw new HttpError(400, "coin must be a Stellar contract id");
     try {
+      if (!coin && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
+        const { tag, gz } = await marketPacked();
+        const head = { etag: tag, "cache-control": "no-cache", vary: "accept-encoding" };
+        if (req.headers["if-none-match"] === tag) return void res.writeHead(304, head).end();
+        return void res.writeHead(200, { ...head, "content-type": "application/json", "content-encoding": "gzip", "content-length": gz.length }).end(gz);
+      }
       return send(res, 200, await market(coin ?? undefined));
     } catch (e) {
       throw new HttpError(502, `Stellar testnet RPC did not answer the event read: ${(e as Error).message}`);
@@ -295,7 +302,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const pm = /bsky\.app\/profile\/([^/]+)\/post\/([a-z0-9]+)/i.exec(b.post ?? "") ?? /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([a-z0-9]+)$/i.exec(b.post ?? "");
     if (!pm) throw new HttpError(400, "paste the link to your Bluesky post");
     const did = await atproto.resolveHandle(pm[1]);
-    const proof = await atproto.recordProof(did, "app.bsky.feed.post", pm[2]);
+    const proof = await atproto.recordProof(did, "app.bsky.feed.post", pm[2], undefined, askOutside);
     if (!atproto.verifyCommitOffchain(proof)) throw new HttpError(400, "the post's repo signature did not verify");
     if (!proof.text?.includes(`juno:${b.claimant}`)) throw new HttpError(400, `the post must contain juno:${b.claimant}`);
     const sp = keypairSigner(await sponsorKey());
@@ -371,7 +378,19 @@ export const server = createServer((req, res) => {
   });
 });
 
+// A proxy keeps idle connections for up to 90 seconds. If Node closes them first (its default is 5), a call now and
+// then meets one that is just closing, and the visitor gets a 502 that this server never saw.
+server.keepAliveTimeout = 120_000;
+server.headersTimeout = 125_000;
+
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()!)) {
+  // Lets running answers finish, then goes. Launches are on disk and go on after the next start.
+  for (const sig of ["SIGTERM", "SIGINT"] as const)
+    process.once(sig, () => {
+      server.close(() => process.exit(0));
+      server.closeIdleConnections();
+      setTimeout(() => process.exit(0), 8_000).unref();
+    });
   startIndexer();
   sweepMedia();
   setInterval(sweepMedia, 3_600_000).unref();

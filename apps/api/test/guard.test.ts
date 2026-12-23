@@ -1,7 +1,7 @@
 /** What a stranger may use: who counts as one visitor, the limits, and uploads against a real server on a real disk. */
 import { mkdtempSync, readdirSync, utimesSync } from "node:fs";
 import type { IncomingMessage, Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -12,6 +12,7 @@ process.env.JUNO_MEDIA_MB = "30";
 process.env.JUNO_PROXY_HEADER = "x-real-ip";
 const { Limit, visitor } = await import("../src/guard.ts");
 const { sweepMedia } = await import("../src/store.ts");
+const { askOutside, isPublic } = await import("../src/outside.ts");
 
 const from = (remoteAddress: string, headers: Record<string, string> = {}) => ({ socket: { remoteAddress }, headers }) as unknown as IncomingMessage;
 
@@ -23,6 +24,18 @@ describe("who a visitor is", () => {
     expect(visitor(from("2001:db8:1:3::1"))).not.toBe(visitor(from("2001:db8:1:2::1")));
   });
   it("sees an IPv4 address through its IPv6 form", () => expect(visitor(from("::ffff:9.8.7.6"))).toBe("9.8.7.6"));
+});
+
+describe("asking a server that a visitor names", () => {
+  it("knows an inside address when it sees one", () => {
+    for (const ip of ["127.0.0.1", "10.0.1.6", "172.18.0.3", "192.168.1.1", "169.254.169.254", "0.0.0.0", "::1", "::ffff:10.0.0.1", "fd47:5992:7aaa::6", "fe80::1", "2002:0a00:0001::1", "64:ff9b::a00:1"]) expect(isPublic(ip), ip).toBe(false);
+    for (const ip of ["1.1.1.1", "104.18.2.3", "2606:4700::1111"]) expect(isPublic(ip), ip).toBe(true);
+  });
+  it("refuses it by address, by name, without https and on another port", async () => {
+    for (const u of ["https://127.0.0.1/x", "https://[::1]/x", "https://localhost/x", "https://10-0-0-1.sslip.io/x", "http://plc.directory/x", "https://plc.directory:8443/x", "https://2130706433/x"])
+      await expect(askOutside(u), u).rejects.toThrow("can't reach");
+  });
+  it("reads a public one", async () => expect((await askOutside("https://plc.directory/_health")).status).toBe(200));
 });
 
 describe("limits", () => {
@@ -54,6 +67,19 @@ describe("uploads", () => {
   });
   afterAll(() => new Promise<void>((ok) => server.close(() => ok())));
 
+  it("leaves an idle connection open for the proxy's next call", async () => {
+    const socket = connect((server.address() as AddressInfo).port, "127.0.0.1");
+    let closed = false, got = "";
+    socket.on("close", () => (closed = true)).on("data", (d) => (got += d));
+    const call = () => socket.write("GET /api/house/run/none HTTP/1.1\r\nhost: x\r\n\r\n");
+    call();
+    await new Promise((r) => setTimeout(r, 8_000));
+    expect(closed).toBe(false);
+    call();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(got.match(/HTTP\/1\.1 404/g)).toHaveLength(2);
+    socket.destroy();
+  }, 15_000);
   it("keeps a clip under its own hash and serves it back", async () => {
     const r = await put(300_000, "video/mp4", "1.1.1.1");
     expect(r.status).toBe(200);
