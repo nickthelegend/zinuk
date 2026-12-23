@@ -23,14 +23,14 @@ Report a problem by opening an issue on the repository. Please don't post a work
 - Escrow is posted in fixed lots, so the deposit doesn't give the bid away.
 - Commits after the window, early reveals and curve buys before settlement are refused (snipe tests in `contracts/coin/src/test.rs`).
 - An unopened bid loses 1%, and that goes to the holders' floor. It must not go to the creator: a creator who bids from many addresses and opens only the most useful bid would get the 1% back.
-- `settle` publishes one event for everybody. With one event for each winner it went past the network's 16 KB of events near 54 winners, and an opening that can't settle keeps every escrow. A test runs a full book of 64 against testnet's limits.
+- `settle` publishes one event for everybody. With one event for each winner it went past the network's 16 KB of events with 55 winners, and an opening that can't settle keeps every escrow. A test runs a full book of 64 against testnet's limits.
 - A coin settles before the reveal window ends only when every bid is open, so nobody can cut a bidder out by settling early.
 - Curve buys round up and sells round down, so a buy/sell round trip can't profit. A sell never pays below the floor.
 - **The floor can't be drained.** A buy pays into the floor a fifth of the curve price, and never less than the share of the floor those coins could take out at once. A sale takes the curve price from the curve's own reserve and only the rest from the floor. So no call lowers the floor per coin, and somebody who comes with no coins and leaves with none can't take anything along, as long as nobody else trades in between.
 - Don't simplify that to "a fifth, or the share minus the curve price". We tried it on paper: in 60,000 random runs of a copy of the maths it lost up to 28 USDC to one attacker, because it judges a block of coins by its average while each coin leaves by the better exit. With the rule above no run paid. The contract's own random test also checks after every step that the USDC it holds is exactly floor + curve reserve + creator's earnings + refunds not collected.
 - Nothing is left behind: money kept for coins that no longer exist moves to the floor, and when the last coin goes, what is left goes to the creator.
 - The Bluesky mark on a coin needs the creator's signature and the Kol contract that the factory set at launch.
-- Texts have a longest length, so nobody can make an entry too big to be changed again. Slugs are capital letters, digits and dashes only, so two of them can't look the same.
+- Texts have a longest length, so nobody can make an entry too big to be changed again. Slugs are capital letters, digits and dashes only, so nobody can copy a name with an invisible sign or a letter from another alphabet. O and 0 still look alike.
 
 **Gifts.** Claims need the link key's ed25519 signature over the recipient; double claims and claims after expiry are refused; an expired gift can only go back to its sender.
 
@@ -71,6 +71,7 @@ Report a problem by opening an issue on the repository. Please don't post a work
 - The Bluesky mark on a coin says who the account belonged to when the mark was set. It stays when the account is bound to somebody else later.
 - An account's list of tips only grows, because a paid tip leaves its place empty. Listing 3,000 tips takes 100 calls that only read and cost nothing but time. It never blocks a claim: a claim names its tips itself.
 - Kol can't see whether a PLC log goes on after the last entry it was given. A signing key the account has replaced since can still make a proof with a shortened log, for a post it signs itself.
+- A claim post counts as long as it is in the account's history, and anyone may hand it in. Somebody who once posted `zinuk:` or `juno:` with an address they no longer use should post the new one and bind it before anything else. Until then somebody can bind the old post, and tips would go to the old address.
 - Bluesky accounts from its first months, whose log starts with a `create` entry, can't claim tips yet. The contract says so (`EarlyAccount`); tips to them go back after 30 days.
 - The browser wallet is a hot key in `localStorage`, which is acceptable for testnet only.
 - Private-round amounts are hidden only until close.
