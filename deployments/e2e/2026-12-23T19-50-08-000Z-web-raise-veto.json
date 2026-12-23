@@ -1,0 +1,72 @@
+{
+  "started": "2026-12-23T19:50:08Z",
+  "finished": "2026-12-23T20:01:43Z",
+  "which": "web-raise-veto",
+  "via": "by hand in the web app, in the built-in browser of the coding tool; transactions read back from Horizon",
+  "viewport": "1440x900 dark",
+  "raise": 30,
+  "token": "ZVETO1",
+  "txs": [
+    {
+      "label": "open the raise (second wallet)",
+      "tx": "3d233a28d287fc84c68bc0dc49f3230051dcbc48bbf3426f138a228060780558",
+      "successful": true,
+      "at": "2026-12-23T19:50:08Z"
+    },
+    {
+      "label": "seal a private bid (second wallet)",
+      "tx": "d73d826957e87493cb00a65d1fc4bcf1452e8d2b4369ca3c1c0fb1dc70822886",
+      "successful": true,
+      "at": "2026-12-23T19:50:43Z"
+    },
+    {
+      "label": "the page opens the private bid (second wallet)",
+      "tx": "57a3b4f841dba6eaccc9e2726cdc5e555d5353c6a299117af0ba43211b883c4f",
+      "successful": true,
+      "at": "2026-12-23T19:53:18Z"
+    },
+    {
+      "label": "enter the public round with 5 tickets (second wallet)",
+      "tx": "e182ca86d7e2a6e284ba89ff3903dc60243ba03b2688ffe897064c785b63227d",
+      "successful": true,
+      "at": "2026-12-23T19:55:48Z"
+    },
+    {
+      "label": "bring the drand round on chain (second wallet)",
+      "tx": "07cba84488a4a959612cee961eafb5f82b56b59dcaabcb65ef05cca8a82f4816",
+      "successful": true,
+      "at": "2026-12-23T20:00:48Z"
+    },
+    {
+      "label": "draw the lottery (second wallet)",
+      "tx": "d4ceb7b0668883d4640bd9a3598319cc9c2a43f138da05101e5352ef4f5ce3ab",
+      "successful": true,
+      "at": "2026-12-23T20:00:53Z"
+    },
+    {
+      "label": "claim the tokens (second wallet)",
+      "tx": "a9e1cf148b630cc7b5dcf5b47ba0c7f659f6ed4163295f99b9b86955a8cb0ab4",
+      "successful": true,
+      "at": "2026-12-23T20:01:08Z"
+    },
+    {
+      "label": "claim the milestone (second wallet)",
+      "tx": "cac8dede997d8edbdd72c37b933945e44991fa2d308f45649f5ed57ad98dcfec",
+      "successful": true,
+      "at": "2026-12-23T20:01:18Z"
+    },
+    {
+      "label": "veto the milestone (second wallet)",
+      "tx": "05a668e5603b3bcbe466cc3a839e55c22a77e3eea24ae2265cb124f0be9afc84",
+      "successful": true,
+      "at": "2026-12-23T20:01:33Z"
+    },
+    {
+      "label": "take the locked share back (second wallet)",
+      "tx": "266622886f75d4aebe44b16671ed38b78662952dd2c71a20e5b5ba46ec2d6958",
+      "successful": true,
+      "at": "2026-12-23T20:01:43Z"
+    }
+  ],
+  "pageErrors": []
+}

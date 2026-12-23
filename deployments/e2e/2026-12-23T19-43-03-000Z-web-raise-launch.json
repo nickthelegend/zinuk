@@ -1,0 +1,90 @@
+{
+  "started": "2026-12-23T19:43:03Z",
+  "finished": "2026-12-23T20:01:28Z",
+  "which": "web-raise-launch",
+  "via": "by hand in the web app, in the built-in browser of the coding tool; transactions read back from Horizon",
+  "viewport": "1440x900 dark",
+  "raise": 29,
+  "token": "ZPAD1",
+  "txs": [
+    {
+      "label": "open the raise",
+      "tx": "c3efd138a525b99e02b00ce6374c0f2ae77addb4ba6df28e136ee52fecdbbf09",
+      "successful": true,
+      "at": "2026-12-23T19:43:03Z"
+    },
+    {
+      "label": "seal a private bid",
+      "tx": "077f29b445c5d487cb897aea8a0f81a2cd34518fdc0a478c3b8bd14c14734455",
+      "successful": true,
+      "at": "2026-12-23T19:45:23Z"
+    },
+    {
+      "label": "the page opens the private bid",
+      "tx": "a294c2dcb1b3e21e1cacee9bc7aa5290f097408cb6fc7cebf7c896abf73cb274",
+      "successful": true,
+      "at": "2026-12-23T19:46:13Z"
+    },
+    {
+      "label": "enter the public round with 5 tickets",
+      "tx": "664049740aace87c19ae4613116c970903c21f7579fc603f660cf80ac97ca46b",
+      "successful": true,
+      "at": "2026-12-23T19:49:03Z"
+    },
+    {
+      "label": "enter the public round with 5 tickets (second wallet)",
+      "tx": "e9a9cf18ff116fde7babf6d1de94c035c94d124abf4317c1e95a47bc9110185d",
+      "successful": true,
+      "at": "2026-12-23T19:49:03Z"
+    },
+    {
+      "label": "bring the drand round on chain",
+      "tx": "8498fa40ab6555aa419f00a78e81641438ad932bfc614769bfaccd3e5b59b9d7",
+      "successful": true,
+      "at": "2026-12-23T19:53:53Z"
+    },
+    {
+      "label": "draw the lottery",
+      "tx": "9e9084905d14dccea039127e9124adc55450e3b0d0cd123d9875752679cc143c",
+      "successful": true,
+      "at": "2026-12-23T19:54:03Z"
+    },
+    {
+      "label": "claim the milestone",
+      "tx": "fcdcb4cfaf5687863f4857a4bd75775cea4764038267e814498b920cd4fe18e7",
+      "successful": true,
+      "at": "2026-12-23T19:54:38Z"
+    },
+    {
+      "label": "claim the tokens",
+      "tx": "b5ea43fa2c3f3bb62707f5c790aeb1e8c5b818021165781e242539664d90419d",
+      "successful": true,
+      "at": "2026-12-23T19:55:38Z"
+    },
+    {
+      "label": "release the milestone",
+      "tx": "2518a649b28485c555c0aac615a163d656fbd5fc5c4761ee1fce0a249e2a9144",
+      "successful": true,
+      "at": "2026-12-23T19:57:53Z"
+    },
+    {
+      "label": "claim the milestone",
+      "tx": "6243b01afa0583f887397f5ea479fb96c9bc49b680a9a40e5513892392070f6f",
+      "successful": true,
+      "at": "2026-12-23T19:58:03Z"
+    },
+    {
+      "label": "release the milestone",
+      "tx": "4de22b1e1470f471440c086eae4bde35c23358395f43a0da07bf86c08c8a6281",
+      "successful": true,
+      "at": "2026-12-23T20:01:18Z"
+    },
+    {
+      "label": "launch: unfreeze every holder",
+      "tx": "f959ac44404021b7dbe2577f79644a382620cd117a063123f94aca58fab1052f",
+      "successful": true,
+      "at": "2026-12-23T20:01:28Z"
+    }
+  ],
+  "pageErrors": []
+}
