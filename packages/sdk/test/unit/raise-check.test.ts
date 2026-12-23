@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { issuerProblems, supplyOf } from "../../src/raise-check.js";
 
-const locked = { signers: [{ weight: 0 }], flags: { auth_required: false, auth_revocable: true } };
+const locked = { signers: [{ weight: 0 }], flags: { auth_required: false, auth_revocable: true }, subentry_count: 0 };
 
 describe("the account behind a raise's token", () => {
   it("passes when it is locked and its token can be frozen", () => {
@@ -14,6 +14,9 @@ describe("the account behind a raise's token", () => {
   it("fails when the token can't be frozen, or needs an approval nobody can give", () => {
     expect(issuerProblems({ ...locked, flags: { auth_required: false, auth_revocable: false } })).toEqual([expect.stringContaining("can't be frozen")]);
     expect(issuerProblems({ ...locked, flags: { auth_required: true, auth_revocable: true } })).toEqual([expect.stringContaining("approval")]);
+  });
+  it("fails while it still has an open offer, because that makes tokens without a signature", () => {
+    expect(issuerProblems({ ...locked, subentry_count: 1 })).toEqual([expect.stringContaining("left something open")]);
   });
 });
 

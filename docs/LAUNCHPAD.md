@@ -73,5 +73,5 @@ The founder deposits `refund_bonus` at creation. If the minimum (`soft_cap`) isn
 - **A founder can buy their own tokens under other names.** With enough of them, the others can't reach the veto. No vote weighed by tokens can prevent that, and nobody can tell from the chain.
 - `create` refuses numbers that could lock or cheat somebody later: a ticket that buys less than 0.001 token, a minimum closer than one ticket to the maximum, a minimum that one ticket in every place doesn't reach, a price that makes more tokens than a Stellar balance can hold, a token that can't be frozen.
 - A raise that runs longer than 120 days without anybody touching it has its positions archived by the network. They come back by themselves for a claim or a veto; before a launch with many holders anyone can restore them in several transactions.
-- The shuffle takes `x % i` from 32 random bits, a bias below 1 in 40 million for 100 entries.
+- The shuffle takes `x % i` from 32 random bits, a bias below 1 in 60 million for 64 entries.
 - The veto relies on holders paying attention inside the window; the app shows the window and the current veto share on each milestone.

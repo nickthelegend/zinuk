@@ -36,6 +36,7 @@ import {
   roundAt,
   saftFee,
   sealTicket,
+  sureOfRaise,
   sendGift,
   refundTip,
   tipBluesky,
@@ -226,6 +227,7 @@ export function buildPrivateBid(r: Raise, investor: string, amount: string): TxS
     args: { Raise: `#${r.id}`, Bid: "sealed until the reveal", Deposit: "the same for everyone" },
     spend: `${usdcOf(escrow)} USDC`,
     run: async (signer) => {
+      await sureOfRaise(r.id);
       const sealed = sealTicket(investor, amt);
       const list = (await readJson<SavedTicket[]>(TICKETS, [])).filter((t) => !(t.id === r.id && t.investor === investor));
       await writeJson(TICKETS, [...list, { id: r.id, investor, amount: amt.toString(), salt: hex(sealed.salt) }]);
@@ -253,7 +255,7 @@ export function buildEnterSale(r: Raise, tickets: number): TxStep {
     methodName: "enter",
     args: { Raise: `#${r.id}`, Tickets: String(tickets) },
     spend: `${usdcOf(cost)} USDC`,
-    run: async (signer) => (await enterSale(signer, r.id, tickets)).txHash,
+    run: async (signer) => (await sureOfRaise(r.id), (await enterSale(signer, r.id, tickets)).txHash),
   };
 }
 

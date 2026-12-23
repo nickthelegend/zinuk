@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Asset } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import {
-  cancelRaise, checkRaise, claimMilestone, claimRaise, commitPrivate, draw, drand, enterSale, ensureTrustline, getRaise, IDLE_SECS, LAUNCH_GRACE_SECS, launchSaft, MAX_INVESTORS, NO_DRAW_SECS, payFounder, position,
-  refundVetoed, release, revealPrivate, roundTime, sealTicket, toUnits, usdcAsset, veto,
+  cancelRaise, checkRaise, claimMilestone, claimRaise, commitPrivate, draw, drand, enterSale, ensureTrustline, getRaise, IDLE_SECS, LAST_CALL_SECS, LAUNCH_GRACE_SECS, launchSaft, MAX_INVESTORS, NO_DRAW_SECS, payFounder, position,
+  refundVetoed, release, revealPrivate, roundTime, sealTicket, sureOfRaise, toUnits, usdcAsset, veto,
 } from "@zinuk/sdk";
 import { useNow } from "../components/feed";
 import { Art, ErrorBox, I, Icon, Skeleton, Spinner, State, Tx, type ArtName } from "../components/ui";
@@ -159,7 +159,7 @@ export default function Raise() {
                         {m.released ? "Released" : r.status === 3 && i === nextMilestone ? "Vetoed" : m.claimed_at === 0n || r.status === 0 ? "Locked" : inWindow ? countdown(ends - now) : "Ready"}
                       </span>
                     </div>
-                    {(inWindow || stalled) && <span className="muted">{stalled ? "No news in 90 days. " : ""}{vetoPct}% have vetoed. It stops at {p.veto_bps / 100}%.</span>}
+                    {(inWindow || stalled) && <span className="muted">{stalled && now >= Number(r.idle_since) + LAST_CALL_SECS ? "No news in 360 days. One vote stops it now." : `${stalled ? "No news in 90 days. " : ""}${vetoPct}% have vetoed. It stops at ${p.veto_bps / 100}%.`}</span>}
                     {r.status === 1 && isFounder && i === nextMilestone && m.claimed_at === 0n && (
                       <div style={{ display: "flex", gap: 8 }}>
                         <input className="input" placeholder="Link to your proof" aria-label="Link to your proof" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
@@ -200,6 +200,7 @@ export default function Raise() {
                       // Everyone escrows the same full private cap, so the deposit says nothing about the bid; the rest comes back at claim.
                       const lots = (p.private_cap + p.private_lot - 1n) / p.private_lot;
                       const sealed = sealTicket(w.address!, amt);
+                      await sureOfRaise(rid);
                       saveTicket({ id: rid, investor: w.address!, amount: amt.toString(), salt: Buffer.from(sealed.salt).toString("hex") });
                       return commitPrivate(s, rid, sealed.commitment, lots * p.private_lot);
                     })}>{busy ? <Spinner label={busy} /> : "Seal a private bid"}</button>
@@ -230,7 +231,7 @@ export default function Raise() {
                   <>
                     {!me && <Places n={r.investors} />}
                     <label className="field composer"><span className="qty">Tickets <b>{tickets}</b></span><Slider max={p.max_tickets} value={tickets} onChange={setTickets} label="Tickets" /></label>
-                    <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Entering…", () => enterSale(s, rid, tickets))}>{busy ? <Spinner label={busy} /> : `Enter with ${usd(p.ticket_size * BigInt(tickets))} USDC`}</button>
+                    <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Entering…", async () => (await sureOfRaise(rid), enterSale(s, rid, tickets)))}>{busy ? <Spinner label={busy} /> : `Enter with ${usd(p.ticket_size * BigInt(tickets))} USDC`}</button>
                     <p className="opening-small">Oversold? A lottery picks, rest refunded.</p>
                   </>
                 ) : null}

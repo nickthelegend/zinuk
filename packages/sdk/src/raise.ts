@@ -25,6 +25,8 @@ const DAY = 86_400;
 /** The contract's own limits (contracts/raise). One transaction has to unfreeze every investor at the launch, and 64 fit with room to spare. */
 export const MAX_INVESTORS = 64;
 export const IDLE_SECS = 90 * DAY;
+/** After this long without a new milestone one holder's vote is enough. */
+export const LAST_CALL_SECS = 360 * DAY;
 export const NO_DRAW_SECS = 30 * DAY;
 export const LAUNCH_GRACE_SECS = 7 * DAY;
 
