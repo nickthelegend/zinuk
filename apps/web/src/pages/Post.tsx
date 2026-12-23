@@ -13,7 +13,7 @@ import { factory, launchMoment, practiceSlug, sampleAccount } from "@juno/sdk";
 import { Recorder, framesOf, type Clip } from "../components/recorder";
 import { ErrorBox, Spinner, Tx } from "../components/ui";
 import { More, PhaseStrip, StickyDock, UiArtImg } from "../components/kit";
-import { api, isPhoto, mediaUrl, type Moment } from "../lib/api";
+import { API, api, isPhoto, mediaUrl, type Moment } from "../lib/api";
 import { useAsync } from "../lib/data";
 import { useWallet } from "../lib/wallet";
 import { price } from "../lib/format";
@@ -117,7 +117,9 @@ export default function Post() {
         note, title: words.title, caption: words.caption, summary: words.summary, tags: words.tags, ticker: slug, poster: frames[0],
       });
       setBusy("Launching its coin on Stellar…");
-      const r = await launchMoment(w.signer, { slug, title: words.title.slice(0, 60), media: `${location.origin}${upload.url}`, media_hash: Buffer.from(upload.hash, "hex"), kind: 0 }, win, win);
+      const r = await launchMoment(w.signer, { slug, title: words.title.slice(0, 60), media: `${API || location.origin}${upload.url}`, media_hash: Buffer.from(upload.hash, "hex"), kind: 0 }, win, win);
+      // Nobody else can find a launch this short in time, so the sample bidders come by themselves.
+      if (win <= 120) void api.inviteBidders(r.result).catch(() => undefined);
       await api.linkCoin(m.id, r.result);
       setDone({ coin: r.result, tx: r.txHash });
     } catch (e) {

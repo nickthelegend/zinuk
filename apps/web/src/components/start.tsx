@@ -3,7 +3,7 @@
  * to launch a practice coin on testnet, and goes to it. The wallet and the
  * launch run side by side, so the bidding window isn't spent waiting.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { isPost, loadFeed } from "../lib/data";
@@ -15,6 +15,29 @@ export function StartOpening({ label = "Start a practice launch", moment, classN
   const w = useWallet();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [wait, setWait] = useState(0);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  /** Opens a practice launch. When every sample bidder is in one already, waits its turn and says how long. */
+  async function open(id: string) {
+    for (;;) {
+      try {
+        return await api.openPractice(id);
+      } catch (e) {
+        const secs = (e as { wait?: number }).wait;
+        if (!secs) throw e;
+        for (let s = secs; s > 0 && here.current; s--) {
+          setWait(s);
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+        setWait(0);
+        if (!here.current) return null;
+      }
+    }
+  }
   async function go() {
     setBusy(true);
     setErr(null);
@@ -26,8 +49,8 @@ export function StartOpening({ label = "Start a practice launch", moment, classN
         id = pool[Math.floor(Math.random() * pool.length)]?.moment?.id;
         if (!id) throw new Error("No sample moment to open. Check that the API is running.");
       }
-      const r = await api.openPractice(id);
-      nav(`/app/coin/${r.coin}`);
+      const r = await open(id);
+      if (r && here.current) nav(`/app/coin/${r.coin}`);
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -35,7 +58,7 @@ export function StartOpening({ label = "Start a practice launch", moment, classN
   }
   return (
     <>
-      <button type="button" className={className} disabled={busy} onClick={go}>{busy ? <Spinner label="Launching a coin on testnet…" /> : label}</button>
+      <button type="button" className={className} disabled={busy} onClick={go}>{busy ? <Spinner label={wait ? `Next one in ${wait} s` : "Launching a coin on testnet…"} /> : label}</button>
       <ErrorBox error={err} />
     </>
   );

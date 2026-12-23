@@ -6,11 +6,11 @@ const sample = (page: Page) => page.locator(".rec-samples button").first();
 
 /**
  * Posting without a camera: a fresh wallet takes a sample clip, launches its
- * coin and invites the sample bidders. Everything lands on Stellar testnet.
+ * coin, and the sample bidders come by themselves. Everything lands on Stellar testnet.
  * The first answer to the wallet's own purchase is a 504, as the public Horizon
  * sometimes gives, so this also covers a wallet still being set up.
  */
-test("post a sample clip from a new wallet while Horizon times out, then invite the sample bidders", async ({ page }) => {
+test("post a sample clip from a new wallet while Horizon times out, and the sample bidders come by themselves", async ({ page }) => {
   let spoiled = 0;
   await page.route("https://horizon-testnet.stellar.org/transactions", async (route) => {
     if (route.request().method() !== "POST" || spoiled++) return route.fallback();
@@ -37,7 +37,7 @@ test("post a sample clip from a new wallet while Horizon times out, then invite 
   await expect(page.getByText("It takes bids now")).toBeVisible({ timeout: 90_000 });
   expect(spoiled).toBeGreaterThan(1);
   await page.getByRole("button", { name: "Open the launch" }).click();
-  await page.getByRole("button", { name: "Invite sample bidders" }).click();
+  // A one-minute launch gets them without asking; a longer one has a button for it.
   await expect(page.locator('.pond-tag[data-state="sealed"]')).toHaveCount(4, { timeout: 60_000 });
   // The purchase went through on the second try, so there is money to bid with.
   await expect(page.locator(".hold")).toBeEnabled();
