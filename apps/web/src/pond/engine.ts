@@ -44,6 +44,8 @@ export function cameraFor(s: Size): Camera {
   const look = FLOOR - (foot * dist * TAN) / Math.cos(PITCH);
   return { y: look + dist * Math.sin(PITCH), z: FRONT + dist * Math.cos(PITCH), pitch: PITCH, u, span: Math.min(12.4, s.w / u - 0.7), sky: look + s.h / u / 2, w: s.w, h: s.h };
 }
+/** Where the launch pad floats: beside the bids when the pond is wide enough, else behind the ones on the right. */
+export const padAt = (c: Camera) => (c.w / c.u / 2 - c.span / 2 > 5.4 ? c.span / 2 + 2.2 : c.span * 0.33);
 /** World point to pixels in the picture. */
 export function project(c: Camera, x: number, y: number, z = FRONT): [number, number] {
   const dy = y - c.y, dz = z - c.z;
@@ -221,9 +223,9 @@ export class PondEngine {
     });
     for (const id of this.buds.keys()) if (!alive.has(id)) this.buds.delete(id);
 
-    // the frog, on its pad behind the bids that sink
+    // the frog, on its pad
     const g = f.frog;
-    g.x = c.span * 0.33;
+    g.x = padAt(c);
     const jump = leapAt(beat && view.ladder.sold > 0 ? beat.leap : 0, c.sky + 3 - f.level);
     g.y = f.level + jump.y;
     g.z = -3.4 + jump.z;
