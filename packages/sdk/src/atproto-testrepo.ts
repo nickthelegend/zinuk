@@ -27,6 +27,14 @@ const sign = (c: Curve, sk: Uint8Array, msg: Uint8Array) => lib(c).sign(sha256(m
 const cidOf = (b: Uint8Array) => CID.createV1(dagCbor.code, Digest.create(0x12, sha256(b)));
 const b64url = (b: Uint8Array) => Buffer.from(b).toString("base64url");
 
+/** A record key and revision for a moment in time, as a Bluesky server makes them: 53 bits of microseconds, 10 bits of clock id. */
+export function tid(ms: number): string {
+  let n = (BigInt(ms) * 1000n) << 10n;
+  let out = "";
+  for (let i = 0; i < 13; i++, n >>= 5n) out = "234567abcdefghijklmnopqrstuvwxyz"[Number(n & 31n)] + out;
+  return out;
+}
+
 export function buildTestRepo(
   address: string,
   opts: { signCurve?: Curve; rotCurve?: Curve; rotate?: boolean; seeds?: [number, number, number]; rev?: string; rkey?: string; createdAt?: string } = {},

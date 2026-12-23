@@ -10,7 +10,7 @@
 import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { ContractHandle, LIST_ROOM, READ_ACCOUNT, type Signer } from "./chain.js";
+import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
 import { horizonFor, inTurn, submitClassic } from "./submit.js";
 import { RAISE_ERRORS, wordsOf } from "./errors.js";
 import { landSoroban, simulatedFee, type NetworkFee, type OnFee } from "./fees.js";
@@ -21,6 +21,12 @@ import { addressXdr } from "./coin.js";
 export const DRAND_GENESIS = 1_692_803_367;
 export const DRAND_PERIOD = 3;
 export const SAFT_UNIT = 10_000_000n;
+const DAY = 86_400;
+/** The contract's own limits (contracts/raise). One transaction has to unfreeze every investor at the launch, and 64 fit with room to spare. */
+export const MAX_INVESTORS = 64;
+export const IDLE_SECS = 90 * DAY;
+export const NO_DRAW_SECS = 30 * DAY;
+export const LAUNCH_GRACE_SECS = 7 * DAY;
 
 export const roundAt = (ts: number) => (ts < DRAND_GENESIS ? 0 : Math.floor((ts - DRAND_GENESIS) / DRAND_PERIOD) + 1);
 export const roundTime = (r: number) => DRAND_GENESIS + (r - 1) * DRAND_PERIOD;
@@ -71,6 +77,12 @@ export interface Raise {
   released: bigint;
   milestones: MilestoneState[];
   investors: number;
+  /** When money last moved. 90 days later holders may veto a milestone that never came. */
+  idle_since: bigint;
+  /** What the founder is owed because their account couldn't take it. `payFounder` fetches it. */
+  owed: bigint;
+  /** Every token this raise has made so far. */
+  minted: bigint;
 }
 export interface Position {
   commitment?: Buffer;
@@ -78,8 +90,12 @@ export interface Position {
   private_amount: bigint;
   tickets: number;
   public_paid: bigint;
+  /** What the raise took. If it missed its minimum, what it would have taken: that decides the share of the bonus. */
   accepted: bigint;
   saft: bigint;
+  /** What wasn't accepted has been paid back. */
+  refunded: boolean;
+  /** The token has arrived too, or there is none. */
   claimed: boolean;
   vetoed_refund: boolean;
 }
@@ -150,10 +166,11 @@ export async function issueSaft(founder: Keypair, code: string, net: ZinukNetwor
   ));
   const t2 = await step("asset contract", () => sorobanOp(founder, Operation.createStellarAssetContract({ asset }), net));
   const sac = asset.contractId(net.passphrase);
+  // The launchpad makes itself the token's admin and remembers for whom, so nobody else can open a raise with it.
   const t3 = await step("launchpad as admin", () =>
-    sorobanOp(issuer, Operation.invokeContractFunction({ contract: sac, function: "set_admin", args: [nativeToScVal(Address.fromString(launchpadId))] }), net, ISSUER_MARGIN),
+    sorobanOp(issuer, Operation.invokeContractFunction({ contract: launchpadId, function: "take_token", args: [sac, founder.publicKey()].map((a) => nativeToScVal(Address.fromString(a))) }), net, ISSUER_MARGIN),
   );
-  // Lock the issuer: from now on only the launchpad (as SAC admin) can mint.
+  // Lock the issuer: from now on only the launchpad can mint. No contract can check this, so raise-check.ts does before a raise is shown.
   const t4 = await step("issuer lock", () => classic(net, issuer, (b) => b.addOperation(Operation.setOptions({ masterWeight: 0 })), [issuer]));
   return { code, issuer: issuer.publicKey(), sac, txs: { issuer: t1, sac: t2, admin: t3, lock: t4 } };
 }
@@ -169,23 +186,6 @@ export function sealTicket(investor: string, amount: bigint) {
 export async function createRaise(signer: Signer, p: RaiseParams, allowlist: string[]) {
   return (await launchpad(signer)).write<number>("create", { founder: signer.publicKey, p, allowlist }, { retries: 2 });
 }
-/**
- * What opening a raise costs in network fees right now, from simulation. The
- * newest raise's SAFT stands in for the one not issued yet: the contract only
- * takes a SAFT it already administers.
- */
-export async function raiseFee(): Promise<NetworkFee> {
-  const pad = await launchpad();
-  const last = await getRaise(await raiseCount());
-  if (!last) throw new Error("No raise to price against yet.");
-  const t = Math.floor(Date.now() / 1000);
-  const p: RaiseParams = {
-    ...last.params,
-    private_end: BigInt(t + 300), public_start: BigInt(t + 600), public_end: BigInt(t + 900), lottery_round: BigInt(roundAt(t + 900) + 10),
-    refund_bonus: 0n, demo: true,
-  };
-  return pad.networkFee("create", { founder: READ_ACCOUNT, p, allowlist: [READ_ACCOUNT] });
-}
 export async function commitPrivate(signer: Signer, id: number, commitment: Uint8Array, escrow: bigint) {
   return (await launchpad(signer)).write<void>("commit_private", { id, investor: signer.publicKey, commitment: Buffer.from(commitment), escrow }, { retries: 3, grow: LIST_ROOM });
 }
@@ -197,6 +197,10 @@ export async function enterSale(signer: Signer, id: number, tickets: number) {
 }
 export async function draw(signer: Signer, id: number) {
   return (await launchpad(signer)).write<boolean>("draw", { id });
+}
+/** Thirty days after a drand round nobody drew with, anyone may call the raise off: everybody gets their deposit back. */
+export async function cancelRaise(signer: Signer, id: number) {
+  return (await launchpad(signer)).write<void>("cancel", { id });
 }
 export async function claimRaise(signer: Signer, id: number, investor: string) {
   return (await launchpad(signer)).write<bigint>("claim", { id, investor }, { retries: 3, grow: LIST_ROOM });
@@ -213,8 +217,21 @@ export async function release(signer: Signer, id: number, index: number) {
 export async function refundVetoed(signer: Signer, id: number) {
   return (await launchpad(signer)).write<bigint>("refund_vetoed", { id, holder: signer.publicKey });
 }
+/** The founder's moment for seven days after the last veto window, then anyone's. */
 export async function launchSaft(signer: Signer, id: number) {
   return (await launchpad(signer)).write<number>("launch", { id });
+}
+/** Fetches what the founder is owed. Anyone may send it. */
+export async function payFounder(signer: Signer, id: number) {
+  return (await launchpad(signer)).write<bigint>("pay_founder", { id });
+}
+/** For a holder the launch had to pass over. */
+export async function unfreezeHolder(signer: Signer, id: number, holder: string) {
+  return (await launchpad(signer)).write<void>("unfreeze", { id, holder });
+}
+/** Ends a raise whose one big launch no longer fits into a transaction, 37 days after the last veto window. `unfreezeHolder` then frees each holder. */
+export async function launchOneByOne(signer: Signer, id: number) {
+  return (await launchpad(signer)).write<void>("launch_one_by_one", { id });
 }
 export async function getRaise(id: number): Promise<Raise | undefined> {
   return (await launchpad()).read<Raise | undefined>("raise", { id });

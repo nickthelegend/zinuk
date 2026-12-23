@@ -23,7 +23,7 @@ describe("sample moments", () => {
   it("every sample's clip and poster are in the repo and hash to what its coin stores", () => {
     for (const c of file.coins) {
       const m = moments.find((x) => x.coin === c.coin)!;
-      expect(m.note).toBe("Sample made by Juno");
+      expect(m.note).toBe("Sample made by Zinuk");
       expect(sampleAccount(m.author)).not.toBeNull();
       const clip = new URL(`fixtures/api-seed/media/${c.mediaHash}.mp4`, root);
       expect(createHash("sha256").update(readFileSync(clip)).digest("hex")).toBe(c.mediaHash);
@@ -32,7 +32,7 @@ describe("sample moments", () => {
   });
 
   it("no sample is taken for a test coin, and test coins are never taken for moments", () => {
-    for (const m of moments) expect(coinKind({ slug: m.ticker, media_hash: m.mediaHash })).toBe(m.note === "Sample made by Juno" ? "moment" : "test");
+    for (const m of moments) expect(coinKind({ slug: m.ticker, media_hash: m.mediaHash })).toBe(m.note === "Sample made by Zinuk" ? "moment" : "test");
     for (const r of file.raises) expect(isTestRaise(r.name)).toBe(false);
     expect(isTestRaise("E2E test raise (not a real project)")).toBe(true);
   });

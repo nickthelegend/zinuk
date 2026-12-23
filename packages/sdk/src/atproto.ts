@@ -2,7 +2,7 @@
  * Bluesky (ATProto) ownership proofs for the Kol contract.
  *
  * A proof says: "the account with DID d published record r, and r contains
- * `juno:<stellar address>`". It is made only of public data:
+ * `zinuk:<stellar address>`". It is made only of public data:
  *
  * 1. the DID's PLC audit log (plc.directory), each operation re-encoded as
  *    DAG-CBOR. The contract checks did = base32(sha256(genesis))[:24], every
@@ -107,6 +107,9 @@ export async function auditLog(did: string): Promise<PlcOp[]> {
   const ops = (await getJson(`${PLC_DIRECTORY}/${did}/log/audit`)) as PlcOp[];
   return ops.filter((o) => !o.nullified);
 }
+
+/** Accounts from Bluesky's first months begin with an older kind of entry, which the contract can't read yet: they can't claim. */
+export const isEarlyAccount = (log: PlcOp[]) => (log[0]?.operation as { type?: string } | undefined)?.type === "create";
 
 /** Re-encode a PLC operation as DAG-CBOR and check it hashes to the published CID. */
 export function encodeOp(op: PlcOp): Uint8Array {
@@ -244,7 +247,7 @@ export function verifyCommitOffchain(p: KolProof): boolean {
 
 /** The text a creator posts to bind their Bluesky account to a Stellar address. */
 export function claimText(address: string): string {
-  return `Claiming my Zinuk tips on Stellar. juno:${address}`;
+  return `Claiming my Zinuk tips on Stellar. zinuk:${address}`;
 }
 
 export const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");

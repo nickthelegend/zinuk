@@ -24,6 +24,8 @@ export interface CoinConfig {
   base_price: bigint;
   escrow_lot: bigint;
   max_bids: number;
+  /** The Kol contract the coin asks for its creator's Bluesky mark. */
+  kol: string;
 }
 export interface CoinState {
   creator: string;
@@ -85,7 +87,17 @@ export function escrowFor(amount: number, maxPrice: bigint, lot: bigint): bigint
 export const factory = (signer?: Signer) => ContractHandle.connect(TESTNET.factory, FACTORY_ERRORS, signer);
 export const coin = (id: string, signer?: Signer) => ContractHandle.connect(id, COIN_ERRORS, signer);
 
+/** The factory's and the coin's own rules for texts, checked before anybody signs. */
+export const MAX_TITLE = 200, MAX_MEDIA = 300;
+const bytesOf = (s: string) => new TextEncoder().encode(s).length;
+export function checkMeta({ slug, title, media }: Pick<CoinMeta, "slug" | "title" | "media">) {
+  if (!/^[A-Z0-9-]{1,12}$/.test(slug)) throw new ZinukError("BadSlug", "A coin name has 1 to 12 characters: A to Z, 0 to 9 and dashes.");
+  if (bytesOf(title) > MAX_TITLE) throw new ZinukError("BadConfig", "That title is too long.");
+  if (bytesOf(media) > MAX_MEDIA) throw new ZinukError("BadConfig", "The clip's address is too long.");
+}
+
 export async function launchMoment(signer: Signer, meta: CoinMeta, commitSecs: number, revealSecs: number) {
+  checkMeta(meta);
   const f = await factory(signer);
   return f.write<string>("launch", { creator: signer.publicKey, meta, commit_secs: BigInt(commitSecs), reveal_secs: BigInt(revealSecs) }, { retries: 2 });
 }
@@ -93,7 +105,7 @@ export async function launchMoment(signer: Signer, meta: CoinMeta, commitSecs: n
 /** What launching a coin costs in network fees right now, from simulation. */
 export async function launchFee(): Promise<NetworkFee> {
   const slug = `FEE${Date.now().toString(36).toUpperCase()}`;
-  const meta: CoinMeta = { slug, title: "What a launch costs today", media: `https://juno.example/media/${"0".repeat(64)}.mp4`, media_hash: Buffer.alloc(32), kind: 0 };
+  const meta: CoinMeta = { slug, title: "What a launch costs today", media: `https://zinuk.example/media/${"0".repeat(64)}.mp4`, media_hash: Buffer.alloc(32), kind: 0 };
   return (await factory()).networkFee("launch", { creator: READ_ACCOUNT, meta, commit_secs: 60n, reveal_secs: 60n });
 }
 
@@ -151,7 +163,6 @@ export async function whenOpen<T>(codes: string[], call: () => Promise<T>, ms = 
   }
 }
 
-/** Retries matter for coins on the first wasm: two bids simulated in the same ledger both take the next bid number there. */
 export async function commitBid(signer: Signer, id: string, commitment: Uint8Array, escrow: bigint) {
   return (await coin(id, signer)).write<number>("commit", { bidder: signer.publicKey, commitment: Buffer.from(commitment), escrow }, { retries: 2, grow: LIST_ROOM });
 }
@@ -166,11 +177,46 @@ export async function settle(signer: Signer, id: string, waitMs = 0) {
 export async function claimRefund(signer: Signer, id: string, bidder: string) {
   return (await coin(id, signer)).write<bigint>("claim", { bidder });
 }
+/** A buy in its parts, all from the contract. */
+export interface BuyQuote {
+  /** What the curve asks for the coins. */
+  price: bigint;
+  /** What goes into the floor vault on top. */
+  floor: bigint;
+  fee: bigint;
+  /** What the buyer pays: price + floor + fee. */
+  total: bigint;
+  /** What the same coins would bring if they were sold back right after. */
+  back: bigint;
+}
 export async function quoteBuy(id: string, quantity: number) {
-  return (await coin(id)).read<bigint>("quote_buy", { quantity });
+  return (await coin(id)).read<BuyQuote>("quote_buy_parts", { quantity });
 }
 export async function quoteSell(id: string, quantity: number) {
   return (await coin(id)).read<bigint>("quote_sell", { quantity });
+}
+export interface Exit {
+  via: "sell" | "redeem";
+  pays: bigint;
+}
+/**
+ * A holder has two ways out: selling to the curve, and taking their share of
+ * the floor vault. Both amounts are asked from the contract, and the one that
+ * pays more is returned. The curve buys back only what it has sold, so for
+ * coins won in the opening it can be the floor alone. Whoever sells the very
+ * last coins leaves the vault behind, so for them the floor pays the most.
+ */
+export async function bestExit(id: string, holder: string, quantity: number): Promise<Exit> {
+  const c = await coin(id);
+  const [curve, floor] = await Promise.all([
+    c.read<bigint>("quote_sell", { quantity }).catch((e: ZinukError) => {
+      if (e.code === "BadQuantity") return null;
+      throw e;
+    }),
+    // Simulated, not sent.
+    c.read<bigint>("redeem", { holder, quantity: BigInt(quantity) }),
+  ]);
+  return curve !== null && curve >= floor ? { via: "sell", pays: curve } : { via: "redeem", pays: floor };
 }
 /**
  * Testnet's nodes are a ledger or two apart. Right after a trade one may still
@@ -187,6 +233,10 @@ export async function sell(signer: Signer, id: string, quantity: number, minOut:
 }
 export async function redeem(signer: Signer, id: string, quantity: bigint) {
   return (await coin(id, signer)).write<bigint>("redeem", { holder: signer.publicKey, quantity });
+}
+/** Marks the coin with its creator's Bluesky account, if the Kol contract knows the two belong together. The creator signs. */
+export async function verifyCreator(signer: Signer, id: string, did: string) {
+  return (await coin(id, signer)).write<void>("verify_creator", { did });
 }
 export async function withdrawEarnings(signer: Signer, id: string) {
   return (await coin(id, signer)).write<bigint>("withdraw_earnings");

@@ -1,7 +1,7 @@
 /**
  * The coin contract's curve maths, in TypeScript, for quotes while typing.
  * Used by the web app, the phone app and the API (one copy, tested against the
- * Rust fixture numbers in test/unit/curve.test.ts).
+ * Rust fixture numbers in test/unit/opening.test.ts).
  *
  * A line-for-line mirror of contracts/coin/src/curve.rs (16 segments, price
  * from `base` to 100 × `base` over `supply` coins, buys round up, sells round
@@ -76,11 +76,18 @@ export function rangeCost(base: bigint, supply: bigint, sold: bigint, quantity: 
   return total;
 }
 
-/** `quote_buy`: curve cost + 20% to the floor vault + 1% fee. */
-export function buyTotal(base: bigint, supply: bigint, sold: bigint, quantity: bigint) {
+/**
+ * `quote_buy`: curve cost, floor part and 1% fee. The floor part is 20% of the
+ * curve cost, and never less than what the new coins could take out of the
+ * floor vault, so no buy lowers the floor of the others.
+ */
+export function buyTotal(base: bigint, supply: bigint, sold: bigint, quantity: bigint, vault: bigint, circulating: bigint) {
   const gross = rangeCost(base, supply, sold, quantity, true);
   if (gross === null) return null;
-  return { gross, floor: gross / 5n, fee: gross / 100n, total: gross + gross / 5n + gross / 100n };
+  const share = circulating > 0n ? (vault * quantity + circulating - 1n) / circulating : 0n;
+  const floor = share > gross / 5n ? share : gross / 5n;
+  const fee = gross / 100n;
+  return { gross, floor, fee, total: gross + floor + fee };
 }
 
 /** `sell_math`: the curve's price or the floor's share, whichever is higher, minus 1%. */

@@ -12,13 +12,14 @@ export const GIFT_ERRORS: Record<number, string> = {
 export const KOL_ERRORS: Record<number, string> = {
   1: "BadCbor", 2: "BadKey", 3: "BadSignature", 4: "BadDid", 5: "BadPlc", 6: "BadCommit", 7: "BadPath", 8: "BadRecord",
   9: "NotInRepo", 10: "NoClaimText", 11: "StaleProof", 12: "NotBound", 13: "BadAmount", 14: "NoTip", 15: "NotPending",
-  16: "TooEarly", 17: "TooManyTips",
+  16: "TooEarly", 17: "TooManyIds", 18: "NotAPost", 19: "BadTime", 20: "BadUri", 21: "EarlyAccount",
 };
 export const RAISE_ERRORS: Record<number, string> = {
   1: "BadParams", 2: "NotSaftAdmin", 3: "NoRaise", 4: "NotAllowlisted", 5: "Window", 6: "Duplicate", 7: "BadEscrow",
   8: "HashMismatch", 9: "TooManyInvestors", 10: "TicketLimit", 11: "RoundNotPublished", 12: "AlreadyDrawn",
   13: "NotDrawn", 14: "AlreadyClaimed", 15: "NothingToClaim", 16: "BadMilestone", 17: "MilestoneState", 18: "Vetoed",
-  19: "AlreadyVoted", 20: "NoWeight", 21: "NotLaunchable", 22: "Failed", 23: "NotVetoed",
+  19: "AlreadyVoted", 20: "NoWeight", 21: "NotLaunchable", 22: "Failed", 23: "NotVetoed", 24: "SaftTaken",
+  25: "BadToken", 26: "TokenNotReady",
 };
 export const ACCOUNT_ERRORS: Record<number, string> = { 1: "BadWebAuthn", 2: "UnknownKey", 3: "LastKey", 4: "TooManyKeys" };
 export const BEACON_ERRORS: Record<number, string> = {
@@ -37,12 +38,25 @@ const HINTS: Record<string, string> = {
   HashMismatch: "That doesn't match the sealed bid (wrong amount, price or salt).",
   NotOpen: "This gift was already claimed or returned.",
   Expired: "This gift expired and went back to the sender.",
-  NoClaimText: "The post doesn't contain juno:<your address>.",
+  NoClaimText: "The post doesn't contain zinuk:<your address>.",
   NotBound: "This Bluesky account hasn't claimed yet.",
+  EarlyAccount: "This Bluesky account is from the first months and can't claim yet.",
+  StaleProof: "A newer post already links this account. Write a new one and use its link.",
+  NotAPost: "That link doesn't lead to a Bluesky post.",
+  BadTime: "That post's clock is ahead of now. Write a new one and use its link.",
+  NoTip: "Nothing is waiting any more.",
+  NotPending: "This tip was claimed or came back already.",
+  TooEarly: "This tip can't come back yet.",
+  BadSlug: "A coin name has 1 to 12 characters: A to Z, 0 to 9 and dashes.",
   RoundNotPublished: "The drand round for this lottery hasn't been submitted to the beacon yet.",
   Window: "That step isn't open right now.",
   NotAllowlisted: "This wallet isn't on the private round's allowlist.",
+  TooManyBids: "All places in this opening are taken.",
+  TooManyInvestors: "All places in this raise are taken.",
   SlugTaken: "That coin name is taken.",
+  SaftTaken: "This token already belongs to another founder or another raise.",
+  BadToken: "A raise needs a real Stellar asset as its token.",
+  TokenNotReady: "The token can't arrive yet. Add it to your account, or collect it after the launch.",
 };
 
 export class ZinukError extends Error {

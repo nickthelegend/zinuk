@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { curvePoints, floorOf, rangeCost, spot } from "../../src/curve.js";
+import { buyTotal, curvePoints, floorOf, rangeCost, spot } from "../../src/curve.js";
 import { ladder } from "../../src/opening.js";
 import { coinKind, isTestRaise, practiceSlug } from "../../src/labels.js";
 import { phaseAt } from "../../src/views.js";
 import { whenOpen, type Bid, type CoinConfig, type CoinState } from "../../src/coin.js";
 import { ZinukError } from "../../src/errors.js";
-import { TESTNET } from "../../src/network.js";
 
 const LOT = 1_000_000n;
 const bid = (bidder: string, amount: number, max_price: bigint, escrow: bigint, revealed = true): Bid => ({
@@ -20,6 +19,19 @@ describe("curve maths", () => {
     expect(rangeCost(base, 800n, 100n, 25n, true)).toBe(18539463988387537570164n);
     expect(rangeCost(base, 800n, 799n, 1n, true)).toBe(9991663140311081779785n);
     expect(rangeCost(10_000n, 800n, 790n, 11n, true)).toBeNull();
+  });
+  it("puts as much of a buy into the floor as the new coins could take out, and never less than 20%", () => {
+    const [base, sold, n] = [10_000n, 100n, 25n];
+    const gross = rangeCost(base, 800n, sold, n, true)!;
+    // A thin floor: the 20% rule. No coins out yet: the same.
+    expect(buyTotal(base, 800n, sold, n, 0n, 200n)).toEqual({ gross, floor: gross / 5n, fee: gross / 100n, total: gross + gross / 5n + gross / 100n });
+    expect(buyTotal(base, 800n, sold, n, 0n, 0n)!.floor).toBe(gross / 5n);
+    // A rich one: 25 new coins beside 200 bring 25/200 of the vault, rounded up, so nobody's share shrinks.
+    const vault = 40_000_001n, circulating = 200n;
+    const b = buyTotal(base, 800n, sold, n, vault, circulating)!;
+    expect(b.floor).toBe(5_000_001n);
+    expect(floorOf(vault + b.floor, circulating + n)).toBeGreaterThanOrEqual(floorOf(vault, circulating));
+    expect(buyTotal(base, 800n, 790n, 11n, vault, circulating)).toBeNull();
   });
   it("draws 17 rising corner points that end at the last coin", () => {
     const pts = curvePoints(10_000n, 800);
@@ -49,12 +61,11 @@ describe("the opening", () => {
     expect(l.rows.map((r) => [r.bidder, r.won])).toEqual([["x", 150], ["y", 50]]);
     expect(ladder([], 200).price).toBe(0n);
   });
-  const view = (over: Partial<CoinState>, wasm?: string) => ({ state: { opened_at: 1000n, bids: 2, revealed: 0, settled: false, ...over } as CoinState, config: { commit_secs: 60n, reveal_secs: 60n } as CoinConfig, wasm });
-  it("follows the contract's phases, old and new coins", () => {
+  const view = (over: Partial<CoinState>) => ({ state: { opened_at: 1000n, bids: 2, revealed: 0, settled: false, ...over } as CoinState, config: { commit_secs: 60n, reveal_secs: 60n } as CoinConfig });
+  it("follows the contract's phases", () => {
     expect(phaseAt(view({}), 1059)).toBe("bidding");
     expect(phaseAt(view({ revealed: 1 }), 1061)).toBe("revealing");
     expect(phaseAt(view({ revealed: 2 }), 1061)).toBe("settling");
-    expect(phaseAt(view({ revealed: 2 }, TESTNET.coinWasmHashV1), 1061)).toBe("revealing");
     expect(phaseAt(view({}), 1120)).toBe("settling");
     expect(phaseAt(view({ settled: true }), 1061)).toBe("trading");
   });

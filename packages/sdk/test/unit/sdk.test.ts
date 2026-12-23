@@ -23,7 +23,6 @@ describe("deployment", () => {
     expect(TESTNET.kol).toBe(d.kol.contract);
     expect(TESTNET.launchpad).toBe(d.launchpad.contract);
     expect(TESTNET.coinWasmHash).toBe(d.coinWasm.wasmHash);
-    expect(TESTNET.coinWasmHashV1).toBe(d.coinWasmV1.wasmHash);
     expect(TESTNET.accountWasmHash).toBe(d.accountWasm.wasmHash);
     expect(TESTNET.usdcSac).toBe(d.usdc.sac);
     expect(TESTNET.beacon).toBe(d.beacon.contract);
@@ -35,7 +34,6 @@ describe("contract binaries", () => {
     const d = JSON.parse(readFileSync(new URL("deployments/testnet.json", root), "utf8"));
     const sha = (n: string) => createHash("sha256").update(readFileSync(new URL(`contracts/wasm/out/juno_${n}.wasm`, root))).digest("hex");
     expect(sha("coin")).toBe(d.coinWasm.wasmHash);
-    expect(sha("coin_v1")).toBe(d.coinWasmV1.wasmHash);
     expect(sha("factory")).toBe(d.factory.wasmHash);
     expect(sha("gifts")).toBe(d.gifts.wasmHash);
     expect(sha("kol")).toBe(d.kol.wasmHash);
@@ -128,7 +126,7 @@ describe("ATProto proofs", () => {
   });
   it("claim text names the address the contract looks for", () => {
     const addr = StrKey.encodeContract(Buffer.alloc(32, 7));
-    expect(claimText(addr)).toContain(`juno:${addr}`);
+    expect(claimText(addr)).toContain(`zinuk:${addr}`);
     expect(fx("test-k256").text).toContain(`juno:${addr}`);
   });
 });
