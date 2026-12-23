@@ -79,7 +79,7 @@ export function TryOut({ header, title }: { header: React.ReactNode; title: Reac
       <div className="lp-title" ref={words} data-away={stage !== "draft"}>{title}</div>
       {over && (
         <div className="lp-title lp-won" role="status">
-          {won ? <h2>You won<br />{row.won} coins</h2> : <h2>Under water</h2>}
+          {won ? <h2>You won{" "}<br />{row.won} coins</h2> : <h2>Under water</h2>}
           <p>{won ? <>at <b className="mono">{price(l.price)} USDC</b></> : "Your money comes back."}</p>
         </div>
       )}

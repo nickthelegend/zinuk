@@ -117,7 +117,7 @@ function Buds({ engine, theme }: { engine: PondEngine; theme: Theme }) {
     const leaves = tinted(pad(0.02), soft({ foot: look.pad, tip: look.padRim, gloss: 0.2, double: true, kind: "leaf" }), MAX);
     const hearts = tinted(ball(1, 0.92, 1, 0, 22), soft({ foot: "#ffc043", tip: "#ffc043", gloss: 0.6 }), MAX);
     // The clasp of a sealed bud: a band around it and a pressed seal in front, both one unit to the bud's length.
-    const bands = tinted(plain(new TorusGeometry(0.385, 0.017, 8, 40).rotateX(Math.PI / 2)), soft({ foot: "#5a2bd6", tip: "#5a2bd6", gloss: 0.7 }), MAX);
+    const bands = tinted(plain(new TorusGeometry(0.376, 0.017, 8, 40).rotateX(Math.PI / 2)), soft({ foot: "#5a2bd6", tip: "#5a2bd6", gloss: 0.7 }), MAX);
     const seals = tinted(ball(0.088, 0.088, 0.03, 0, 18), soft({ foot: "#dcc2ff", tip: "#dcc2ff", gloss: 0.5 }), MAX);
     return { petals, stems, leaves, hearts, bands, seals };
   }, [look]);

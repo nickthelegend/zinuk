@@ -68,7 +68,8 @@ export function PriceStage({ c, steps, order = 0 }: { c: Pick<CoinView, "config"
           {floor > bottom && (
             <g>
               <line x1={L} x2={right} y1={sy(floor)} y2={sy(floor)} stroke="var(--pos)" strokeWidth="2" />
-              <text x={L + 4} y={sy(floor) - 8} style={{ fill: "var(--pos-ink)" }}>Floor {price(c.floor)}</text>
+              {/* On the side where the price is further away from it. */}
+              <text x={now >= steps[0]!.price ? right - 4 : L + 4} y={sy(floor) - 8} textAnchor={now >= steps[0]!.price ? "end" : "start"} style={{ fill: "var(--pos-ink)" }}>Floor {price(c.floor)}</text>
             </g>
           )}
           {order !== 0 && next !== now && (
