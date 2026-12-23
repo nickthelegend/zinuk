@@ -202,7 +202,7 @@ button { font: inherit; color: inherit; }
 .tabbar a.plus { width: 56px; height: 56px; background: var(--panel); color: var(--accent-text); }
 .tabbar.dark { background: #0d0f12; box-shadow: none; }
 .tabbar.dark a { color: rgba(255,255,255,0.6); }
-.tabbar.dark a[aria-current="page"] { color: var(--ink); }
+.tabbar.dark a[aria-current="page"] { color: var(--on-accent); }
 @media (min-width: 900px) {
   .tabbar { left: 50%; right: auto; transform: translateX(-50%); width: 520px; bottom: 16px; border-radius: 999px; padding: 8px 12px; box-shadow: 0 10px 40px rgba(20, 8, 60, 0.14); }
   .app { padding-bottom: 110px; }

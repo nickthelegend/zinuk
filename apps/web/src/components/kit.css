@@ -214,7 +214,6 @@
   .crow { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; }
   .crow-vol, .crow-curve { display: none; }
   .crow.crow-head { display: none; }
-  .crow-name > span .ellipsis { display: none; }
   .crow-thumb { width: 64px; height: 64px; }
   .crow-name b, .crow-num b { font-size: 18px; }
 }

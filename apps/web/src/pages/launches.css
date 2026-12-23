@@ -20,7 +20,8 @@
 .lx-also { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .lx-also .btn { background: var(--surface); }
 .lx-all { justify-self: center; min-width: 140px; background: var(--surface); }
-.lx-start { display: grid; }
+.lx-start { display: grid; flex: 0 1 auto; }
+@media (max-width: 520px) { .lx-start { flex: 1 0 100%; } }
 .seg a { position: relative; isolation: isolate; display: grid; place-items: center; height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 600; font-size: 16px; color: var(--muted); text-decoration: none; }
 .seg a[aria-current="page"] { color: var(--on-accent); }
 .lx-body .seg { background: var(--surface); }
