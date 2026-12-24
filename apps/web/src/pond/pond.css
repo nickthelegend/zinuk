@@ -29,12 +29,16 @@
 .pond-tag > * { flex: none; }
 .pond-tag span { font-size: 13px; font-weight: 500; line-height: 16px; opacity: 0.9; }
 .pond-tag b { font-size: 14px; line-height: 17px; font-weight: 600; }
+/* The same price as the winners, but later. Where buds stand close the word goes under the number. */
+.pond-tag b small { font-family: var(--display); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.pond-tag:not(.me) b small { margin-left: 5px; }
 .pond-tag.me b { display: inline-flex; align-items: center; gap: 7px; font-size: 20px; line-height: 1; padding: 7px 12px 8px; border-radius: 14px; background: #ffffff; color: #1a0d3d; box-shadow: 0 6px 20px rgba(20, 8, 60, 0.32); }
 .pond-over[data-lit="true"] .pond-tag.me b { font-size: 17px; padding: 6px 9px 7px; border-radius: 12px; }
 .pond-tag.me b small { font-family: var(--display); font-size: 13px; font-weight: 500; letter-spacing: 0; opacity: 0.72; }
 .pond-tag.me span { display: none; }
 .pond-tag[data-size="none"] > *, .pond-tag[data-size="num"] > span:not(:only-child) { display: none; }
 .pond-tag[data-size="num"] > b { font-size: 13px; letter-spacing: -0.05em; }
+.pond-tag[data-size="num"]:not(.me) b small { display: block; margin: -2px 0 0; line-height: 14px; }
 .pond-tag[data-hang="1"] { justify-content: flex-start; color: var(--under); }
 .pond-tag[data-show="0"] { opacity: 0; }
 

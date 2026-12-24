@@ -61,7 +61,14 @@
 .sealed > div { display: grid; line-height: 1.25; }
 .sealed > div b { font-size: 21px; font-weight: 600; }
 .sealed > div > span { color: var(--muted); font-size: 15px; font-weight: 500; }
-.sealed > .bid-note { grid-column: 1 / -1; padding-top: 8px; }
+/* The card's second strong line: whether the tab may close, or what it costs to go. Its sign stands under the lock, its words under "Sealed". */
+.sealed-next { grid-column: 1 / -1; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; align-items: center; justify-items: start; margin: 0; padding-top: 10px; font-size: 20px; line-height: 1.2; font-weight: 500; color: var(--muted); text-wrap: balance; }
+.sealed-next > :first-child { justify-self: center; color: var(--accent); }
+.sealed-next[data-stay="true"] > :first-child { color: var(--neg); }
+.sealed-next b { color: var(--ink); font-weight: 600; }
+/* A line ends where a sentence ends. */
+.sealed-next b span { display: inline-block; }
+@media (max-width: 520px) { .sealed-next { grid-template-columns: 24px minmax(0, 1fr); gap: 10px; font-size: 18px; } }
 .result { display: grid; gap: 10px; text-align: center; }
 .result h2 { margin: 4px 0 0; font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -0.015em; }
 .result h2 b { font-weight: 600; background: var(--amber); color: var(--on-amber); border-radius: 12px; padding: 0 10px 2px; white-space: nowrap; }

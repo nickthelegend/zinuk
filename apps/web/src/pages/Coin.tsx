@@ -326,10 +326,10 @@ function Sealed({ saved, bid, sending, opening = false, tx, win, keeping }: { sa
       </div>
       <Tx hash={tx} />
       {!sending && !opening && saved && !bid?.revealed && win.revealLeft > 0 && (
-        <p className="bid-note" role="status">
-          {keeping === "kept" ? <b>You can close this tab. It opens by itself.</b>
-            : keeping === "asking" && win.commitLeft > 0 ? "One moment, keep this tab open."
-            : <>{win.commitLeft > 0 && (keeping === "asleep" ? "Our server is asleep. " : "Our server can't open it right now. ")}{stayFor(win)}, or lose 1%.</>}
+        <p className="sealed-next" role="status" data-stay={keeping !== "kept" && !(keeping === "asking" && win.commitLeft > 0)}>
+          {keeping === "kept" ? <><Icon d={I.check} size={22} stroke={3} /><b><span>You can close this tab.</span> <span>It opens by itself.</span></b></>
+            : keeping === "asking" && win.commitLeft > 0 ? <><span className="spinner" aria-hidden="true" /><span>One moment, keep this tab open.</span></>
+            : <><Icon d={I.mind} size={22} stroke={3} /><b>{win.commitLeft > 0 && <><span>{keeping === "asleep" ? "Our server is asleep." : "Our server can't open it right now."}</span> </>}<span>{stayFor(win)}, or lose 1%.</span></b></>}
         </p>
       )}
     </div>
