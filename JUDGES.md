@@ -10,7 +10,7 @@ pnpm start      # prints the address; Ctrl-C stops everything
 ```
 
 The first page is already playable: press **Hold to seal** on the pond. That is a practice round and sends nothing.
-Then open the app and press **Bid in a practice launch**. Shape your bud, hold to seal, and four sample bidders join you. After a minute the buds open, one price line comes up, and everybody above it pays that price. One of our bots bids first. Next to your result stands what that would have made it from you on a launchpad where the fastest wins (calculated from the two bids), and here: 0. Collect what is left of your deposit. Each step links its transaction.
+Then open the app and press **Bid in a practice launch**. Shape your bud, hold to seal, and four sample bidders join you. Close the tab if you like and come back later: your bid opens by itself. After a minute the buds open, one price line comes up, and everybody above it pays that price. One of our bots bids first. Next to your result stands what that would have made it from you on a launchpad where the fastest wins (calculated from the two bids), and here: 0. Collect what is left of your deposit. Each step links its transaction.
 
 ## Check it (one command)
 
@@ -21,9 +21,9 @@ bash scripts/verify.sh
 It runs, in order, and stops at the first failure:
 
 1. **122 Soroban contract tests** (`cargo test`; needs Rust and about 1.5 GB of disk. Use `SKIP_CONTRACTS=1` to skip).
-2. **58 SDK unit tests.**
+2. **63 SDK unit tests.**
 3. **7 MCP tests** through a real MCP client, reading live testnet.
-4. **72 tests of the page's rules:** what a launch shows at every moment, and whose lists show a clip.
+4. **80 tests of the page's rules:** what a launch shows at every moment, and whose lists show a clip.
 5. **Typechecks** for the SDK, MCP, API, web app and phone app.
 6. **Every line of code linked in the README** is still that function.
 7. **Every transaction linked in README.md, TESTING.md, docs/TESTNET.md and docs/LAUNCHPAD.md,** checked on Horizon testnet. Each one must exist and be `successful`.
@@ -55,6 +55,7 @@ Each run writes its transactions to `deployments/e2e/`.
 |---|---|
 | `contracts/coin/src/lib.rs` | sealed bids, one clearing price, the floor |
 | `contracts/raise/src/test/attacks.rs` | what a founder, a bidder or a stranger could try against a raise; 31 of them failed before the hole was closed |
+| `apps/api/test/bell.test.ts` | a sealed bid opens with its tab closed and the server killed in between, and one second before the end nobody can read it |
 | `packages/sdk/scripts/full-house.ts` | 64 bidders settled in one transaction, 64 investors launched in one, on testnet |
 | `apps/web/src/pond/rules.ts` | what a launch looks like at every moment: the picture is computed from the bids on chain |
 | `packages/sdk/src/chain.ts` + `packages/sdk/test/testnet/same-ledger.test.ts` | why bids sent at the same moment all land |

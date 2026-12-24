@@ -35,8 +35,9 @@ All new, made on the server at first start, mode 600, on the `secrets` volume. N
 |---|---|---|
 | Fee sponsor | passkey accounts, gift claims, Bluesky claims | to be measured |
 | 15 sample accounts, three casts (one seed) | practice launches | launch 0.31, bid 0.12, settle 0.08 XLM: about 1 XLM a launch |
+| 8 accounts that open bids (the same seed) | bids whose tab is closed | 0.0006 XLM a bid, 0.04 XLM for a launch with all 64 places taken |
 
-Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch, so one lasts for about 25,000. USDC is bought on the testnet exchange when an account falls under 1.5.
+Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch, so one lasts for about 25,000. USDC is bought on the testnet exchange when an account falls under 1.5. The eight that open bids are looked at every half hour and filled up from friendbot under 500 XLM; `/api/health` says how many have money, how much, and how many bids wait (`bell`).
 
 ## Before strangers may use it
 
@@ -46,6 +47,7 @@ Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch
 - [x] **Every route that costs something has a limit**, for each visitor and for the day. The numbers are in `apps/api/src/guard.ts`.
 - [x] **One person alone can always finish a launch.** Sample accounts come in casts of five, each good for three launches at the same time; `ZINUK_CASTS=3` makes nine. When all are busy, the page waits its turn and says how many seconds. To a visitor's own launch of 1 or 2 minutes they come by themselves; a longer one has a button.
 - [x] **A restart loses no launch.** The sample bidders' sealed bids are written to disk before they are sent. Tried with four launches at once and `kill -9` while bids were arriving: all four settled after the restart.
+- [x] **A restart loses no sealed bid.** The locked bids are a file on the `data` volume. Tried with `kill -9` between sealing and the bell: all of them opened. But a server that is down through a whole opening costs every bidder with a closed tab 1%, so new versions go online between launches.
 - [x] **Bluesky look-ups stay outside.** The claim fetches from an address that the visitor's own Bluesky record names. It has to be `https` and public, checked where the connection is made; 10 seconds, 2 MB, no redirects.
 - [x] **The event list is small.** Every open home page asked for 400 KB every 20 seconds. Now it is packed once per change (100 KB), and the answer is "nothing new" (304) in between.
 - [x] **An idle connection stays open longer than the proxy's.** Node closes one after 5 seconds, Traefik keeps it for 90, and a call in between is a 502 that the server never saw. Now 120 seconds, and a stop takes under 10.

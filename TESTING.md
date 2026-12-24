@@ -7,14 +7,14 @@ Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing
 | Suite | Command | Tests | Result |
 |---|---|---|---|
 | Soroban contracts | `pnpm test:contracts` | **122** | passed, 0 ignored |
-| SDK unit | `pnpm --filter @zinuk/sdk test` | **58** | passed |
+| SDK unit | `pnpm --filter @zinuk/sdk test` | **63** | passed |
 | SDK on live testnet: people bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens | `pnpm --filter @zinuk/sdk test:bids` | **12** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
-| API (signed social writes, event index, uploads and their limits, sample bidders, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **43** | passed |
-| Web app: what a launch does moment by moment, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **72** | passed |
-| Web app in Chrome, live testnet: a launch, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **24** | passed: 12 tests, each at 1440 and 390 |
+| API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **45** | passed |
+| Web app: what a launch does moment by moment, two ways to open one bid, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **80** | passed |
+| Web app in Chrome, live testnet: a launch, a tab closed after sealing, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **26** | 22 of 26 runs passed; the other four are queued (13 tests, each at 1440 and 390) |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **338** | |
+| **Total automated** | | **355** | |
 
 ### Contract tests by crate
 
@@ -127,20 +127,39 @@ Each run starts with an empty browser and a wallet made on the page. Every hash 
 
 ### Every page test, once
 
-`pnpm --filter @zinuk/web e2e` holds 12 tests. On Dec 23 there were 11, and each ran at 1440 and at 390, one after another between 22:23 and 23:45 UTC, while small fixes went in. Five of those 22 runs needed another try:
+`pnpm --filter @zinuk/web e2e` holds 13 tests. On Dec 23 there were 11, and each ran at 1440 and at 390, one after another between 22:23 and 23:45 UTC, while small fixes went in. Five of those 22 runs needed another try:
 
 - One launch test lost its bid and then had too few coins to sell. It bids higher now. Its next try stopped when this Mac couldn't look up testnet's address for a moment, and the third passed.
 - The page test started while Chrome was replacing itself with a new version.
 - Both tests of posting a clip met a moment without network, and showed a real mistake: when Claude couldn't be reached, the page said that testnet wasn't answering. It names Claude now.
 - The test that comes back when everything is over found another: the page didn't say that the money had arrived. It does now.
 
-On Dec 24 all 12 ran again from the clean clone of `ee32129`, at both widths. 22 of the 24 runs passed at the first try. The other two, a launch and a closed tab at 390, were stopped by our own limit of 170 seconds, seconds before their end. Looking into it showed a mistake that neither test had noticed: for a bid that never opened, the page said "Collected, 0.00 USDC back" after the deposit less 1% had arrived. It names the right amount now, and both tests compare it. With that fix, at `14271a9`, the launch, both closed tabs, sorting, the launch without motion and every page ran again at both widths. All 12 runs passed at the first try.
+On Dec 24 there were 12, and all ran again from the clean clone of `ee32129`, at both widths. 22 of the 24 runs passed at the first try. The other two, a launch and a closed tab at 390, were stopped by our own limit of 170 seconds, seconds before their end. Looking into it showed a mistake that neither test had noticed: for a bid that never opened, the page said "Collected, 0.00 USDC back" after the deposit less 1% had arrived. It names the right amount now, and both tests compare it. With that fix, at `14271a9`, the launch, both closed tabs, sorting, the launch without motion and every page ran again at both widths. All 12 runs passed at the first try.
+
+With bids that open by themselves there are 13. From the clean clone of `baccd3e`, 11 of them passed at the first try at both widths. The launch and the tab that closes while the server is asleep take up to four minutes each and are still queued on this Mac.
 
 ### What the launch tests check
 
 `apps/web/e2e/opening.spec.ts` repeats a launch at both widths, and also checks that every page loads with real data, no sideways scroll and no text under 13 px, that someone who asked for no motion sees the same launch drawn, and that no page calls anything missing while testnet doesn't answer.
 
-`apps/web/e2e/closed-tab.spec.ts` seals a bid and closes the tab. Whoever comes back while the bids open finds theirs opened by the page. Whoever comes back after everything is over reads "Never opened" and collects the deposit less 1%; the page names the same amount before and after.
+`apps/web/e2e/closed-tab.spec.ts` seals a bid and closes the tab, in three ways:
+
+- The page has said "You can close this tab." All of the browser's pages are closed, and it comes back when the launch is over. The bid was opened, and the bidder's own account had sent nothing since: [f0b5a47b…d4ca](https://stellar.expert/explorer/testnet/tx/f0b5a47b6f07b3761c67cb2517aa649a2c6801f2c4ee516b970e461938a3d4ca) sealed, tab closed → [8dacadb1…3f35](https://stellar.expert/explorer/testnet/tx/8dacadb181ef75831b7183ed82e133e4d459a9be94305c803a9f670c25a43f35) opened by an account of our server.
+- The server stops answering, and the page says to stay. It answers again, and the page says that the tab may close. Then the tab can't ask whether the server is at it already, so both open the bid at the same moment. No error shows up.
+- The server never answers and the tab closes anyway. The page had said "Our server is asleep. Stay until it opens, or lose 1%." Whoever comes back after everything is over reads "Never opened" and collects the deposit less 1%; the page names the same amount before and after.
+
+### A bid that opens without its bidder
+
+`apps/api/test/bell.test.ts` starts the server as a process of its own and launches a coin with four bidders on testnet, 80 seconds for bidding and 60 for opening:
+
+- It refuses nonsense, a text that is too long, a bid locked to the round before, and a wallet without a bid on that coin. A second text from the same bidder takes the first one's place.
+- Between sealing and the end the server is killed with `kill -9` and started again.
+- One second before the bids can open, drand's newest signature opens none of them, and neither the file on the disk nor the log has a number of any bid.
+- For the first 10 seconds of the opening the server has no line to testnet: open connections are dropped and new ones refused ([`cut.mjs`](apps/api/test/cut.mjs)).
+- One bidder's tab is open and opens its own bid. Another one comes when the server is at it already, and is told so.
+- All four bids are open afterwards with the numbers that were sealed. The server's eight accounts sent exactly three calls, the open tab one, and none was refused on chain.
+
+`packages/sdk/test/unit/timelock.test.ts` locks and opens bids with real rounds of drand, and refuses the signature of any other round and a text that was changed.
 
 `apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists. The server's tests check the same for our own sample clips under a stranger's words, and refuse a coin that is called something else on chain.
 

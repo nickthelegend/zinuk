@@ -10,7 +10,9 @@ One Stellar transaction settles a whole coin opening, and one unfreezes every ho
 
 You never pay more than your bid. The price can rise up to it, and a coin's creator may bid like anybody else. So bid what a coin is worth to you, not what you hope it will cost.
 
-A coin bid that its bidder never opens gets its deposit back less 1%. That 1% goes into the coin's floor, which belongs to the holders, not to the creator. (If nobody won a coin there are no holders, and it goes to the creator.)
+You may close the page after sealing. Your browser locks the bid to the first drand round at least 3 seconds after bidding ends and hands it to our server, which opens it then and can't read it before ([SECURITY.md](../SECURITY.md#bids-that-open-by-themselves)). If the server can't be reached, the page says before the end that you have to stay. This is for coins; a private bid in a raise opens from the browser that sealed it.
+
+A coin bid that nobody opens in time gets its deposit back less 1%. That 1% goes into the coin's floor, which belongs to the holders, not to the creator. (If nobody won a coin there are no holders, and it goes to the creator.)
 
 ## 1. The SAFT is a frozen classic asset
 

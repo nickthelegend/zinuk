@@ -12,7 +12,8 @@ Report a problem by opening an issue on the repository. Please don't post a work
 | Passkey | the device's authenticator | The smart account (`contracts/account`) only accepts a WebAuthn assertion with user presence for a registered P-256 key. Keys can be added, never all removed. |
 | Gift link key | after `#k=` in the link | The fragment never reaches a server. The key signs `(gift id, recipient account)`, so a copied claim can't be redirected to another account; the key is single-use. Anyone who has the link can claim first, which the send screen says. |
 | Fee sponsor | `.secrets/sponsor.json` (gitignored, mode 600) or `ZINUK_SPONSOR_SECRET` | A friendbot-funded testnet account the API uses to pay fees for passkey accounts. |
-| Sample bidders | `.secrets/house.json` (gitignored, mode 600), made on first start | Five testnet accounts your copy of the API runs so one person can finish an opening. Your bid's amount, price and salt stay in your browser until you open it, so neither they nor the API can read it early. |
+| Sample bidders | `.secrets/house.json` (gitignored, mode 600), made on first start | Five testnet accounts your copy of the API runs so one person can finish an opening. Your bid's amount, price and salt leave your browser only locked ([below](#bids-that-open-by-themselves)), so neither they nor the API can read them early. |
+| Accounts that open bids | made from the same seed | Eight testnet accounts with friendbot money. They pay for `reveal` and can do nothing with a bid but open it as it was sealed. |
 | Anthropic key | `ANTHROPIC_API_KEY` or `~/.config/grokbot/anthropic.env` | Read by the API only; never logged or returned. Missing key → "Setup required". |
 | MCP agent key | `ZINUK_AGENT_SECRET` in the MCP server's environment | Never returned or logged. A test checks that a malformed value isn't echoed back. Missing key → "Setup required", nothing sent. |
 
@@ -70,6 +71,27 @@ What nobody can check: a founder can buy their own tokens under other names, and
 - The WebAuthn check requires the challenge to be the Soroban auth payload and the user-presence flag to be set.
 - The signature is verified with Soroban's secp256r1 host function. (The check is reused from Pitayon.)
 
+## Bids that open by themselves
+
+A bidder may close the tab. The browser locks amount, top price and secret to a round of drand's `quicknet` and hands the locked text to our server, which opens the bid when that round comes. Until then the text can't be read, not even by us: its key is drand's signature of that round, and nobody has it before. We wrote no cryptography for this. The locking is [tlock-js](https://github.com/drand/tlock-js) 0.9.0, made by drand's own team ([audited by Kudelski](https://kudelskisecurity.com/research/audit-of-drand-timelock-encryption) in March 2023, at an earlier version). Stelvin and SealMarket had sealed bids that open by themselves before us.
+
+**What you trust:**
+
+- **drand's members.** If enough of them worked together, they could make a signature early. With our copy of the locked text the bid could then be read before the end.
+- **That our server wakes up.** If it is down from the end of bidding until the end of the opening time, your bid opens only if your browser comes back, and otherwise it loses 1%. If only testnet is out of reach, the server tries on until the opening time is over. The page says "You can close this tab" only while the server names the very text it was sent, has an account with money, and drand is on time. It asks again until the tab closes; what happens after that, it can't tell you.
+
+**The round is the first one at least 3 seconds after bidding ends**, so 3 to 6 seconds after. A bid counts by the ledger's time, the lock goes by the real clock, and a ledger is finished a little after its own time. If one from before the end came later than the bell, we could read the locked bids and still place one. So we measured 300 ledgers in a row (Dec 24 2026, 6420217 to 6420516): Horizon showed them 0.87 seconds after their own time, 1.42 at most; Stellar's RPC server 1.88, 3.19 at most, with up to a quarter of a second of our own asking in it. A bid also has to be sent before its ledger is put together. If testnet ever took several seconds longer for a ledger than in that measurement, the margin would be gone for that launch.
+
+**What the server can and can't do with a bid:**
+
+- It keeps coin, wallet, round, times and the locked text, in a file of its own, until the bid is open or its time is over. The log names the coin and how many bids there were, never a bidder or a number.
+- It can't change a bid. The coin takes only the amount, price and secret that were sealed.
+- It takes a text only from the wallet that has a bid on that coin, signed, and only if it is locked to the end of that very launch. One for each wallet and coin, 64 for each coin, 40 for each wallet, 1,000 characters, 60 an hour for each visitor.
+- It never takes more than eight accounts can open in time. In a launch with one minute for opening that is 32 to 40 bids. Whoever comes after that reads that their tab has to stay.
+- An open tab still opens its own bid. It asks the server first, so the two don't pay for the same call; if both send it anyway, the coin takes one. Anybody can ask that in somebody else's name. All it does is make the server wait with that bid, 12 seconds at most.
+
+Private bids in a startup's raise are not part of this. They open from the browser that sealed them, and the page says so.
+
 ## API (fee sponsor) limits
 
 - Sponsored calls may only touch Zinuk's own contracts, USDC and coins launched by Zinuk's factory.
@@ -81,7 +103,7 @@ What nobody can check: a founder can buy their own tokens under other names, and
 
 - No audit.
 - **An opening has 64 places, first come, first served, so somebody can fill it.** Whoever sends 64 small bids from 64 accounts first keeps everybody else out of that opening. With today's smallest deposit of 0.10 USDC that ties up 6.40 USDC until the opening ends and costs 0.064 USDC if none of them is ever opened, plus network fees. If they are opened, the coins go to that one person at the lowest price. The curve opens to everybody after it. A raise has 64 places as well; there a place costs a stranger one ticket, and that money comes back if it doesn't win. We don't let a larger deposit push out a smaller one: then somebody could wait for the last second and push out every bid at once, with no time left to answer.
-- **Envelopes are opened one by one, not all at once.** Nobody ever pays more than their own bid. But the price can rise up to it, and the creator can bid too: somebody with several bids can wait, see what others opened, and open only the one that suits them. In our test a fan then paid 4.90 USDC instead of 1.00, with a bid of 5.00. Each bid left closed costs 1% of its deposit, and a part of that comes back to them if they hold coins. The real fix is bids that open by themselves, locked to a drand round; that is for a later version.
+- **Envelopes are opened one by one, not all at once.** Nobody ever pays more than their own bid. But the price can rise up to it, and the creator can bid too: somebody with several bids can wait, see what others opened, and open only the one that suits them. In our test a fan then paid 4.90 USDC instead of 1.00, with a bid of 5.00. Each bid left closed costs 1% of its deposit, and a part of that comes back to them if they hold coins. Our page hands every bid over so that it opens by itself, but the contract can't demand it: whoever bids with a program of their own can keep the choice. The fix is a contract that takes only bids locked to a drand round; that is for a later version.
 - Auction winners may sell into the curve's reserve. If they do, the last curve buyers find fewer coins to sell back to the curve and can only redeem at the floor.
 - Whoever holds every coin there is should redeem, not sell. Selling pays the curve's price only, and the floor then goes to the creator; redeeming pays both. The page has to ask both ways and take the better one. A test holds the difference fixed.
 - The Bluesky mark on a coin says who the account belonged to when the mark was set. It stays when the account is bound to somebody else later.
