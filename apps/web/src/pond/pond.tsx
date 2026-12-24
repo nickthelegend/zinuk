@@ -336,7 +336,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
 function Tag({ b, view, draft, shown }: { b: BudView; view: PondView; draft: { price: bigint; amount: number }; shown: (units: bigint) => string }) {
   if (view.settled) {
     const row = view.ladder.rows.find((r) => r.bidder === b.id);
-    return <>{row ? <b className="mono">{shown(row.maxPrice)}</b> : null}<span>{b.name}{row && tooLate(row, view.ladder) && ", later"}</span></>;
+    return <>{row ? <b className="mono">{shown(row.maxPrice)}{tooLate(row, view.ladder) && <small>later</small>}</b> : null}<span>{b.name}</span></>;
   }
   if (b.me) return <b className="mono">{b.state === "draft" && <svg width="10" height="18" viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 6 5 2l3.5 4M1.5 12 5 16l3.5-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}{fmt(b.state === "draft" ? draft.price : (b.price ?? 0n))}<small>USDC</small></b>;
   return <span>{b.name}</span>;
