@@ -9,6 +9,8 @@ overrides:
   react-native-worklets: 0.13.1
   '@react-native/metro-config': 0.88.1
 
+packageExtensionsChecksum: sha256-3ZNf1OK5ldyIRa69vwTYlZOUpRWOdn+R0pEdWekbcv0=
+
 importers:
 
   .:
@@ -7453,6 +7455,7 @@ snapshots:
     dependencies:
       '@babel/traverse': 7.29.20
       '@noble/curves': 1.9.8
+      '@noble/hashes': 1.8.2
       buffer: 6.0.3
     transitivePeerDependencies:
       - supports-color

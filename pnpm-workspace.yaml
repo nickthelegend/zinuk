@@ -5,3 +5,9 @@ overrides:
   react-native-reanimated: 4.7.1
   react-native-worklets: 0.13.1
   "@react-native/metro-config": 0.88.1
+# drand-client, which tlock-js brings along, uses @noble/hashes without naming it.
+# Without this it gets whatever version happens to lie around.
+packageExtensions:
+  "drand-client@1.2.5":
+    dependencies:
+      "@noble/hashes": ^1.4.0
