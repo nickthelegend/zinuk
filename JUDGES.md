@@ -26,10 +26,14 @@ It runs, in order, and stops at the first failure:
 4. **80 tests of the page's rules:** what a launch shows at every moment, and whose lists show a clip.
 5. **Typechecks** for the SDK, MCP, API, web app and phone app.
 6. **Every line of code linked in the README** is still that function.
-7. **Every transaction linked in README.md, TESTING.md, docs/TESTNET.md and docs/LAUNCHPAD.md,** checked on Horizon testnet. Each one must exist and be `successful`.
+7. **Every transaction linked in README.md, TESTING.md, JUDGES.md, docs/TESTNET.md and docs/LAUNCHPAD.md,** checked on Horizon testnet. Each one must exist and be `successful`; the few that are shown because they failed must have failed.
 8. **Every deployed contract answers on testnet:** the factory lists its coins, the coin whose 64 places were all taken is settled, gifts reports gift #1 claimed, the raise with all 64 places taken is launched, the Bluesky contract reports our own test identity as bound, and the beacon is listed.
 
 Nothing in it needs a key or an account.
+
+## Try to make it forget your bid
+
+That is what we did on the live server on Dec 24. A new wallet [sealed a bid](https://stellar.expert/explorer/testnet/tx/e6948dc157ff5c27cf2a307e17e15c0233082295c50849ac35553a5450c127cd), handed it over and did nothing more. 55 seconds before the bell we threw the server's container away and started a new one. The new one [opened the bid](https://stellar.expert/explorer/testnet/tx/a69b66ea3bba118182c0ed292b1bb27649e1846d7549ac661d5d04f1e4343a7d) when the bell came. In between, all that was left of it was a text on the disk that nobody could read yet, not even we: its key is a signature that drand hadn't published.
 
 ## More to try (on the live page or your own copy)
 
@@ -39,7 +43,7 @@ Nothing in it needs a key or an account.
 4. **Tips.** Look up any Bluesky name (try `bsky.app`) and tip it. The tip waits until that person claims it.
 5. **Launches → Startups → Put in 2 test dollars.** After about two minutes our founder asks for the first half, although nothing is done. Press **Stop it** and take your 2 USDC back.
 6. **More startups.** **Lantern Night**, a sample raise of ours, sells tickets until Jan 22: buy one with your test money. Then press **Start a raise**: minutes instead of days, and labelled so. Seal a private bid, buy tickets, draw the lottery, then release or veto a step.
-6. **Launch.** Post a clip (yours or a sample) and it becomes a coin. Haiku drafts the words if there is a key.
+7. **Launch.** Post a clip (yours or a sample) and it becomes a coin. Haiku drafts the words if there is a key.
 
 Re-run a whole flow on testnet with fresh accounts:
 

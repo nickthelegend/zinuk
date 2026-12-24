@@ -32,7 +32,7 @@ step "Every line of code linked in the README is still that function"
 node scripts/check-lines.mjs README.md
 
 step "Every transaction linked in the docs, checked on Horizon testnet"
-node scripts/check-txs.mjs README.md TESTING.md docs/TESTNET.md docs/LAUNCHPAD.md
+node scripts/check-txs.mjs README.md TESTING.md JUDGES.md docs/TESTNET.md docs/LAUNCHPAD.md
 
 step "Deployed contracts answer on testnet"
 (cd packages/sdk && npx tsx --conditions=source scripts/check-contracts.ts)
