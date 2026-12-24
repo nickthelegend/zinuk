@@ -98,6 +98,7 @@
 .trade[data-side="sell"] .seg button[aria-pressed="true"] { background: var(--sell); color: var(--on-sell); }
 @media (max-width: 520px) {
   .market-top .seg button { padding: 0 13px; font-size: 15px; }
+  .market-top > div:first-child { display: grid; gap: 3px; }
   /* The lowest bids lie at the right, down where this button was. */
   .market-replay.to-curve { left: 118px; right: auto; }
 }
@@ -129,6 +130,14 @@
 .parts > div { display: flex; justify-content: space-between; gap: 12px; }
 .parts dd { margin: 0; }
 .parts > div:last-child { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line-strong); color: var(--ink); }
+@media (max-width: 899px) {
+  .market-stage { height: clamp(230px, 31dvh, 360px); }
+  .trade { gap: 12px; padding: 16px; }
+  /* What a coin is made of goes side by side, so the button stays above the menu bar. */
+  .parts { grid-template-columns: repeat(3, auto); justify-content: space-between; margin-top: 4px; font-size: 13px; }
+  .parts > div:not(:last-child) { display: grid; gap: 0; }
+  .parts > div:last-child { grid-column: 1 / -1; padding-top: 6px; font-size: 14px; }
+}
 .risk { margin: -6px 0 0; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); }
 .you-card { display: grid; gap: 12px; }
 .you-row { display: flex; align-items: center; gap: 14px; }

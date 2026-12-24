@@ -136,6 +136,13 @@
 .dock:has(.error-box) { flex-direction: column; border-radius: 30px; }
 .dock:has(.error-box) > * { flex: none; }
 @media (min-width: 900px) { .dock { bottom: 16px; } }
+/* On a phone the one button a page is for never lies under the menu bar. */
+@media (max-width: 899px) {
+  .market-side:not(:has(.result)) > .trade > .btn-huge, .halves > .mframe > .mframe-in > .btn-huge {
+    position: sticky; z-index: 6; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 12px);
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), 0 0 0 10px var(--surface);
+  }
+}
 
 /* curve chart */
 .curve { margin: 0; display: grid; gap: 6px; }
