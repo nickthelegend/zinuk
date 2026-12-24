@@ -24,7 +24,8 @@ export interface Signer {
 /**
  * How often a call that takes the next number of a contract (a coin, a gift, a
  * tip, a raise) is sent again. Of those who press in the same ledger one gets
- * the number, so with three more tries the fourth in line lands for certain.
+ * the number, so with three more tries the fourth in line lands if nobody else
+ * comes in the meantime.
  */
 export const NEXT_NUMBER_AGAIN = 3;
 /** From the second time on they spread over the next ledgers, or the same people would meet again. */
