@@ -84,8 +84,9 @@ function Water() {
     const top = new PlaneGeometry(64, 17.6, 130, 34);
     top.rotateX(-Math.PI / 2);
     top.translate(0, 0, FRONT - 8.8);
-    const side = new PlaneGeometry(64, 16, 200, 1);
-    side.translate(0, -8, FRONT);
+    // Deep enough for a tall panel over its foot, which draws the pond small.
+    const side = new PlaneGeometry(64, 40, 200, 1);
+    side.translate(0, -20, FRONT);
     const light = new PlaneGeometry(64, 1.1);
     light.translate(0, 0.55, FRONT + 0.02);
     return { top, side, light, surface: surface(), glass: glass(), halo: halo() };

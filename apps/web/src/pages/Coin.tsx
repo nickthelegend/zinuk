@@ -7,14 +7,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Buffer } from "buffer";
 import {
-  bytesToHex, buy, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, bestExit, quoteBuy, quoteSell, redeem, revealBid, sampleAccount, sealBid, sell, settle,
+  bytesToHex, buy, buyEach, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, bestExit, quoteBuy, quoteSell, redeem, revealBid, sampleAccount, sealBid, sell, sellEach, settle,
   toUnits, windows, withdrawEarnings, type Bid, type BuyQuote, type CoinView, type Exit,
 } from "@zinuk/sdk";
 import { CurveStage } from "../components/curve-stage";
 import { PriceStage } from "../components/price-stage";
 import { InlineVideo, useNow } from "../components/feed";
 import { GetUsdc, KitAvatar, More, QuickChips, Slider } from "../components/kit";
-import { nameOf, OpeningResult, useOpening } from "../components/opening";
+import { FirstBot, nameOf, OpeningResult, useOpening } from "../components/opening";
 import { ShareButton } from "../components/share";
 import { StartOpening } from "../components/start";
 import { Stepper } from "../components/stepper";
@@ -329,6 +329,7 @@ function Ending({ c, bids, bid, practice, onDone, onTrade, onReplay }: { c: Coin
   return (
     <>
       {bid ? <Result c={c} bids={bids} bid={bid} onDone={onDone} /> : <div className="result"><h2>{c.state.auction_sold > 0 ? "All at one price" : "No winning bid"}</h2></div>}
+      {practice && bid?.revealed && <FirstBot view={c} bids={bids} me={bid.bidder} />}
       <div className="result-next">
         <button className="btn btn-ghost" onClick={onReplay}><Icon d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5" size={18} stroke={2.6} /> Replay</button>
         <button className={`btn ${bid && !bid.claimed ? "btn-ghost" : "btn-lime"}`} onClick={onTrade}>Trade</button>
@@ -387,6 +388,7 @@ function Market({ c, bids, bal, practice, onDone }: { c: CoinView; bids: Bid[]; 
   // Before the first trade there is no price over time, only the curve that will make it.
   const traded = steps.length > 1;
   const [order, setOrder] = useState(0);
+  const [deal, setDeal] = useState<{ side: "buy" | "sell"; qty: number }>({ side: "buy", qty: 5 });
   const pond = useRef<PondHandle>(null);
   const bid = w.address ? (bids.find((b) => b.bidder === w.address) ?? null) : null;
   // Whoever collects here sees that it arrived: the result stays until they leave the coin.
@@ -397,7 +399,7 @@ function Market({ c, bids, bal, practice, onDone }: { c: CoinView; bids: Bid[]; 
     <div className="market">
       <section className="market-stage">
         <div className="market-top">
-          <div><b className="bigprice mono">{price(c.spot)}</b><span className="label">USDC</span></div>
+          <div><b className="bigprice mono">{price(deal.side === "buy" ? buyEach(c, deal.qty) : sellEach(c, deal.qty))}</b><span className="label">{deal.side === "buy" ? "USDC each, all in" : "USDC each, for you"}</span></div>
           <div className="seg" role="group" aria-label="Show">
             <button aria-pressed={stage === "price"} onClick={() => setStage("price")}>Price</button>
             <button aria-pressed={stage === "pond"} onClick={() => setStage("pond")}>Launch</button>
@@ -416,14 +418,14 @@ function Market({ c, bids, bal, practice, onDone }: { c: CoinView; bids: Bid[]; 
       </section>
       <aside className="market-side">
         {bid && (!bid.claimed || owed === c.id) && <div className="card"><Result c={c} bids={bids} bid={bid} onDone={onDone} /></div>}
-        <Trading c={c} bal={bal} onDone={onDone} onOrder={setOrder} />
+        <Trading c={c} bal={bal} onDone={onDone} onOrder={setOrder} onDeal={setDeal} />
         {practice && <StartOpening label="Play another launch" className="btn btn-ghost btn-block" />}
       </aside>
     </div>
   );
 }
 
-function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone: () => void; onOrder: (coins: number) => void }) {
+function Trading({ c, bal, onDone, onOrder, onDeal }: { c: CoinView; bal: bigint; onDone: () => void; onOrder: (coins: number) => void; onDeal: (deal: { side: "buy" | "sell"; qty: number }) => void }) {
   const w = useWallet();
   const a = useAction();
   const [side, setSide] = useState<"buy" | "sell">("buy");
@@ -465,6 +467,7 @@ function Trading({ c, bal, onDone, onOrder }: { c: CoinView; bal: bigint; onDone
   }, [c.id, side, qty, bal, w.address, c.state.trades]);
   const viaFloor = side === "sell" && exit === "redeem";
   useEffect(() => onOrder(side === "buy" ? qty : viaFloor || bal === 0n ? 0 : -qty), [side, qty, viaFloor, bal, onOrder]);
+  useEffect(() => onDeal({ side, qty }), [side, qty, onDeal]);
   useEffect(() => {
     if (side === "sell") setQty((q) => Math.min(q, Math.max(1, Number(bal))));
   }, [side, bal]);

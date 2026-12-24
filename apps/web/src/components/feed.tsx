@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { phaseAt, sampleAccount, tip, toUnits, windows, type CoinView } from "@zinuk/sdk";
+import { buyEach, phaseAt, sampleAccount, tip, toUnits, windows, type CoinView } from "@zinuk/sdk";
 import { isPhoto, mediaUrl, type Moment } from "../lib/api";
 import type { FeedItem } from "../lib/data";
 import { useWallet } from "../lib/wallet";
@@ -28,7 +28,7 @@ export function useNow(ms = 1000) {
 export function phaseLine(c: CoinView, now: number) {
   const w = windows(c, now);
   const phase = phaseAt(c, now);
-  if (phase === "trading") return { chip: "Trading", tone: "pos" as const, line: `${price(c.spot)} USDC · floor ${price(c.floor)}` };
+  if (phase === "trading") return { chip: "Trading", tone: "pos" as const, line: `${price(buyEach(c))} USDC · floor ${price(c.floor)}` };
   if (phase === "bidding") return { chip: "Sealed bids", tone: "ink" as const, line: `${c.state.bids} sealed bid${c.state.bids === 1 ? "" : "s"} · closes in ${countdown(w.commitLeft)}` };
   if (phase === "revealing") return { chip: "Revealing", tone: "lilac" as const, line: `${c.state.revealed}/${c.state.bids} opened · ${countdown(w.revealLeft)} left` };
   return { chip: "Ready to settle", tone: "lime" as const, line: `${c.state.revealed} bid${c.state.revealed === 1 ? "" : "s"} opened · anyone can settle` };

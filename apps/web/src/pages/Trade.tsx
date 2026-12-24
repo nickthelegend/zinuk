@@ -5,7 +5,7 @@
  * coin contracts on testnet. A coin nobody traded has no line.
  */
 import { useMemo, useState } from "react";
-import { sampleAccount, type CoinKind } from "@zinuk/sdk";
+import { buyEach, sampleAccount, type CoinKind } from "@zinuk/sdk";
 import { Link } from "react-router-dom";
 import { phaseLine, useNow } from "../components/feed";
 import { KitAvatar, PriceLine } from "../components/kit";
@@ -32,7 +32,8 @@ function Row({ it, index, events }: { it: FeedItem; index: number; events: Marke
   const c = it.coin!;
   const ph = phaseLine(c, now);
   const steps = useMemo(() => (events && c.state.settled ? priceSteps(c, events) : []), [events, c]);
-  const move = dayMove(steps, now * 1000), moved = move === null ? 0 : Math.round(move * 1000) / 10;
+  // Our own samples were traded by us, so how far they rose says nothing.
+  const move = sampleAccount(c.state.creator) ? null : dayMove(steps, now * 1000), moved = move === null ? 0 : Math.round(move * 1000) / 10;
   const line = steps.length > 1 && <PriceLine steps={steps} now={now * 1000} />;
   return (
     <m.li layout={still ? false : "position"} {...reveal(index)} {...tap}>
@@ -56,7 +57,7 @@ function Row({ it, index, events }: { it: FeedItem; index: number; events: Marke
           )}
         </span>
         <span className="crow-num">
-          <b>{c.state.settled ? price(c.spot) : price(c.config.base_price)}</b>
+          <b>{c.state.settled ? price(buyEach(c)) : price(c.config.base_price)}</b>
           {(line || move !== null) && <span className="crow-move">{line}{move !== null && <em className={moved > 0 ? "pos" : moved < 0 ? "neg" : ""}>{moved > 0 ? "+" : ""}{moved}%</em>}</span>}
         </span>
         <span className="crow-num crow-vol"><b>{usd(c.state.volume)}</b></span>

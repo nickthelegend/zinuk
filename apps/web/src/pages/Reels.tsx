@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { tip, toUnits } from "@zinuk/sdk";
+import { buyEach, tip, toUnits } from "@zinuk/sdk";
 import { phaseLine, TipSheet, useNow } from "../components/feed";
 import { KitAvatar, ReactionTray } from "../components/kit";
 import { nameOf } from "../components/opening";
@@ -87,7 +87,7 @@ function Reel({ it, muted, setMuted, onTip }: { it: FeedItem; muted: boolean; se
       <div className="reel-bar">
         <div style={{ minWidth: 0, flex: 1 }}>
           <span>{ticker(c?.meta.slug ?? m.ticker)}</span>
-          <b>{c ? (c.state.settled ? `${price(c.spot)} USDC` : ph?.chip) : "No coin yet"}</b>
+          <b>{c ? (c.state.settled ? `${price(buyEach(c))} USDC` : ph?.chip) : "No coin yet"}</b>
         </div>
         {c && (
           <Link to={`/app/coin/${c.id}`} className="btn btn-lime">

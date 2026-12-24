@@ -47,7 +47,7 @@ export function CurveStage({ c, order = 0 }: { c: Pick<CoinView, "config" | "sta
   return (
     <div className="curve-stage" ref={box}>
       {w > 0 && h > 0 && (
-        <svg width={w} height={h} role="img" aria-label={`The next coin costs ${price(c.spot)} USDC. ${sold} of ${supply} sold. Floor ${price(c.floor)}.`}>
+        <svg width={w} height={h} role="img" aria-label={`The curve is at ${price(c.spot)} USDC. ${sold} of ${supply} sold. Floor ${price(c.floor)}.`}>
           <defs><linearGradient id="cs" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity="0.5" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0.02" /></linearGradient></defs>
           {ticks.map((y) => (
             <g key={y}>
@@ -69,7 +69,8 @@ export function CurveStage({ c, order = 0 }: { c: Pick<CoinView, "config" | "sta
           {floor > 0 && floor < maxY && (
             <g>
               <line x1={L} x2={w - R} y1={sy(floor)} y2={sy(floor)} stroke="var(--pos)" strokeWidth="2" />
-              <text x={L + 4} y={sy(floor) - 8} style={{ fill: "var(--pos-ink)" }}>Floor {price(c.floor)}</text>
+              {/* The price only climbs to the right, so there it is furthest from the floor. */}
+              <text x={w - R - 4} y={sy(floor) - 8} textAnchor="end" style={{ fill: "var(--pos-ink)" }}>Floor {price(c.floor)}</text>
             </g>
           )}
           <circle cx={sx(sold)} cy={sy(at(sold))} r="9" fill="var(--ink)" />

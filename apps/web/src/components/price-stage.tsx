@@ -7,7 +7,7 @@ import { curve, type CoinView } from "@zinuk/sdk";
 import { price } from "../lib/format";
 import { timeline, type Step } from "../lib/history";
 
-const R = 72, L = 14, T = 22, B = 34;
+const R = 82, L = 14, T = 22, B = 34;
 const clock = (t: number) => {
   const d = new Date(t);
   const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });

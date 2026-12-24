@@ -1,6 +1,6 @@
 /** A launch as the chain has it: one read of the coin and its whole bid book, the names in it, and who paid what. */
 import { useMemo, useState } from "react";
-import { bidBook, coinNow, ladder, sampleAccount, type Bid, type CoinView } from "@zinuk/sdk";
+import { bidBook, coinNow, fromYou, ladder, sampleAccount, type Bid, type CoinView } from "@zinuk/sdk";
 import { price, short, usd } from "../lib/format";
 import { useAsync } from "../lib/data";
 import { KitAvatar } from "./kit";
@@ -48,6 +48,33 @@ export function OpeningResult({ view, bids, me }: { view: Pick<CoinView, "state"
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+/**
+ * The bot that bid before you: what it would have made from you where coins go
+ * to whoever is fastest, and here. Worked out from both bids on this coin's own
+ * curve, and marked as such. Nothing to show when it would have made nothing.
+ */
+export function FirstBot({ view, bids, me }: { view: Pick<CoinView, "config">; bids: Bid[]; me: string }) {
+  const [how, setHow] = useState(false);
+  const rows = ladder(bids, view.config.auction_units).rows;
+  const you = rows.find((r) => r.bidder === me);
+  const bot = rows.filter((r) => sampleAccount(r.bidder)).sort((a, b) => a.index - b.index)[0];
+  if (!you || !bot || bot.index > you.index) return null;
+  const { gain, ...got } = fromYou(view.config, bot, you);
+  if (!gain) return null;
+  return (
+    <div className="firstbot">
+      <KitAvatar address={bot.bidder} size={36} />
+      <b className="firstbot-who">Our bot bid first. Its profit from you:</b>
+      <button type="button" className="firstbot-how" aria-expanded={how} onClick={() => setHow(!how)}>Calculated</button>
+      <dl>
+        <div><dt>Normal launchpad</dt><dd>{usd(gain, 3)} <small>USDC</small></dd></div>
+        <div><dt>Here</dt><dd>0</dd></div>
+      </dl>
+      {how && <p>It buys {got.bot} coins, you {got.you}, and it sells at once: the same two bids on this coin's curve, 1% fee each way.</p>}
     </div>
   );
 }
