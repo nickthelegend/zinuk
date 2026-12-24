@@ -1,5 +1,7 @@
 /** Zinuk API client (apps/api). Errors carry the server's readable message. */
-import type { SampleAccount } from "@zinuk/sdk";
+import { Buffer } from "buffer";
+import type { Keypair } from "@stellar/stellar-sdk";
+import { writeMessage, type SampleAccount } from "@zinuk/sdk";
 
 export const API = (import.meta.env.VITE_ZINUK_API as string | undefined) ?? (import.meta.env.VITE_JUNO_API as string | undefined) ?? "";
 
@@ -94,6 +96,13 @@ export const api = {
   house: () => call<House>("/api/house"),
   openPractice: (moment: string) => post<{ coin: string; slug: string; txHash: string }>("/api/house/open", { moment }),
   inviteBidders: (coin: string) => post<HouseRun>("/api/house/bid", { coin }),
+  /** Hands over a bid locked until the bell, signed by the bidder. Says back the hash of the text it holds. */
+  keepBid: (kp: Keypair, coin: string, text: string) => {
+    const path = `/api/bids/${coin}`, body = JSON.stringify({ text }), ts = String(Date.now());
+    const sig = Buffer.from(kp.sign(Buffer.from(writeMessage("POST", path, ts, body)))).toString("base64");
+    return call<{ kept: string; opensAt: number }>(path, { method: "POST", headers: { "content-type": "application/json", "x-juno-wallet": kp.publicKey(), "x-juno-ts": ts, "x-juno-sig": sig }, body });
+  },
+  keptBid: (coin: string, bidder: string) => call<{ kept: string | null }>(`/api/bids/${coin}/${bidder}`),
   houseRun: (coin: string) => call<{ run: HouseRun | null }>(`/api/house/run/${coin}`).then((r) => r.run),
   market: () => call<{ coins: { id: string; slug: string; launchTx: string | null; launchedAt: string; creator: string }[]; events: MarketEvent[] }>("/api/market"),
   /** Every settled opening and every buy and sale: what a price is made of. */
