@@ -1,7 +1,7 @@
-# Putting Zinuk online
+# Zinuk online
 
-What the public copy needs, written on Dec 23 2026, before it is built. Nothing is online yet.
-A box is ticked when the code is on the branch and a test proves it.
+Online since Dec 24 2026, 00:19 UTC: https://zinuk-stellar.vercel.app. This is what the public copy needs and how it is run.
+A box is ticked when the code is there and a test proves it.
 
 ## Shape
 
@@ -17,14 +17,12 @@ Launching, bidding, trading and raising go from the browser straight to testnet.
 
 ## Size
 
-Measured on Dec 23 on a Mac, to be measured again on the server.
-
-| | Today | Hard limit |
+| | On the server, Dec 24 | Hard limit |
 |---|---|---|
-| Memory, idle | 61 MB | 300 MB for the container, 160 MB for the Node heap |
+| Memory | 74 to 87 MB, with launches running | 300 MB for the container, 160 MB for the Node heap |
 | Seed clips and records | 11 MB | part of the image |
 | Uploads | 20 MB a clip | 2 GB and 2,000 files in all |
-| Log | no limit | 3 files of 10 MB |
+| Log | a few lines a day | 3 files of 10 MB |
 | Processor | mostly waiting for testnet | 0.5 of one CPU |
 
 No database and no published port. It runs without root and read-only, with two volumes: `data` (clips, index) and `secrets` (keys).
@@ -54,12 +52,26 @@ Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch
 - [x] **A half-dead testnet is said in a sentence.** One line over every page: "Testnet isn't answering. Still trying." Nothing is called missing or empty meanwhile, a call without an answer ends after 20 seconds, and the page goes on by itself. The browser test cuts testnet off on eight pages.
 - [x] **A clip can be taken down**, and stays down: `pnpm --filter @zinuk/api takedown <coin address, post id or clip address> "why"`. The file, its poster, its title and its words are deleted while the server runs, and the same file is refused from then on. The coin itself is a contract that nobody can delete.
 
-## Decisions
+- [x] **A stranger's clip waits before others find it.** It shows at once on its own launch page, to anybody with the link, under You, and in the lists of the browser that posted it. Launches, Trade, Feed and the landing leave it out until somebody has looked at that post. Practice launches and coins with our own sample clips are listed at once. A launch that this server has no post of is not listed either.
 
-1. **Strangers' clips on the shared pages.** Proposed: a new clip shows on its own launch page, to anybody with the link, and under You. Launches, Trade and Feed list it only after somebody has looked at it.
-2. **Claude's words for a title.** It needs an Anthropic key on the server. Proposed: 5 an hour for each visitor, 100 a day in all. Without a key, people type the title themselves and the button says why.
+## Looking at strangers' clips
 
-## Going online
+On the server, or with `pnpm --filter @zinuk/api waiting` and so on in a copy of your own:
+
+```bash
+look() { docker exec zinuk-server-1 node --conditions=source --import tsx src/look.ts "$@"; }
+look                                      # what waits: the words, the wallet, the page to open
+look <coin address or post id>            # looked at: everybody's lists show it from now on
+docker exec zinuk-server-1 node --conditions=source --import tsx src/takedown.ts <coin address or post id> "why"
+```
+
+It works at once, without a restart. What was looked at is that one post: the same clip under other words waits again. Look at the words too, and at the name the coin has on chain if the command says that it is a different one.
+
+## No key for Claude here
+
+The server has no Anthropic key. The button says "Setup required" and people write the words themselves. With one, the limits would be 5 an hour for each visitor and 100 a day in all.
+
+## Bringing a new version online
 
 1. The server first: copy the commit (`git archive`) to `/opt/hk/zinuk/<commit>`, write the full commit into `COMMIT`, build with `nice` and the shared build lock, then `ZINUK_COMMIT=$(cat COMMIT) docker compose -f deploy/compose.yml up -d`. `/api/health` says which commit runs.
 2. The page: in a clean checkout, `bash deploy/page.sh <new folder>`. It builds for that server, scans the result for keys and for paths of the computer it was built on, and says how to upload it. `/commit.txt` says which commit it is.

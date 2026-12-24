@@ -75,7 +75,7 @@ What nobody can check: a founder can buy their own tokens under other names, and
 - Sponsored calls may only touch Zinuk's own contracts, USDC and coins launched by Zinuk's factory.
 - Each IP gets 40 sponsored transactions an hour.
 - Sample bidders only join coins launched by Zinuk's factory, and only a few openings run at once.
-- Clips are size-capped and stored by sha256. A moment can only be linked to a coin whose on-chain `media_hash` matches its clip.
+- Clips are size-capped and stored by sha256. A moment can only be linked to a coin whose on-chain `media_hash` matches its clip, and only once. A clip that a stranger uploads stays out of everybody else's lists until somebody at Zinuk has looked at it; anyone with its link sees it at once ([HOSTING.md](docs/HOSTING.md)).
 
 ## Known gaps
 
