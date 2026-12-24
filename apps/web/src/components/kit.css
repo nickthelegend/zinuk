@@ -465,6 +465,9 @@
 .fee-line { position: fixed; left: 0; right: 0; bottom: 104px; z-index: 70; display: grid; justify-items: center; pointer-events: none; }
 .fee-line span { background: var(--panel); color: #fff; border-radius: 999px; padding: 11px 18px; font-size: 15px; font-weight: 600; box-shadow: 0 10px 30px rgba(20, 8, 60, 0.22); }
 @media (min-width: 900px) { .fee-line { bottom: 32px; } }
+/* Above the button that floats there, not on it. */
+:root:has(.dock) .fee-line { bottom: 178px; }
+@media (min-width: 900px) { :root:has(.dock) .fee-line { bottom: 104px; } }
 
 /* ---------- the mark ---------- */
 .mark { display: block; background: currentColor; -webkit-mask: url(/pond/mark.svg) 50% / contain no-repeat; mask: url(/pond/mark.svg) 50% / contain no-repeat; }

@@ -124,6 +124,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setAsk(null);
     if (!ok) throw new FeeDeclined();
   }, []);
+  // Not for opening a bid: the one who was quicker there is our server, with that very bid.
+  const onAgain = useCallback((call: string) => { if (call !== "reveal") setLine({ text: "Others were quicker. Sending it again.", at: Date.now() }); }, []);
 
   const forget = useCallback(() => {
     localStorage.removeItem(KEY);
@@ -132,8 +134,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<WalletCtx>(
-    () => ({ address: kp?.publicKey() ?? null, keypair: kp, signer: kp ? { ...keypairSigner(kp), onFee } : null, balances: bal, creating, error, create, topUp, ready, refresh, forget }),
-    [kp, bal, creating, error, create, topUp, ready, refresh, forget, onFee],
+    () => ({ address: kp?.publicKey() ?? null, keypair: kp, signer: kp ? { ...keypairSigner(kp), onFee, onAgain } : null, balances: bal, creating, error, create, topUp, ready, refresh, forget }),
+    [kp, bal, creating, error, create, topUp, ready, refresh, forget, onFee, onAgain],
   );
   return (
     <Ctx.Provider value={value}>

@@ -19,7 +19,7 @@ export function FeeSheet({ fee, onAnswer }: { fee: NetworkFee | null; onAnswer: 
     return () => window.removeEventListener("keydown", k, true);
   }, [fee]);
   return (
-    <Sheet open={!!fee} onClose={() => onAnswer(false)} title="Network cost">
+    <Sheet open={!!fee} onClose={() => onAnswer(false)} title={fee?.again ? "Others were quicker. Sign once more." : "Network cost"}>
       {fee && (
         <div className="fee-ask">
           <div className="fee-now">
