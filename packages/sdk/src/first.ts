@@ -19,6 +19,8 @@ export interface Taken {
   you: number;
   /** What the bot is left with after it sold everything right behind you, 1% fee on both of its trades. Never below 0. */
   gain: bigint;
+  /** That gain as a part of what you pay there, along the curve and with the fee. 0 when you get nothing. */
+  share: number;
 }
 export function fromYou(c: Pick<CoinView["config"], "base_price" | "curve_units">, first: Ask, then: Ask): Taken {
   const supply = BigInt(c.curve_units);
@@ -30,9 +32,9 @@ export function fromYou(c: Pick<CoinView["config"], "base_price" | "curve_units"
     return n;
   };
   const bot = take(0, first), you = take(bot, then);
-  const paid = cost(0, bot, true), got = cost(you, bot, false);
-  const gain = got - got / 100n - paid - paid / 100n;
-  return { bot, you, gain: you > 0 && gain > 0n ? gain : 0n };
+  const paid = cost(0, bot, true), got = cost(you, bot, false), yours = cost(bot, you, true);
+  const left = got - got / 100n - paid - paid / 100n, gain = you > 0 && left > 0n ? left : 0n;
+  return { bot, you, gain, share: you > 0 ? Number(gain) / Number(yours + yours / 100n) : 0 };
 }
 
 type Priced = Pick<CoinView, "config" | "state">;

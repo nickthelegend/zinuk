@@ -13,6 +13,14 @@ describe("the bot that is first", () => {
     expect(gain).toBe(got - got / 100n - paid - paid / 100n);
     expect(gain).toBeGreaterThan(0n);
   });
+  it("says which part of your money that is: the gain over what you pay along the curve, with the fee", () => {
+    const { gain, share } = fromYou(C, { amount: 20, maxPrice: x(50) }, { amount: 60, maxPrice: x(50) });
+    const yours = curve.rangeCost(10_000n, 800n, 20n, 60n, true)!;
+    expect(share).toBeCloseTo(Number(gain) / Number(yours + yours / 100n), 12);
+    expect(share).toBeGreaterThan(0);
+    expect(share).toBeLessThan(1);
+    expect(fromYou(C, { amount: 80, maxPrice: x(6) }, { amount: 60, maxPrice: x(1) }).share).toBe(0);
+  });
   it("never lets anybody pay more than they wrote on their bid", () => {
     const top = x(3);
     const { bot, you } = fromYou(C, { amount: 90, maxPrice: x(2) }, { amount: 90, maxPrice: top });

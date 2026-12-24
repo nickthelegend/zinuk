@@ -63,7 +63,7 @@ export function FirstBot({ view, bids, me }: { view: Pick<CoinView, "config">; b
   const you = rows.find((r) => r.bidder === me);
   const bot = rows.filter((r) => sampleAccount(r.bidder)).sort((a, b) => a.index - b.index)[0];
   if (!you || !bot || bot.index > you.index) return null;
-  const { gain, ...got } = fromYou(view.config, bot, you);
+  const { gain, share, ...got } = fromYou(view.config, bot, you);
   if (!gain) return null;
   return (
     <div className="firstbot">
@@ -74,7 +74,7 @@ export function FirstBot({ view, bids, me }: { view: Pick<CoinView, "config">; b
         <div><dt>Normal launchpad</dt><dd>{usd(gain, 3)} <small>USDC</small></dd></div>
         <div><dt>Here</dt><dd>0</dd></div>
       </dl>
-      {how && <p>It buys {got.bot} coins, you {got.you}, and it sells at once: the same two bids on this coin's curve, 1% fee each way.</p>}
+      {how && <p>It buys {got.bot} coins, you {got.you}, and it sells at once: the same two bids on this coin's curve, 1% fee each way. That's {share < 0.01 ? "under 1" : Math.round(share * 100)}% of what you'd pay there.</p>}
     </div>
   );
 }
