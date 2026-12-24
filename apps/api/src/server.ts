@@ -22,6 +22,7 @@ import * as social from "./social.js";
 import { serveWeb } from "./static.js";
 import { askOutside } from "./outside.js";
 import { bellInfo, keepLocked, keptFor, mayOpen, ready, startBell } from "./bell.js";
+import { openStop, startStop, stopAccounts, stopInfo, stopRun } from "./stop.js";
 import { HouseBusy, HouseClosed, houseInfo, inviteBidders, openPractice, prepareHouse, resumeHouse, runOf } from "./house.js";
 
 class HttpError extends Refusal {}
@@ -94,7 +95,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const m = (re: RegExp) => re.exec(p);
 
   if (req.method === "GET" && p === "/api/health") {
-    return send(res, 200, { network: "testnet", commit: process.env.ZINUK_COMMIT ?? null, sponsor: sponsorNow()?.publicKey() ?? null, haiku: haikuReady() ?? "ready", bell: bellInfo(), contracts: TESTNET });
+    return send(res, 200, { network: "testnet", commit: process.env.ZINUK_COMMIT ?? null, sponsor: sponsorNow()?.publicKey() ?? null, haiku: haikuReady() ?? "ready", bell: bellInfo(), stop: stopInfo(), contracts: TESTNET });
   }
 
   // ---- media + moments -------------------------------------------------
@@ -256,7 +257,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
 
   // ---- the house: sample bidders for a solo opening -------------------------
-  if (req.method === "GET" && p === "/api/house") return send(res, 200, houseInfo());
+  if (req.method === "GET" && p === "/api/house") {
+    const h = houseInfo();
+    return send(res, 200, { ...h, accounts: [...h.accounts, ...stopAccounts()] });
+  }
   if (req.method === "POST" && p === "/api/house/open") {
     spend(req, limits.launches);
     const b = await json<{ moment: string }>(req);
@@ -273,6 +277,17 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   r = m(/^\/api\/house\/run\/(C[A-Z2-7]{55})$/);
   if (req.method === "GET" && r) return send(res, 200, { run: runOf(r[1]) });
+
+  // ---- a startup you can stop -----------------------------------------------
+  if (req.method === "GET" && p === "/api/stop") return send(res, 200, stopInfo());
+  if (req.method === "POST" && p === "/api/stop") {
+    const { wallet } = await json<{ wallet: string }>(req);
+    if (!isAddr(wallet) || wallet[0] !== "G") throw new HttpError(400, "not a Stellar address");
+    spend(req, limits.stops);
+    return send(res, 200, await openStop(wallet));
+  }
+  r = m(/^\/api\/stop\/(\d{1,9})$/);
+  if (req.method === "GET" && r) return send(res, 200, { run: stopRun(Number(r[1])) });
 
   // ---- bids that open by themselves -----------------------------------------
   if (req.method === "GET" && p === "/api/bids") return send(res, 200, { ready: await ready() });
@@ -436,6 +451,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
     });
   startIndexer();
   startBell();
+  if (process.env.ZINUK_STOP !== "off") startStop();
   sweepMedia();
   setInterval(sweepMedia, 3_600_000).unref();
   // Funds the sample bidders while you read the first page, so an opening starts at once.

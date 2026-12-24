@@ -23,7 +23,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function start() {
   server = spawn(process.execPath, ["--conditions=source", "--import", "tsx", "--import", "./test/cut.mjs", "src/server.ts"], {
     cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, ZINUK_API_PORT: String(PORT), ZINUK_DATA: DATA, ZINUK_HOUSE_SECRET: SECRET, ZINUK_CASTS: "1", ZINUK_ANTHROPIC_ENV: "/nonexistent", CUT_WHILE: CUT },
+    env: { ...process.env, ZINUK_API_PORT: String(PORT), ZINUK_DATA: DATA, ZINUK_HOUSE_SECRET: SECRET, ZINUK_CASTS: "1", ZINUK_STOP: "off", ZINUK_ANTHROPIC_ENV: "/nonexistent", CUT_WHILE: CUT },
   });
   for (const s of [server.stdout!, server.stderr!]) s.on("data", (d) => (log += String(d)));
   await vi.waitFor(async () => expect((await get("/api/bids")).ready).toBe(true), { timeout: 90_000, interval: 700 });

@@ -40,7 +40,7 @@ const HEAD_START = 7;
 const PER_CAST = 3;
 const CASTS = Math.max(1, Math.min(6, Number(process.env.ZINUK_CASTS || 1)));
 
-interface Member extends SampleAccount {
+export interface Member extends SampleAccount {
   kp: Keypair;
   signer: Signer;
 }
@@ -79,22 +79,21 @@ export function houseSecret(): Buffer {
   return Buffer.from((JSON.parse(readFileSync(file, "utf8")) as { seed: string }).seed, "hex");
 }
 
+/** An account of ours, always the same one for the same key. */
+export function member(name: string, animal: Animal, key: string): Member {
+  const kp = Keypair.fromRawEd25519Seed(createHash("sha256").update(houseSecret()).update(key).digest());
+  return { name, animal, address: kp.publicKey(), kp, signer: keypairSigner(kp) };
+}
 let casts: Member[][] | null = null;
 function allCasts(): Member[][] {
   if (casts) return casts;
-  const s = houseSecret();
-  casts = Array.from({ length: CASTS }, (_, n) =>
-    CAST.map((c, i) => {
-      const kp = Keypair.fromRawEd25519Seed(createHash("sha256").update(s).update(`juno-house-${n * CAST.length + i}`).digest());
-      return { ...c, address: kp.publicKey(), kp, signer: keypairSigner(kp) };
-    }),
-  );
+  casts = Array.from({ length: CASTS }, (_, n) => CAST.map((c, i) => member(c.name, c.animal, `juno-house-${n * CAST.length + i}`)));
   return casts;
 }
 
 /** One transaction at a time per account: two at once would share a sequence number. */
 const tails = new Map<string, Promise<unknown>>();
-function inTurn<T>(m: Member, run: () => Promise<T>): Promise<T> {
+export function inTurn<T>(m: Member, run: () => Promise<T>): Promise<T> {
   const next = (tails.get(m.address) ?? Promise.resolve()).then(run, run);
   tails.set(m.address, next.catch(() => undefined));
   return next;
@@ -113,7 +112,7 @@ async function label(m: Member) {
 }
 
 /** Friendbot XLM, a USDC balance bought on the testnet DEX, and the on-chain label. */
-async function prepare(m: Member) {
+export async function prepare(m: Member) {
   const b = await balances(m.address);
   if (!b.exists) await friendbot(m.address);
   if (Number(b.usdc ?? 0) < 1.5) await buyUsdc(m.kp, "40");

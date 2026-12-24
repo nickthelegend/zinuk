@@ -12,9 +12,10 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { Buffer } from "node:buffer";
-import { Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { balances, bidBook, bidCommitment, bidOf, coinNow, drand, friendbot, keypairSigner, revealBid, TESTNET, timelock, windows, type Signer } from "@zinuk/sdk";
+import { Keypair } from "@stellar/stellar-sdk";
+import { balances, bidBook, bidCommitment, bidOf, coinNow, drand, keypairSigner, revealBid, timelock, windows, type Signer } from "@zinuk/sdk";
 import { DATA } from "./env.js";
+import { fillUp } from "./friendbot.js";
 import { Refusal } from "./guard.js";
 import { houseSecret } from "./house.js";
 
@@ -103,25 +104,11 @@ function openers(): Opener[] {
   });
   return made;
 }
-/** Under this much one of them is filled up. Opening a bid costs 0.0006 XLM. */
-const LOW = 500;
 let purse: { ready: number; xlm: number; at: string | null } = { ready: 0, xlm: 0, at: null };
-/** Friendbot fills an account once. After that a new one is made, filled, and merged into ours. */
-async function fill(o: Opener) {
-  const b = await balances(o.address);
-  if (!b.exists) return void (await friendbot(o.address));
-  if (Number(b.xlm) >= LOW) return;
-  const cup = Keypair.random(), horizon = new Horizon.Server(TESTNET.horizonUrl);
-  await friendbot(cup.publicKey());
-  const tx = new TransactionBuilder(await horizon.loadAccount(cup.publicKey()), { fee: "10000", networkPassphrase: TESTNET.passphrase })
-    .addOperation(Operation.accountMerge({ destination: o.address })).setTimeout(60).build();
-  tx.sign(cup);
-  await horizon.submitTransaction(tx);
-}
 export async function fillOpeners() {
   const left = await Promise.all(openers().map(async (o) => {
     try {
-      await fill(o);
+      await fillUp(o.address);
       return Number((await balances(o.address)).xlm ?? 0);
     } catch (e) {
       console.error(`bell: an account that opens bids could not be filled: ${(e as Error).message.slice(0, 160)}`);

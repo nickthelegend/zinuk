@@ -67,4 +67,5 @@ export const limits = {
   words: new Limit("AI texts", 5, 100),
   questions: new Limit("questions", 30, 300),
   bids: new Limit("sealed bids", 60, 3000),
+  stops: new Limit("sample startups", 10, 300),
 };
