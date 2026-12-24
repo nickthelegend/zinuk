@@ -6,7 +6,7 @@
  */
 import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { TESTNET, type ZinukNetwork } from "./network.js";
-import { askAgain, horizonFor, inTurn, submitClassic } from "./submit.js";
+import { askAgain, horizonFor, inTurn, submitClassic, whileBusy } from "./submit.js";
 
 export const usdcAsset = (net: ZinukNetwork = TESTNET) => new Asset("USDC", net.usdcIssuer);
 
@@ -62,7 +62,7 @@ export async function buyUsdc(kp: Keypair, xlm: string, net: ZinukNetwork = TEST
   return inTurn(kp.publicKey(), async () => {
     const server = horizonFor(net);
     const usdc = usdcAsset(net);
-    const paths = await server.strictSendPaths(Asset.native(), xlm, [usdc]).call();
+    const paths = await whileBusy(() => server.strictSendPaths(Asset.native(), xlm, [usdc]).call());
     const best = paths.records.sort((a, b) => Number(b.destination_amount) - Number(a.destination_amount))[0];
     if (!best) throw new Error("No XLM -> USDC route on the testnet DEX right now.");
     // Often this is the account's first transaction, seconds after friendbot made it, and not every Horizon node has seen that yet.
@@ -94,7 +94,7 @@ export async function buyUsdc(kp: Keypair, xlm: string, net: ZinukNetwork = TEST
 /** What paying exactly `usdc` USDC costs in XLM right now (best DEX route). */
 export async function quoteXlmForUsdc(usdc: string, net: ZinukNetwork = TESTNET): Promise<{ xlm: string; path: Asset[] }> {
   const server = horizonFor(net);
-  const paths = await server.strictReceivePaths([Asset.native()], usdcAsset(net), usdc).call();
+  const paths = await whileBusy(() => server.strictReceivePaths([Asset.native()], usdcAsset(net), usdc).call());
   const best = paths.records.sort((a, b) => Number(a.source_amount) - Number(b.source_amount))[0];
   if (!best) throw new Error("No XLM -> USDC route on the testnet DEX right now.");
   return {

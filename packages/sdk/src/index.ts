@@ -5,6 +5,7 @@ export * from "./fee-bump.js";
 export * from "./chain.js";
 export * from "./bytes.js";
 export * from "./money.js";
+export { PatientServer, horizonFor, rpcFor, submitClassic } from "./submit.js";
 export * from "./coin.js";
 export * as curve from "./curve.js";
 export * from "./views.js";

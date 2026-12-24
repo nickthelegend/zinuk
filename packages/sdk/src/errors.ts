@@ -70,8 +70,33 @@ export class ZinukError extends Error {
 export const wordsOf = (e: unknown): string =>
   e instanceof Error ? e.message : typeof e === "string" ? e : typeof (e as { message?: unknown })?.message === "string" ? (e as { message: string }).message : JSON.stringify(e);
 
+/** Testnet kept turning a question away. Only questions end like this, so nothing was sent and trying again is safe. */
+export class BusyError extends ZinukError {
+  constructor(cause: unknown) {
+    super("Busy", "Testnet is busy. Try again in a moment.", { cause });
+  }
+}
+
+const BUSY_CODES: unknown[] = [-32000, -32004], BUSY_HTTP: unknown[] = [429, 502, 503, 504];
+/** What a contract or the network's own machine answered: "HostError: Error(Contract, #503)", with a log full of numbers behind it. */
+const isAnswer = (msg: string) => /Error\(\w+, /.test(msg);
+/**
+ * A server turned the question away for now: its code says so, its HTTP status, or its words ("preflight queue full;
+ * retry later"). A number in a text never does, and a refusal is an answer whatever it says.
+ */
+export function isBusy(e: unknown): boolean {
+  if (e instanceof BusyError) return true;
+  if (e instanceof ZinukError) return false;
+  const { code, message, response } = (typeof e === "string" ? { message: e } : (e ?? {})) as { code?: unknown; message?: unknown; response?: { status?: unknown } };
+  const msg = String(message ?? "");
+  if (isAnswer(msg)) return false;
+  // Horizon's errors carry the status only if its answer was JSON. Otherwise the status line is all the text there is.
+  return BUSY_CODES.includes(code) || BUSY_HTTP.includes(response?.status) || /queue full|retry later|^(too many requests|bad gateway|service unavailable|gateway time-?out)$/i.test(msg);
+}
+
 /** Turns "Error(Contract, #8)" (and friends) into a named, readable error. */
 export function explain(e: unknown, errors: Record<number, string>): ZinukError {
+  if (isBusy(e)) return e instanceof BusyError ? e : new BusyError(e);
   const msg = e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e);
   // The token's own contract counts its errors from 1 as well, so this one is told by its words, not its number.
   if (/trustline entry is missing/i.test(msg)) return new ZinukError("NoTrustline", "This wallet isn't set up to hold that token yet. Try again.");
@@ -83,7 +108,7 @@ export function explain(e: unknown, errors: Record<number, string>): ZinukError 
   if (/insufficient|underfunded|balance/i.test(msg) && /trustline|balance/i.test(msg)) {
     return new ZinukError("Balance", "Not enough balance for this.");
   }
-  if (/status code (5\d\d|429)|\b(502|503|504)\b|fetch failed|failed to fetch|network ?error|ECONN|ETIMEDOUT|EAI_AGAIN/i.test(msg)) {
+  if (!isAnswer(msg) && /status code (5\d\d|429)|\bHTTP (5\d\d|429)\b|fetch failed|failed to fetch|network ?error|ECONN|ETIMEDOUT|EAI_AGAIN/i.test(msg)) {
     return new ZinukError("Unreachable", "Stellar testnet isn't answering right now. Try again in a minute.", { cause: e });
   }
   return new ZinukError("Network", wordsOf(e).slice(0, 400));
