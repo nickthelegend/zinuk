@@ -144,7 +144,18 @@ On Dec 24 all 12 ran again from the clean clone of `ee32129`, at both widths. 22
 
 `apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists. The server's tests check the same for our own sample clips under a stranger's words, and refuse a coin that is called something else on chain.
 
-### On the live page (2026-12-24, 00:20 to 00:29 UTC)
+### On the live page (2026-12-24, 17:00 to 17:08 UTC)
+
+One practice launch at each width against https://zinuk-stellar.vercel.app at `e17da52`, each with a new wallet. The times count from the tap on "Bid in a practice launch". Making the wallet, getting its test USDC and launching the coin come first, so the whole minute is left for bidding.
+
+| Width | Coin page | You can seal | On the clock then | Result | Collected | Transactions |
+|---|---|---|---|---|---|---|
+| 390 | 19.4 s | 21.7 s | 1m 00s | 101.8 s | 111.7 s | [0de34fef…87cc](https://stellar.expert/explorer/testnet/tx/0de34fefb33e8b66125989d5ecabd0cc3486e9901b3b41a12f3dccd12f9f87cc) bid → [8db4c583…739b](https://stellar.expert/explorer/testnet/tx/8db4c583f9a5c9fb31afb0d57b89d6d328a67750aa7b8953f02e0030b85e739b) collected |
+| 1440 | 16.8 s | 19.1 s | 1m 00s | 99.1 s | 109.1 s | [c048f6a1…beb3](https://stellar.expert/explorer/testnet/tx/c048f6a1eabeedcbb94595d0652c6bec8f76cde9869a7353da89e8055f09beb3) bid → [3594a0ec…63e2](https://stellar.expert/explorer/testnet/tx/3594a0eca95104fd9edbb7797a452dbb70b00d68139f15d924ff93232db363e2) collected |
+
+The corrected amount for a bid that never opened was checked there too, on [a coin](https://zinuk-stellar.vercel.app/app/coin/CBMAYVBQKCGXZT6SG645FT77RWMEF3FXYUB7VIDGDAYG2B4ZO7BUHMBN) from the run at `ee32129`: 0.297 USDC, as in [60cf8650…e03d](https://stellar.expert/explorer/testnet/tx/60cf86505aeb065c5704846771bc1e2f5570962ea235f9966d408314a7b8e03d).
+
+### On the live page before that (2026-12-24, 00:20 to 00:29 UTC)
 
 The same tests against https://zinuk-stellar.vercel.app at `90334f6`, each with a new wallet. All three passed at the first try. The landing, the coin, its share link (opened directly and reloaded), Startups and Tips were opened at both widths too: nothing in the browser's log, no sideways scroll.
 
