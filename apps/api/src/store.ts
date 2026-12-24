@@ -8,7 +8,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, re
 import { join } from "node:path";
 import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { sampleAccount } from "@zinuk/sdk";
+import { PRACTICE_CHARS, practiceSlug, sampleAccount } from "@zinuk/sdk";
 import { DATA, SEED } from "./env.js";
 import { Refusal } from "./guard.js";
 
@@ -94,15 +94,23 @@ const takenDown = (hash: string) => noted(REMOVED).has(hash);
 
 const seeded = existsSync(join(SEED, "moments.json")) ? (JSON.parse(readFileSync(join(SEED, "moments.json"), "utf8")) as Moment[]) : [];
 const SEEDED = new Set(seeded.map((m) => m.id));
-/** Our own sample clips, each with its picture. Anybody may post one again. */
-const OURS = new Map(seeded.filter((m) => sampleAccount(m.author)).map((m) => [m.mediaHash, m.poster]));
+/** Our own sample clips, by their hash. Anybody may post one again. */
+const OURS = new Map(seeded.filter((m) => sampleAccount(m.author)).map((m) => [m.mediaHash, m]));
 /** The picture that belongs to one of our clips, whatever the post brought along. */
-export const ourPoster = (hash: string) => OURS.get(hash);
+export const ourPoster = (hash: string) => OURS.get(hash)?.poster;
+const wordsOf = (m: Moment) => JSON.stringify([m.title, m.caption, m.summary, m.tags]);
+/** One of our clips under our own words, and with a ticker as the page fills it in: the sample's first letters and three characters. */
+function isOurSample(m: Moment): boolean {
+  const s = OURS.get(m.mediaHash);
+  if (!s || wordsOf(m) !== wordsOf(s)) return false;
+  return new RegExp(`^${practiceSlug(s.ticker).slice(0, -4)}[${PRACTICE_CHARS}]{3}$`).test(m.ticker);
+}
 /**
- * A post with a stranger's clip waits until somebody has looked at it. Whoever
- * has the link sees it at once; other people's lists leave it out.
+ * A stranger's clip waits until somebody has looked at it, and so do a
+ * stranger's words on one of our clips. Whoever has the link sees the post at
+ * once; other people's lists leave it out.
  */
-export const isWaiting = (m: Pick<Moment, "id" | "mediaHash">) => !OURS.has(m.mediaHash) && !SEEDED.has(m.id) && !noted(LOOKED).has(m.id);
+export const isWaiting = (m: Moment) => !isOurSample(m) && !SEEDED.has(m.id) && !noted(LOOKED).has(m.id);
 export const waitingPosts = () => listMoments().filter(isWaiting);
 /** Somebody looked at this post: from now on everybody's lists show it. `what` is its coin's address or its id. */
 export function letIn(what: string): Moment {

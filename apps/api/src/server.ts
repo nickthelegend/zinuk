@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { xdr } from "@stellar/stellar-sdk";
 import {
   TESTNET, keypairSigner, deployAccount, prepareAccountCall, finishAccountCall, claimGift, getGift, coinView, factory,
-  bindBluesky, claimBluesky, boundTo, waitingFor, atproto, type PreparedAccountCall, type WebAuthnAssertion,
+  bindBluesky, claimBluesky, boundTo, waitingFor, atproto, sampleAccount, type PreparedAccountCall, type WebAuthnAssertion,
 } from "@zinuk/sdk";
 import { PORT, sponsorKey, sponsorNow } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
@@ -146,7 +146,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (!isAddr(b.author)) throw new HttpError(400, "author must be a Stellar address");
     if (!b.title || !b.caption) throw new HttpError(400, "a moment needs a title and caption");
     spend(req, limits.posts);
-    // One of our own clips is listed at once, so it keeps our picture.
+    // One of our own clips keeps our picture.
     const ours = ourPoster(b.mediaHash!);
     if (b.poster && !ours) {
       const pm = /^data:image\/jpeg;base64,(.+)$/.exec(b.poster);
@@ -194,6 +194,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (mom.coin && mom.coin !== b.coin) throw new HttpError(409, "that moment has its coin already");
     const v = await coinView(b.coin);
     if (Buffer.from(v.meta.media_hash).toString("hex") !== mom.mediaHash) throw new HttpError(400, "that coin's media_hash is a different clip");
+    // The coin carries its own name, and everybody's lists show it next to this post.
+    if (v.meta.title !== mom.title.slice(0, 60) || v.meta.slug !== mom.ticker) throw new HttpError(400, "that coin has a different title or ticker than this moment");
+    // Our own coins are listed as they are, so nobody hangs other words on one.
+    if (sampleAccount(v.state.creator) || houseInfo().accounts.some((a) => a.address === v.state.creator)) throw new HttpError(403, "that coin was launched by Zinuk's own account");
     return send(res, 200, shown(updateMoment(mom.id, { coin: b.coin, factory: TESTNET.factory })));
   }
 

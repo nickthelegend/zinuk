@@ -236,20 +236,42 @@ describe("a stranger's clip", () => {
   }, 60_000);
 
   it("doesn't get in by naming a sample account as its author", async () => {
-    const [seed] = JSON.parse(readFileSync(new URL("../../../fixtures/api-seed/moments.json", import.meta.url), "utf8")).filter((m: any) => sampleAccount(m.author));
     const { hash } = await upload(Buffer.alloc(2_000, 22), "video/mp4");
-    expect((await send("/api/moments", { mediaHash: hash, mime: "video/mp4", author: seed.author, title: "x", caption: "x" })).json.waiting).toBe(true);
+    expect((await send("/api/moments", { mediaHash: hash, mime: "video/mp4", author: sample.author, title: "x", caption: "x" })).json.waiting).toBe(true);
   });
 
-  it("doesn't wait when it is one of our sample clips, which keeps our picture", async () => {
-    const seeds = new URL("../../../fixtures/api-seed/", import.meta.url);
-    const [seed] = JSON.parse(readFileSync(new URL("moments.json", seeds), "utf8")).filter((m: any) => sampleAccount(m.author));
-    const { hash } = await upload(new Uint8Array(readFileSync(new URL(`media/${seed.mediaHash}.mp4`, seeds))), "video/mp4");
-    expect(hash).toBe(seed.mediaHash);
-    const { json: m } = await send("/api/moments", { mediaHash: hash, mime: "video/mp4", author: me.publicKey(), title: "Ours again", caption: "x", poster: picture(4) });
-    expect(m).not.toHaveProperty("waiting");
-    expect(m.poster).toBe(seed.poster);
-  });
+  const seeds = new URL("../../../fixtures/api-seed/", import.meta.url);
+  const [sample] = (JSON.parse(readFileSync(new URL("moments.json", seeds), "utf8")) as any[]).filter((m) => sampleAccount(m.author));
+  /** Our first sample clip, posted again the way the page does it: under its own words, or under others. */
+  let there: Promise<unknown> | undefined;
+  const again = async (words: object = {}) => {
+    await (there ??= upload(new Uint8Array(readFileSync(new URL(`media/${sample.mediaHash}.mp4`, seeds))), "video/mp4"));
+    const { title, caption, summary, tags, mediaHash } = sample;
+    return (await send("/api/moments", { mediaHash, mime: "video/mp4", author: me.publicKey(), title, caption, summary, tags, ticker: `${sample.ticker}7K2`, poster: picture(4), ...words })).json;
+  };
+
+  it("doesn't wait when it is one of our sample clips under its own words, and waits under any others", async () => {
+    const same = await again();
+    expect(same).not.toHaveProperty("waiting");
+    expect(same.poster).toBe(sample.poster);
+    for (const words of [{ title: "Not our title" }, { caption: "Not our caption" }, { tags: ["not ours"] }, { ticker: "NOTOURS" }, { ticker: `${sample.ticker}0O1` }]) {
+      const other = await again(words);
+      expect(other, JSON.stringify(words)).toMatchObject({ waiting: true, poster: sample.poster });
+      expect(await listed(other.id)).toMatchObject({ waiting: true });
+    }
+    expect(command("waiting").stdout).toContain('"Not our title"');
+  }, 60_000);
+
+  it("takes no coin that is called something else on chain, and none of our own", async () => {
+    // Launched on testnet by a test wallet, with our first sample's clip and title.
+    const coin = "CB5HUT4TLJVPCFBHUZ6R3BDRVOSDITSQGVKZ2M73QQ4XKS7XPRW6B22J", ticker = "E2E0SSDEF";
+    const link = async (words: object, c = coin) => send(`/api/moments/${(await again(words)).id}/coin`, { coin: c });
+    const refused = { status: 400, json: { error: "that coin has a different title or ticker than this moment" } };
+    expect(await link({ ticker, title: "Something harmless" })).toMatchObject(refused);
+    expect(await link({ ticker: "HARMLESS" })).toMatchObject(refused);
+    expect(await link({ ticker })).toMatchObject({ status: 200, json: { coin, waiting: true } });
+    expect(await link({ ticker: sample.ticker, caption: "Not our caption" }, sample.coin)).toMatchObject({ status: 403, json: { error: "that coin was launched by Zinuk's own account" } });
+  }, 60_000);
 });
 
 describe("taking a clip down", () => {
