@@ -6,7 +6,7 @@
  */
 import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { TESTNET, type ZinukNetwork } from "./network.js";
-import { horizonFor, inTurn, submitClassic } from "./submit.js";
+import { askAgain, horizonFor, inTurn, submitClassic } from "./submit.js";
 
 export const usdcAsset = (net: ZinukNetwork = TESTNET) => new Asset("USDC", net.usdcIssuer);
 
@@ -65,7 +65,10 @@ export async function buyUsdc(kp: Keypair, xlm: string, net: ZinukNetwork = TEST
     const paths = await server.strictSendPaths(Asset.native(), xlm, [usdc]).call();
     const best = paths.records.sort((a, b) => Number(b.destination_amount) - Number(a.destination_amount))[0];
     if (!best) throw new Error("No XLM -> USDC route on the testnet DEX right now.");
-    const acc = await server.loadAccount(kp.publicKey());
+    // Often this is the account's first transaction, seconds after friendbot made it, and not every Horizon node has seen that yet.
+    const acc = await askAgain(() => server.loadAccount(kp.publicKey()).catch((e: { response?: { status?: number } }) => {
+      throw e.response?.status === 404 ? new Error("Account not found on testnet.") : e;
+    }));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const hasLine = acc.balances.some((b: any) => b.asset_code === "USDC" && b.asset_issuer === net.usdcIssuer);
     const b = new TransactionBuilder(acc, { fee: "1000", networkPassphrase: net.passphrase });
