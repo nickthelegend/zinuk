@@ -120,6 +120,7 @@ export default function Post() {
       notePosted(m.id);
       setBusy("Launching its coin on Stellar…");
       const r = await launchMoment(w.signer, { slug, title: words.title.slice(0, 60), media: `${API || location.origin}${upload.url}`, media_hash: Buffer.from(upload.hash, "hex"), kind: 0 }, win, win);
+      notePosted(r.result);
       // Nobody else can find a launch this short in time, so the sample bidders come by themselves.
       if (win <= 120) void api.inviteBidders(r.result).catch(() => undefined);
       await api.linkCoin(m.id, r.result);
@@ -194,7 +195,7 @@ export default function Post() {
           <video className="sent-clip" src={preview ?? undefined} autoPlay muted loop playsInline aria-label="Your clip" />
           <div>
             <h2>It takes bids now</h2>
-            <p className="muted">Bids stay sealed for {WINDOWS.find((x) => x[0] === win)?.[1]}.{done.waiting && " Share the link: others find it in the lists once we've looked at your clip."}</p>
+            <p className="muted">Bids stay sealed for {WINDOWS.find((x) => x[0] === win)?.[1]}.{done.waiting && " Share the link: others find it in the lists once we've looked at it."}</p>
             <button className="btn btn-lime btn-huge btn-block" onClick={() => nav(`/app/coin/${done.coin}`)}>Open the launch</button>
             <Tx hash={done.tx} label="On chain" />
           </div>

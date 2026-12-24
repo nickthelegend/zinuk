@@ -9,11 +9,14 @@ export interface StoredMoment {
   coin: string | null;
   author: string;
   ticker: string;
+  /** Nobody at Zinuk has looked at it yet. */
+  waiting?: boolean;
 }
 
-/** A coin's moment: the one linked to it, else one with the same media (a practice opening borrows a sample's clip). */
+/** A coin's moment: the one linked to it, else one with the same media (a practice opening borrows a sample's clip). A post that still waits lends its words last. */
 export function momentFor<M extends StoredMoment>(list: M[], coin: string, mediaHash: string): M | null {
-  return list.find((m) => m.coin === coin) ?? list.find((m) => m.mediaHash === mediaHash) ?? null;
+  const same = list.filter((m) => m.mediaHash === mediaHash);
+  return list.find((m) => m.coin === coin) ?? same.find((m) => !m.waiting) ?? same[0] ?? null;
 }
 
 /** What a coin is on this copy of Zinuk. A moment that belongs to another coin was only borrowed for its clip. */

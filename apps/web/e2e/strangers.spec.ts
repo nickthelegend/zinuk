@@ -42,7 +42,7 @@ test("a clip of your own shows on its page to anyone with the link and in your l
   await page.getByRole("button", { name: "Post and open bids" }).click();
   await approveCost(page);
   await expect(page.getByText("It takes bids now")).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText("Share the link: others find it in the lists once we've looked at your clip.")).toBeVisible();
+  await expect(page.getByText("Share the link: others find it in the lists once we've looked at it.")).toBeVisible();
   await page.getByRole("button", { name: "Open the launch" }).click();
   await page.waitForURL(/\/app\/coin\/C[A-Z2-7]{55}$/);
   const url = page.url();
