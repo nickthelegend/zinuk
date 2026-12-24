@@ -12,7 +12,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Account, BASE_FEE, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { TESTNET, friendbot } from "@zinuk/sdk";
+import { TESTNET, friendbot, sampleAccount } from "@zinuk/sdk";
 
 process.env.ZINUK_DATA = mkdtempSync(join(tmpdir(), "juno-api-test-"));
 
@@ -197,6 +197,58 @@ describe("media types", () => {
     expect(back.headers.get("content-type")).toBe("image/png");
     expect(Buffer.from(await back.arrayBuffer()).equals(body)).toBe(true);
     expect((await fetch(`${base}/api/media`, { method: "POST", headers: { "content-type": "text/plain" }, body })).status).toBe(415);
+  });
+});
+
+describe("a stranger's clip", () => {
+  const command = (...args: string[]) => spawnSync("pnpm", ["--silent", ...args], { cwd: fileURLToPath(new URL("..", import.meta.url)), env: process.env, encoding: "utf8" });
+  const send = async (path: string, body: object) => {
+    const r = await fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: r.status, json: (await r.json()) as any };
+  };
+  const upload = async (body: Uint8Array<ArrayBuffer>, type: string) => (await (await fetch(`${base}/api/media`, { method: "POST", headers: { "content-type": type }, body })).json()) as any;
+  const picture = (n: number) => `data:image/jpeg;base64,${Buffer.alloc(400, n).toString("base64")}`;
+  const listed = async (id: string) => (await get("/api/moments")).json.moments.find((x: any) => x.id === id);
+
+  it("waits until somebody has looked at it, and one command lists it", async () => {
+    const { hash } = await upload(Buffer.alloc(2_000, 21), "video/mp4");
+    const { json: m } = await send("/api/moments", { mediaHash: hash, mime: "video/mp4", author: me.publicKey(), title: "Hello\u001b[2J there", caption: "x", ticker: "HELLO", poster: picture(3) });
+    expect(m.waiting).toBe(true);
+    expect(await listed(m.id)).toMatchObject({ waiting: true, title: "Hello\u001b[2J there", poster: m.poster });
+    // It is no sample clip, so nobody opens a practice launch with it.
+    expect(await send("/api/house/open", { moment: m.id })).toMatchObject({ status: 403, json: { error: "A practice launch takes one of the sample clips." } });
+
+    const what = command("waiting");
+    expect(what.stdout).toContain("1 waiting");
+    expect(what.stdout).toContain(m.id);
+    expect(what.stdout).toContain('"Hello\\u001b[2J there"');
+    expect(what.stdout).not.toContain("\u001b");
+    expect(command("letin", "nothing-here")).toMatchObject({ status: 1, stderr: expect.stringContaining('Nothing here is called "nothing-here"') });
+    expect(command("letin", m.id).status).toBe(0);
+    expect(await listed(m.id)).not.toHaveProperty("waiting");
+    expect(command("waiting").stdout).toContain("Nothing is waiting.");
+
+    // Only that post was looked at: the same clip under other words waits again.
+    const { json: again } = await send("/api/moments", { mediaHash: hash, mime: "video/mp4", author: other.publicKey(), title: "Other words", caption: "x", ticker: "HELLO" });
+    expect(again.waiting).toBe(true);
+    expect(command("takedown", again.id, "a test").status).toBe(0);
+    expect(await listed(m.id)).toBeUndefined();
+  }, 60_000);
+
+  it("doesn't get in by naming a sample account as its author", async () => {
+    const [seed] = JSON.parse(readFileSync(new URL("../../../fixtures/api-seed/moments.json", import.meta.url), "utf8")).filter((m: any) => sampleAccount(m.author));
+    const { hash } = await upload(Buffer.alloc(2_000, 22), "video/mp4");
+    expect((await send("/api/moments", { mediaHash: hash, mime: "video/mp4", author: seed.author, title: "x", caption: "x" })).json.waiting).toBe(true);
+  });
+
+  it("doesn't wait when it is one of our sample clips, which keeps our picture", async () => {
+    const seeds = new URL("../../../fixtures/api-seed/", import.meta.url);
+    const [seed] = JSON.parse(readFileSync(new URL("moments.json", seeds), "utf8")).filter((m: any) => sampleAccount(m.author));
+    const { hash } = await upload(new Uint8Array(readFileSync(new URL(`media/${seed.mediaHash}.mp4`, seeds))), "video/mp4");
+    expect(hash).toBe(seed.mediaHash);
+    const { json: m } = await send("/api/moments", { mediaHash: hash, mime: "video/mp4", author: me.publicKey(), title: "Ours again", caption: "x", poster: picture(4) });
+    expect(m).not.toHaveProperty("waiting");
+    expect(m.poster).toBe(seed.poster);
   });
 });
 

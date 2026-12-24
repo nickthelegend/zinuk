@@ -14,7 +14,7 @@ import {
 } from "@zinuk/sdk";
 import { PORT, sponsorKey, sponsorNow } from "./env.js";
 import { haikuReady, writeMoment } from "./haiku.js";
-import { addMoment, listMoments, mediaPath, receiveMedia, saveMedia, sweepMedia, updateMoment, EXT, MEDIA_TYPES, type Moment } from "./store.js";
+import { addMoment, isWaiting, listMoments, mediaPath, ourPoster, receiveMedia, saveMedia, sweepMedia, updateMoment, EXT, MEDIA_TYPES, type Moment } from "./store.js";
 import { Limit, Refusal, limits, visitor } from "./guard.js";
 import { market, marketPacked, startIndexer, knownCoins } from "./indexer.js";
 import { ask, askReady } from "./ask.js";
@@ -82,6 +82,9 @@ async function isCoin(contract: string): Promise<boolean> {
 /** Contracts whose calls Zinuk pays the fee for. */
 const sponsorable = async (contract: string) => [TESTNET.gifts, TESTNET.kol, TESTNET.factory, TESTNET.usdcSac, TESTNET.launchpad].includes(contract) || (await isCoin(contract));
 
+/** A post as the page gets it: `waiting` says that other people's lists leave it out for now. */
+const shown = (m: Moment) => (isWaiting(m) ? { ...m, waiting: true } : m);
+
 const pending = new Map<string, { accountId: string; publicKey: string; call: PreparedAccountCall; at: number }>();
 
 async function route(req: IncomingMessage, res: ServerResponse) {
@@ -126,7 +129,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     }
     return;
   }
-  if (req.method === "GET" && p === "/api/moments") return send(res, 200, { moments: listMoments().filter((x) => !x.coin || x.factory === TESTNET.factory) });
+  if (req.method === "GET" && p === "/api/moments") return send(res, 200, { moments: listMoments().filter((x) => !x.coin || x.factory === TESTNET.factory).map(shown) });
   if (req.method === "POST" && p === "/api/moments/write") {
     const b = await json<{ frames: string[]; note?: string; seconds: number }>(req, 4 * 1048576);
     if (!Array.isArray(b.frames) || b.frames.length === 0) throw new HttpError(400, "send 1 to 3 frames");
@@ -143,7 +146,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (!isAddr(b.author)) throw new HttpError(400, "author must be a Stellar address");
     if (!b.title || !b.caption) throw new HttpError(400, "a moment needs a title and caption");
     spend(req, limits.posts);
-    if (b.poster) {
+    // One of our own clips is listed at once, so it keeps our picture.
+    const ours = ourPoster(b.mediaHash!);
+    if (b.poster && !ours) {
       const pm = /^data:image\/jpeg;base64,(.+)$/.exec(b.poster);
       if (pm) saveMedia(Buffer.from(pm[1], "base64"), "image/jpeg");
     }
@@ -170,13 +175,14 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       coin: null,
       tipKey: id,
     };
-    if (b.poster) mom.poster = `/media/${atob64hash(b.poster)}.jpg`;
+    if (ours) mom.poster = ours;
+    else if (b.poster) mom.poster = `/media/${atob64hash(b.poster)}.jpg`;
     try {
       addMoment(mom);
     } catch (e) {
       throw new HttpError(409, (e as Error).message);
     }
-    return send(res, 200, mom);
+    return send(res, 200, shown(mom));
   }
   r = m(/^\/api\/moments\/([0-9a-f]{16})\/coin$/);
   if (req.method === "POST" && r) {
@@ -184,9 +190,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const mom = listMoments().find((x) => x.id === r![1]);
     if (!mom) throw new HttpError(404, "no such moment");
     if (!isAddr(b.coin) || !(await isCoin(b.coin))) throw new HttpError(400, "not a coin launched by Zinuk's factory");
+    // Whoever looked at the post looked at this coin too, so it can't be exchanged later.
+    if (mom.coin && mom.coin !== b.coin) throw new HttpError(409, "that moment has its coin already");
     const v = await coinView(b.coin);
     if (Buffer.from(v.meta.media_hash).toString("hex") !== mom.mediaHash) throw new HttpError(400, "that coin's media_hash is a different clip");
-    return send(res, 200, updateMoment(mom.id, { coin: b.coin, factory: TESTNET.factory }));
+    return send(res, 200, shown(updateMoment(mom.id, { coin: b.coin, factory: TESTNET.factory })));
   }
 
   // ---- passkey accounts (fee sponsored) ---------------------------------
@@ -249,6 +257,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const b = await json<{ moment: string }>(req);
     const mom = listMoments().find((x) => x.id === b.moment);
     if (!mom) throw new HttpError(404, "no such moment");
+    if (isWaiting(mom)) throw new HttpError(403, "A practice launch takes one of the sample clips.");
     return send(res, 200, await openPractice(mom, `${mom.title.slice(0, 40)} (practice opening)`));
   }
   if (req.method === "POST" && p === "/api/house/bid") {

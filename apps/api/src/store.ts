@@ -8,7 +8,8 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, re
 import { join } from "node:path";
 import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { DATA } from "./env.js";
+import { sampleAccount } from "@zinuk/sdk";
+import { DATA, SEED } from "./env.js";
 import { Refusal } from "./guard.js";
 
 export interface Moment {
@@ -37,6 +38,8 @@ const MEDIA = join(DATA, "media");
 const INDEX = join(DATA, "moments.json");
 /** The files that were taken down, by sha256, so that the same file can't come back. `src/takedown.ts` writes it. */
 const REMOVED = join(DATA, "removed.json");
+/** The posts somebody has looked at, by id. `src/look.ts` writes it. */
+const LOOKED = join(DATA, "looked.json");
 const TAKEN_DOWN = "This clip was taken down here.";
 mkdirSync(MEDIA, { recursive: true });
 
@@ -73,12 +76,40 @@ function roomFor(bytes: number) {
   if (s.files + 1 > ROOM.files || s.bytes + bytes > ROOM.bytes) throw new Refusal(507, "There is no room for new clips here today. Pick a sample clip.");
 }
 
-let gone = { at: 0, hashes: new Set<string>() };
-/** Read again when the file changes: the command that writes it runs beside the server. */
-function takenDown(hash: string): boolean {
-  const at = statSync(REMOVED, { throwIfNoEntry: false })?.mtimeMs ?? 0;
-  if (at !== gone.at) gone = { at, hashes: new Set(at ? Object.keys(JSON.parse(readFileSync(REMOVED, "utf8")) as object) : []) };
-  return gone.hashes.has(hash);
+const kept = new Map<string, { at: number; keys: Set<string> }>();
+/** What a command wrote down. Read again when the file changes: the command runs beside the server. */
+function noted(file: string): Set<string> {
+  const at = statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+  let k = kept.get(file);
+  if (k?.at !== at) kept.set(file, (k = { at, keys: new Set(at ? Object.keys(JSON.parse(readFileSync(file, "utf8")) as object) : []) }));
+  return k!.keys;
+}
+function note(file: string, keys: string[], what: object) {
+  const list = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>) : {};
+  for (const k of keys) list[k] ??= { at: new Date().toISOString(), ...what };
+  writeFileSync(file + ".part", JSON.stringify(list, null, 1));
+  renameSync(file + ".part", file);
+}
+const takenDown = (hash: string) => noted(REMOVED).has(hash);
+
+const seeded = existsSync(join(SEED, "moments.json")) ? (JSON.parse(readFileSync(join(SEED, "moments.json"), "utf8")) as Moment[]) : [];
+const SEEDED = new Set(seeded.map((m) => m.id));
+/** Our own sample clips, each with its picture. Anybody may post one again. */
+const OURS = new Map(seeded.filter((m) => sampleAccount(m.author)).map((m) => [m.mediaHash, m.poster]));
+/** The picture that belongs to one of our clips, whatever the post brought along. */
+export const ourPoster = (hash: string) => OURS.get(hash);
+/**
+ * A post with a stranger's clip waits until somebody has looked at it. Whoever
+ * has the link sees it at once; other people's lists leave it out.
+ */
+export const isWaiting = (m: Pick<Moment, "id" | "mediaHash">) => !OURS.has(m.mediaHash) && !SEEDED.has(m.id) && !noted(LOOKED).has(m.id);
+export const waitingPosts = () => listMoments().filter(isWaiting);
+/** Somebody looked at this post: from now on everybody's lists show it. `what` is its coin's address or its id. */
+export function letIn(what: string): Moment {
+  const m = listMoments().find((x) => x.coin === what || x.id === what);
+  if (!m) throw new Error(`Nothing here is called "${what}". Give a coin's address or a post's id.`);
+  note(LOOKED, [m.id], {});
+  return m;
 }
 const nameOfFile = (address = "") => address.split("/").pop()!;
 
@@ -94,10 +125,7 @@ export function takeDown(what: string, why = ""): { clip: string; posts: string[
   if (!clip) throw new Error(`Nothing here is called "${what}". Give a coin's address, a post's id or a clip's address.`);
   const posts = all.filter((m) => m.mediaHash === clip);
   const hashes = [...new Set([clip, ...posts.map((m) => nameOfFile(m.poster).split(".")[0]!)])].filter(Boolean);
-  const list = existsSync(REMOVED) ? (JSON.parse(readFileSync(REMOVED, "utf8")) as Record<string, unknown>) : {};
-  for (const h of hashes) list[h] ??= { at: new Date().toISOString(), why };
-  writeFileSync(REMOVED + ".part", JSON.stringify(list, null, 1));
-  renameSync(REMOVED + ".part", REMOVED);
+  note(REMOVED, hashes, { why });
   const files = readdirSync(MEDIA).filter((f) => hashes.includes(f.split(".")[0]!));
   for (const f of files) rmSync(join(MEDIA, f), { force: true });
   return { clip, posts: posts.map((m) => m.title), files };
