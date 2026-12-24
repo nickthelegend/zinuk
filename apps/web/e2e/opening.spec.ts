@@ -29,8 +29,12 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
   const coin = page.url().split("/").pop()!;
   await expect(page.getByText("Practice", { exact: true })).toBeAttached();
 
+  // The minute starts with the launch, and by then the test money is there.
+  await expect(page.locator(".hold")).toBeEnabled({ timeout: 10_000 });
+  const [, min, sec] = /^(?:(\d+)m )?(\d+)s$/.exec((await page.locator(".launch-clock b").textContent())!)!;
+  expect(Number(min ?? 0) * 60 + Number(sec)).toBeGreaterThanOrEqual(50);
+
   // A bud follows the arrow keys as well as a finger, and a short press sends nothing.
-  await expect(page.locator(".hold")).toBeEnabled();
   const top = page.locator(".stepper input").first();
   const before = Number(await top.inputValue());
   await page.getByRole("slider").first().focus();
@@ -52,11 +56,20 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
 
   // The bud opens by itself once bidding closes, then the house settles.
   await expect(page.getByRole("heading", { name: /^You won/ })).toBeVisible({ timeout: 150_000 });
+  // One of our bots bid before anybody could. What it would have made elsewhere, and here.
+  const bot = page.locator(".firstbot dd");
+  expect(parseFloat((await bot.first().textContent())!)).toBeGreaterThan(0);
+  await expect(bot.last()).toHaveText("0");
+  await expect(page.getByRole("button", { name: "Calculated" })).toBeVisible();
   await page.getByRole("button", { name: /^Collect/ }).click();
   await expect(page.getByText(/^Collected/)).toBeVisible();
   await succeeded(await page.locator(".result a").getAttribute("href"));
 
   await page.getByRole("button", { name: "Trade", exact: true }).click();
+  // The large price is the one you pay: times the coins, it is the total.
+  await expect(page.locator(".paywell > b")).toContainText("USDC");
+  const each = Number(await page.locator(".bigprice").textContent()), total = parseFloat((await page.locator(".paywell > b").textContent())!);
+  expect(Math.abs(each * 5 - total) / total).toBeLessThan(0.01);
   await page.locator(".btn-buy").click();
   await approveCost(page);
   await expect(page.locator(".trade .txlink")).toBeVisible();
@@ -163,6 +176,16 @@ test("every page loads with real data, no sideways scroll and no text under 13 p
       .filter((e) => [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent!.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13 && e.getBoundingClientRect().width > 0)
       .map((e) => e.textContent!.slice(0, 40)));
     expect(small, path).toEqual([]);
+  }
+  // The button a page is for lies on top, never under the menu bar.
+  for (const path of [`/app/coin/${SETTLED}`, "/app/send"]) {
+    await page.goto(path);
+    const main = page.locator(".trade > .btn-huge, .mframe-in > .btn-huge");
+    await expect(main).toBeVisible();
+    await expect.poll(() => main.evaluate((b) => {
+      const { left, right, top, bottom } = b.getBoundingClientRect(), x = (left + right) / 2;
+      return [top + 4, bottom - 4].every((y) => b.contains(document.elementFromPoint(x, y)));
+    }), path).toBe(true);
   }
   await page.goto("/app");
   await expect(page.getByText(/^Samples?$/).first()).toBeVisible();
