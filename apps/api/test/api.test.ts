@@ -319,10 +319,11 @@ describe("the event list", () => {
 });
 
 describe("the house: sample bidders for one person's opening", () => {
-  it("names five labelled accounts and never shows a key", async () => {
+  it("names every account of ours, the startup's too, and never shows a key", async () => {
     const { status, json } = await get("/api/house");
     expect(status).toBe(200);
-    expect(json.accounts.map((a: any) => a.name)).toEqual(["Cat", "Fox", "Bunny", "Duck", "Owl"]);
+    expect(json.accounts.map((a: any) => a.name)).toEqual(["Cat", "Fox", "Bunny", "Duck", "Owl", "Founder", "Founder", "Founder", "Bunny", "Duck", "Bunny", "Duck", "Bunny", "Duck"]);
+    expect(new Set(json.accounts.map((a: any) => a.address)).size).toBe(14);
     for (const a of json.accounts) expect(a.address).toMatch(/^G[A-Z2-7]{55}$/);
     expect(JSON.stringify(json)).not.toMatch(/\bS[A-Z2-7]{55}\b/);
     expect(json.windowSecs).toBeGreaterThanOrEqual(60);
