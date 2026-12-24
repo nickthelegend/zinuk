@@ -46,6 +46,8 @@ function keep() {
   writeFileSync(FILE + ".part", JSON.stringify({ tokens, runs: [...runs.values()] }), { mode: 0o600 });
   renameSync(FILE + ".part", FILE);
 }
+/** The switch. With ZINUK_STOP=off no new one is opened, and those that run go on to their end. */
+const OFF = process.env.ZINUK_STOP === "off";
 const now = () => Date.now() / 1000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const fails = (e: unknown) => (e as Error).message.slice(0, 200);
@@ -79,7 +81,7 @@ function stock(founder: number): Promise<void> {
   void work.finally(() => making.delete(founder)).catch(() => undefined);
   return work;
 }
-let state: { state: "starting" | "ready" | "error"; error?: string } = { state: "starting" };
+let state: { state: "starting" | "ready" | "off" | "error"; error?: string } = { state: OFF ? "off" : "starting" };
 /** Accounts first, then the tokens. What fails is said and tried again a minute later. */
 async function prepareStop() {
   try {
@@ -117,6 +119,7 @@ const terms = (name: string, saft: string, from: number): RaiseParams => {
 const opening = new Map<string, number>();
 /** Opens a raise for one visitor. Comes back with its number once it is on the chain. */
 export async function openStop(visitor: string): Promise<{ id: number; txHash: string }> {
+  if (OFF) throw new Refusal(503, "Our founders are taking a break. Try again later.");
   if (opening.has(visitor)) throw new Refusal(409, "Yours is being opened already.");
   const load = Array<number>(PAIRS).fill(0);
   for (const n of [...busy().map((r) => r.pair), ...opening.values()]) load[n]!++;
@@ -208,5 +211,5 @@ export function startStop() {
     for (const r of saved.runs) runs.set(r.id, r);
   }
   for (const r of live()) void play(r);
-  void prepareStop();
+  if (!OFF) void prepareStop();
 }

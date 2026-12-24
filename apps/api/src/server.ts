@@ -451,7 +451,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
     });
   startIndexer();
   startBell();
-  if (process.env.ZINUK_STOP !== "off") startStop();
+  startStop();
   sweepMedia();
   setInterval(sweepMedia, 3_600_000).unref();
   // Funds the sample bidders while you read the first page, so an opening starts at once.

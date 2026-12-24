@@ -13,6 +13,7 @@ services:
       ZINUK_ORIGIN: https://zinuk-stellar.vercel.app
       ZINUK_PROXY_HEADER: x-real-ip
       ZINUK_CASTS: "3"
+      ZINUK_STOP: ${ZINUK_STOP:-on}
       NODE_OPTIONS: --max-old-space-size=160
     env_file:
       - path: .env
