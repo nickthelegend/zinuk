@@ -6,11 +6,13 @@
 import { useSyncExternalStore } from "react";
 
 const SILENT = /failed to fetch|load failed|networkerror|network error|fetch failed|status code (429|5\d\d)|timeout of \d+|timed out|did not answer the event read|err_network|econn/i;
-export const isSilent = (message: string) => SILENT.test(message);
+/** What the SDK says after it has asked for eight seconds. A page that only reads goes on asking; a press shows the sentence as it is. */
+export const BUSY = "Testnet is busy. Try again in a moment.";
+export const isSilent = (message: string) => message === BUSY || SILENT.test(message);
 export const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /** A failed request in words. What Zinuk or the network said in words of its own stays. */
-export const plain = (message: string) => (!isSilent(message) ? message : offline() ? "You're offline." : "Stellar testnet isn't answering. Try again in a minute.");
+export const plain = (message: string) => (message === BUSY || !isSilent(message) ? message : offline() ? "You're offline." : "Stellar testnet isn't answering. Try again in a minute.");
 
 const waiting = new Set<object>();
 const listeners = new Set<() => void>();

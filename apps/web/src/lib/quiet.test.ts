@@ -8,6 +8,10 @@ describe("a testnet that doesn't answer", () => {
       expect(plain(m)).toBe("Stellar testnet isn't answering. Try again in a minute.");
     }
   });
+  it("keeps asking while testnet is busy, and says that after a press", () => {
+    expect(isSilent("Testnet is busy. Try again in a moment.")).toBe(true);
+    expect(plain("Testnet is busy. Try again in a moment.")).toBe("Testnet is busy. Try again in a moment.");
+  });
   it("leaves alone what is already said in words, above all when a payment may have gone through", () => {
     for (const m of [
       "Transaction ab12 was sent but isn't in a ledger yet. It may still land: check it on the explorer before trying again.",
