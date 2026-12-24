@@ -140,7 +140,7 @@
 @media (max-width: 899px) {
   .market-side:not(:has(.result)) > .trade > .btn-huge, .halves > .mframe > .mframe-in > .btn-huge {
     position: sticky; z-index: 6; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 12px);
-    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), 0 0 0 10px var(--surface);
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), 0 0 8px 8px var(--surface);
   }
 }
 

@@ -27,7 +27,7 @@
 .send-pond { display: flex; flex-direction: column; justify-content: space-between; gap: 118px; padding: 24px 20px 18px; background-position: 58% 62%; }
 .send-pond h1 { max-width: 9.5em; }
 @media (max-width: 899px) {
-  .send-pond { gap: 18px; padding: 18px 20px 10px; }
+  .send-pond { gap: 14px; padding: 14px 20px 10px; }
   .halves > .mframe > .mframe-in { gap: 10px; padding: 16px; }
   .halves .awell { padding: 8px 18px; }
 }
