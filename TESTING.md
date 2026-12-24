@@ -169,7 +169,18 @@ With bids that open by themselves there are 13. Each passed at the first try at 
 
 `apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists. The server's tests check the same for our own sample clips under a stranger's words, and refuse a coin that is called something else on chain.
 
-### On the live page (2026-12-24, 16:59 to 17:06 UTC)
+### A closed tab, on the live page (2026-12-24, 19:46 to 19:54 UTC)
+
+Page and server at `f388214`. At each width somebody with a new wallet joins a practice launch, seals, closes the tab as soon as the page says so, comes back two minutes later and collects. The bidder's own account sent nothing in between. Both passed at the first try.
+
+| Width | Sealed | Tab closed | Opened by our server | Back | Collected |
+|---|---|---|---|---|---|
+| 1440 | [c53c2b00…3416](https://stellar.expert/explorer/testnet/tx/c53c2b0019fa984c05172499a8b99c83acf33ff803348f8c00665f3a3f623416) | 19:49:33 | [ed5b6d39…9d5e](https://stellar.expert/explorer/testnet/tx/ed5b6d39656079b78649702c9e860a2515d6c11f7c3af5fa6886099e331a9d5e) | 19:51:33 | [2c3da89d…2e4b](https://stellar.expert/explorer/testnet/tx/2c3da89d062e09ff8cf8a0ca3830bcd003adf3db7749282e8546c25ac8112e4b) |
+| 390 | [ce6ded57…3a65](https://stellar.expert/explorer/testnet/tx/ce6ded57d887dbae7b08c2a43f603b4b3f65a9f896686a33266909a821633a65) | 19:52:24 | [c5be3f85…a843](https://stellar.expert/explorer/testnet/tx/c5be3f85814013ebefc2f7218261d08b81f5505ee0ef9904cc3fe25bbc3fa843) | 19:54:24 | [82189bb2…b576](https://stellar.expert/explorer/testnet/tx/82189bb21716045f3cb55eff9e872e85b0775a8f937f053fe32b1f9db235b576) |
+
+**A new container between sealing and the bell.** A bid was sealed ([e6948dc1…27cd](https://stellar.expert/explorer/testnet/tx/e6948dc157ff5c27cf2a307e17e15c0233082295c50849ac35553a5450c127cd)) and handed over with 57 seconds left. Two seconds later the server's container was replaced by a new one; the server didn't answer for about 6 seconds. The new one found the locked bid on the volume and opened it ([a69b66ea…3a7d](https://stellar.expert/explorer/testnet/tx/a69b66ea3bba118182c0ed292b1bb27649e1846d7549ac661d5d04f1e4343a7d)).
+
+### A launch on the live page (2026-12-24, 16:59 to 17:06 UTC)
 
 One practice launch at each width against https://zinuk-stellar.vercel.app at `e17da52`, each with a new wallet. The times count from the tap on "Bid in a practice launch". Making the wallet, getting its test USDC and launching the coin come first, so the whole minute is left for bidding.
 
