@@ -41,23 +41,26 @@ export function useKeeping(kp: Keypair | null, bid: SavedBid | null, on: boolean
   useEffect(() => {
     if (!bid || !on) return;
     if (!kp) return setState("unable");
-    let off = false;
+    let off = false, misses = 0;
     let hash = bid.kept ?? null;
     void (async () => {
       for (let left = Infinity; !off && (left = timelock.bellTime(commitEnds) - Date.now() / 1000) > 1; ) {
-        let next: Keeping;
+        const near = left < 180;
         try {
           let held = hash ? await api.keptBid(bid.coin, bid.bidder) : null;
           if (!held || held.kept !== hash) held = await handOver(kp, bid, commitEnds);
           hash = held.kept;
-          next = held.ready ? "kept" : "unable";
+          if (off) return;
+          misses = 0;
+          setState(held.ready ? "kept" : "unable");
+          // Near the bell it asks often, a day before it now and then.
+          await wait(!held.ready ? 3000 : near ? 8000 : 60_000);
         } catch (e) {
-          next = failing(e);
+          if (off) return;
+          // One lost answer is not yet news. The second one is.
+          if (++misses > 1) setState(failing(e));
+          await wait(Math.min(1500 * 2 ** misses, near ? 12_000 : 60_000));
         }
-        if (off) return;
-        setState(next);
-        // Near the bell it asks often, a day before it now and then.
-        await wait(next !== "kept" ? 3000 : left < 180 ? 8000 : 60_000);
       }
     })();
     return () => { off = true; };
