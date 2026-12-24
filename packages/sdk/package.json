@@ -17,7 +17,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run test/unit",
-    "test:bids": "vitest run test/testnet",
+    "test:bids": "vitest run test/testnet --no-file-parallelism",
     "test:testnet": "tsx --conditions=source scripts/e2e-testnet.ts all"
   },
   "dependencies": {
