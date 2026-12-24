@@ -18,6 +18,7 @@ export * from "./kol.js";
 export * from "./raise.js";
 export * from "./raise-check.js";
 export * as drand from "./drand.js";
+export * as timelock from "./timelock.js";
 export * as atproto from "./atproto.js";
 export * from "./account.js";
 export * as anchor from "./anchor.js";
