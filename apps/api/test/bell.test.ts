@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,14 +14,16 @@ import { Horizon, Keypair } from "@stellar/stellar-sdk";
 import { bidBook, bidOf, buyUsdc, coinNow, commitBid, drand, escrowFor, friendbot, keypairSigner, launchMoment, revealBid, sealBid, TESTNET, timelock, windows, writeMessage } from "@zinuk/sdk";
 
 const DATA = mkdtempSync(join(tmpdir(), "zinuk-bell-test-")), FILE = join(DATA, "locked.json");
+/** While this file is there, the server has no line to testnet (test/cut.mjs). */
+const CUT = join(DATA, "cut");
 const PORT = 8000 + Math.floor(Math.random() * 800), base = `http://127.0.0.1:${PORT}`;
 const SECRET = randomBytes(32).toString("hex");
 let server: ChildProcess, log = "";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function start() {
-  server = spawn(process.execPath, ["--conditions=source", "--import", "tsx", "src/server.ts"], {
+  server = spawn(process.execPath, ["--conditions=source", "--import", "tsx", "--import", "./test/cut.mjs", "src/server.ts"], {
     cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, ZINUK_API_PORT: String(PORT), ZINUK_DATA: DATA, ZINUK_HOUSE_SECRET: SECRET, ZINUK_CASTS: "1", ZINUK_ANTHROPIC_ENV: "/nonexistent" },
+    env: { ...process.env, ZINUK_API_PORT: String(PORT), ZINUK_DATA: DATA, ZINUK_HOUSE_SECRET: SECRET, ZINUK_CASTS: "1", ZINUK_ANTHROPIC_ENV: "/nonexistent", CUT_WHILE: CUT },
   });
   for (const s of [server.stdout!, server.stderr!]) s.on("data", (d) => (log += String(d)));
   await vi.waitFor(async () => expect((await get("/api/bids")).ready).toBe(true), { timeout: 90_000, interval: 700 });
@@ -61,7 +63,7 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(() => void server?.kill("SIGKILL"));
 
-it("opens at the bell what was locked, nothing before, also after a crash, and pays for nothing twice", async () => {
+it("opens at the bell what was locked, nothing before, also after a crash and with testnet out of reach, and pays for nothing twice", async () => {
   const { result: coin } = await launchMoment(keypairSigner(host), { slug: `BELL${Date.now().toString(36).slice(-6).toUpperCase()}`, title: "Bell (test)", media: "/media/none", media_hash: Buffer.alloc(32, 7), kind: 0 }, 80, 60);
   const { commitEnds } = windows(await coinNow(coin));
   const round = timelock.bellRound(commitEnds), bell = timelock.bellTime(commitEnds) * 1000;
@@ -101,13 +103,17 @@ it("opens at the bell what was locked, nothing before, also after a crash, and p
   await expect(timelock.openLocked(ta, newest)).rejects.toThrow("another round");
   expect(bids.map((x) => x.revealed)).toEqual([false, false, false, false]);
 
+  // Right at the bell the server loses its line to testnet, for 10 seconds.
+  writeFileSync(CUT, "");
+  setTimeout(() => rmSync(CUT), 11_000);
+
   // Cat's tab is open. It asks, gets the turn and opens. The server leaves her bid alone.
   expect(await mayOpen(cat, coin)).toBe(true);
   const own = revealBid(keypairSigner(cat), coin, cat.publicKey(), c.amount, c.maxPrice, c.salt, 25_000);
   // Dan's tab wakes up when the server is at it already. It is told so, and has nothing to do.
-  await wait(bell + 2500 - Date.now());
-  expect(await mayOpen(dan, coin)).toBe(false);
   await own;
+  await vi.waitFor(() => expect(log).toContain(`bell: ${coin} rang: 4 held, 1 open already, 0 unreadable`), { timeout: 30_000, interval: 50 });
+  expect(await mayOpen(dan, coin)).toBe(false);
 
   // All four are open, with the very numbers that were sealed.
   const open = async (kp: Keypair) => bidOf(coin, kp.publicKey());
@@ -117,7 +123,7 @@ it("opens at the bell what was locked, nothing before, also after a crash, and p
 
   // Nothing is left on the disk, and the log has no number of any bid.
   await vi.waitFor(() => expect(JSON.parse(readFileSync(FILE, "utf8"))).toEqual([]), { timeout: 20_000 });
-  expect(log).toContain(`bell: ${coin} rang: 4 held`);
+  expect(log).toContain("the line to testnet is cut");
   for (const t of [a, b, c, d].flatMap(traces)) expect(log).not.toContain(t);
   expect(log).not.toContain("beacon received");
 

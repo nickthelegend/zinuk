@@ -133,7 +133,7 @@ export async function fillOpeners() {
 export const bellInfo = () => ({ accounts: purse.ready, xlm: purse.xlm, checkedAt: purse.at, waiting: held.size });
 
 /* ---------- opening ---------- */
-type Job = Held & { bid: timelock.OpenBid; tries: number };
+type Job = Held & { bid: timelock.OpenBid; tries: number; after: number };
 const jobs: Job[] = [];
 const busy = new Set<string>();
 const ringing = new Set<string>();
@@ -172,15 +172,17 @@ async function ring(coin: string) {
     if (!r && now() > until) return;
     if (!r) await sleep(700);
   }
-  const book = new Map((await bidBook(await coinNow(coin))).map((b) => [b.bidder, b]));
+  const view = await coinNow(coin), { auction_units, base_price } = view.config;
+  const book = new Map((await bidBook(view)).map((b) => [b.bidder, b]));
   let already = 0, bad = 0;
   for (const h of mine) {
     const there = book.get(h.bidder);
     const bid = there && !there.revealed ? await openLocked(h.text, r).catch(() => null) : null;
-    // The coin would refuse any other bid than the sealed one. Asking first costs nothing.
+    // What the coin would refuse for good is sorted out here. Whatever goes wrong after this is worth another try.
     if (!there || there.revealed) already++;
-    else if (!bid || !Buffer.from(there.commitment).equals(bidCommitment(h.bidder, bid.amount, bid.maxPrice, bid.salt))) bad++;
-    else { jobs.push({ ...h, bid, tries: 0 }); work(); continue; }
+    else if (!bid || !Buffer.from(there.commitment).equals(bidCommitment(h.bidder, bid.amount, bid.maxPrice, bid.salt))
+      || bid.amount < 1 || bid.amount > auction_units || bid.maxPrice < base_price || BigInt(bid.amount) * bid.maxPrice > there.escrow) bad++;
+    else { jobs.push({ ...h, bid, tries: 0, after: 0 }); work(); continue; }
     done(h);
   }
   save();
@@ -190,21 +192,22 @@ async function ring(coin: string) {
 function work() {
   for (const o of openers()) {
     if (busy.has(o.address)) continue;
-    const free = jobs.filter((j) => (theirs.get(name(j.coin, j.bidder)) ?? 0) <= now()).sort((a, b) => a.until - b.until)[0];
+    const free = jobs.filter((j) => Math.max(j.after, theirs.get(name(j.coin, j.bidder)) ?? 0) <= now()).sort((a, b) => a.until - b.until)[0];
     if (!free) return;
     jobs.splice(jobs.indexOf(free), 1);
     busy.add(o.address);
     void open(o, free).finally(() => { busy.delete(o.address); work(); });
   }
 }
+/** Tries until the bid is open or its time is over: testnet may be out of reach for a while right at the bell. */
 async function open(o: Opener, job: Job) {
   const isOpen = () => bidOf(job.coin, job.bidder).then((b) => !!b?.revealed, () => false);
   try {
     if (now() < job.until) await revealBid(o.signer, job.coin, job.bidder, job.bid.amount, job.bid.maxPrice, job.bid.salt, 20_000);
   } catch (e) {
     if (!(await isOpen())) {
-      if (++job.tries < 5 && now() < job.until) {
-        await sleep(500);
+      if (now() < job.until) {
+        job.after = now() + Math.min(5, 0.5 * 2 ** job.tries++);
         jobs.push(job);
         return;
       }
