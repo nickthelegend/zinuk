@@ -8,7 +8,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Buffer } from "buffer";
 import {
   bytesToHex, buy, buyEach, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, bestExit, quoteBuy, quoteSell, redeem, revealBid, sampleAccount, sealBid, sell, sellEach, settle,
-  toUnits, windows, withdrawEarnings, type Bid, type BuyQuote, type CoinView, type Exit,
+  toUnits, unopenedBack, windows, withdrawEarnings, type Bid, type BuyQuote, type CoinView, type Exit,
 } from "@zinuk/sdk";
 import { CurveStage } from "../components/curve-stage";
 import { PriceStage } from "../components/price-stage";
@@ -346,7 +346,7 @@ function Result({ c, bids, bid, onDone }: { c: CoinView; bids: Bid[]; bid: Bid; 
   const a = useAction();
   const row = ladder(bids, c.config.auction_units).rows.find((r) => r.bidder === bid.bidder);
   const won = row?.won ?? 0;
-  const back = row?.back ?? bid.refund;
+  const back = row?.back ?? unopenedBack(bid.escrow);
   return (
     <section className="result" data-won={won > 0}>
       <h2>{won ? <>You won <b>{won} coins</b></> : bid.revealed ? "Under water" : "Never opened"}</h2>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buyTotal, curvePoints, floorOf, rangeCost, spot } from "../../src/curve.js";
-import { ladder } from "../../src/opening.js";
+import { ladder, unopenedBack } from "../../src/opening.js";
 import { coinKind, isTestRaise, practiceSlug } from "../../src/labels.js";
 import { phaseAt } from "../../src/views.js";
 import { whenOpen, type Bid, type CoinConfig, type CoinState } from "../../src/coin.js";
@@ -73,6 +73,14 @@ describe("the opening", () => {
     let n = 0;
     await expect(whenOpen(["RevealWindow"], async () => (n++ ? "ok" : Promise.reject(new ZinukError("RevealWindow", "early"))), 5000)).resolves.toBe("ok");
     await expect(whenOpen(["RevealWindow"], async () => Promise.reject(new ZinukError("HashMismatch", "wrong")), 5000)).rejects.toThrow("wrong");
+  });
+});
+
+describe("a bid that never opened", () => {
+  it("gets back all but 1% of what it locked, rounded like the coin does it", () => {
+    expect(unopenedBack(3_000_000n)).toBe(2_970_000n);
+    expect(unopenedBack(199n)).toBe(198n);
+    expect(unopenedBack(99n)).toBe(99n);
   });
 });
 

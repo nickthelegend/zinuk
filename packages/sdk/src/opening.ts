@@ -37,6 +37,12 @@ export interface Ladder {
   sealed: number;
 }
 
+/**
+ * What comes back for a bid that never opened: all but 1%, rounded like the coin does it.
+ * The bid's own `refund` says this only until it is claimed, then the coin sets it to 0.
+ */
+export const unopenedBack = (escrow: bigint) => escrow - (escrow * 100n) / 10_000n;
+
 export function ladder(bids: Bid[], units: number): Ladder {
   const opened = bids.map((b, index) => ({ b, index })).filter((x) => x.b.revealed);
   opened.sort((x, y) => (x.b.max_price === y.b.max_price ? x.index - y.index : x.b.max_price > y.b.max_price ? -1 : 1));

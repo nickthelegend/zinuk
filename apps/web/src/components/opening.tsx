@@ -1,6 +1,6 @@
 /** A launch as the chain has it: one read of the coin and its whole bid book, the names in it, and who paid what. */
 import { useMemo, useState } from "react";
-import { bidBook, coinNow, fromYou, ladder, sampleAccount, type Bid, type CoinView } from "@zinuk/sdk";
+import { bidBook, coinNow, fromYou, ladder, sampleAccount, unopenedBack, type Bid, type CoinView } from "@zinuk/sdk";
 import { price, short, usd } from "../lib/format";
 import { useAsync } from "../lib/data";
 import { KitAvatar } from "./kit";
@@ -44,7 +44,7 @@ export function OpeningResult({ view, bids, me }: { view: Pick<CoinView, "state"
             <KitAvatar address={b.bidder} size={36} />
             <span className="oresult-who"><b>{nameOf(b.bidder, me)}</b><span>never opened</span></span>
             <span className="oresult-num"><b>No coins</b><span>1% of escrow lost</span></span>
-            <span className="oresult-num back"><b>{usd(b.refund, 4)}</b><span>USDC back</span></span>
+            <span className="oresult-num back"><b>{usd(unopenedBack(b.escrow), 4)}</b><span>USDC back</span></span>
           </li>
         ))}
       </ol>
