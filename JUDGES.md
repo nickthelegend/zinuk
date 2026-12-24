@@ -2,6 +2,8 @@
 
 ## See it (about two minutes, no keys)
 
+Open **https://zinuk-stellar.vercel.app**, or run your own copy:
+
 ```bash
 pnpm install
 pnpm start      # prints the address; Ctrl-C stops everything
@@ -21,7 +23,7 @@ It runs, in order, and stops at the first failure:
 1. **122 Soroban contract tests** (`cargo test`; needs Rust and about 1.5 GB of disk. Use `SKIP_CONTRACTS=1` to skip).
 2. **51 SDK unit tests.**
 3. **7 MCP tests** through a real MCP client, reading live testnet.
-4. **66 tests of the page's rules:** what a launch shows at every moment.
+4. **71 tests of the page's rules:** what a launch shows at every moment, and whose lists show a clip.
 5. **Typechecks** for the SDK, MCP, API, web app and phone app.
 6. **Every line of code linked in the README** is still that function.
 7. **Every transaction linked in README.md, TESTING.md, docs/TESTNET.md and docs/LAUNCHPAD.md,** checked on Horizon testnet. Each one must exist and be `successful`.
@@ -29,7 +31,7 @@ It runs, in order, and stops at the first failure:
 
 Nothing in it needs a key or an account.
 
-## More to try (`pnpm start` still running)
+## More to try (on the live page or your own copy)
 
 1. **You.** Your garden. **Swap** buys test USDC on Stellar's own exchange.
 2. **Trade.** Open `$LANTERNS`, a sample coin: it went through sealed bids and one price, and now trades on its curve. Buy, sell, or cash in at the floor.
