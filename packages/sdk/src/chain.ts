@@ -108,6 +108,11 @@ export class ContractHandle {
     }
   }
 
+  /** What a read-only call would answer, from the ledger entry it would read. */
+  decode<T>(name: string, val: xdr.ScVal): T {
+    return this.client.spec.funcResToNative(name, val) as T;
+  }
+
   /** Sends a signed transaction and waits until it is in a ledger. */
   private async deliver(tx: Transaction | FeeBumpTransaction): Promise<{ txHash: string; resp: rpc.Api.GetTransactionResponse }> {
     try {

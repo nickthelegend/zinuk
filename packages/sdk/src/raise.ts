@@ -7,11 +7,11 @@
  * issuer's master key set to weight 0, so nobody (the founder included) can
  * ever mint SAFT outside the launchpad's rules.
  */
-import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
+import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
-import { horizonFor, inTurn, submitClassic } from "./submit.js";
+import { askAgain, horizonFor, inTurn, rpcFor, submitClassic } from "./submit.js";
 import { RAISE_ERRORS, wordsOf } from "./errors.js";
 import { landSoroban, simulatedFee, type NetworkFee, type OnFee } from "./fees.js";
 import { TESTNET, type ZinukNetwork } from "./network.js";
@@ -237,6 +237,19 @@ export async function launchOneByOne(signer: Signer, id: number) {
 }
 export async function getRaise(id: number): Promise<Raise | undefined> {
   return (await launchpad()).read<Raise | undefined>("raise", { id });
+}
+/** Many raises, 200 per request, read as ledger entries. Numbers nobody has used yet are left out. */
+export async function getRaises(ids: number[], net: ZinukNetwork = TESTNET): Promise<Raise[]> {
+  const [pad, contract, out] = [await launchpad(), new Address(net.launchpad).toScAddress(), [] as Raise[]];
+  for (let i = 0; i < ids.length; i += 200) {
+    const keys = ids.slice(i, i + 200).map((id) =>
+      xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ contract, key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Raise"), xdr.ScVal.scvU32(id)]), durability: xdr.ContractDataDurability.persistent })),
+    );
+    for (const e of (await askAgain(() => rpcFor(net).getLedgerEntries(...keys))).entries) {
+      if (e.val.type === "contractData") out.push(pad.decode<Raise>("raise", e.val.contractData.val));
+    }
+  }
+  return out.sort((a, b) => a.id - b.id);
 }
 export async function raiseCount(): Promise<number> {
   return (await launchpad()).read<number>("count");
