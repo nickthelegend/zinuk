@@ -182,7 +182,7 @@
 .raise-act .qty b { font-size: 40px; line-height: 1; font-weight: 600; }
 .raise-end { display: grid; justify-items: center; gap: 18px; text-align: center; padding: 20px 0 10px; }
 .raise-end h2 { margin: 0; font-size: clamp(32px, 3.2vw, 46px); line-height: 1; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
-.raise-end p { margin: 0; font-weight: 600; }
+.raise-end p { margin: 0; font-weight: 600; text-wrap: balance; }
 .stop-end { gap: 16px; }
 .stop-end > .btn { width: 100%; }
 .raise-act:has(.stop-end) > .txlink { margin-top: -4px; }
