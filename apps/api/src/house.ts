@@ -34,6 +34,8 @@ const CAST: { name: string; animal: Animal }[] = [
   { name: "Owl", animal: "owl" },
 ];
 export const WINDOW_SECS = 60;
+/** Bidding is open this much longer, so that the first bot can be in before anybody, at nobody's cost. */
+const HEAD_START = 7;
 /** An account sends one transaction at a time, about 5 seconds each, so a cast can keep this many openings on time. */
 const PER_CAST = 3;
 const CASTS = Math.max(1, Math.min(6, Number(process.env.ZINUK_CASTS || 1)));
@@ -198,20 +200,24 @@ export async function openPractice(m: Moment, caption: string): Promise<{ coin: 
   await prepareHouse();
   const cast = freeCast();
   promised.push(cast);
-  try {
+  const launch = async () => {
     const host = allCasts()[cast]![0]!;
     const slug = practiceSlug(m.ticker || "JUNO", () => randomInt(0, 1 << 30) / (1 << 30));
     const ext = EXT[m.mime.split(";")[0]!];
     const { result: coin, txHash } = await inTurn(host, () =>
-      launchMoment(host.signer, { slug, title: caption, media: `/media/${m.mediaHash}.${ext}`, media_hash: Buffer.from(m.mediaHash, "hex"), kind: 0 }, WINDOW_SECS, WINDOW_SECS),
+      launchMoment(host.signer, { slug, title: caption, media: `/media/${m.mediaHash}.${ext}`, media_hash: Buffer.from(m.mediaHash, "hex"), kind: 0 }, WINDOW_SECS + HEAD_START, WINDOW_SECS),
     );
-    const run = startRun(coin, slug, true, cast, WINDOW_SECS);
+    const run = startRun(coin, slug, true, cast, WINDOW_SECS + HEAD_START);
     log(run, "launch", host.name, `launched $${slug}`, txHash);
-    void play(run).catch((e) => finish(run, e));
-    return { coin, slug, txHash };
-  } finally {
-    promised.splice(promised.indexOf(cast), 1);
-  }
+    return { run, txHash };
+  };
+  const { run, txHash } = await launch().finally(() => promised.splice(promised.indexOf(cast), 1));
+  // Whoever asked for the launch gets it once the first bot's bid is in, and still has the whole minute.
+  await new Promise<void>((seated) => {
+    setTimeout(seated, 2 * HEAD_START * 1000);
+    void play(run, seated).catch((e) => { finish(run, e); seated(); });
+  });
+  return { coin: run.coin, slug: run.slug, txHash };
 }
 
 /** Sends the sample bidders to a coin someone else launched. */
@@ -252,15 +258,19 @@ function finish(run: Kept, e?: unknown) {
   keep();
 }
 
-/** A random bid: 40 to 95 coins at 1.4 to 6.4 times the lowest price. */
-function drawBid(v: CoinView) {
+/**
+ * A random bid: 40 to 95 coins at 1.4 to 6.4 times the lowest price. The one
+ * that bids first plays the bot every launchpad knows, the one that wants to be
+ * in before the others and cheaply: it stays between 1.4 and 3 times.
+ */
+function drawBid(v: CoinView, first = false) {
   const amount = randomInt(8, 20) * 5;
-  const maxPrice = (v.config.base_price * BigInt(randomInt(14, 65))) / 10n;
+  const maxPrice = (v.config.base_price * BigInt(randomInt(14, first ? 31 : 65))) / 10n;
   return { amount, maxPrice };
 }
 
 /** Plays an opening to its end, from wherever it stands. */
-async function play(run: Kept) {
+async function play(run: Kept, seated: () => void = () => undefined) {
   const first = await coinNow(run.coin);
   const { commitEnds } = windows(first);
   const [host, ...bidders] = allCasts()[run.cast]! as [Member, ...Member[]];
@@ -271,9 +281,11 @@ async function play(run: Kept) {
   await Promise.all(
     bidders.map(async (m, i) => {
       if (again && (await bidOf(run.coin, m.address))) return;
-      await sleep(((i + 0.4) / bidders.length) * spread * 1000);
+      // The first one goes in at once, before anybody can have read the page.
+      if (i) await sleep(((i + 0.4) / bidders.length) * spread * 1000);
       if (windows(first).commitLeft < 3) return;
-      const s = sealBid(m.address, drawBid(first).amount, drawBid(first).maxPrice);
+      const { amount, maxPrice } = drawBid(first, i === 0);
+      const s = sealBid(m.address, amount, maxPrice);
       run.bids[m.name] = { amount: s.amount, maxPrice: String(s.maxPrice), salt: Buffer.from(s.salt).toString("hex") };
       keep();
       try {
@@ -282,6 +294,7 @@ async function play(run: Kept) {
       } catch (e) {
         log(run, "error", m.name, `could not bid: ${fails(e)}`);
       }
+      if (i === 0) seated();
     }),
   );
 
