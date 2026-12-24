@@ -5,27 +5,28 @@
  * Zinuk opens it and never fills it in.
  */
 import { useEffect, useRef, useState } from "react";
-import { Asset, Horizon, Keypair, Memo, Operation, TransactionBuilder, nativeToScVal, Address, rpc } from "@stellar/stellar-sdk";
-import { anchor, TESTNET, toUnits } from "@zinuk/sdk";
+import { Asset, Keypair, Memo, Operation, TransactionBuilder, nativeToScVal, Address } from "@stellar/stellar-sdk";
+import { anchor, horizonFor, rpcFor, submitClassic, TESTNET, toUnits } from "@zinuk/sdk";
 import { api } from "../lib/api";
 import { b64, passkeySign, type StoredPasskey } from "../lib/passkey";
+import { BUSY } from "../lib/quiet";
 import { Art, ErrorBox, Spinner, Tx } from "./ui";
 import { Landed } from "./motion";
 
 type Who = { kind: "classic"; keypair: Keypair } | { kind: "passkey"; pk: StoredPasskey & { accountId: string } };
 
 async function payClassic(kp: Keypair, t: anchor.Sep24Tx) {
-  const h = new Horizon.Server(TESTNET.horizonUrl);
+  const h = horizonFor(TESTNET);
   const src = await h.loadAccount(kp.publicKey());
   let memo: Memo = Memo.none();
   if (t.withdraw_memo) memo = t.withdraw_memo_type === "id" ? Memo.id(t.withdraw_memo) : t.withdraw_memo_type === "hash" ? Memo.hash(Buffer.from(t.withdraw_memo, "base64").toString("hex")) : Memo.text(t.withdraw_memo);
   const tx = new TransactionBuilder(src, { fee: "1000", networkPassphrase: TESTNET.passphrase })
     .addOperation(Operation.payment({ destination: t.withdraw_anchor_account!, asset: new Asset("USDC", TESTNET.usdcIssuer), amount: t.amount_in! }))
     .addMemo(memo)
-    .setTimeout(120)
+    .setTimeout(60)
     .build();
   tx.sign(kp);
-  return (await h.submitTransaction(tx)).hash;
+  return submitClassic(h, tx);
 }
 
 async function payPasskey(pk: StoredPasskey & { accountId: string }, t: anchor.Sep24Tx) {
@@ -42,7 +43,7 @@ async function payPasskey(pk: StoredPasskey & { accountId: string }, t: anchor.S
 
 export function CashOut({ who, max }: { who: Who; max: number }) {
   const [amount, setAmount] = useState("1");
-  const [phase, setPhase] = useState<"idle" | "auth" | "form" | "paying" | "sent" | "done">("idle");
+  const [phase, setPhase] = useState<"idle" | "auth" | "form" | "paying" | "stopped" | "sent" | "done">("idle");
   const [err, setErr] = useState<string | null>(null);
   const [tx, setTx] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -64,7 +65,7 @@ export function CashOut({ who, max }: { who: Who; max: number }) {
         jwt = await anchor.sep10Token(a, who.keypair);
         account = who.keypair.publicKey();
       } else {
-        const latest = (await new rpc.Server(TESTNET.rpcUrl).getLatestLedger()).sequence;
+        const latest = (await rpcFor(TESTNET).getLatestLedger()).sequence;
         const ch = await anchor.sep45Challenge(a, who.pk.accountId, latest);
         const assertion = await passkeySign(who.pk.credentialId, new Uint8Array(Buffer.from(ch.payload, "hex")));
         jwt = await anchor.sep45Token(a, who.pk.accountId, new Uint8Array(Buffer.from(who.pk.publicKey, "hex")), ch, assertion);
@@ -103,7 +104,8 @@ export function CashOut({ who, max }: { who: Who; max: number }) {
       if (["error", "expired", "refunded"].includes(t.status)) throw new Error(`The anchor marked this withdrawal ${t.status}${t.message ? `: ${t.message}` : ""}.`);
     } catch (e) {
       setErr((e as Error).message);
-      if (phaseRef.current === "paying") setPhase("form");
+      // It pays again by itself only when nothing was sent. After anything else the first payment may still land.
+      if (phaseRef.current === "paying") setPhase((e as Error).message === BUSY ? "form" : "stopped");
     }
     setTimeout(poll, 4000);
   }
