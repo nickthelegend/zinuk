@@ -1,6 +1,6 @@
 # Testing
 
-Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing is in the README under [What is not live](README.md#what-is-not-live). GitHub's CI ([ci.yml](.github/workflows/ci.yml)) does not start while this repository is private; it starts by itself once it is public. Until then the full run on a clean checkout, on one Mac, is what counts: on Dec 23 a fresh clone of `ff3d35b` passed all 122 contract tests. On Dec 24, with the same contracts, a fresh clone of `09111f7` was installed from the lockfile and passed every typecheck and the SDK, MCP, web and server tests. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
+Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing is in the README under [What is not live](README.md#what-is-not-live). GitHub's CI ([ci.yml](.github/workflows/ci.yml)) does not start while this repository is private. Once it is public it runs with every push, or by hand. Until then the full run on a clean checkout, on one Mac, is what counts: on Dec 23 a fresh clone of `ff3d35b` passed all 122 contract tests. On Dec 24, with the same contracts, a fresh clone of `09111f7` was installed from the lockfile and passed every typecheck and the SDK, MCP, web and server tests. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
 
 ## Summary
 
@@ -12,9 +12,9 @@ Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
 | API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, two people asking at once, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **49** | passed |
 | Web app: what a launch does moment by moment, two ways to open one bid, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **80** | passed |
-| Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, somebody else who is quicker, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **30** | passed: 15 tests, each at 1440 and 390 |
+| Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, somebody else who is quicker, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **32** | passed: 16 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **367** | |
+| **Total automated** | | **369** | |
 
 ### Contract tests by crate
 
@@ -152,7 +152,9 @@ With a startup that one visitor stops, and somebody else who launches a moment e
 | `1a0ab26`, the sample startups can be switched off | Every typecheck, the SDK, MCP and web tests, and the server's 49, from a clean clone |
 | `574d53e`, that one test gets more time | The test itself, just before the commit |
 
-`0411bbb`, which is online, differs from that only in this file and one link in the README. An earlier run of the startup, from the clean clone of `cc42ba8` at 1440, was stopped by our own limit of 176 seconds, because the server had just started and still had to make its first token.
+`0411bbb` differs from that only in this file and one link in the README. An earlier run of the startup, from the clean clone of `cc42ba8` at 1440, was stopped by our own limit of 176 seconds, because the server had just started and still had to make its first token.
+
+The 16th test, somebody who comes too late for a sample startup, came with `a6647f8`, a change of the page alone. From a clean clone of it that test, the startup that is stopped, every page, and send with claim passed at the first try at both widths, and so did every typecheck and the SDK, MCP and web tests.
 
 ### What the launch tests check
 
@@ -203,6 +205,8 @@ This test failed once on Dec 24, at `e2d5439`, and the mistake was in the test. 
 | 390 | 29 s | 59 s | 117 s | 144 s | 150 s | 153 s, [7a2fff7b…b8ae](https://stellar.expert/explorer/testnet/tx/7a2fff7b8e911647131402711d3f4db68ff83111605f8e2d6acc503de598b8ae) |
 
 In the run at 390 the server was killed with `kill -9` after 80 seconds and started again 12 seconds later; the raise went on. The first try at 1440 looked for "2 USDC in" while the page said "2.00 USDC in". The page says 2 now.
+
+The second test in that file comes too late. Its money is held back until the private round is over. Then the page says "Too late for this one" and has the same button again; one press opens a fresh startup and puts the 2 USDC into it. On chain the old one has no investor, and the new one has this visitor.
 
 `apps/api/test/stop.test.ts` does the same without a browser. It also checks that the raise passes the check every raise has to pass, that one visitor holds more than 80% of the tokens, that nothing was paid to the founder, and that our two investors took theirs back.
 
