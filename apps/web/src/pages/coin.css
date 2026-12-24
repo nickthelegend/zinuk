@@ -52,7 +52,7 @@
 .bid-row.quick .qchips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .bid-row.quick .qchips button { min-width: 0; padding: 0 2px; min-height: 44px; font-size: 14px; font-weight: 500; font-family: inherit; background: var(--surface-alt); color: var(--muted); }
 .bid-row.quick .qchips button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); }
-.bid-note { margin: 0; text-align: center; font-size: 14px; font-weight: 500; color: var(--muted); }
+.bid-note { margin: 0; text-align: center; font-size: 14px; font-weight: 500; color: var(--muted); text-wrap: balance; }
 .bid-note b { color: var(--ink); font-weight: 600; }
 .bid-note.big { font-size: 18px; padding: 10px; }
 .sealed { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; padding: 4px 6px; }
