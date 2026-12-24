@@ -8,13 +8,13 @@ Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing
 |---|---|---|---|
 | Soroban contracts | `pnpm test:contracts` | **122** | passed, 0 ignored |
 | SDK unit | `pnpm --filter @zinuk/sdk test` | **63** | passed |
-| SDK on live testnet: people bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens, many raises read at once | `pnpm --filter @zinuk/sdk test:bids` | **13** | passed |
+| SDK on live testnet: people bidding at the same moment, four launching a coin at once, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens, many raises read at once | `pnpm --filter @zinuk/sdk test:bids` | **16** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
-| API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **46** | passed |
+| API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, two people asking at once, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **48** | passed |
 | Web app: what a launch does moment by moment, two ways to open one bid, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **80** | passed |
-| Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **28** | passed: 14 tests, each at 1440 and 390 |
+| Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, somebody else who is quicker, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **30** | passed: 15 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **359** | |
+| **Total automated** | | **366** | |
 
 ### Contract tests by crate
 
@@ -127,7 +127,7 @@ Each run starts with an empty browser and a wallet made on the page. Every hash 
 
 ### Every page test, once
 
-`pnpm --filter @zinuk/web e2e` holds 13 tests. On Dec 23 there were 11, and each ran at 1440 and at 390, one after another between 22:23 and 23:45 UTC, while small fixes went in. Five of those 22 runs needed another try:
+`pnpm --filter @zinuk/web e2e` holds 15 tests. On Dec 23 there were 11, and each ran at 1440 and at 390, one after another between 22:23 and 23:45 UTC, while small fixes went in. Five of those 22 runs needed another try:
 
 - One launch test lost its bid and then had too few coins to sell. It bids higher now. Its next try stopped when this Mac couldn't look up testnet's address for a moment, and the third passed.
 - The page test started while Chrome was replacing itself with a new version.
@@ -136,7 +136,15 @@ Each run starts with an empty browser and a wallet made on the page. Every hash 
 
 On Dec 24 there were 12, and all ran again from the clean clone of `ee32129`, at both widths. 22 of the 24 runs passed at the first try. The other two, a launch and a closed tab at 390, were stopped by our own limit of 170 seconds, seconds before their end. Looking into it showed a mistake that neither test had noticed: for a bid that never opened, the page said "Collected, 0.00 USDC back" after the deposit less 1% had arrived. It names the right amount now, and both tests compare it. With that fix, at `14271a9`, the launch, both closed tabs, sorting, the launch without motion and every page ran again at both widths. All 12 runs passed at the first try.
 
-With bids that open by themselves there are 13. From the clean clone of `baccd3e`, 11 of them passed at the first try at both widths. The launch and the tab that closes while the server is asleep take up to four minutes each and are still queued on this Mac.
+With bids that open by themselves there are 13. Each passed at the first try at both widths, from clean clones of three commits:
+
+| Commit | What ran there |
+|---|---|
+| `baccd3e` | 11 of the 13 in the browser, every typecheck, and the SDK, MCP, web and server tests |
+| `b97616f`, the sealed card says bigger whether the tab may close | The closed tab, and the server that falls asleep and wakes up, once more |
+| `cf9f89b`, a new wallet's first purchase waits for a Horizon node that lags | The launch, the server that never answers, every typecheck, the SDK, MCP and web tests, and the 12 on testnet, one file after another (`--no-file-parallelism`) |
+
+With a startup that one visitor stops, and somebody else who launches a moment earlier, there are 15. From the clean clone of `cc42ba8` the startup passed at 390 at the first try. At 1440 our own limit of 176 seconds stopped the first try, because the server had just started and still had to make its first token; the second passed. The other test passed at both widths in the working folder.
 
 ### What the launch tests check
 
@@ -147,6 +155,20 @@ With bids that open by themselves there are 13. From the clean clone of `baccd3e
 - The page has said "You can close this tab." All of the browser's pages are closed, and it comes back when the launch is over. The bid was opened, and the bidder's own account had sent nothing since: [f0b5a47b…d4ca](https://stellar.expert/explorer/testnet/tx/f0b5a47b6f07b3761c67cb2517aa649a2c6801f2c4ee516b970e461938a3d4ca) sealed, tab closed → [8dacadb1…3f35](https://stellar.expert/explorer/testnet/tx/8dacadb181ef75831b7183ed82e133e4d459a9be94305c803a9f670c25a43f35) opened by an account of our server.
 - The server stops answering, and the page says to stay. It answers again, and the page says that the tab may close. Then the tab can't ask whether the server is at it already, so both open the bid at the same moment. No error shows up.
 - The server never answers and the tab closes anyway. The page had said "Our server is asleep. Stay until it opens, or lose 1%." Whoever comes back after everything is over reads "Never opened" and collects the deposit less 1%; the page names the same amount before and after.
+
+### People who press at the same moment
+
+A coin, a gift, a tip and a raise take the next number of their contract. A transaction says beforehand which entries it will write, so two that were simulated on the same ledger plan for the same number. One gets it. The other is in the ledger as failed ("outside of the footprint") and has cost about 0.001 XLM; nothing else moved. Only then it is simulated, signed and sent again, up to three times, so nobody pays twice.
+
+`packages/sdk/test/testnet/at-once.test.ts` does it with new accounts on testnet:
+
+- Four people launch a coin at once, and each has one in the end. In one run the fourth needed all four tries: too late in ledgers [6423276](https://stellar.expert/explorer/testnet/tx/3983ac90d6c1ce2e15f6e9ac012cd16081b79942252de58140a200efcb20e129 "failed"), [6423277](https://stellar.expert/explorer/testnet/tx/e4760a3328629767d532af3e6afa1f28f9c66d56f62f92af36fa52fc0610f237 "failed") and [6423279](https://stellar.expert/explorer/testnet/tx/5f5e1986ca79dd118f6372174ee172de3135efd95f81b20cc8de6357c4eb9988 "failed"), launched in [6423281](https://stellar.expert/explorer/testnet/tx/078d921cd027eee922942470bfe9d928dc356502357651cf9519a2e55cf59b87). Until then we stopped after three tries, and that person would have read an error. More than four at once can still end that way.
+- Two people send a gift at once, and the money leaves each wallet once.
+- Two founders open a raise at once, and the later one keeps its full times.
+
+`apps/api/test/at-once.test.ts` asks our own server for two things at the same moment. Two practice launches came after 18.9 and 22.7 seconds, two startups to stop after 8.0 and 12.4 seconds.
+
+In the browser, `post.spec.ts` holds the page's launch back until another wallet has launched. The first try [fails](https://stellar.expert/explorer/testnet/tx/f60b98b9a28bf8527f07945af0b1987e5dcae6bc432c1fe8945734ade66bb7c9 "failed"), the page says "Others were quicker. Sending it again.", and the second [lands](https://stellar.expert/explorer/testnet/tx/ba5ae76d722f7f8232b57286a3169195cc58d0b117962c86d7df524eb80b5eb6). The wallet in the page signs by itself; it only asks again if the network cost reads differently by then.
 
 ### A bid that opens without its bidder
 
@@ -178,7 +200,18 @@ In the run at 390 the server was killed with `kill -9` after 80 seconds and star
 
 `apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists. The server's tests check the same for our own sample clips under a stranger's words, and refuse a coin that is called something else on chain.
 
-### On the live page (2026-12-24, 16:59 to 17:06 UTC)
+### A closed tab, on the live page (2026-12-24, 19:46 to 19:54 UTC)
+
+Page and server at `f388214`. At each width somebody with a new wallet joins a practice launch, seals, closes the tab as soon as the page says so, comes back two minutes later and collects. The bidder's own account sent nothing in between. Both passed at the first try.
+
+| Width | Sealed | Tab closed | Opened by our server | Back | Collected |
+|---|---|---|---|---|---|
+| 1440 | [c53c2b00…3416](https://stellar.expert/explorer/testnet/tx/c53c2b0019fa984c05172499a8b99c83acf33ff803348f8c00665f3a3f623416) | 19:49:33 | [ed5b6d39…9d5e](https://stellar.expert/explorer/testnet/tx/ed5b6d39656079b78649702c9e860a2515d6c11f7c3af5fa6886099e331a9d5e) | 19:51:33 | [2c3da89d…2e4b](https://stellar.expert/explorer/testnet/tx/2c3da89d062e09ff8cf8a0ca3830bcd003adf3db7749282e8546c25ac8112e4b) |
+| 390 | [ce6ded57…3a65](https://stellar.expert/explorer/testnet/tx/ce6ded57d887dbae7b08c2a43f603b4b3f65a9f896686a33266909a821633a65) | 19:52:24 | [c5be3f85…a843](https://stellar.expert/explorer/testnet/tx/c5be3f85814013ebefc2f7218261d08b81f5505ee0ef9904cc3fe25bbc3fa843) | 19:54:24 | [82189bb2…b576](https://stellar.expert/explorer/testnet/tx/82189bb21716045f3cb55eff9e872e85b0775a8f937f053fe32b1f9db235b576) |
+
+**A new container between sealing and the bell.** A bid was sealed ([e6948dc1…27cd](https://stellar.expert/explorer/testnet/tx/e6948dc157ff5c27cf2a307e17e15c0233082295c50849ac35553a5450c127cd)) and handed over with 57 seconds left. Two seconds later the server's container was replaced by a new one; the server didn't answer for about 6 seconds. The new one found the locked bid on the volume and opened it ([a69b66ea…3a7d](https://stellar.expert/explorer/testnet/tx/a69b66ea3bba118182c0ed292b1bb27649e1846d7549ac661d5d04f1e4343a7d)).
+
+### A launch on the live page (2026-12-24, 16:59 to 17:06 UTC)
 
 One practice launch at each width against https://zinuk-stellar.vercel.app at `e17da52`, each with a new wallet. The times count from the tap on "Bid in a practice launch". Making the wallet, getting its test USDC and launching the coin come first, so the whole minute is left for bidding.
 
@@ -360,7 +393,7 @@ Earlier runs from the same day are kept too (`2026-12-17T19-*` and `20-23`/`20-3
 What running them in parallel found, and what changed:
 
 - **Posted media did not load in the phone app** (feed, coin, reels, trader). Under `/mobile` the API base was "", so stored media was a root-relative `/media/<sha>` path; the web build prefixes root-relative image sources with its `/mobile` base, the request got the app shell back, and nothing drew. The base is now the page's origin. Clip posts also now carry a poster frame.
-- **"Cannot read properties of undefined (reading 'type')" when two raises started together.** Root cause: the launchpad numbers raises from a counter in instance storage. Two `create` calls simulated in the same ledger both plan to write raise #N; the second to land writes #N+1, outside its footprint, and fails on chain, and parsing that failed result threw the error above. The factory (coin index), gifts (gift id) and kol (tip id) work the same way, and parallel launches and tips failed for the same reason. `ContractHandle.write` now checks the on-chain status first: `launch`, `send`, `create` and `tip` re-simulate and resend up to twice, and any other failed transaction gets a readable "failed on chain" error. (A contract-side fix, such as per-caller ids, would need a redeploy.)
+- **"Cannot read properties of undefined (reading 'type')" when two raises started together.** Root cause: the launchpad numbers raises from a counter in instance storage. Two `create` calls simulated in the same ledger both plan to write raise #N; the second to land writes #N+1, outside its footprint, and fails on chain, and parsing that failed result threw the error above. The factory (coin index), gifts (gift id) and kol (tip id) work the same way, and parallel launches and tips failed for the same reason. `ContractHandle.write` now checks the on-chain status first: `launch`, `send`, `create` and `tip` simulate, sign and send again, up to three times ([how that is tested](#people-who-press-at-the-same-moment)), and any other call that fails on chain says so in plain words. (A contract-side fix, such as per-caller ids, would need a redeploy.)
 - **"That step isn't open right now" on opening a private bid.** The page used the wall clock, and the ledger's close time trails it by seconds. The raise page now runs 8 s behind, and demo raises give 90 s (was 30 s) to open bids.
 - **tx_bad_seq on a gift claim** when two claims ran together: every sponsored call is sourced from the one sponsor account. The API now sends sponsored transactions one at a time.
 

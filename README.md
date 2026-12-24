@@ -48,12 +48,12 @@ All by our own test wallets.
 | A raise's lottery uses public randomness | [65f39fad…a1a8](https://stellar.expert/explorer/testnet/tx/65f39fad2939992183eb5ee18af4cae4252b8e9b86c17c230aa4ab586480a1a8) | [`contracts/raise/src/lib.rs:584`](contracts/raise/src/lib.rs#L584) |
 | Raise money waits until holders had time to stop it | [909d5cb2…35e1](https://stellar.expert/explorer/testnet/tx/909d5cb271e62bee8eb182821b8de935a22a6dff37bf723dd617ad49fc0435e1) | [`contracts/raise/src/lib.rs:818`](contracts/raise/src/lib.rs#L818) |
 | Money sent with a link is claimed with a passkey: no wallet, no fee | [4e066c86…127b](https://stellar.expert/explorer/testnet/tx/4e066c862bd9a0c136044b00614cf34ca541200867b3a518d16e9d51a489127b) sent → [e0991810…b4fd](https://stellar.expert/explorer/testnet/tx/e0991810281297fa19c86f3b2c90002addcfea106fd68c9cf498296d63c2b4fd) claimed | [`contracts/gifts/src/lib.rs:192`](contracts/gifts/src/lib.rs#L192), [`contracts/account/src/lib.rs:111`](contracts/account/src/lib.rs#L111) |
-| Pay in XLM, and the other person gets exact USDC | [c76a5da0…5bd6](https://stellar.expert/explorer/testnet/tx/c76a5da0730507ae66f9d18297d1df90ad3ea374004437b980de6de4a46b5bd6) | [`packages/sdk/src/money.ts:108`](packages/sdk/src/money.ts#L108) |
+| Pay in XLM, and the other person gets exact USDC | [c76a5da0…5bd6](https://stellar.expert/explorer/testnet/tx/c76a5da0730507ae66f9d18297d1df90ad3ea374004437b980de6de4a46b5bd6) | [`packages/sdk/src/money.ts:111`](packages/sdk/src/money.ts#L111) |
 | An AI agent can tip a creator | [07c6bbd2…a3ae](https://stellar.expert/explorer/testnet/tx/07c6bbd2cb8a7bad36d7b65b958c858e164794d03bafc679dead19fa6266a3ae) | [`packages/mcp/src/server.ts`](packages/mcp/src/server.ts) |
 
 Before Dec 23 a launch could take more winners than one Stellar transaction can settle: a full one could never have been paid out. The contracts were replaced that night. Now both take at most 64, measured with every place taken.
 
-122 contract tests and 359 tests in all: [TESTING.md](TESTING.md). `bash scripts/verify.sh` runs all that need no browser and no wallet, and looks up every transaction linked in these docs on Horizon.
+122 contract tests and 366 tests in all: [TESTING.md](TESTING.md). `bash scripts/verify.sh` runs all that need no browser and no wallet, and looks up every transaction linked in these docs on Horizon.
 
 ## What is not live
 
