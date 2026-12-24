@@ -21,7 +21,7 @@ bash scripts/verify.sh
 It runs, in order, and stops at the first failure:
 
 1. **122 Soroban contract tests** (`cargo test`; needs Rust and about 1.5 GB of disk. Use `SKIP_CONTRACTS=1` to skip).
-2. **56 SDK unit tests.**
+2. **57 SDK unit tests.**
 3. **7 MCP tests** through a real MCP client, reading live testnet.
 4. **72 tests of the page's rules:** what a launch shows at every moment, and whose lists show a clip.
 5. **Typechecks** for the SDK, MCP, API, web app and phone app.
