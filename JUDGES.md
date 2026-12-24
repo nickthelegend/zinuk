@@ -37,7 +37,8 @@ Nothing in it needs a key or an account.
 2. **Trade.** Open `$LANTERNS`, a sample coin: it went through sealed bids and one price, and now trades on its curve. Buy, sell, or cash in at the floor.
 3. **Send.** Put 1 USDC in a link and open the link in a private window: a passkey claims it, with no wallet and no fee.
 4. **Tips.** Look up any Bluesky name (try `bsky.app`) and tip it. The tip waits until that person claims it.
-5. **Launches → Startups.** **Lantern Night**, a sample raise of ours, sells tickets until Jan 22: buy one with your test money. Then press **Start a raise**: minutes instead of days, and labelled so. Seal a private bid, buy tickets, draw the lottery, then release or veto a step.
+5. **Launches → Startups → Put in 2 test dollars.** After about two minutes our founder asks for the first half, although nothing is done. Press **Stop it** and take your 2 USDC back.
+6. **More startups.** **Lantern Night**, a sample raise of ours, sells tickets until Jan 22: buy one with your test money. Then press **Start a raise**: minutes instead of days, and labelled so. Seal a private bid, buy tickets, draw the lottery, then release or veto a step.
 6. **Launch.** Post a clip (yours or a sample) and it becomes a coin. Haiku drafts the words if there is a key.
 
 Re-run a whole flow on testnet with fresh accounts:

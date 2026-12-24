@@ -8,13 +8,13 @@ Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing
 |---|---|---|---|
 | Soroban contracts | `pnpm test:contracts` | **122** | passed, 0 ignored |
 | SDK unit | `pnpm --filter @zinuk/sdk test` | **63** | passed |
-| SDK on live testnet: people bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens | `pnpm --filter @zinuk/sdk test:bids` | **12** | passed |
+| SDK on live testnet: people bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens, many raises read at once | `pnpm --filter @zinuk/sdk test:bids` | **13** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
-| API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **45** | passed |
+| API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **46** | passed |
 | Web app: what a launch does moment by moment, two ways to open one bid, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **80** | passed |
-| Web app in Chrome, live testnet: a launch, a tab closed after sealing, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **26** | 22 of 26 runs passed; the other four are queued (13 tests, each at 1440 and 390) |
+| Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **28** | passed: 14 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **355** | |
+| **Total automated** | | **359** | |
 
 ### Contract tests by crate
 
@@ -160,6 +160,21 @@ With bids that open by themselves there are 13. From the clean clone of `baccd3e
 - All four bids are open afterwards with the numbers that were sealed. The server's eight accounts sent exactly three calls, the open tab one, and none was refused on chain.
 
 `packages/sdk/test/unit/timelock.test.ts` locks and opens bids with real rounds of drand, and refuses the signature of any other round and a text that was changed.
+
+### A startup that one visitor stops
+
+`apps/web/e2e/stop.spec.ts` comes with an empty browser, presses "Put in 2 test dollars", waits for our founder's claim, presses "Stop it" and takes the money back. Horizon then has to show 2 USDC out of the wallet and 2 USDC into it. Times count from opening the page on Dec 24, the new wallet and its test USDC included:
+
+| Width | 2 USDC in | They count | Our two investors | The founder asks | Stopped | Money back |
+|---|---|---|---|---|---|---|
+| 1440 | 33 s | 61 s | 117 s | 148 s | 151 s | 157 s, [5c8da547…7ca2](https://stellar.expert/explorer/testnet/tx/5c8da5473341fe5fc75ca491bc7ef4bce6e8e5d83ab28927d9f5395259617ca2) |
+| 390 | 29 s | 59 s | 117 s | 144 s | 150 s | 153 s, [7a2fff7b…b8ae](https://stellar.expert/explorer/testnet/tx/7a2fff7b8e911647131402711d3f4db68ff83111605f8e2d6acc503de598b8ae) |
+
+In the run at 390 the server was killed with `kill -9` after 80 seconds and started again 12 seconds later; the raise went on. The first try at 1440 looked for "2 USDC in" while the page said "2.00 USDC in". The page says 2 now.
+
+`apps/api/test/stop.test.ts` does the same without a browser. It also checks that the raise passes the check every raise has to pass, that one visitor holds more than 80% of the tokens, that nothing was paid to the founder, and that our two investors took theirs back.
+
+### A stranger's clip
 
 `apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists. The server's tests check the same for our own sample clips under a stranger's words, and refuse a coin that is called something else on chain.
 

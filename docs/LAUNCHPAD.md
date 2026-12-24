@@ -68,6 +68,22 @@ Raised USDC stays in the contract. The founder lists milestones (percent of the 
 
 The founder deposits `refund_bonus` at creation. If the minimum (`soft_cap`) isn't reached, every investor gets their full escrow back. The bonus is shared by those whose money was at risk, in proportion to it: opened private bids, as far as the private cap would have taken them, and public tickets. A bid that stayed sealed gets its deposit back and nothing more. If the raise launches, or nobody took part, the bonus returns to the founder. On the earlier contract, raise #2 on testnet took the failed path from the web app (draw [8e139401…9a03](https://stellar.expert/explorer/testnet/tx/8e13940128f09b658700cf6f202e56d9e82b2996ef3ef539633c0b9939c29a03), refund [6b9e0ff4…f2b9](https://stellar.expert/explorer/testnet/tx/6b9e0ff447b89918ca1fc7a09c0a16fdf3dfdcb1a2b2b2e1a6f4eae5b544f2b9)).
 
+## 6. A sample that a visitor stops
+
+**Launches → Startups → Put in 2 test dollars** opens an ordinary raise on this contract for one visitor, with the shortest times a demo raise may have. Our server plays the founder and two investors, and the page says that the founder is ours. Everything the visitor does is signed in their own browser.
+
+| About | What happens |
+|---|---|
+| 0 s | Our founder opens the raise: 4 USDC at most, two steps of 50%, 30% of the tokens can stop one |
+| 10 s | The visitor pays 2 USDC into the private round; the public sale can't start before a minute has passed after it |
+| 40 s | The visitor's browser opens the bid |
+| 95 s | Our two investors buy tickets for 0.2 USDC each, so little that the visitor alone can stop the founder |
+| 120 s | The drand number is out, the raise is drawn |
+| 130 s | The founder claims the first step with the words "Almost done. Trust me." Nothing is done. |
+| then | The visitor presses **Stop it** and takes the 2 USDC back. Our investors take theirs. |
+
+A visitor who closes the tab before the bid is open can collect the 2 USDC again after the draw, because then nobody else buys and the raise misses its minimum. Whoever leaves later can come back and stop the founder for 24 hours. After that anyone could release the first half to the founder, as in any raise: that is what the time for a veto means.
+
 ## Limits
 
 - At most 64 investors in one raise, because one Stellar transaction has to unfreeze them all, and 8 milestones. Measured with every place taken, the longest texts and a twelve-letter token: the launch writes 13.7 of the 16.4 KB of events a transaction may have, and touches 138 of 400 ledger entries; the draw writes 65 of 200 entries and 34.9 of 132 KB. With 100 investors, the limit until Dec 23 2026, the launch would have written 16.8 KB, and no raise that full could ever have launched.
