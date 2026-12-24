@@ -119,6 +119,18 @@ export function ladderPlaces(l: Ladder, width: number): Place[] {
 /** How wide a bud of `amount` coins is, on the same measure for the draft and the result. */
 export const widthOf = (amount: number, units: number, width: number) => (amount / Math.max(1, units * 1.35)) * width;
 
+/** A label on the picture, in pixels, from its top left corner. */
+export interface Box { x: number; y: number; w: number; h: number }
+/** Where the top of a label belongs so that it touches none of the others: as it is, or further up (-1) or down (1). */
+export function standClear(me: Box, others: Box[], way: -1 | 1, gap = 5): number {
+  let y = me.y;
+  for (const o of [...others].sort((a, b) => (b.y - a.y) * -way)) {
+    if (Math.abs(me.x + me.w / 2 - o.x - o.w / 2) >= (me.w + o.w) / 2 + gap || y >= o.y + o.h + gap || y + me.h + gap <= o.y) continue;
+    y = way < 0 ? o.y - gap - me.h : o.y + o.h + gap;
+  }
+  return y;
+}
+
 /* ---------- the opening, second by second ---------- */
 export const BEAT = { open: 0, rise: 1.5, stop: 3.3, bloom: 4.0, crouch: 3.75, leap: 4.2, land: 5.85, cheer: 6.05, sit: 7.25, end: 8.2 } as const;
 export interface Beat {

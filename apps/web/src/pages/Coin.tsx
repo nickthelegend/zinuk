@@ -22,14 +22,14 @@ import { Art, ErrorBox, I, Icon, Sheet, Skeleton, Spinner, State, Tx } from "../
 import { api, mediaUrl, isPhoto, type HouseRun, type Moment } from "../lib/api";
 import { bidFor, loadHouse, saveBid, useAsync, type SavedBid } from "../lib/data";
 import { priceSteps } from "../lib/history";
-import { clock, acctUrl, countdown, price, ticker, txUrl, usd } from "../lib/format";
+import { clock, acctUrl, countdown, price, pricesApart, ticker, txUrl, usd } from "../lib/format";
 import { bellNow, openBid, useKeeping, type Keeping } from "../lib/bell";
 import { ThemeSwitch } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
 import { HoldButton, Pond, type PondEvent, type PondHandle } from "../pond/pond";
 import { nudge } from "../pond/rules";
 import { buzz, sound, SoundSwitch } from "../pond/sound";
-import { pondView, type Mine } from "../pond/view";
+import { pondView, tooLate, type Mine } from "../pond/view";
 import "./coin.css";
 
 function useAction() {
@@ -231,8 +231,9 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
 
   const l = view.ladder;
   const row = l.rows.find((r) => r.bidder === w.address);
+  const apart = pricesApart([l.price, ...l.rows.map((r) => r.maxPrice)]);
   const words = settled
-    ? l.sold > 0 ? `Every bud opened. One price, ${price(l.price)} USDC. ${l.rows.map((r) => `${nameOf(r.bidder, w.address)} bid up to ${price(r.maxPrice)} and ${r.won ? `won ${r.won}` : "went under"}`).join("; ")}.` : "It settled without a winning bid."
+    ? l.sold > 0 ? `Every bud opened. One price, ${apart(l.price)} USDC. ${l.rows.map((r) => `${nameOf(r.bidder, w.address)} bid up to ${apart(r.maxPrice)} and ${r.won ? `won ${r.won}` : "went under"}`).join("; ")}.` : "It settled without a winning bid."
     : `A pond with ${view.buds.length} lotus buds, one for each bid. ${c.state.bids} sealed, ${c.state.revealed} opened.${mine ? ` Yours stands at ${price(mine.price)} USDC.` : ""}`;
   const said = settled ? (row ? (row.won ? `Settled at ${price(l.price)}. You won ${row.won} coins.` : `Settled at ${price(l.price)}. Your bid went under; your USDC comes back.`) : `Settled at ${price(l.price)}.`) : step === 1 ? `${c.state.revealed} of ${c.state.bids} opened.` : sent === "sealed" || bid ? "Your bid is sealed." : sent === "sending" ? "Sealing your bid." : "";
 
@@ -355,14 +356,16 @@ function Ending({ c, bids, bid, practice, onDone, onTrade, onReplay }: { c: Coin
 function Result({ c, bids, bid, onDone }: { c: CoinView; bids: Bid[]; bid: Bid; onDone: () => void }) {
   const w = useWallet();
   const a = useAction();
-  const row = ladder(bids, c.config.auction_units).rows.find((r) => r.bidder === bid.bidder);
+  const l = ladder(bids, c.config.auction_units), row = l.rows.find((r) => r.bidder === bid.bidder);
   const won = row?.won ?? 0;
+  const price = pricesApart([l.price, bid.max_price]);
   const back = row?.back ?? unopenedBack(bid.escrow);
   return (
     <section className="result" data-won={won > 0}>
       <h2>{won ? <>You won <b>{won} coins</b></> : bid.revealed ? "Under water" : "Never opened"}</h2>
       <p>
         {won ? <><span className="mono">{price(c.state.clearing_price)} USDC</span> each, you bid <span className="mono">{price(bid.max_price)}</span></>
+          : row && tooLate(row, l) ? <>You bid the price, <span className="mono">{price(bid.max_price)}</span>, but others bid it earlier</>
           : bid.revealed ? <>You bid <span className="mono">{price(bid.max_price)}</span>, the price was <span className="mono">{price(c.state.clearing_price)}</span></>
           : "1% of what it locked went to the holders."}
       </p>

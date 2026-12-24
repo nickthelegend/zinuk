@@ -14,11 +14,18 @@ export function usd(units: bigint | number | string, max = 2): string {
   return n.toLocaleString("en-US", { minimumFractionDigits: Math.min(2, max), maximumFractionDigits: max });
 }
 /** Per-coin price (quote units per coin). */
-export function price(units: bigint | number | string): string {
+export function price(units: bigint | number | string, digits = 4): string {
   const n = Number(BigInt(units)) / 1e7;
   if (n === 0) return "0";
-  if (n < 0.0001) return n.toExponential(2);
-  return n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  if (n < 0.0001) return n.toExponential(digits - 2);
+  return n.toLocaleString("en-US", { maximumSignificantDigits: digits });
+}
+/** For prices that stand side by side: more digits as soon as two different ones would look the same. */
+export function pricesApart(all: bigint[]): (units: bigint) => string {
+  const kinds = [...new Set(all)];
+  let digits = 4;
+  while (digits < 12 && new Set(kinds.map((v) => price(v, digits))).size < kinds.length) digits++;
+  return (v) => price(v, digits);
 }
 export const ago = (iso: string | number) => {
   const t = typeof iso === "number" ? iso * 1000 : Date.parse(iso);

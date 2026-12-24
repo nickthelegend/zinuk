@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ladder, type Bid } from "@zinuk/sdk";
 import {
-  BEAT, beatAt, catchAt, coinAt, damp, FINISHED, headingAt, heightOf, hold, HOLD_SECS, ladderPlaces, leapAt, nudge, OPEN_HOLD, PLOT, priceAt, scaleFor, sealedPlaces, standAt, ticksFor, waterAt, waveAt, widthOf, type Hold,
+  BEAT, beatAt, catchAt, coinAt, damp, FINISHED, headingAt, heightOf, hold, HOLD_SECS, ladderPlaces, leapAt, nudge, OPEN_HOLD, PLOT, priceAt, scaleFor, sealedPlaces, standAt, standClear, ticksFor, waterAt, waveAt, widthOf, type Hold,
 } from "./rules";
+import { tooLate } from "./view";
 
 const BASE = 10_000n;
 const bid = (bidder: string, amount: number, times: number): Bid => ({
@@ -186,4 +187,28 @@ describe("motion", () => {
     expect(coinAt(BEAT.end, 13, -3, 1, arc)).toBeNull();
   });
   it("flattens the water for the price line", () => expect(waveAt(3, 1, 7, 1)).toBeCloseTo(0));
+});
+
+describe("your price stands clear of the others", () => {
+  const me = { x: 100, y: 200, w: 70, h: 30 };
+  it("stays where it is when nothing is near", () => {
+    expect(standClear(me, [], -1)).toBe(200);
+    expect(standClear(me, [{ x: 200, y: 200, w: 40, h: 17 }, { x: 110, y: 260, w: 40, h: 17 }], -1)).toBe(200);
+  });
+  it("moves up above a neighbour, and above the next one it would meet there", () => {
+    expect(standClear(me, [{ x: 160, y: 205, w: 40, h: 17 }], -1)).toBe(170);
+    expect(standClear(me, [{ x: 160, y: 205, w: 40, h: 17 }, { x: 60, y: 172, w: 50, h: 17 }], -1)).toBe(137);
+  });
+  it("moves down when it hangs under the water", () => {
+    expect(standClear(me, [{ x: 160, y: 205, w: 40, h: 33 }], 1)).toBe(243);
+  });
+});
+
+describe("two bids at the same price", () => {
+  it("the later one of them, when it won nothing, is told apart in words", () => {
+    // A real launch of Dec 24: 200 coins, and two bids at 0.0055.
+    const l = ladder([bid("a", 60, 1.9), bid("b", 95, 5.5), bid("c", 60, 6), bid("d", 50, 5.7), bid("e", 55, 5.5)], 200);
+    expect(l.price).toBe(55_000n);
+    expect(l.rows.filter((r) => tooLate(r, l)).map((r) => r.bidder)).toEqual(["e"]);
+  });
 });

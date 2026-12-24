@@ -5,13 +5,14 @@
  */
 import { Component, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { useReducedMotion } from "motion/react";
-import { price as fmt } from "../lib/format";
+import { price as fmt, pricesApart } from "../lib/format";
 import { useTheme } from "../lib/theme";
 import { cameraFor, FRONT, headOf, heightAt, PondEngine, project, type Bud, type BudView, type PondEvent, type PondView } from "./engine";
 import { drawFlat, loadArt, type Art } from "./flat";
 import { FROG, loadFirst, loadFrog, type Pictures } from "./poses";
-import { heightOf, nudge, priceAt, ticksFor } from "./rules";
+import { heightOf, nudge, priceAt, standClear, ticksFor, type Box } from "./rules";
 import { buzz, sound } from "./sound";
+import { tooLate } from "./view";
 import "./pond.css";
 
 const Scene = lazy(() => import("./scene"));
@@ -80,7 +81,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
   const [sized, setSized] = useState(false);
   const dirty = useRef(true);
   const owner = useRef<"flat" | "3d">("flat");
-  const art = useRef<Art>({}), frog = useRef<Pictures>({});
+  const art = useRef<Art>({}), frog = useRef<Pictures>({}), aside = useRef(0);
   engine.still = still;
   dirty.current = true;
 
@@ -116,6 +117,8 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     const [fx, fy] = project(c, g.x, g.y + FROG * 0.42 * g.size, g.z);
     const flies = g.near > 0.05;
     const reach = flies ? FROG * 0.5 * g.size * c.u : f.beat ? FROG * 0.42 * g.size * c.u : 0;
+    const others: Record<string, Box[]> = { 0: [], 1: [] };
+    let yours: { el: HTMLElement; x: number; y: number; way: string } | null = null;
     for (const b of f.buds) {
       const el = tags.current.get(b.id);
       if (!el) continue;
@@ -123,8 +126,9 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       const sleeps = b.asleep > 0.5;
       const hangs = !f.beat && !b.me;
       const [x, y] = hangs ? project(c, b.x, f.level, FRONT) : project(c, b.x, sleeps ? b.y : b.y + 0.1 + headOf(b.w) * (1.02 - 0.14 * b.open), 0);
-      put(el, x, hangs ? y + 9 : sleeps ? y + 6 : y - 7);
-      const way = hangs || sleeps ? "1" : "0";
+      const way = hangs || sleeps ? "1" : "0", at = hangs ? y + 9 : sleeps ? y + 6 : y - 7;
+      if (b.me) yours = { el, x, y: at, way };
+      else put(el, x, at);
       if (el.dataset.hang !== way) el.dataset.hang = way;
       const room = Math.round(b.w * c.u);
       const size = b.me ? "me" : room < 40 ? "none" : room < 58 ? "num" : "all";
@@ -132,9 +136,21 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       const hidden = reach > 0 && (flies || !b.me) && Math.abs(x - fx) < reach + 26 && Math.abs(y - 20 - fy) < reach * 0.8 + 18;
       const show = (!f.beat || f.beat.stand > (b.me ? 0.55 : 0.93)) && !hidden ? "1" : "0";
       if (el.dataset.show !== show) el.dataset.show = show;
+      if (!b.me && f.beat && size !== "none") {
+        const w = Math.max(...[...el.children].map((c) => (c as HTMLElement).offsetWidth)), h = size === "all" ? 33 : 17;
+        others[way]!.push({ x: x - w / 2, y: way === "1" ? at : at - h, w, h });
+      }
       if (b.me && grip.current) {
         put(grip.current, x, project(c, b.x, b.y + headOf(b.w) * 0.5, 0)[1]);
       }
+    }
+    // Two bids can stand at nearly the same height. Your price then moves out until it stands clear of the others.
+    if (yours) {
+      const { offsetWidth: w = 0, offsetHeight: h = 0 } = (yours.el.firstElementChild as HTMLElement | null) ?? {};
+      const down = yours.way === "1", y = down ? yours.y : yours.y - h;
+      const want = f.beat ? standClear({ x: yours.x - w / 2, y, w, h }, others[yours.way]!, down ? 1 : -1) - y : 0;
+      aside.current = still ? want : aside.current + (want - aside.current) * Math.min(1, dt * 9);
+      put(yours.el, yours.x, yours.y + aside.current);
     }
     const [, edge] = project(c, 0, f.level, FRONT);
     put(line.current, 0, edge);
@@ -255,6 +271,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
 
   const ticks = ticksFor(engine.frame.scale);
   const sold = view.settled && view.ladder.sold > 0;
+  const shown = pricesApart([view.ladder.price, ...view.ladder.rows.map((r) => r.maxPrice)]);
   return (
     <div className="pond" ref={box} data-mode={mode} data-theme-look={theme}>
       <div className="pond-sky" aria-hidden="true"><i className="pond-moon" /><i className="pond-shore" ref={shore} /></div>
@@ -271,10 +288,10 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       <div className="pond-over" aria-hidden="true" data-lit={view.settled}>
         {ticks.map((v) => <span key={v} className="pond-tick mono" ref={(el) => void (el ? marks.current.set(v, el) : marks.current.delete(v))}><i />{fmt(BigInt(v))}</span>)}
         {!view.settled && <div className="pond-low" ref={low} data-pull="false"><span className="mono">{fmt(view.base)}</span> lowest</div>}
-        <div className="pond-line" ref={line} data-on="false">{sold && <span><b className="mono">{fmt(view.ladder.price)}</b> USDC each</span>}</div>
+        <div className="pond-line" ref={line} data-on="false">{sold && <span><b className="mono">{shown(view.ladder.price)}</b> USDC each</span>}</div>
         {view.buds.map((b) => (
           <div key={b.id} className={`pond-tag${b.me ? " me" : ""}`} data-state={b.state} ref={(el) => void (el ? tags.current.set(b.id, el) : tags.current.delete(b.id))}>
-            <Tag b={b} view={view} draft={draft} />
+            <Tag b={b} view={view} draft={draft} shown={shown} />
           </div>
         ))}
       </div>
@@ -316,10 +333,10 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
   );
 }
 
-function Tag({ b, view, draft }: { b: BudView; view: PondView; draft: { price: bigint; amount: number } }) {
+function Tag({ b, view, draft, shown }: { b: BudView; view: PondView; draft: { price: bigint; amount: number }; shown: (units: bigint) => string }) {
   if (view.settled) {
     const row = view.ladder.rows.find((r) => r.bidder === b.id);
-    return <>{row ? <b className="mono">{fmt(row.maxPrice)}</b> : null}<span>{b.name}</span></>;
+    return <>{row ? <b className="mono">{shown(row.maxPrice)}</b> : null}<span>{b.name}{row && tooLate(row, view.ladder) && ", later"}</span></>;
   }
   if (b.me) return <b className="mono">{b.state === "draft" && <svg width="10" height="18" viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 6 5 2l3.5 4M1.5 12 5 16l3.5-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}{fmt(b.state === "draft" ? draft.price : (b.price ?? 0n))}<small>USDC</small></b>;
   return <span>{b.name}</span>;

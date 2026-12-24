@@ -1,5 +1,5 @@
 /** From what the chain says to what the pond shows. Nothing is added: a bud that isn't on the chain yet is marked as yours. */
-import { ladder, type Bid, type CoinView } from "@zinuk/sdk";
+import { ladder, type Bid, type CoinView, type Ladder, type LadderRow } from "@zinuk/sdk";
 import type { BudView, PondView } from "./engine";
 
 export interface Mine {
@@ -25,3 +25,5 @@ export function pondView(c: Pick<CoinView, "config" | "state">, bids: Bid[], me:
   }
   return { base: c.config.base_price, units: c.config.auction_units, settled: c.state.settled, buds, ladder: ladder(bids, c.config.auction_units) };
 }
+/** Bid exactly the one price and won nothing: of equal bids the coin serves the earlier one first. */
+export const tooLate = (r: LadderRow, l: Ladder) => !r.won && l.sold > 0 && r.maxPrice === l.price;

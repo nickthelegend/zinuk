@@ -1,8 +1,9 @@
 /** A launch as the chain has it: one read of the coin and its whole bid book, the names in it, and who paid what. */
 import { useMemo, useState } from "react";
 import { bidBook, coinNow, fromYou, ladder, sampleAccount, unopenedBack, type Bid, type CoinView } from "@zinuk/sdk";
-import { price, short, usd } from "../lib/format";
+import { pricesApart, short, usd } from "../lib/format";
 import { useAsync } from "../lib/data";
+import { tooLate } from "../pond/view";
 import { KitAvatar } from "./kit";
 import "./opening.css";
 
@@ -25,6 +26,7 @@ export function OpeningResult({ view, bids, me }: { view: Pick<CoinView, "state"
   const l = useMemo(() => ladder(bids, view.config.auction_units), [bids, view.config.auction_units]);
   if (!l.rows.length) return null;
   const unopened = bids.filter((b) => !b.revealed);
+  const price = pricesApart([l.price, ...l.rows.map((r) => r.maxPrice)]);
   return (
     <div className="oresult">
       <ol>
@@ -35,7 +37,7 @@ export function OpeningResult({ view, bids, me }: { view: Pick<CoinView, "state"
               <b>{nameOf(r.bidder, me)}{sampleAccount(r.bidder) && <em className="sample">Sample</em>}</b>
               <span>{r.amount} coins, up to {price(r.maxPrice)}</span>
             </span>
-            <span className="oresult-num"><b>{r.won ? `${r.won} coins` : "Under water"}</b><span>{r.won ? `for ${usd(r.pays, 4)} USDC` : "pays nothing"}</span></span>
+            <span className="oresult-num"><b>{r.won ? `${r.won} coins` : "Under water"}</b><span>{r.won ? `for ${usd(r.pays, 4)} USDC` : tooLate(r, l) ? "same price, but later" : "pays nothing"}</span></span>
             <span className="oresult-num back"><b>{usd(r.back, 4)}</b><span>USDC back</span></span>
           </li>
         ))}
