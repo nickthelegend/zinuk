@@ -12,7 +12,7 @@ Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
 | API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **45** | passed |
 | Web app: what a launch does moment by moment, two ways to open one bid, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **80** | passed |
-| Web app in Chrome, live testnet: a launch, a tab closed after sealing, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **26** | 22 of 26 runs passed; the other four are queued (13 tests, each at 1440 and 390) |
+| Web app in Chrome, live testnet: a launch, a tab closed after sealing, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **26** | passed: 13 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
 | **Total automated** | | **355** | |
 
@@ -136,7 +136,13 @@ Each run starts with an empty browser and a wallet made on the page. Every hash 
 
 On Dec 24 there were 12, and all ran again from the clean clone of `ee32129`, at both widths. 22 of the 24 runs passed at the first try. The other two, a launch and a closed tab at 390, were stopped by our own limit of 170 seconds, seconds before their end. Looking into it showed a mistake that neither test had noticed: for a bid that never opened, the page said "Collected, 0.00 USDC back" after the deposit less 1% had arrived. It names the right amount now, and both tests compare it. With that fix, at `14271a9`, the launch, both closed tabs, sorting, the launch without motion and every page ran again at both widths. All 12 runs passed at the first try.
 
-With bids that open by themselves there are 13. From the clean clone of `baccd3e`, 11 of them passed at the first try at both widths. The launch and the tab that closes while the server is asleep take up to four minutes each and are still queued on this Mac.
+With bids that open by themselves there are 13. Each passed at the first try at both widths, from clean clones of three commits:
+
+| Commit | What ran there |
+|---|---|
+| `baccd3e` | 11 of the 13 in the browser, every typecheck, and the SDK, MCP, web and server tests |
+| `b97616f`, the sealed card says bigger whether the tab may close | The closed tab, and the server that falls asleep and wakes up, once more |
+| `cf9f89b`, a new wallet's first purchase waits for a Horizon node that lags | The launch, the server that never answers, every typecheck, the SDK, MCP and web tests, and the 12 on testnet, one file after another (`--no-file-parallelism`) |
 
 ### What the launch tests check
 
