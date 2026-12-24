@@ -18,9 +18,9 @@ import "./names.js";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import {
-  SAMPLE_DATA_KEY, SAMPLE_DATA_VALUE, TESTNET, balances, bidCommitment, bidOf, buyUsdc, claimRefund, coinNow, commitBid, escrowFor, friendbot, keypairSigner,
+  BusyError, SAMPLE_DATA_KEY, SAMPLE_DATA_VALUE, TESTNET, balances, bidCommitment, bidOf, buyUsdc, claimRefund, coinNow, commitBid, escrowFor, friendbot, horizonFor, keypairSigner,
   launchMoment, practiceSlug, revealBid, sealBid, settle, windows, withdrawEarnings, type Animal, type CoinView, type SampleAccount, type Signer,
 } from "@zinuk/sdk";
 import { DATA, ROOT } from "./env.js";
@@ -100,7 +100,7 @@ export function inTurn<T>(m: Member, run: () => Promise<T>): Promise<T> {
 }
 
 async function label(m: Member) {
-  const server = new Horizon.Server(TESTNET.horizonUrl);
+  const server = horizonFor(TESTNET);
   const acc = await server.loadAccount(m.address);
   if ((acc.data_attr as Record<string, string>)[SAMPLE_DATA_KEY]) return;
   const tx = new TransactionBuilder(acc, { fee: "1000", networkPassphrase: TESTNET.passphrase })
@@ -133,8 +133,12 @@ export function prepareHouse(): Promise<void> {
   preparing = fund(0).then(
     () => {
       status = { state: "ready" };
+      const more = (n: number): Promise<void> => fund(n).catch((e) => {
+        console.error(`house: sample accounts ${n + 1} are not ready, again in a minute: ${fails(e)}`);
+        setTimeout(() => void more(n), 60_000).unref();
+      });
       void (async () => {
-        for (let n = 1; n < CASTS; n++) await fund(n).catch((e) => console.error(`house: sample accounts ${n + 1} are not ready: ${fails(e)}`));
+        for (let n = 1; n < CASTS; n++) await more(n);
       })();
     },
     (e) => {
@@ -194,6 +198,17 @@ const log = (run: Kept, kind: RunStep["kind"], who: string, text: string, txHash
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const fails = (e: unknown) => (e as Error).message.slice(0, 200);
+/** Waits until testnet has room again, at most until `until` (ms). "Busy" only ends questions, so nothing was sent and nothing happens twice. */
+export async function patiently<T>(until: number, run: () => Promise<T>, wait = 2000): Promise<T> {
+  for (;;) {
+    try {
+      return await run();
+    } catch (e) {
+      if (!(e instanceof BusyError) || Date.now() > until) throw e;
+      await sleep(wait);
+    }
+  }
+}
 
 /** Launches a practice coin on a sample moment and starts the sample bidders on it. */
 export async function openPractice(m: Moment, caption: string): Promise<{ coin: string; slug: string; txHash: string }> {
@@ -271,8 +286,8 @@ function drawBid(v: CoinView, first = false) {
 
 /** Plays an opening to its end, from wherever it stands. */
 async function play(run: Kept, seated: () => void = () => undefined) {
-  const first = await coinNow(run.coin);
-  const { commitEnds } = windows(first);
+  const first = await patiently(Date.now() + 60_000, () => coinNow(run.coin));
+  const { commitEnds, revealEnds } = windows(first);
   const [host, ...bidders] = allCasts()[run.cast]! as [Member, ...Member[]];
   const spread = Math.max(0, Math.min(26, commitEnds - Date.now() / 1000 - 28));
   const again = Object.keys(run.bids).length > 0;
@@ -280,7 +295,7 @@ async function play(run: Kept, seated: () => void = () => undefined) {
   // Seal: one bid every few seconds, so they can be watched arriving.
   await Promise.all(
     bidders.map(async (m, i) => {
-      if (again && (await bidOf(run.coin, m.address))) return;
+      if (again && (await patiently(revealEnds * 1000, () => bidOf(run.coin, m.address)))) return;
       // The first one goes in at once, before anybody can have read the page.
       if (i) await sleep(((i + 0.4) / bidders.length) * spread * 1000);
       if (windows(first).commitLeft < 3) return;
@@ -289,7 +304,7 @@ async function play(run: Kept, seated: () => void = () => undefined) {
       run.bids[m.name] = { amount: s.amount, maxPrice: String(s.maxPrice), salt: Buffer.from(s.salt).toString("hex") };
       keep();
       try {
-        const { txHash } = await inTurn(m, () => commitBid(m.signer, run.coin, s.commitment, escrowFor(s.amount, s.maxPrice, first.config.escrow_lot)));
+        const { txHash } = await inTurn(m, () => patiently(commitEnds * 1000, () => commitBid(m.signer, run.coin, s.commitment, escrowFor(s.amount, s.maxPrice, first.config.escrow_lot))));
         log(run, "bid", m.name, "sealed a bid", txHash);
       } catch (e) {
         log(run, "error", m.name, `could not bid: ${fails(e)}`);
@@ -305,11 +320,11 @@ async function play(run: Kept, seated: () => void = () => undefined) {
       const b = run.bids[m.name];
       if (!b) return;
       try {
-        const there = await bidOf(run.coin, m.address);
+        const there = await patiently(revealEnds * 1000, () => bidOf(run.coin, m.address));
         const [salt, maxPrice] = [Buffer.from(b.salt, "hex"), BigInt(b.maxPrice)];
         // Only the bid that is really in the coin can be opened, and only once.
         if (!there || there.revealed || !Buffer.from(there.commitment).equals(bidCommitment(m.address, b.amount, maxPrice, salt))) return;
-        const { txHash } = await inTurn(m, () => revealBid(m.signer, run.coin, m.address, b.amount, maxPrice, salt, 40_000));
+        const { txHash } = await inTurn(m, () => patiently(revealEnds * 1000, () => revealBid(m.signer, run.coin, m.address, b.amount, maxPrice, salt, 40_000)));
         log(run, "reveal", m.name, `opened: ${b.amount} coins, up to ${Number(maxPrice) / 1e7} USDC each`, txHash);
       } catch (e) {
         log(run, "error", m.name, `could not open its bid: ${fails(e)}`);
@@ -318,20 +333,21 @@ async function play(run: Kept, seated: () => void = () => undefined) {
   );
 
   // Settle as soon as every bid is open, or when the reveal window ends.
-  let v = await coinNow(run.coin);
-  const giveUp = Date.now() + (Number(v.config.reveal_secs) + 60) * 1000;
+  const giveUp = Date.now() + (Number(first.config.reveal_secs) + 60) * 1000;
+  const look = () => patiently(giveUp, () => coinNow(run.coin));
+  let v = await look();
   while (v.phase !== "settling" && v.phase !== "trading") {
     if (Date.now() > giveUp) throw new Error("the reveal window ended but the coin would not settle");
     await sleep(2000);
-    v = await coinNow(run.coin);
+    v = await look();
   }
   if (!v.state.settled) {
     try {
-      const { txHash } = await inTurn(host, () => settle(host.signer, run.coin, 30_000));
+      const { txHash } = await inTurn(host, () => patiently(giveUp, () => settle(host.signer, run.coin, 30_000)));
       log(run, "settle", host.name, "settled the opening at one price", txHash);
     } catch (e) {
       // Anyone can settle, so someone else may have been first.
-      if (!(await coinNow(run.coin)).state.settled) throw e;
+      if (!(await look()).state.settled) throw e;
     }
   }
 
@@ -339,9 +355,9 @@ async function play(run: Kept, seated: () => void = () => undefined) {
   await Promise.all(
     bidders.map(async (m) => {
       try {
-        const there = await bidOf(run.coin, m.address);
+        const there = await patiently(giveUp, () => bidOf(run.coin, m.address));
         if (!there || there.claimed || !there.refund) return;
-        const { txHash } = await inTurn(m, () => claimRefund(m.signer, run.coin, m.address));
+        const { txHash } = await inTurn(m, () => patiently(giveUp, () => claimRefund(m.signer, run.coin, m.address)));
         log(run, "refund", m.name, "took its refund", txHash);
       } catch (e) {
         log(run, "error", m.name, `refund: ${fails(e)}`);

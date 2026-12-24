@@ -105,6 +105,7 @@ function openers(): Opener[] {
   return made;
 }
 let purse: { ready: number; xlm: number; at: string | null } = { ready: 0, xlm: 0, at: null };
+let soon: NodeJS.Timeout | undefined;
 export async function fillOpeners() {
   const left = await Promise.all(openers().map(async (o) => {
     try {
@@ -116,6 +117,9 @@ export async function fillOpeners() {
     }
   }));
   purse = { ready: left.filter((x) => x > 5).length, xlm: Math.floor(left.reduce((a, b) => a + b, 0)), at: new Date().toISOString() };
+  // Without them no bid is taken, so half an hour is too long to wait for a testnet that was only busy.
+  clearTimeout(soon);
+  if (left.includes(0)) soon = setTimeout(() => void fillOpeners(), 60_000).unref();
 }
 export const bellInfo = () => ({ accounts: purse.ready, xlm: purse.xlm, checkedAt: purse.at, waiting: held.size });
 

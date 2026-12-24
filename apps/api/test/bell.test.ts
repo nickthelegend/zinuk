@@ -136,6 +136,30 @@ it("opens at the bell what was locked, nothing before, also after a crash and wi
   expect((await calls(cat.publicKey())).refused).toBe(0);
 }, 240_000);
 
+it("goes on where it was when testnet has no room for twenty seconds: our bidders and a bid whose owner is away open, and it is worked out", async () => {
+  await vi.waitFor(async () => expect((await get("/api/house")).state).toBe("ready"), { timeout: 90_000, interval: 1000 });
+  const { result: coin } = await launchMoment(keypairSigner(host), { slug: `BUSY${Date.now().toString(36).slice(-6).toUpperCase()}`, title: "Busy (test)", media: "/media/none", media_hash: Buffer.alloc(32, 8), kind: 0 }, 60, 60);
+  const invited = await fetch(`${base}/api/house/bid`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin }) });
+  expect(invited.status).toBe(200);
+  const { commitEnds } = windows(await coinNow(coin)), bell = timelock.bellTime(commitEnds) * 1000;
+  const a = await seal(ann, coin, 25, 40_123n);
+  expect((await keep(ann, coin, await timelock.lockBid(a, timelock.bellRound(commitEnds)))).json).toMatchObject({ ready: true });
+
+  await wait(bell - 1000 - Date.now());
+  writeFileSync(CUT, "busy");
+  setTimeout(() => rmSync(CUT), 21_000);
+  await vi.waitFor(async () => expect((await coinNow(coin)).state.settled).toBe(true), { timeout: 100_000, interval: 1500 });
+  console.info(`worked out ${((Date.now() - bell) / 1000).toFixed(1)} s after the bell`);
+  expect(log).toContain("testnet is busy, 1 questions turned away");
+
+  await vi.waitFor(async () => expect((await get(`/api/house/run/${coin}`)).run.done).toBe(true), { timeout: 60_000, interval: 1500 });
+  const { steps } = (await get(`/api/house/run/${coin}`)).run as { steps: { kind: string; text: string }[] };
+  expect(steps.filter((s) => s.kind === "error")).toEqual([]);
+  expect(steps.filter((s) => s.kind === "bid")).toHaveLength(4);
+  expect(steps.filter((s) => s.kind === "reveal")).toHaveLength(4);
+  expect((await bidBook(await coinNow(coin))).map((b) => b.revealed)).toEqual([true, true, true, true, true]);
+}, 300_000);
+
 describe("how many bids it promises to open", () => {
   it("is what eight accounts can do before the time is over", async () => {
     const { fits } = await import("../src/bell.ts");
