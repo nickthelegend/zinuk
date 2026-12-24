@@ -1,7 +1,7 @@
 /**
- * One tap makes a wallet if there isn't one, asks the API
- * to launch a practice coin on testnet, and goes to it. The wallet and the
- * launch run side by side, so the bidding window isn't spent waiting.
+ * One tap makes a wallet if there isn't one, waits until there is test money in
+ * it, asks the API to launch a practice coin on testnet, and goes to it. The
+ * minute to bid starts with the launch, so none of it is spent on the wallet.
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -16,6 +16,7 @@ export function StartOpening({ label = "Start a practice launch", moment, classN
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
+  const [step, setStep] = useState<string | null>(null);
   /** Opens a practice launch. When every sample bidder is in one already, waits its turn and says how long. */
   async function open(id: string, here: () => boolean) {
     for (;;) {
@@ -40,8 +41,11 @@ export function StartOpening({ label = "Start a practice launch", moment, classN
     setBusy(true);
     onBusy?.(true);
     setErr(null);
-    if (!w.address && !w.creating) void w.create();
     try {
+      setStep("Getting your test USDC");
+      await w.ready();
+      if (!here()) return;
+      setStep(null);
       let id = moment;
       if (!id) {
         const pool = (await loadFeed()).filter((x) => isPost(x) && x.sample && x.moment);
@@ -54,12 +58,13 @@ export function StartOpening({ label = "Start a practice launch", moment, classN
       setErr((e as Error).message);
       setBusy(false);
     } finally {
+      setStep(null);
       onBusy?.(false);
     }
   }
   return (
     <>
-      <button type="button" className={className} disabled={busy} onClick={go}>{busy ? <Spinner label={wait ? `Next one in ${wait} s` : "Launching a coin on testnet…"} /> : label}</button>
+      <button type="button" className={className} disabled={busy} onClick={go}>{busy ? <Spinner label={wait ? `Next one in ${wait} s` : (step ?? "Launching a coin on testnet…")} /> : label}</button>
       <ErrorBox error={err} />
     </>
   );

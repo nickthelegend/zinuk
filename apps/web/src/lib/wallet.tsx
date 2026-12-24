@@ -24,6 +24,8 @@ export interface WalletCtx {
   create: () => Promise<void>;
   /** Buys more test USDC on the DEX, asking friendbot for XLM first if the account is out. */
   topUp: () => Promise<void>;
+  /** Comes back once there is test USDC to bid with, and makes the wallet or buys some first if there isn't. Throws when that fails. */
+  ready: () => Promise<void>;
   refresh: () => Promise<void>;
   forget: () => void;
 }
@@ -69,39 +71,43 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(t);
   }, [refresh]);
 
-  const create = useCallback(async () => {
-    setError(null);
-    const next = Keypair.random();
-    try {
-      setCreating("Asking friendbot for test XLM…");
-      await friendbot(next.publicKey());
-      localStorage.setItem(KEY, JSON.stringify({ secret: next.secret(), created: new Date().toISOString(), network: "testnet" }));
-      setKp(next);
-      setCreating("Buying test USDC with 25 XLM on the DEX…");
-      await buyUsdc(next, "25");
-      setBal(await readBalances(next.publicKey()));
-    } catch (e) {
-      setError(`Wallet setup stopped: ${(e as Error).message}`);
-    } finally {
-      setCreating(null);
-    }
+  // One at a time: whoever asks while it runs waits for the same one.
+  const running = useRef<Promise<void> | null>(null);
+  const fund = useCallback((old: Keypair | null) => {
+    running.current ??= (async () => {
+      setError(null);
+      try {
+        const k = old ?? Keypair.random();
+        if (!old || !(await readBalances(k.publicKey())).exists) {
+          setCreating("Asking friendbot for test XLM…");
+          await friendbot(k.publicKey());
+        }
+        if (!old) {
+          localStorage.setItem(KEY, JSON.stringify({ secret: k.secret(), created: new Date().toISOString(), network: "testnet" }));
+          setKp(k);
+        }
+        setCreating("Buying test USDC with 25 XLM on the DEX…");
+        await buyUsdc(k, "25");
+        setBal(await readBalances(k.publicKey()));
+      } catch (e) {
+        const m = `${old ? "Could not get test USDC" : "Wallet setup stopped"}: ${(e as Error).message}`;
+        setError(m);
+        throw new Error(m);
+      } finally {
+        setCreating(null);
+        running.current = null;
+      }
+    })();
+    return running.current;
   }, []);
-
-  const topUp = useCallback(async () => {
-    if (!kp) return;
-    setError(null);
-    try {
-      setCreating("Buying test USDC with 25 XLM on the DEX…");
-      const b = await readBalances(kp.publicKey());
-      if (!b.exists) await friendbot(kp.publicKey());
-      await buyUsdc(kp, "25");
-      setBal(await readBalances(kp.publicKey()));
-    } catch (e) {
-      setError(`Could not get test USDC: ${(e as Error).message}`);
-    } finally {
-      setCreating(null);
-    }
-  }, [kp]);
+  // These two leave their failure in `error`, where the page shows it.
+  const create = useCallback(() => fund(null).catch(() => undefined), [fund]);
+  const topUp = useCallback(async () => { if (kp) await fund(kp).catch(() => undefined); }, [kp, fund]);
+  const ready = useCallback(async () => {
+    if (running.current) return running.current;
+    if (kp && Number((await readBalances(kp.publicKey())).usdc || 0) >= 1) return;
+    return fund(kp);
+  }, [kp, fund]);
 
   // The cost of the call being sent: `ask` waits for an answer, `line` just says it.
   const [ask, setAsk] = useState<{ fee: NetworkFee; answer: (ok: boolean) => void } | null>(null);
@@ -126,8 +132,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<WalletCtx>(
-    () => ({ address: kp?.publicKey() ?? null, keypair: kp, signer: kp ? { ...keypairSigner(kp), onFee } : null, balances: bal, creating, error, create, topUp, refresh, forget }),
-    [kp, bal, creating, error, create, topUp, refresh, forget, onFee],
+    () => ({ address: kp?.publicKey() ?? null, keypair: kp, signer: kp ? { ...keypairSigner(kp), onFee } : null, balances: bal, creating, error, create, topUp, ready, refresh, forget }),
+    [kp, bal, creating, error, create, topUp, ready, refresh, forget, onFee],
   );
   return (
     <Ctx.Provider value={value}>
