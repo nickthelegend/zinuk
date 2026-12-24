@@ -1,5 +1,7 @@
 /** Zinuk API client (apps/api). Errors carry the server's readable message. */
-import type { SampleAccount } from "@zinuk/sdk";
+import { Buffer } from "buffer";
+import type { Keypair } from "@stellar/stellar-sdk";
+import { writeMessage, type SampleAccount } from "@zinuk/sdk";
 
 export const API = (import.meta.env.VITE_ZINUK_API as string | undefined) ?? (import.meta.env.VITE_JUNO_API as string | undefined) ?? "";
 
@@ -79,7 +81,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const j = await r.json().catch(() => ({}));
   // No words of its own: the answer came from whatever stands before the server.
-  if (!r.ok) throw Object.assign(new Error(j.error ?? (r.status >= 500 ? "Zinuk's server isn't answering. Try again in a minute." : `API ${r.status}`)), { wait: typeof j.wait === "number" ? j.wait : undefined });
+  if (!r.ok) throw Object.assign(new Error(j.error ?? (r.status >= 500 ? "Zinuk's server isn't answering. Try again in a minute." : `API ${r.status}`)), { wait: typeof j.wait === "number" ? j.wait : undefined, answered: !!j.error });
   return j as T;
 }
 const post = <T>(path: string, body: unknown) => call<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -94,6 +96,18 @@ export const api = {
   house: () => call<House>("/api/house"),
   openPractice: (moment: string) => post<{ coin: string; slug: string; txHash: string }>("/api/house/open", { moment }),
   inviteBidders: (coin: string) => post<HouseRun>("/api/house/bid", { coin }),
+  /** Hands over a bid locked until the bell, signed by the bidder. Says back the hash of the text it holds. */
+  keepBid: (kp: Keypair, coin: string, text: string) => {
+    const path = `/api/bids/${coin}`, body = JSON.stringify({ text }), ts = String(Date.now());
+    const sig = Buffer.from(kp.sign(Buffer.from(writeMessage("POST", path, ts, body)))).toString("base64");
+    return call<{ kept: string; ready: boolean }>(path, { method: "POST", headers: { "content-type": "application/json", "x-juno-wallet": kp.publicKey(), "x-juno-ts": ts, "x-juno-sig": sig }, body, signal: AbortSignal.timeout(12_000) });
+  },
+  /** Which text the server holds for a bid, and whether it could open it now. */
+  keptBid: (coin: string, bidder: string) => call<{ kept: string | null; ready: boolean }>(`/api/bids/${coin}/${bidder}`, { signal: AbortSignal.timeout(6000) }),
+  /** Asked before a tab opens its own bid: false when the server is at it already. */
+  mayOpen: (coin: string, bidder: string) => call<{ yours: boolean }>(`/api/bids/${coin}/${bidder}/open`, { method: "POST", signal: AbortSignal.timeout(2500) }),
+  /** Whether bids would open by themselves right now. */
+  bell: () => call<{ ready: boolean }>("/api/bids", { signal: AbortSignal.timeout(6000) }),
   houseRun: (coin: string) => call<{ run: HouseRun | null }>(`/api/house/run/${coin}`).then((r) => r.run),
   market: () => call<{ coins: { id: string; slug: string; launchTx: string | null; launchedAt: string; creator: string }[]; events: MarketEvent[] }>("/api/market"),
   /** Every settled opening and every buy and sale: what a price is made of. */

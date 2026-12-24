@@ -1,5 +1,6 @@
-import { bidOf, coinView, getRaise, position, revealBid, revealPrivate, windows, type Signer } from "@zinuk/sdk";
+import { bidOf, coinView, getRaise, position, revealPrivate, windows, type Signer } from "@zinuk/sdk";
 import { Buffer } from "buffer";
+import { openBid } from "./bell";
 import { savedBids } from "./data";
 import { savedTickets } from "./tickets";
 
@@ -8,6 +9,7 @@ export interface Sealed {
   path: string;
   window: () => Promise<{ from: number; until: number }>;
   state: () => Promise<"none" | "sealed" | "open">;
+  /** `null` when somebody else has opened it in the meantime. */
   send: (signer: Signer) => Promise<unknown>;
 }
 /** Every bid whose secret this browser keeps, the newest first. */
@@ -22,7 +24,7 @@ export function sealedOf(me: string): Sealed[] {
       const on = await bidOf(b.coin, me);
       return !on ? "none" : on.revealed ? "open" : "sealed";
     },
-    send: (signer) => revealBid(signer, b.coin, me, b.amount, BigInt(b.maxPrice), Buffer.from(b.salt, "hex"), 40_000),
+    send: (signer) => openBid(signer, b),
   }));
   const tickets = savedTickets().filter((t) => t.investor === me).map((t): Sealed => ({
     path: `/app/launch/${t.id}`,
@@ -62,8 +64,7 @@ export class Opener {
       if (now >= w.until) return void this.through.add(job.path);
       if (now < w.from) return;
       if ((await job.state()) === "sealed") {
-        await job.send(signer);
-        this.say("open", job.path);
+        if ((await job.send(signer)) !== null) this.say("open", job.path);
       }
       this.through.add(job.path);
     } catch {

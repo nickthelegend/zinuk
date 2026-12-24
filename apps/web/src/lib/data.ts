@@ -102,6 +102,8 @@ export interface SavedBid {
   salt: string;
   escrow: string;
   at: number;
+  /** The hash of its locked text, once the server has confirmed that it holds it. */
+  kept?: string;
 }
 const BIDS = "juno.bids.v1";
 export const savedBids = (): SavedBid[] => {

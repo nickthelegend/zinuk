@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Buffer } from "buffer";
 import {
-  bytesToHex, buy, buyEach, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, bestExit, quoteBuy, quoteSell, redeem, revealBid, sampleAccount, sealBid, sell, sellEach, settle,
-  toUnits, unopenedBack, windows, withdrawEarnings, type Bid, type BuyQuote, type CoinView, type Exit,
+  bytesToHex, buy, buyEach, claimRefund, coinBalance, coinKind, commitBid, escrowFor, ladder, momentFor, phaseAt, bestExit, quoteBuy, quoteSell, redeem, sampleAccount, sealBid, sell, sellEach, settle,
+  timelock, toUnits, unopenedBack, windows, withdrawEarnings, type Bid, type BuyQuote, type CoinView, type Exit,
 } from "@zinuk/sdk";
 import { CurveStage } from "../components/curve-stage";
 import { PriceStage } from "../components/price-stage";
@@ -23,6 +23,7 @@ import { api, mediaUrl, isPhoto, type HouseRun, type Moment } from "../lib/api";
 import { bidFor, loadHouse, saveBid, useAsync, type SavedBid } from "../lib/data";
 import { priceSteps } from "../lib/history";
 import { clock, acctUrl, countdown, price, ticker, txUrl, usd } from "../lib/format";
+import { openBid, useKeeping } from "../lib/bell";
 import { ThemeSwitch } from "../lib/theme";
 import { useWallet } from "../lib/wallet";
 import { HoldButton, Pond, type PondEvent, type PondHandle } from "../pond/pond";
@@ -162,6 +163,8 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
   const places = c.config.max_bids;
   const full = c.state.bids >= places;
   const drawing = step === 0 && !bid && !(full && sent === "draft");
+  // Locked until the bell, the server has your bid too.
+  useKeeping(w.keypair, saved, step === 0 && (sent === "sealed" || !!bid), win);
   const mine: Mine | null = drawing || (sent !== "draft" && !bid)
     ? { price: top, amount, state: sent }
     : saved ? { price: BigInt(saved.maxPrice), amount: saved.amount, state: "sealed" } : null;
@@ -175,6 +178,7 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
   const seal = async () => {
     if (sent !== "draft" || !w.signer || !w.address) return;
     setSent("sending");
+    void timelock.ready().catch(() => undefined);
     const ok = await a.run("Sealing", async () => {
       const s = sealBid(w.address!, amount, top);
       saveBid({ coin: c.id, bidder: w.address!, amount, maxPrice: top.toString(), salt: Buffer.from(s.salt).toString("hex"), escrow: escrow.toString(), at: Date.now() });
@@ -196,7 +200,7 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
   };
 
   // Your bid opens itself once bidding closes, if this browser holds its secret. The button stays for a retry.
-  const open = () => a.run("Opening", () => revealBid(w.signer!, c.id, w.address!, saved!.amount, BigInt(saved!.maxPrice), Buffer.from(saved!.salt, "hex"), 40_000), onDone);
+  const open = () => a.run("Opening", async () => ({ txHash: (await openBid(w.signer!, saved!)) ?? "" }), onDone);
   const tried = useRef(false);
   const mustOpen = step === 1 && !!bid && !bid.revealed && !!saved && !!w.signer;
   useEffect(() => {

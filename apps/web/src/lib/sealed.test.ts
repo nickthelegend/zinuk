@@ -51,6 +51,14 @@ describe("a sealed bid opens on whatever page you are", () => {
     expect(did.sent).toBe(1);
     expect(said).toEqual(["again", "open"]);
   });
+  it("says nothing when the server was faster, and leaves the bid alone from then on", async () => {
+    const said: string[] = [], { job, did } = bid({ send: async () => null }), o = new Opener((what) => said.push(what));
+    const look = (now: number) => o.look([{ ...job, state: async () => (did.asked++, "sealed") }], signer, "/app", now);
+    await look(108);
+    await look(113);
+    expect(said).toEqual([]);
+    expect(did.asked).toBe(2); // its window once, its state once
+  });
   it("doesn't send a bid that never reached the chain", async () => {
     const { job, did } = bid({ state: async () => "none" }), o = new Opener(() => {});
     await o.look([job], signer, "/app", 150);
