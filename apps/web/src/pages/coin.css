@@ -96,7 +96,11 @@
 .btn-sell { background: var(--sell); color: var(--on-sell); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18); }
 .trade[data-side="buy"] .seg button[aria-pressed="true"] { background: var(--buy); color: var(--on-buy); }
 .trade[data-side="sell"] .seg button[aria-pressed="true"] { background: var(--sell); color: var(--on-sell); }
-@media (max-width: 520px) { .market-top .seg button { padding: 0 13px; font-size: 15px; } }
+@media (max-width: 520px) {
+  .market-top .seg button { padding: 0 13px; font-size: 15px; }
+  /* The lowest bids lie at the right, down where this button was. */
+  .market-replay.to-curve { left: 118px; right: auto; }
+}
 @media (min-width: 900px) {
   .launch:not(.full) { padding: 20px 28px 40px; gap: 18px; }
   .market { grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
