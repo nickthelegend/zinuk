@@ -3,15 +3,18 @@ on:
   push:
     branches: [main, zinuk]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# GitHub starts nothing for this repository while it is private, so the jobs are left out then instead of standing there red.
 jobs:
   contracts:
     name: Contract tests
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -29,6 +32,7 @@ jobs:
 
   apps:
     name: Unit tests, types, web build
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -48,6 +52,7 @@ jobs:
 
   testnet:
     name: SDK, API and MCP tests against live testnet
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
