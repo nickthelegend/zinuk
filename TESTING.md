@@ -10,11 +10,11 @@ Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing
 | SDK unit | `pnpm --filter @zinuk/sdk test` | **63** | passed |
 | SDK on live testnet: people bidding at the same moment, four launching a coin at once, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens, many raises read at once | `pnpm --filter @zinuk/sdk test:bids` | **16** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
-| API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, two people asking at once, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **48** | passed |
+| API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, two people asking at once, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **49** | passed |
 | Web app: what a launch does moment by moment, two ways to open one bid, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **80** | passed |
 | Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, somebody else who is quicker, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **30** | passed: 15 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **366** | |
+| **Total automated** | | **367** | |
 
 ### Contract tests by crate
 
@@ -144,7 +144,15 @@ With bids that open by themselves there are 13. Each passed at the first try at 
 | `b97616f`, the sealed card says bigger whether the tab may close | The closed tab, and the server that falls asleep and wakes up, once more |
 | `cf9f89b`, a new wallet's first purchase waits for a Horizon node that lags | The launch, the server that never answers, every typecheck, the SDK, MCP and web tests, and the 12 on testnet, one file after another (`--no-file-parallelism`) |
 
-With a startup that one visitor stops, and somebody else who launches a moment earlier, there are 15. From the clean clone of `cc42ba8` the startup passed at 390 at the first try. At 1440 our own limit of 176 seconds stopped the first try, because the server had just started and still had to make its first token; the second passed. The other test passed at both widths in the working folder.
+With a startup that one visitor stops, and somebody else who launches a moment earlier, there are 15. Each passed at the first try at both widths:
+
+| Commit | What ran there |
+|---|---|
+| `e2d5439` | All 15 in the browser, every typecheck, the SDK, MCP and web tests, and the 16 on testnet, all from a clean clone. Of the server's 48 one failed, because it was too short of time itself ([why](#a-bid-that-opens-without-its-bidder)) |
+| `1a0ab26`, the sample startups can be switched off | Every typecheck, the SDK, MCP and web tests, and the server's 49, from a clean clone |
+| `574d53e`, that one test gets more time | The test itself, just before the commit |
+
+`0411bbb`, which is online, differs from that only in this file and one link in the README. An earlier run of the startup, from the clean clone of `cc42ba8` at 1440, was stopped by our own limit of 176 seconds, because the server had just started and still had to make its first token.
 
 ### What the launch tests check
 
@@ -201,6 +209,15 @@ In the run at 390 the server was killed with `kill -9` after 80 seconds and star
 ### A stranger's clip
 
 `apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists. The server's tests check the same for our own sample clips under a stranger's words, and refuse a coin that is called something else on chain.
+
+### A startup stopped, on the live page (2026-12-24, 21:03 to 21:09 UTC)
+
+Page and server at `0411bbb`. At each width somebody comes with an empty browser and presses "Put in 2 test dollars". Every transaction of the two wallets went through, and Horizon shows 2 USDC out of each and 2 USDC into it. Both visits passed at the first try. Times count from opening the page:
+
+| Width | 2 USDC in | Our founder asks | Stopped by the visitor | Money back |
+|---|---|---|---|---|
+| 1440 | 29 s, [c3971e28…4b16](https://stellar.expert/explorer/testnet/tx/c3971e2892383848b45a1f16a52d9887212be4d0f2279a60ae2d7ce6a36a4b16) | 147 s, [9b4a4da7…c9bc](https://stellar.expert/explorer/testnet/tx/9b4a4da773aa01071cb076c5c4ce1000e3c498bf987b650f87df036002b6c9bc) | 152 s, [6ba13bf0…2fd9](https://stellar.expert/explorer/testnet/tx/6ba13bf02e315e59f3b8889fa94b3bef6a958ee45525df7500a5ef50e1322fd9) | 157 s, [d47fd281…1974](https://stellar.expert/explorer/testnet/tx/d47fd281292ea2f747a52b8908bec37facacd248b9672497859d6a8f74b21974) |
+| 390 | 25 s, [a0cdfd49…f6bd](https://stellar.expert/explorer/testnet/tx/a0cdfd4908950310d4ddd56e1d0a09d3b5b21f2d3eef48e297247611c09bf6bd) | 140 s, [1458300e…c874](https://stellar.expert/explorer/testnet/tx/1458300e7195fe06c78cd17e3136b212ac78186b94f3d02172f0a8c0e9ebc874) | 146 s, [96a63171…84af](https://stellar.expert/explorer/testnet/tx/96a63171072b5e3b45dced8a8b0d27f05127c40cecbb6a26c7ce2865e30b84af) | 149 s, [733b454a…f669](https://stellar.expert/explorer/testnet/tx/733b454a0b09db1e02071295b51d8460632f1b161933f5303cd5be51aa78f669) |
 
 ### A closed tab, on the live page (2026-12-24, 19:46 to 19:54 UTC)
 
