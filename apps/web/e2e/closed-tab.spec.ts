@@ -42,8 +42,12 @@ test("a tab closed until everything is over: the bid never opened, and 99% of th
   await expect(page.getByText("1% of what it locked went to the holders.")).toBeVisible();
   const collect = page.getByRole("button", { name: /^Collect/ });
   // 60 coins at 0.004 lock 0.24 or, rounded up so that the deposit tells nobody the price, 0.3 USDC.
-  expect(Number(/([\d.]+) USDC/.exec(await collect.innerText())![1])).toBeGreaterThan(0.2);
+  const amount = /([\d.]+) USDC/.exec(await collect.innerText())![1]!;
+  expect(Number(amount)).toBeGreaterThan(0.2);
   await collect.click();
-  await expect(page.getByText(/^Collected/)).toBeVisible();
+  // The same amount as on the button, also after the coin has marked the bid as paid out.
+  await expect(page.getByText(/^Collected/)).toContainText(`Collected, ${amount} USDC back`);
+  await page.getByRole("button", { name: "Who paid what" }).click();
+  await expect(page.locator(".oresult li", { hasText: "You" }).locator(".back b")).toHaveText(amount);
   await context.close();
 });

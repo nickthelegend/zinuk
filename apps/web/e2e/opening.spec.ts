@@ -61,8 +61,10 @@ test("try it on the landing page, then set a bud, hold to seal, watch it settle,
   expect(parseFloat((await bot.first().textContent())!)).toBeGreaterThan(0);
   await expect(bot.last()).toHaveText("0");
   await expect(page.getByRole("button", { name: "Calculated" })).toBeVisible();
-  await page.getByRole("button", { name: /^Collect/ }).click();
-  await expect(page.getByText(/^Collected/)).toBeVisible();
+  const collect = page.getByRole("button", { name: /^Collect/ });
+  const back = /([\d.]+) USDC/.exec(await collect.innerText())![1]!;
+  await collect.click();
+  await expect(page.getByText(/^Collected/)).toContainText(`Collected, ${back} USDC back`);
   await succeeded(await page.locator(".result a").getAttribute("href"));
 
   await page.getByRole("button", { name: "Trade", exact: true }).click();
