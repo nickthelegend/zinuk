@@ -16,13 +16,17 @@ import { useWallet } from "../lib/wallet";
 import { isSampleRaise, raised, RaiseBar, raiseName, STATUS } from "../components/startups";
 import { PhaseStrip, Slider } from "../components/kit";
 import { Scene } from "../components/scene";
-import { StopPanel, StopSteps } from "../components/stop";
+import { isIn, StopPanel, StopSteps } from "../components/stop";
 import "./coin.css";
 import { m as mm, reveal } from "../components/motion";
 
+/** One raise after another in the same page: each starts with nothing left of the one before. */
 export default function Raise() {
   const { id = "0" } = useParams();
-  const rid = Number(id);
+  return <OneRaise key={id} rid={Number(id)} />;
+}
+
+function OneRaise({ rid }: { rid: number }) {
   const nav = useNavigate();
   const w = useWallet();
   // The contract goes by the last closed ledger's time, a few seconds behind this clock.
@@ -97,8 +101,8 @@ export default function Raise() {
   const lastWindow = Number(r.milestones.at(-1)?.claimed_at ?? 0) + Number(p.veto_secs);
   const canLaunch = r.status === 1 && nextMilestone === -1 && (isFounder || (!!w.address && now >= lastWindow + LAUNCH_GRACE_SECS));
 
-  // If our server stops in the middle, the ordinary buttons come back: anybody can draw.
-  const guided = mineToStop && r.status !== 2 && r.status !== 4 && !(r.status === 0 && now > t.lottery + 60);
+  // If our server stops in the middle, the ordinary buttons come back: anybody can draw. The same for whoever was in one that missed its minimum.
+  const guided = mineToStop && r.status !== 4 && !(r.status === 0 && now > t.lottery + 60) && !(r.status === 2 && (!me || isIn(me)));
   const wide = r.status === 2 || r.status === 3;
   const stat = total || r.private_committed + r.public_demand;
   const makeWallet = !w.address && (

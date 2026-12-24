@@ -6,13 +6,13 @@
  */
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { enterSale, getRaise, refundVetoed, sureOfRaise, toUnits, veto, type Position, type Raise } from "@zinuk/sdk";
+import { getRaise, refundVetoed, toUnits, veto, type Position, type Raise } from "@zinuk/sdk";
 import { api, type StopRun } from "../lib/api";
 import { countdown, usd } from "../lib/format";
 import { sealPrivate } from "../lib/tickets";
 import { useWallet } from "../lib/wallet";
 import { useNow } from "./feed";
-import { Art, ErrorBox, Spinner, Tx, type ArtName } from "./ui";
+import { Art, ErrorBox, Skeleton, Spinner, Tx, type ArtName } from "./ui";
 
 const YOURS = 2;
 
@@ -25,7 +25,7 @@ export function StopButton() {
   const [step, setStep] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   async function go() {
-    const here = () => window.location.pathname === "/app/launch";
+    const from = window.location.pathname, here = () => window.location.pathname === from;
     setErr(null);
     try {
       setStep("Getting your test USDC");
@@ -60,13 +60,14 @@ export function StopButton() {
 type Do = (label: string, f: () => Promise<{ txHash: string } | null>) => Promise<boolean>;
 /** About how long after its lottery number is out our founder asks for money. */
 const ASKS_AFTER = 18;
+export const isIn = (me: Position) => !!me.commitment || me.tickets > 0;
 
 /** What the visitor sees of it, one thing at a time. */
 export function StopPanel({ r, me, times, busy, run }: { r: Raise; me: Position | null; times: { privEnd: number; pubStart: number; pubEnd: number; lottery: number }; busy: string | null; run: Do }) {
   const w = useWallet();
   const now = useNow();
   const s = w.signer!;
-  const first = r.milestones[0], isIn = !!me && (!!me.commitment || me.tickets > 0);
+  const first = r.milestones[0];
   const amount = usd(me && me.accepted > 0n ? me.accepted : toUnits(String(YOURS))).replace(/\.00$/, "");
   const act = (label: string, name: string, f: () => Promise<{ txHash: string } | null>) => (
     <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => void run(name, f)}>{busy ? <Spinner label={busy} /> : label}</button>
@@ -84,19 +85,17 @@ export function StopPanel({ r, me, times, busy, run }: { r: Raise; me: Position 
       {act("Stop it", "Stopping it…", () => veto(s, r.id, 0))}
     </End>
   );
-  if (r.status === 0 && !isIn) {
-    const early = now < times.privEnd - 6, open = now - 6 >= times.pubStart && now < times.pubEnd - 4;
-    return (
-      <Wait art="lantern" label={now < times.pubStart && !early ? "You can put it in again in" : "Not in yet"} time={now < times.pubStart && !early ? countdown(times.pubStart + 6 - now) : `${amount} USDC`}>
-        {early && act(`Put in ${amount} USDC`, "Putting it in…", () => sealPrivate(s, r.id, r.params, toUnits(String(YOURS))))}
-        {open && act(`Put in ${amount} USDC`, "Putting it in…", async () => (await sureOfRaise(r.id), enterSale(s, r.id, Number(toUnits(String(YOURS)) / r.params.ticket_size))))}
-      </Wait>
-    );
-  }
+  if (!me) return <Skeleton h={320} />;
+  // Whoever missed the private round would have a few seconds in the public one. A fresh startup is quicker, and this one costs nobody anything.
+  if (!isIn(me)) return r.status === 0 && now < times.privEnd - 6 ? (
+    <Wait art="lantern" label="Not in yet" time={`${amount} USDC`}>
+      {act(`Put in ${amount} USDC`, "Putting it in…", () => sealPrivate(s, r.id, r.params, toUnits(String(YOURS))))}
+    </Wait>
+  ) : <End art="lantern" title="Too late for this one"><StopButton /></End>;
   const left = times.lottery + ASKS_AFTER - now;
   return (
     <Wait art="frog-count" label="Our founder asks for money in" time={left > 0 ? countdown(left) : left > -60 ? "Any second" : "Late"}>
-      <div className="mybid"><b>{amount} USDC in</b><span>{me?.private_amount || me?.tickets ? "Locked until a step is done" : "Stay here until it counts"}</span></div>
+      <div className="mybid"><b>{amount} USDC in</b><span>{me.private_amount || me.tickets ? "Locked until a step is done" : "Stay here until it counts"}</span></div>
     </Wait>
   );
 }

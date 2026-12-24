@@ -1,5 +1,6 @@
 /** A stranger puts 2 test USDC into a sample startup, stops its founder and takes the money back, on testnet. The time it takes is printed. */
 import { expect, test } from "@playwright/test";
+import { investors } from "@zinuk/sdk";
 import { approveCost } from "./cost";
 
 test("2 USDC in, the founder claims a step that isn't done, one press stops it, 2 USDC back", async ({ page }, info) => {
@@ -48,4 +49,36 @@ test("2 USDC in, the founder claims a step that isn't done, one press stops it, 
   const usdc = (type: string) => paid._embedded.records.filter((x) => x.type === type && x.asset_code === "USDC" && x.amount === "2.0000000").length;
   expect(usdc("account_debited")).toBe(1);
   expect(usdc("account_credited")).toBe(1);
+});
+
+test("too late for the private round: the same button is there at once and opens a fresh startup", async ({ page }, info) => {
+  const picture = async (n: string) => { if (process.env.ZINUK_SHOTS) await page.screenshot({ path: `${process.env.ZINUK_SHOTS}/late-${info.project.name}-${n}.png` }); };
+  const again = page.getByRole("button", { name: "Put in 2 test dollars" }), panel = page.locator(".raise-act");
+  // Somebody comes to the startup's page before their money is in: nothing is sent to testnet until then.
+  let held = false;
+  await page.route("https://soroban-testnet.stellar.org/**", (route) => (held && route.request().postData()?.includes('"sendTransaction"') ? route.abort() : route.fallback()));
+  page.once("request", function first(r) { if (r.method() === "POST" && r.url().endsWith("/api/stop")) held = true; else page.once("request", first); });
+  await page.goto("/app/launch");
+  const opened = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/stop"));
+  await again.click();
+  const answer = await opened, late = ((await answer.json()) as { id: number }).id, me = (answer.request().postDataJSON() as { wallet: string }).wallet;
+  await page.goto(`/app/launch/${late}`);
+  await expect(panel.getByRole("button", { name: "Put in 2 USDC" })).toBeVisible({ timeout: 20_000 });
+  await picture("1-not-in-yet");
+
+  // They wait too long. No countdown to a sale that lasts seconds: a fresh one, with one press.
+  await expect(panel.getByRole("heading", { name: "Too late for this one" })).toBeVisible({ timeout: 45_000 });
+  await expect(panel.getByRole("button")).toHaveCount(1);
+  await expect(again).toBeInViewport({ ratio: 1 });
+  await picture("2-too-late");
+  held = false;
+  await again.click();
+  await page.waitForURL((u) => /\/app\/launch\/\d+$/.test(u.pathname) && !u.pathname.endsWith(`/${late}`), { timeout: 60_000 });
+  await expect(panel.getByText("2 USDC in")).toBeVisible();
+  await expect(panel.getByText("Our founder asks for money in")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await picture("3-in-the-next");
+  // The one left behind has nobody in it, and the new one has them.
+  expect(await investors(late)).toEqual([]);
+  expect(await investors(Number(page.url().split("/").pop()))).toEqual([me]);
 });
