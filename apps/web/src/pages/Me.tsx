@@ -13,7 +13,7 @@ import { StartOpening } from "../components/start";
 import { CountUp, MLink, reveal as enter, tap } from "../components/motion";
 import { Scene } from "../components/scene";
 import { Art, ErrorBox, I, Icon, Sheet, Spinner, Tx } from "../components/ui";
-import { loadFeed, savedBids, useAsync } from "../lib/data";
+import { loadAll, savedBids, useAsync } from "../lib/data";
 import { isPhoto, mediaUrl } from "../lib/api";
 import { acctUrl, short, ticker, usd } from "../lib/format";
 import { plantOf, type Plant } from "../lib/garden";
@@ -25,7 +25,7 @@ const SWAP = "M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8";
 export default function Me() {
   const w = useWallet();
   const now = useNow(5000);
-  const feed = useAsync(loadFeed, [], 30_000);
+  const feed = useAsync(loadAll, [], 30_000);
   const [sheet, setSheet] = useState<"cash" | "address" | "swap" | null>(null);
   const pk = loadPasskey();
   const coins = (feed.data ?? []).filter((x) => x.coin);

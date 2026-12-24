@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addSampleAccounts, allCoins, coinViews, joinFeed, type FeedEntry } from "@zinuk/sdk";
 import { api, type House, type Moment } from "./api";
+import { isListed, postedHere } from "./listed";
 import { isSilent, setWaiting } from "./quiet";
 
 /**
@@ -56,10 +57,15 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[], every?: numbe
 export type FeedItem = FeedEntry<Moment>;
 
 /** Every coin the factory launched, with its moment from the API. The chain is the list; the API only adds clips and words. */
-export async function loadFeed(): Promise<FeedItem[]> {
+export async function loadAll(): Promise<FeedItem[]> {
   const [moments, launched] = await Promise.all([api.moments().catch(() => [] as Moment[]), allCoins(), loadHouse()]);
   const views = await coinViews(launched.map((l) => l.coin));
   return joinFeed(moments, launched.flatMap((l) => views.get(l.coin) ?? []));
+}
+/** The same for a list: without strangers' clips that nobody has looked at yet. `asked` is the post a link named. */
+export async function loadFeed(asked?: string | null): Promise<FeedItem[]> {
+  const mine = [...postedHere(), ...(asked ? [asked] : [])];
+  return (await loadAll()).filter((x) => isListed(x, mine));
 }
 /** What the feed shows first: people's moments and Zinuk's samples, without practice openings and test coins. */
 export const isPost = (x: FeedItem) => x.kind === "moment";

@@ -15,6 +15,7 @@ import { Art, ErrorBox, Spinner, Tx } from "../components/ui";
 import { More, PhaseStrip, StickyDock } from "../components/kit";
 import { API, api, isPhoto, mediaUrl, type Moment } from "../lib/api";
 import { useAsync } from "../lib/data";
+import { notePosted } from "../lib/listed";
 import { useWallet } from "../lib/wallet";
 import { price } from "../lib/format";
 import "./coin.css";
@@ -42,12 +43,12 @@ export default function Post() {
   const [win, setWin] = useState(600);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [done, setDone] = useState<{ coin: string; tx: string } | null>(null);
+  const [done, setDone] = useState<{ coin: string; tx: string; waiting: boolean } | null>(null);
   const settings = useAsync(async () => (await factory()).read<{ auction_units: number; base_price: bigint; curve_units: number }>("settings"), []);
   const preview = useMemo(() => (clip ? URL.createObjectURL(clip.blob) : null), [clip]);
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
   const fileRef = useRef<HTMLInputElement>(null);
-  const samples = useAsync(async () => (await api.moments()).filter((m) => !isPhoto(m) && sampleAccount(m.author)).slice(0, 4), []);
+  const samples = useAsync(async () => (await api.moments()).filter((m) => !isPhoto(m) && !m.waiting && sampleAccount(m.author)).slice(0, 4), []);
   /** The words that came with a sample clip, used when there is no key for Haiku. */
   const fallback = useRef<Words | null>(null);
   async function takeSample(m: Moment) {
@@ -116,12 +117,13 @@ export default function Post() {
         mediaHash: upload.hash, mime: clip.blob.type, bytes: upload.bytes, seconds: clip.seconds, dual: clip.dual, author: w.address,
         note, title: words.title, caption: words.caption, summary: words.summary, tags: words.tags, ticker: slug, poster: frames[0],
       });
+      notePosted(m.id);
       setBusy("Launching its coin on Stellar…");
       const r = await launchMoment(w.signer, { slug, title: words.title.slice(0, 60), media: `${API || location.origin}${upload.url}`, media_hash: Buffer.from(upload.hash, "hex"), kind: 0 }, win, win);
       // Nobody else can find a launch this short in time, so the sample bidders come by themselves.
       if (win <= 120) void api.inviteBidders(r.result).catch(() => undefined);
       await api.linkCoin(m.id, r.result);
-      setDone({ coin: r.result, tx: r.txHash });
+      setDone({ coin: r.result, tx: r.txHash, waiting: !!m.waiting });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -192,7 +194,7 @@ export default function Post() {
           <video className="sent-clip" src={preview ?? undefined} autoPlay muted loop playsInline aria-label="Your clip" />
           <div>
             <h2>It takes bids now</h2>
-            <p className="muted">Bids stay sealed for {WINDOWS.find((x) => x[0] === win)?.[1]}.</p>
+            <p className="muted">Bids stay sealed for {WINDOWS.find((x) => x[0] === win)?.[1]}.{done.waiting && " Share the link: others find it in the lists once we've looked at your clip."}</p>
             <button className="btn btn-lime btn-huge btn-block" onClick={() => nav(`/app/coin/${done.coin}`)}>Open the launch</button>
             <Tx hash={done.tx} label="On chain" />
           </div>

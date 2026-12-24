@@ -21,6 +21,8 @@ export interface Moment {
   coin: string | null;
   tipKey: string;
   poster?: string;
+  /** A stranger's clip that nobody has looked at yet. */
+  waiting?: boolean;
 }
 
 export interface Health {

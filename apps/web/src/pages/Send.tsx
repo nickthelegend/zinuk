@@ -22,8 +22,8 @@ const loadSent = (): SentGift[] => { try { return JSON.parse(localStorage.getIte
 export default function Send() {
   const w = useWallet();
   const [params] = useSearchParams();
-  const feed = useAsync(loadFeed, []);
   const asked = params.get("moment");
+  const feed = useAsync(() => loadFeed(asked), [asked]);
   const [sel, setSel] = useState<string | null>(asked);
   // One clip can stand behind several coins: list it once. Clips from our test runs stay out, unless a link asked for one.
   const moments = useMemo(() => [...new Map(onePerClip((feed.data ?? []).filter((x) => x.moment && (isPost(x) || x.moment.author === w.address)), w.address).concat((feed.data ?? []).filter((x) => x.moment && x.moment.id === asked)).map((x) => [x.moment!.id, x.moment!] as const)).values()] as Moment[], [feed.data, asked, w.address]);
