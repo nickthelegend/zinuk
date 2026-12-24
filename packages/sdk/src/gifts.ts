@@ -8,7 +8,7 @@
  */
 import { Contract, Keypair, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
-import { ContractHandle, type Signer } from "./chain.js";
+import { ContractHandle, NEXT_NUMBER_AGAIN, type Signer } from "./chain.js";
 import { GIFT_ERRORS } from "./errors.js";
 import { TESTNET } from "./network.js";
 import { b64url, concat, fromB64url, u64be } from "./bytes.js";
@@ -66,7 +66,7 @@ export async function sendGift(
     moment: p.moment,
     media_hash: Buffer.from(p.mediaHash),
     expires_in: BigInt(p.expiresIn ?? 7 * 86_400),
-  }, { retries: 2 });
+  }, { retries: NEXT_NUMBER_AGAIN });
 }
 
 /** Anyone can submit a claim (a fee sponsor does); the money only goes to `to`. */

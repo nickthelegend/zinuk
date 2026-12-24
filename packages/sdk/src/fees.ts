@@ -33,6 +33,8 @@ export interface NetworkFee {
   simulated: bigint;
   /** The most this transaction can be charged. The rest of it comes back. */
   most: bigint;
+  /** Asked once more, because somebody else's call got in first and the cost went up meanwhile. */
+  again?: boolean;
 }
 /** Called with the cost before anything is signed. Throwing stops the call with nothing sent. */
 export type OnFee = (fee: NetworkFee) => void | Promise<void>;

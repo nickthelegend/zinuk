@@ -5,7 +5,7 @@
 import { Keypair, SorobanDataBuilder, contract, rpc, type xdr, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { explain, ZinukError } from "./errors.js";
 import { payWith } from "./fee-bump.js";
-import { FEE_MARGIN, INCLUSION_FEE, MAX_FEE, Refused, feeRanOutTwice, feeRefusal, overLimit, refundableFeeRanOut, sendSoroban, withMargin, type NetworkFee, type OnFee } from "./fees.js";
+import { FEE_MARGIN, INCLUSION_FEE, MAX_FEE, Refused, feeRanOutTwice, feeRefusal, feeText, overLimit, refundableFeeRanOut, sendSoroban, withMargin, type NetworkFee, type OnFee } from "./fees.js";
 import { TESTNET, type ZinukNetwork } from "./network.js";
 import { inTurn, rpcFor } from "./submit.js";
 
@@ -17,7 +17,18 @@ export interface Signer {
   keypair?: Keypair;
   /** Shown the network cost before every signature. Throwing stops the call with nothing sent. */
   onFee?: OnFee;
+  /** Told when somebody else's call got into the ledger first and this one is simulated, signed and sent again. */
+  onAgain?: (call: string) => void;
 }
+
+/**
+ * How often a call that takes the next number of a contract (a coin, a gift, a
+ * tip, a raise) is sent again. Of those who press in the same ledger one gets
+ * the number, so with three more tries the fourth in line lands for certain.
+ */
+export const NEXT_NUMBER_AGAIN = 3;
+/** From the second time on they spread over the next ledgers, or the same people would meet again. */
+const againIn = (failed: number) => 500 + failed * 4000 * Math.random();
 
 export function keypairSigner(kp: Keypair, passphrase = TESTNET.passphrase): Signer {
   return { publicKey: kp.publicKey(), keypair: kp, ...contract.basicNodeSigner(kp, passphrase) };
@@ -171,47 +182,52 @@ export class ContractHandle {
    * `retries`: how many times to simulate and send again when the
    * transaction is included but fails on chain. That happens to calls that
    * take the next number from a contract counter (a coin launch, a gift, a
-   * raise): two simulated in the same ledger plan to write the same new
-   * entry, and the second to land writes the next one, outside its
+   * tip, a raise): two simulated in the same ledger plan to write the same
+   * new entry, and the second to land writes the next one, outside its
    * footprint. A fresh simulation sees the new count.
    * It also happens to calls that share one entry, such as two people
-   * entering the same raise at once. A failed call changes nothing on chain,
-   * so sending it again is safe.
+   * entering the same raise at once. It is only sent again once a ledger
+   * says that it failed. A failed call changes nothing on chain, so nobody
+   * pays twice; it costs a network fee of about 0.001 XLM.
    *
    * Apart from those, a call is sent once more, with twice the usual margin,
    * only when the network says its refundable fee ran out: rent went up between
    * the simulation and the ledger.
+   *
+   * `args` as a function is asked again before every try, for a call whose
+   * times count from now.
    *
    * `grow`: bytes that other people's calls may add to the shared entry between
    * the simulation and the ledger. A transaction declares how much it will write,
    * so a bid simulated against a list of 2 bidders fails with
    * `resource_limit_exceeded` if a third got in first. See LIST_ROOM.
    */
-  write<T>(name: string, args?: object, opts?: WriteOptions): Promise<Sent<T>> {
+  write<T>(name: string, args?: object | (() => object), opts?: WriteOptions): Promise<Sent<T>> {
     return inTurn(this.client.options.publicKey ?? this.contractId, () => this.send<T>(name, args, opts));
   }
 
-  private async send<T>(name: string, args?: object, opts?: WriteOptions): Promise<Sent<T>> {
+  private async send<T>(name: string, args?: object | (() => object), opts?: WriteOptions): Promise<Sent<T>> {
     let stale = 0;
     let feeRetried = false;
+    let again = false;
     let shown = -1n;
     for (let attempt = 0; ; attempt++) {
       let tx: contract.AssembledTransaction<unknown>;
       let plain: Transaction;
       let fee: NetworkFee;
       try {
-        ({ tx, plain } = await this.simulated(name, args));
+        ({ tx, plain } = await this.simulated(name, typeof args === "function" ? (args as () => object)() : args));
         this.unwrap<T>(tx.result);
         fee = setFee(tx, name, feeRetried ? 2n * FEE_MARGIN : (opts?.margin ?? FEE_MARGIN), opts?.grow, this.canBump);
       } catch (e) {
         if (e instanceof ZinukError) throw e;
         throw explain(e, this.errors);
       }
-      // A resend that costs no more than what was already shown isn't asked about twice.
-      if (fee.simulated > shown) {
+      // A resend isn't asked about twice, unless the cost reads differently now. One stroop more doesn't.
+      if (fee.simulated > shown && (shown < 0n || feeText(fee.simulated) !== feeText(shown))) {
         shown = fee.simulated;
         const asked = Date.now();
-        await this.signer?.onFee?.(fee);
+        await this.signer?.onFee?.(again ? { ...fee, again } : fee);
         // Prices move while someone decides, and a transaction only lives 5 minutes: look again before signing.
         if (Date.now() - asked > DECIDE_MS) {
           attempt--;
@@ -238,14 +254,13 @@ export class ContractHandle {
         }
         if (resp.status === rpc.Api.GetTransactionStatus.FAILED) {
           if (attempt < (opts?.retries ?? 0)) {
+            again = true;
+            this.signer?.onAgain?.(name);
             // The failed attempt is in a ledger this RPC has seen, so a new simulation sees the change.
-            await pause(500);
+            await pause(againIn(attempt));
             continue;
           }
-          throw new ZinukError(
-            "FailedOnChain",
-            `Transaction ${txHash.slice(0, 8)}… was included but failed on chain, most likely because another transaction changed this contract after it was simulated. Try again.`,
-          );
+          throw new ZinukError("FailedOnChain", "Others were quicker. Nothing but the network cost was taken. Try again.", { cause: `transaction ${txHash} is in a ledger and failed` });
         }
         const value = (resp as rpc.Api.GetSuccessfulTransactionResponse).returnValue;
         return { result: value === undefined ? (undefined as T) : this.unwrap<T>(tx.options.parseResultXdr(value)), txHash };

@@ -10,7 +10,7 @@
 import { Address, Asset, AuthRevocableFlag, Keypair, Operation, TransactionBuilder, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
+import { ContractHandle, LIST_ROOM, NEXT_NUMBER_AGAIN, type Signer } from "./chain.js";
 import { askAgain, horizonFor, inTurn, rpcFor, submitClassic } from "./submit.js";
 import { RAISE_ERRORS, wordsOf } from "./errors.js";
 import { landSoroban, simulatedFee, type NetworkFee, type OnFee } from "./fees.js";
@@ -185,8 +185,9 @@ export function sealTicket(investor: string, amount: bigint) {
   return { salt, commitment: ticketCommitment(investor, amount, salt), amount };
 }
 
-export async function createRaise(signer: Signer, p: RaiseParams, allowlist: string[]) {
-  return (await launchpad(signer)).write<number>("create", { founder: signer.publicKey, p, allowlist }, { retries: 2 });
+/** `p` as a function makes the terms anew for every try, so that a raise that has to be sent again keeps its full times. */
+export async function createRaise(signer: Signer, p: RaiseParams | (() => RaiseParams), allowlist: string[]) {
+  return (await launchpad(signer)).write<number>("create", () => ({ founder: signer.publicKey, p: typeof p === "function" ? p() : p, allowlist }), { retries: NEXT_NUMBER_AGAIN });
 }
 export async function commitPrivate(signer: Signer, id: number, commitment: Uint8Array, escrow: bigint) {
   return (await launchpad(signer)).write<void>("commit_private", { id, investor: signer.publicKey, commitment: Buffer.from(commitment), escrow }, { retries: 3, grow: LIST_ROOM });

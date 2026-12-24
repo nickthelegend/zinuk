@@ -1,7 +1,7 @@
 /** Kol: tip anyone on Bluesky; they claim with an ATProto proof checked on chain. */
 import { Buffer } from "buffer";
 import { Contract, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { ContractHandle, LIST_ROOM, type Signer } from "./chain.js";
+import { ContractHandle, LIST_ROOM, NEXT_NUMBER_AGAIN, type Signer } from "./chain.js";
 import { KOL_ERRORS } from "./errors.js";
 import { TESTNET } from "./network.js";
 import { rpcFor } from "./submit.js";
@@ -56,7 +56,7 @@ export function proofArg(p: Pick<KolProof, "key" | "ops" | "opSigners" | "commit
 /** Tips are made in test USDC, from 0.10 on. */
 export async function tipBluesky(signer: Signer, did: string, amount: bigint, uri = "") {
   if (amount < MIN_TIP) throw new Error("The smallest tip is 0.10 USDC.");
-  return (await kol(signer)).write<bigint>("tip", { from: signer.publicKey, did, amount, uri }, { retries: 2, grow: LIST_ROOM });
+  return (await kol(signer)).write<bigint>("tip", { from: signer.publicKey, did, amount, uri }, { retries: NEXT_NUMBER_AGAIN, grow: LIST_ROOM });
 }
 
 export async function bindBluesky(submitter: Signer, did: string, claimant: string, proof: KolProof) {

@@ -131,7 +131,7 @@ export async function openStop(visitor: string): Promise<{ id: number; txHash: s
     // The next visitor's token, once this founder has opened this one. If that fails, the token stays unused: it may have landed after all.
     setTimeout(() => void stock(token.founder).catch((e) => console.error(`stop: no new token: ${fails(e)}`)), 1000);
     const f = cast().founders[token.founder]!, name = IDEAS.find(([, c]) => c === token.code)![0];
-    const { result: id, txHash } = await inTurn(f, () => createRaise(f.signer, terms(name, token.sac, Math.floor(now())), [visitor]));
+    const { result: id, txHash } = await inTurn(f, () => createRaise(f.signer, () => terms(name, token.sac, Math.floor(now())), [visitor]));
     const run: Kept = { id, visitor, founder: token.founder, pair, startedAt: now(), steps: [], done: false };
     runs.set(id, run);
     for (const [k, r] of runs) if (runs.size > 200 && r.done) runs.delete(k);

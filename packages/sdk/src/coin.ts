@@ -2,7 +2,7 @@
 import { Address } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { ContractHandle, LIST_ROOM, READ_ACCOUNT, type Signer } from "./chain.js";
+import { ContractHandle, LIST_ROOM, READ_ACCOUNT, NEXT_NUMBER_AGAIN, type Signer } from "./chain.js";
 import { COIN_ERRORS, FACTORY_ERRORS, ZinukError } from "./errors.js";
 import type { NetworkFee } from "./fees.js";
 import { TESTNET } from "./network.js";
@@ -99,7 +99,7 @@ export function checkMeta({ slug, title, media }: Pick<CoinMeta, "slug" | "title
 export async function launchMoment(signer: Signer, meta: CoinMeta, commitSecs: number, revealSecs: number) {
   checkMeta(meta);
   const f = await factory(signer);
-  return f.write<string>("launch", { creator: signer.publicKey, meta, commit_secs: BigInt(commitSecs), reveal_secs: BigInt(revealSecs) }, { retries: 2 });
+  return f.write<string>("launch", { creator: signer.publicKey, meta, commit_secs: BigInt(commitSecs), reveal_secs: BigInt(revealSecs) }, { retries: NEXT_NUMBER_AGAIN });
 }
 
 /** What launching a coin costs in network fees right now, from simulation. */
