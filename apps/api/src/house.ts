@@ -66,7 +66,8 @@ interface Kept extends Run {
   bids: Record<string, { amount: number; maxPrice: string; salt: string }>;
 }
 
-function secret(): Buffer {
+/** The one seed every account of ours is made from. */
+export function houseSecret(): Buffer {
   const env = process.env.ZINUK_HOUSE_SECRET;
   if (env) return createHash("sha256").update(env).digest();
   const dir = join(ROOT, ".secrets");
@@ -81,7 +82,7 @@ function secret(): Buffer {
 let casts: Member[][] | null = null;
 function allCasts(): Member[][] {
   if (casts) return casts;
-  const s = secret();
+  const s = houseSecret();
   casts = Array.from({ length: CASTS }, (_, n) =>
     CAST.map((c, i) => {
       const kp = Keypair.fromRawEd25519Seed(createHash("sha256").update(s).update(`juno-house-${n * CAST.length + i}`).digest());

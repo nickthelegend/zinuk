@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Keypair } from "@stellar/stellar-sdk";
-import { TESTNET } from "@zinuk/sdk";
+import { TESTNET, writeMessage } from "@zinuk/sdk";
 import { DATA } from "./env.js";
 
 export class SocialError extends Error {
@@ -88,12 +88,6 @@ const bad = (msg: string) => new SocialError(400, msg);
 const isWallet = (s: unknown): s is string => typeof s === "string" && G.test(s);
 const isCoin = (s: unknown): s is string => typeof s === "string" && C.test(s);
 
-/** The string a wallet signs for one write. */
-export function signedMessage(method: string, pathname: string, ts: string, body: Buffer | string): string {
-  const digest = createHash("sha256").update(body).digest("hex");
-  return `juno-social|${method.toUpperCase()}|${pathname}|${ts}|${digest}`;
-}
-
 /** Checks the x-juno-* headers and returns the signing wallet. */
 export function verifyWrite(headers: Record<string, string | string[] | undefined>, method: string, pathname: string, body: Buffer): string {
   const h = (k: string) => {
@@ -108,7 +102,7 @@ export function verifyWrite(headers: Record<string, string | string[] | undefine
   if (!/^\d{12,14}$/.test(ts) || Math.abs(Date.now() - Number(ts)) > 5 * 60_000) throw fail("the signature's timestamp is more than 5 minutes off");
   let ok = false;
   try {
-    ok = Keypair.fromPublicKey(wallet).verify(Buffer.from(signedMessage(method, pathname, ts, body)), Buffer.from(sig, "base64"));
+    ok = Keypair.fromPublicKey(wallet).verify(Buffer.from(writeMessage(method, pathname, ts, body)), Buffer.from(sig, "base64"));
   } catch {
     ok = false;
   }

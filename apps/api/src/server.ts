@@ -21,6 +21,7 @@ import { ask, askReady } from "./ask.js";
 import * as social from "./social.js";
 import { serveWeb } from "./static.js";
 import { askOutside } from "./outside.js";
+import { bellInfo, keepLocked, keptFor, mayOpen, ready, startBell } from "./bell.js";
 import { HouseBusy, HouseClosed, houseInfo, inviteBidders, openPractice, prepareHouse, resumeHouse, runOf } from "./house.js";
 
 class HttpError extends Refusal {}
@@ -93,7 +94,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const m = (re: RegExp) => re.exec(p);
 
   if (req.method === "GET" && p === "/api/health") {
-    return send(res, 200, { network: "testnet", commit: process.env.ZINUK_COMMIT ?? null, sponsor: sponsorNow()?.publicKey() ?? null, haiku: haikuReady() ?? "ready", contracts: TESTNET });
+    return send(res, 200, { network: "testnet", commit: process.env.ZINUK_COMMIT ?? null, sponsor: sponsorNow()?.publicKey() ?? null, haiku: haikuReady() ?? "ready", bell: bellInfo(), contracts: TESTNET });
   }
 
   // ---- media + moments -------------------------------------------------
@@ -273,6 +274,23 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   r = m(/^\/api\/house\/run\/(C[A-Z2-7]{55})$/);
   if (req.method === "GET" && r) return send(res, 200, { run: runOf(r[1]) });
 
+  // ---- bids that open by themselves -----------------------------------------
+  if (req.method === "GET" && p === "/api/bids") return send(res, 200, { ready: await ready() });
+  r = m(/^\/api\/bids\/(C[A-Z2-7]{55})$/);
+  if (req.method === "POST" && r) {
+    const raw = await readBody(req, 4096);
+    const wallet = social.verifyWrite(req.headers, "POST", p, raw);
+    spend(req, limits.bids);
+    if (!(await isCoin(r[1]))) throw new HttpError(400, "not a coin launched by Zinuk's factory");
+    let text: unknown;
+    try { text = (JSON.parse(raw.toString("utf8")) as { text?: unknown }).text; } catch { throw new HttpError(400, "that isn't a locked bid"); }
+    return send(res, 200, await keepLocked(wallet, r[1], text));
+  }
+  r = m(/^\/api\/bids\/(C[A-Z2-7]{55})\/(G[A-Z2-7]{55})$/);
+  if (req.method === "GET" && r) return send(res, 200, await keptFor(r[1], r[2]));
+  r = m(/^\/api\/bids\/(C[A-Z2-7]{55})\/(G[A-Z2-7]{55})\/open$/);
+  if (req.method === "POST" && r) return send(res, 200, mayOpen(r[1], r[2]));
+
   // ---- ask Zinuk (Claude Haiku over live reads) -----------------------------
   if (req.method === "POST" && p === "/api/ask") {
     spend(req, limits.questions);
@@ -417,6 +435,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
       setTimeout(() => process.exit(0), 8_000).unref();
     });
   startIndexer();
+  startBell();
   sweepMedia();
   setInterval(sweepMedia, 3_600_000).unref();
   // Funds the sample bidders while you read the first page, so an opening starts at once.

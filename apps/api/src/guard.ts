@@ -66,4 +66,5 @@ export const limits = {
   posts: new Limit("posts", 20, 400),
   words: new Limit("AI texts", 5, 100),
   questions: new Limit("questions", 30, 300),
+  bids: new Limit("sealed bids", 60, 3000),
 };
