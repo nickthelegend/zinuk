@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Checks every stellar.expert testnet transaction linked from the given
-// markdown files against Horizon: each must exist and be successful.
+// markdown files against Horizon: each must exist and be successful. One that
+// is shown because it failed has the title "failed", [text](link "failed"), and
+// has to have failed.
 // Usage: node scripts/check-txs.mjs README.md [more.md ...]
 import { readFileSync } from "node:fs";
 
@@ -10,12 +12,12 @@ if (!files.length) {
   console.error("usage: node scripts/check-txs.mjs FILE.md [...]");
   process.exit(2);
 }
-const hashes = new Set();
+const hashes = new Map();
 for (const f of files) {
-  for (const m of readFileSync(f, "utf8").matchAll(/stellar\.expert\/explorer\/testnet\/tx\/([0-9a-f]{64})/g)) hashes.add(m[1]);
+  for (const m of readFileSync(f, "utf8").matchAll(/stellar\.expert\/explorer\/testnet\/tx\/([0-9a-f]{64})( "failed")?/g)) hashes.set(m[1], !m[2]);
 }
 let bad = 0;
-const list = [...hashes];
+const list = [...hashes.keys()];
 for (let i = 0; i < list.length; i += 8) {
   await Promise.all(
     list.slice(i, i + 8).map(async (h) => {
@@ -25,7 +27,7 @@ for (let i = 0; i < list.length; i += 8) {
           if (r.status === 404) throw new Error("not found on Horizon");
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           const t = await r.json();
-          if (!t.successful) throw new Error("transaction failed");
+          if (t.successful !== hashes.get(h)) throw new Error(t.successful ? "transaction succeeded, and the text says it failed" : "transaction failed");
           console.log(`ok   ${h}  ledger ${t.ledger}  ${t.created_at}`);
           return;
         } catch (e) {
