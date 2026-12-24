@@ -94,9 +94,9 @@ it("opens at the bell what was locked, nothing before, also after a crash and wi
   await start();
   expect(await get(`/api/bids/${coin}/${ann.publicKey()}`)).toEqual({ kept: timelock.textHash(ta), ready: true });
 
-  // One second before the bell drand has no signature for that round, and the newest one opens nothing.
+  // Four seconds before the bell drand has no signature for that round, and the newest one opens nothing.
   expect(Date.now()).toBeLessThan(bell - 5000);
-  await wait(bell - 1000 - Date.now());
+  await wait(bell - 4000 - Date.now());
   const [newest, bids] = await Promise.all([drand.fetchRound("latest"), bidBook(await coinNow(coin))]);
   expect(newest.round).toBeLessThan(round);
   await expect(timelock.openLocked(ta, { ...newest, round })).rejects.toThrow();
@@ -104,6 +104,8 @@ it("opens at the bell what was locked, nothing before, also after a crash and wi
   expect(bids.map((x) => x.revealed)).toEqual([false, false, false, false]);
 
   // Right at the bell the server loses its line to testnet, for 10 seconds.
+  expect(Date.now(), "testnet took too long to say that nothing is open yet").toBeLessThan(bell - 500);
+  await wait(bell - 500 - Date.now());
   writeFileSync(CUT, "");
   setTimeout(() => rmSync(CUT), 11_000);
 

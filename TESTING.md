@@ -176,10 +176,12 @@ In the browser, `post.spec.ts` holds the page's launch back until another wallet
 
 - It refuses nonsense, a text that is too long, a bid locked to the round before, and a wallet without a bid on that coin. A second text from the same bidder takes the first one's place.
 - Between sealing and the end the server is killed with `kill -9` and started again.
-- One second before the bids can open, drand's newest signature opens none of them, and neither the file on the disk nor the log has a number of any bid.
+- Four seconds before the bids can open, drand's newest signature opens none of them, and neither the file on the disk nor the log has a number of any bid.
 - For the first 10 seconds of the opening the server has no line to testnet: open connections are dropped and new ones refused ([`cut.mjs`](apps/api/test/cut.mjs)).
 - One bidder's tab is open and opens its own bid. Another one comes when the server is at it already, and is told so.
 - All four bids are open afterwards with the numbers that were sealed. The server's eight accounts sent exactly three calls, the open tab one, and none was refused on chain.
+
+This test failed once on Dec 24, at `e2d5439`, and the mistake was in the test. It allowed one second for reading drand and testnet before the open tab had to ask for its turn, and that takes just over one. The bell had rung by then, so the tab was told that the server is at it already. We did the same on purpose, with the tab asking 1.55 seconds after the bell: the server opened all four bids by itself, 21.9 seconds after the bell, and none of its calls was refused. The test has four seconds now.
 
 `packages/sdk/test/unit/timelock.test.ts` locks and opens bids with real rounds of drand, and refuses the signature of any other round and a text that was changed.
 
