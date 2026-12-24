@@ -25,7 +25,7 @@ export interface WalletCtx {
   /** Buys more test USDC on the DEX, asking friendbot for XLM first if the account is out. */
   topUp: () => Promise<void>;
   /** Comes back once there is test USDC to bid with, and makes the wallet or buys some first if there isn't. Throws when that fails. */
-  ready: () => Promise<void>;
+  ready: (usdc?: number) => Promise<void>;
   refresh: () => Promise<void>;
   forget: () => void;
 }
@@ -103,9 +103,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   // These two leave their failure in `error`, where the page shows it.
   const create = useCallback(() => fund(null).catch(() => undefined), [fund]);
   const topUp = useCallback(async () => { if (kp) await fund(kp).catch(() => undefined); }, [kp, fund]);
-  const ready = useCallback(async () => {
+  const ready = useCallback(async (usdc = 1) => {
     if (running.current) return running.current;
-    if (kp && Number((await readBalances(kp.publicKey())).usdc || 0) >= 1) return;
+    if (kp && Number((await readBalances(kp.publicKey())).usdc || 0) >= usdc) return;
     return fund(kp);
   }, [kp, fund]);
 

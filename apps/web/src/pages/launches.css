@@ -59,4 +59,7 @@
 .lx-hero .lx-pads::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(90% 90% at 12% 88%, rgba(10,5,30,0.74) 0%, rgba(10,5,30,0.52) 40%, transparent 72%); }
 :root[data-theme="light"] .lx-hero .lx-pads::before { background: radial-gradient(90% 90% at 12% 88%, rgba(246,241,255,0.72) 0%, rgba(246,241,255,0.46) 40%, transparent 72%); }
 .lx-hero .lx-pads h1 { max-width: 7.5em; font-size: clamp(44px, 6vw, 92px); }
+.lx-stop { display: grid; justify-items: start; gap: 16px; }
+.lx-stop p { margin: 0; font-size: 18px; font-weight: 600; text-wrap: balance; }
+@media (max-width: 520px) { .lx-stop > .btn { width: 100%; } }
 @media (min-width: 1000px) { .lx-hero .lx-pads { padding: 90px 36px 44px; } }

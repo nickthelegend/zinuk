@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Asset } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import {
-  cancelRaise, checkRaise, claimMilestone, claimRaise, commitPrivate, draw, drand, enterSale, ensureTrustline, getRaise, IDLE_SECS, LAST_CALL_SECS, LAUNCH_GRACE_SECS, launchSaft, MAX_INVESTORS, NO_DRAW_SECS, payFounder, position,
-  refundVetoed, release, revealPrivate, roundTime, sealTicket, sureOfRaise, toUnits, usdcAsset, veto,
+  cancelRaise, checkRaise, claimMilestone, claimRaise, draw, drand, enterSale, ensureTrustline, getRaise, IDLE_SECS, LAST_CALL_SECS, LAUNCH_GRACE_SECS, launchSaft, MAX_INVESTORS, NO_DRAW_SECS, payFounder, position,
+  refundVetoed, release, revealPrivate, roundTime, sureOfRaise, toUnits, usdcAsset, veto,
 } from "@zinuk/sdk";
 import { useNow } from "../components/feed";
 import { Art, ErrorBox, I, Icon, Skeleton, Spinner, State, Tx, type ArtName } from "../components/ui";
+import { api } from "../lib/api";
 import { useAsync } from "../lib/data";
-import { saveTicket, ticketFor, type SavedTicket } from "../lib/tickets";
+import { sealPrivate, ticketFor, type SavedTicket } from "../lib/tickets";
 import { acctUrl, clock, countdown, usd } from "../lib/format";
 import { useWallet } from "../lib/wallet";
 import { isSampleRaise, raised, RaiseBar, raiseName, STATUS } from "../components/startups";
 import { PhaseStrip, Slider } from "../components/kit";
 import { Scene } from "../components/scene";
+import { StopPanel, StopSteps } from "../components/stop";
 import "./coin.css";
 import { m as mm, reveal } from "../components/motion";
 
@@ -25,14 +27,21 @@ export default function Raise() {
   const w = useWallet();
   // The contract goes by the last closed ledger's time, a few seconds behind this clock.
   const now = useNow() - 8;
-  const raise = useAsync(() => getRaise(rid), [rid], 10_000);
+  const pace = useRef(10_000);
+  const every = pace.current;
+  const raise = useAsync(() => getRaise(rid), [rid], every);
   const r = raise.data;
+  // Is this one of the sample startups our server plays, and for whom? Without an answer the page works like any raise's.
+  const ours = !!r && isSampleRaise(r.params.name);
+  const stop = useAsync(async () => (ours ? api.stopRun(rid) : null), [rid, ours], ours ? 4000 : undefined);
+  const mineToStop = !!stop.data && stop.data.visitor === w.address;
+  pace.current = mineToStop ? 3000 : 10_000;
   const check = useAsync(async () => (r ? checkRaise(r) : null), [r?.params.saft], 30_000);
   const token = check.data?.token;
-  const pos = useAsync(async () => (w.address ? position(rid, w.address) : null), [rid, w.address], 10_000);
+  const pos = useAsync(async () => (w.address ? position(rid, w.address) : null), [rid, w.address], every);
   const beaconHas = useAsync(async () => (r ? !!(await drand.beaconRandomness(Number(r.params.lottery_round))) : false), [r?.params.lottery_round, r?.status], 15_000);
   const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>((useLocation().state as { failed?: string } | null)?.failed ?? null);
   const [tx, setTx] = useState<string | null>(null);
   const [privAmt, setPrivAmt] = useState("2");
   const [tickets, setTickets] = useState(1);
@@ -88,6 +97,8 @@ export default function Raise() {
   const lastWindow = Number(r.milestones.at(-1)?.claimed_at ?? 0) + Number(p.veto_secs);
   const canLaunch = r.status === 1 && nextMilestone === -1 && (isFounder || (!!w.address && now >= lastWindow + LAUNCH_GRACE_SECS));
 
+  // If our server stops in the middle, the ordinary buttons come back: anybody can draw.
+  const guided = mineToStop && r.status !== 2 && r.status !== 4 && !(r.status === 0 && now > t.lottery + 60);
   const wide = r.status === 2 || r.status === 3;
   const stat = total || r.private_committed + r.public_demand;
   const makeWallet = !w.address && (
@@ -100,7 +111,7 @@ export default function Raise() {
         <button className="icon-btn" onClick={() => nav(-1)} aria-label="Back"><Icon d={I.back} /></button>
         <a className="chip chip-tall" href={acctUrl(p.saft)} target="_blank" rel="noreferrer">On chain <Icon d={I.ext} size={15} /></a>
       </div>
-      <div className="duo act-early">
+      <div className={`duo act-early ${guided ? "act-first" : ""}`}>
         <div className="duo-main">
           <Scene name="pads-rising" className="raise-pond">
             <div className="raise-name">
@@ -166,7 +177,7 @@ export default function Raise() {
                         <button className="btn btn-lime" disabled={!!busy || !evidence.trim()} onClick={() => run("Claiming milestone…", () => claimMilestone(s, rid, i, evidence.trim()))}>Claim</button>
                       </div>
                     )}
-                    {(inWindow || stalled) && me && me.saft > 0n && (
+                    {!guided && (inWindow || stalled) && me && me.saft > 0n && (
                       <button className="btn btn-line" disabled={!!busy} onClick={() => run("Vetoing…", () => veto(s, rid, i))}>Veto with {usd(me.saft)} {token?.code}</button>
                     )}
                     {r.status === 1 && m.claimed_at > 0n && !m.released && !inWindow && w.address && (
@@ -185,7 +196,8 @@ export default function Raise() {
             {problems.length > 0 && (
               <div className="mybid"><b>Zinuk doesn't list this raise</b>{problems.map((x) => <span key={x}>{x}</span>)}</div>
             )}
-            {stage === 0 && (
+            {guided && <StopPanel r={r} me={me} times={t} busy={busy} run={run} />}
+            {!guided && stage === 0 && (
               <>
                 <Clock art="sealed-letter" label="Private round closes in" time={countdown(t.privEnd - now)} />
                 {me?.commitment ? (
@@ -197,19 +209,14 @@ export default function Raise() {
                     <button className="btn btn-lime btn-huge btn-block" disabled={!!busy} onClick={() => run("Sealing…", async () => {
                       const amt = toUnits(privAmt);
                       if (amt <= 0n || amt > p.private_cap) throw new Error(`Bid between 0 and ${usd(p.private_cap)} USDC.`);
-                      // Everyone escrows the same full private cap, so the deposit says nothing about the bid; the rest comes back at claim.
-                      const lots = (p.private_cap + p.private_lot - 1n) / p.private_lot;
-                      const sealed = sealTicket(w.address!, amt);
-                      await sureOfRaise(rid);
-                      saveTicket({ id: rid, investor: w.address!, amount: amt.toString(), salt: Buffer.from(sealed.salt).toString("hex") });
-                      return commitPrivate(s, rid, sealed.commitment, lots * p.private_lot);
+                      return sealPrivate(s, rid, p, amt);
                     })}>{busy ? <Spinner label={busy} /> : "Seal a private bid"}</button>
                     <p className="opening-small">Locks {usd(p.private_cap)} USDC. Be here between {clock(t.privEnd)} and {clock(t.pubStart)} so it can open, or all of it comes back after {clock(t.lottery)}.</p>
                   </>
                 ) : null}
               </>
             )}
-            {stage === 1 && (
+            {!guided && stage === 1 && (
               <>
                 <Clock art="bud-bloom" label="Public sale starts in" time={countdown(t.pubStart - now)} />
                 {me?.commitment && !me.private_amount && mine ? (
@@ -221,7 +228,7 @@ export default function Raise() {
                 ) : null}
               </>
             )}
-            {stage === 2 && (
+            {!guided && stage === 2 && (
               <>
                 <Clock art="frog-count" label="Closes in" time={countdown(t.pubEnd - now)} />
                 {me?.commitment && !me.private_amount && <div className="mybid"><b>Your sealed bid never opened</b><span>All {usd(me.private_escrow)} USDC come back after {clock(t.lottery)}.</span></div>}
@@ -237,7 +244,7 @@ export default function Raise() {
                 ) : null}
               </>
             )}
-            {stage === 3 && (
+            {!guided && stage === 3 && (
               <>
                 <Clock art="seed-jar" label="Lottery" time={now < t.lottery ? countdown(t.lottery - now) : "Ready"} />
                 {now >= t.lottery + NO_DRAW_SECS && !beaconHas.data && w.address && (
@@ -252,13 +259,13 @@ export default function Raise() {
                 )}
               </>
             )}
-            {stage === 4 && (
+            {!guided && stage === 4 && (
               <>
                 <div className="raise-end">
                   <Art name={r.status === 4 ? "launch-pad" : r.status === 3 ? "frog-veto" : r.status === 2 ? "frog-sorry" : "wallet"} size={240} />
                   <h2>{r.status === 1 ? `${usd(r.escrow - r.released)} USDC still locked` : r.status === 2 ? "Missed its minimum" : r.status === 3 ? "Holders said no" : "Free to trade"}</h2>
                   {r.status === 2 && <p>{total > 0n ? "Everyone gets USDC back. Open bids and tickets share the bonus." : "Everyone gets USDC back."}</p>}
-                  {r.status === 3 && <p>Everyone gets USDC back, plus a bonus.</p>}
+                  {r.status === 3 && <p>Everyone gets USDC back{p.refund_bonus > 0n && ", plus a bonus"}.</p>}
                 </div>
                 {me?.refunded && !me.claimed && (
                   <div className="mybid"><b>Your USDC is back</b><span>{problems.length ? "The founder changed the token, so yours may only come after the launch." : "Your tokens aren't here yet. Collect them below."}</span></div>
@@ -281,12 +288,13 @@ export default function Raise() {
                 )}
               </>
             )}
-            {r.status === 0 && makeWallet}
+            {r.status === 0 && !guided && makeWallet}
             <ErrorBox error={err ?? w.error ?? null} />
             <Tx hash={tx} />
           </section>
 
-          {me && (me.tickets > 0 || me.commitment || me.saft > 0n) && (
+          {guided && stop.data && <StopSteps run={stop.data} />}
+          {!guided && me && (me.tickets > 0 || me.commitment || me.saft > 0n) && (
             <section className="card" style={{ display: "grid", gap: 8 }}>
               <h2 className="sec-h">You</h2>
               <div className="stat-row">

@@ -183,6 +183,9 @@
 .raise-end { display: grid; justify-items: center; gap: 18px; text-align: center; padding: 20px 0 10px; }
 .raise-end h2 { margin: 0; font-size: clamp(32px, 3.2vw, 46px); line-height: 1; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
 .raise-end p { margin: 0; font-weight: 600; }
+.stop-end { gap: 16px; }
+.stop-end > .btn { width: 100%; }
+.raise-act:has(.stop-end) > .txlink { margin-top: -4px; }
 /* the side card fills the height beside the summary: the clock's object stands in the middle, the way in sits at the foot */
 @media (min-width: 900px) { .raise-act:has(.raise-end) { height: 100%; align-content: center; } .raise-act .raise-end > img { width: min(78%, 340px) !important; height: auto !important; } }
 @media (max-width: 520px) { .raise-top { padding: 20px; } .raise-top .coinrow-top > img { width: 76px !important; height: 76px !important; } .ms { padding: 18px 18px 6px; } .ms-line > img { width: 48px !important; height: 48px !important; } .ms-line { gap: 12px; } .ms-line b { font-size: 18px; } .raise-end img { width: 180px !important; height: 180px !important; } }

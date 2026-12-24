@@ -434,6 +434,7 @@
   .duo.act-early > .duo-main > :not(:first-child, .strip) { order: 2; }
   .duo.act-early > .duo-side > * { order: 1; }
   .duo.act-early > .duo-side > :nth-child(n + 2) { order: 3; }
+  .duo.act-first > .duo-side > :first-child { order: -1; }
 }
 .bigprice { font-size: 40px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.05; }
 .bigprice small { font-size: 16px; color: var(--muted); letter-spacing: 0; }

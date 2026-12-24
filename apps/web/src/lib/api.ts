@@ -55,6 +55,11 @@ export interface HouseRun {
   steps: HouseStep[];
   done: boolean;
 }
+/** A sample startup that its visitor can stop (apps/api/src/stop.ts). */
+export interface StopRun {
+  visitor: string;
+  steps: { at: string; kind: "open" | "invest" | "draw" | "claim" | "stopped" | "refund" | "error"; who: string; txHash: string | null }[];
+}
 export interface MarketEvent {
   id: string;
   coin: string;
@@ -108,6 +113,8 @@ export const api = {
   mayOpen: (coin: string, bidder: string) => call<{ yours: boolean }>(`/api/bids/${coin}/${bidder}/open`, { method: "POST", signal: AbortSignal.timeout(2500) }),
   /** Whether bids would open by themselves right now. */
   bell: () => call<{ ready: boolean }>("/api/bids", { signal: AbortSignal.timeout(6000) }),
+  openStop: (wallet: string) => post<{ id: number; txHash: string }>("/api/stop", { wallet }),
+  stopRun: (id: number) => call<{ run: StopRun | null }>(`/api/stop/${id}`).then((r) => r.run),
   houseRun: (coin: string) => call<{ run: HouseRun | null }>(`/api/house/run/${coin}`).then((r) => r.run),
   market: () => call<{ coins: { id: string; slug: string; launchTx: string | null; launchedAt: string; creator: string }[]; events: MarketEvent[] }>("/api/market"),
   /** Every settled opening and every buy and sale: what a price is made of. */
