@@ -144,7 +144,7 @@ On Dec 24 all 12 ran again from the clean clone of `ee32129`, at both widths. 22
 
 `apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists. The server's tests check the same for our own sample clips under a stranger's words, and refuse a coin that is called something else on chain.
 
-### On the live page (2026-12-24, 17:00 to 17:08 UTC)
+### On the live page (2026-12-24, 16:59 to 17:06 UTC)
 
 One practice launch at each width against https://zinuk-stellar.vercel.app at `e17da52`, each with a new wallet. The times count from the tap on "Bid in a practice launch". Making the wallet, getting its test USDC and launching the coin come first, so the whole minute is left for bidding.
 
