@@ -52,7 +52,7 @@ Friendbot gives each account 10,000 XLM once. A host pays about 0.4 XLM a launch
 - [x] **A half-dead testnet is said in a sentence.** One line over every page: "Testnet isn't answering. Still trying." Nothing is called missing or empty meanwhile, a call without an answer ends after 20 seconds, and the page goes on by itself. The browser test cuts testnet off on eight pages.
 - [x] **A clip can be taken down**, and stays down: `pnpm --filter @zinuk/api takedown <coin address, post id or clip address> "why"`. The file, its poster, its title and its words are deleted while the server runs, and the same file is refused from then on. The coin itself is a contract that nobody can delete.
 
-- [x] **A stranger's clip waits before others find it.** It shows at once on its own launch page, to anybody with the link, under You, and in the lists of the browser that posted it. Launches, Trade, Feed and the landing leave it out until somebody has looked at that post. Practice launches and coins with our own sample clips are listed at once. A launch that this server has no post of is not listed either.
+- [x] **A stranger's clip waits before others find it.** It shows at once on its own launch page, to anybody with the link, under You, and in the lists of the browser that posted it. Launches, Trade, Feed and the landing leave it out until somebody has looked at that post. So do a stranger's words on one of our sample clips. Practice launches, and our samples posted again under their own words, are listed at once. A coin launched without this server is not listed, whatever clip and name it took.
 
 ## Looking at strangers' clips
 
@@ -65,7 +65,7 @@ look <coin address or post id>            # looked at: everybody's lists show it
 docker exec zinuk-server-1 node --conditions=source --import tsx src/takedown.ts <coin address or post id> "why"
 ```
 
-It works at once, without a restart. What was looked at is that one post: the same clip under other words waits again. Look at the words too, and at the name the coin has on chain if the command says that it is a different one.
+It works at once, without a restart. What was looked at is that one post: the same clip under other words waits again. Look at the words too. If one of our own sample clips waits here under other words, leave it waiting: `takedown` would delete our sample with it.
 
 ## No key for Claude here
 

@@ -1,6 +1,6 @@
 # Testing
 
-Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing is in the README under [What is not live](README.md#what-is-not-live). GitHub's CI ([ci.yml](.github/workflows/ci.yml)) does not start while this repository is private; it starts by itself once it is public. Until then the full run on a clean checkout, on one Mac, is what counts: on Dec 23 a fresh clone of `ff3d35b` passed all 122 contract tests. On Dec 24, with the same contracts, a fresh clone of `f596cc4` was installed from the lockfile and passed every typecheck and the SDK, MCP, web and server tests. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
+Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing is in the README under [What is not live](README.md#what-is-not-live). GitHub's CI ([ci.yml](.github/workflows/ci.yml)) does not start while this repository is private; it starts by itself once it is public. Until then the full run on a clean checkout, on one Mac, is what counts: on Dec 23 a fresh clone of `ff3d35b` passed all 122 contract tests. On Dec 24, with the same contracts, a fresh clone of `09111f7` was installed from the lockfile and passed every typecheck and the SDK, MCP, web and server tests. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
 
 ## Summary
 
@@ -10,11 +10,11 @@ Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing
 | SDK unit | `pnpm --filter @zinuk/sdk test` | **51** | passed |
 | SDK on live testnet: people bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens | `pnpm --filter @zinuk/sdk test:bids` | **12** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
-| API (signed social writes, event index, uploads and their limits, sample bidders, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **42** | passed |
-| Web app: what a launch does moment by moment, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **71** | passed |
+| API (signed social writes, event index, uploads and their limits, sample bidders, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **43** | passed |
+| Web app: what a launch does moment by moment, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **72** | passed |
 | Web app in Chrome, live testnet: a launch, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **26** | passed: 13 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **331** | |
+| **Total automated** | | **333** | |
 
 ### Contract tests by crate
 
@@ -140,7 +140,7 @@ Each run starts with an empty browser and a wallet made on the page. Every hash 
 
 `apps/web/e2e/closed-tab.spec.ts` seals a bid and closes the tab. Whoever comes back while the bids open finds theirs opened by the page. Whoever comes back after everything is over reads "Never opened" and collects the deposit less 1%.
 
-`apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists.
+`apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists. The server's tests check the same for our own sample clips under a stranger's words, and refuse a coin that is called something else on chain.
 
 ### On the live page (2026-12-24, 00:20 to 00:29 UTC)
 
