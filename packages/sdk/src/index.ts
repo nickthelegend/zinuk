@@ -9,6 +9,7 @@ export * from "./coin.js";
 export * as curve from "./curve.js";
 export * from "./views.js";
 export * from "./opening.js";
+export * from "./first.js";
 export * from "./labels.js";
 export * from "./feed.js";
 export * from "./samples.js";
