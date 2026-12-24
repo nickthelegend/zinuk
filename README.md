@@ -49,7 +49,7 @@ All by our own test wallets.
 
 Before Dec 23 a launch could take more winners than one Stellar transaction can settle: a full one could never have been paid out. The contracts were replaced that night. Now both take at most 64, measured with every place taken.
 
-122 contract tests and 340 tests in all: [TESTING.md](TESTING.md). `bash scripts/verify.sh` runs all that need no browser and no wallet, and looks up every transaction linked in these docs on Horizon.
+122 contract tests and 338 tests in all: [TESTING.md](TESTING.md). `bash scripts/verify.sh` runs all that need no browser and no wallet, and looks up every transaction linked in these docs on Horizon.
 
 ## What is not live
 
