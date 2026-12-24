@@ -131,15 +131,15 @@ Record [`2026-12-23T21-54-26-741Z-mcp.json`](../deployments/e2e/2026-12-23T21-54
 
 ## Send, claim and swap, on the page
 
-Record [`2026-12-23T22-56-53-364Z-web-money.json`](../deployments/e2e/2026-12-23T22-56-53-364Z-web-money.json).
+Record [`2026-12-24T00-25-43-028Z-web-money.json`](../deployments/e2e/2026-12-24T00-25-43-028Z-web-money.json).
 
 | Step | Transaction |
 |---|---|
-| Swap XLM for 5 USDC | [89295408…703f](https://stellar.expert/explorer/testnet/tx/89295408febfa8175ade7065934ffebdc85810e7b616715535ba6e2186f0703f) |
-| Send 1 USDC | [8d62643f…9a5c](https://stellar.expert/explorer/testnet/tx/8d62643fbcf4d5ee492f4b9ada4720ae6d957008bc465603f88612d834cc9a5c) |
-| XLM into 1 USDC for a gift | [e3e868f4…7f21](https://stellar.expert/explorer/testnet/tx/e3e868f4b1e205e50282bb0f4f51eadf1a02cd26b02c990752c071e05bcf7f21) |
-| Send it | [078bdb11…5543](https://stellar.expert/explorer/testnet/tx/078bdb11ec0e36f3825f089dfdc1340c606be1ee71856f8ea237e86270065543) |
-| Claim it to a passkey account, fee paid for them | [4c69de9f…3410](https://stellar.expert/explorer/testnet/tx/4c69de9fb24dae2d15ed9e9a738f4c5b6378e637febe291b1f5d93623df83410) |
+| Swap XLM for 5 USDC | [38768ca3…d991](https://stellar.expert/explorer/testnet/tx/38768ca35992dc40228f7dc6a0064b20aa3b2d3e92d75ef57381d858c5a5d991) |
+| Send 1 USDC | [4e066c86…127b](https://stellar.expert/explorer/testnet/tx/4e066c862bd9a0c136044b00614cf34ca541200867b3a518d16e9d51a489127b) |
+| XLM into 1 USDC for a gift | [c76a5da0…5bd6](https://stellar.expert/explorer/testnet/tx/c76a5da0730507ae66f9d18297d1df90ad3ea374004437b980de6de4a46b5bd6) |
+| Send it | [0c726769…3696](https://stellar.expert/explorer/testnet/tx/0c7267698c67dbdc68dedd2c45fa6941baed637fe9f5d50cb080730cf5503696) |
+| Claim it to a passkey account, fee paid for them | [e0991810…b4fd](https://stellar.expert/explorer/testnet/tx/e0991810281297fa19c86f3b2c90002addcfea106fd68c9cf498296d63c2b4fd) |
 
 ## Sample raise #1: Lantern Night, a short film
 

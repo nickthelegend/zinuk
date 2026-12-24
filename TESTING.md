@@ -1,6 +1,6 @@
 # Testing
 
-Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing is in the README under [What is not live](README.md#what-is-not-live). GitHub's CI ([ci.yml](.github/workflows/ci.yml)) does not start while this repository is private; it starts by itself once it is public. Until then the full run on a clean checkout, on one Mac, is what counts: on Dec 23 a fresh clone of `ff3d35b` passed all 122 contract tests, and with the same contracts a fresh clone of `0d9dc58` was installed from the lockfile and passed every typecheck and the SDK, MCP and web tests; the 39 server tests passed on one of `cfb61b1`, and nothing they cover has changed since. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
+Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing is in the README under [What is not live](README.md#what-is-not-live). GitHub's CI ([ci.yml](.github/workflows/ci.yml)) does not start while this repository is private; it starts by itself once it is public. Until then the full run on a clean checkout, on one Mac, is what counts: on Dec 23 a fresh clone of `ff3d35b` passed all 122 contract tests. On Dec 24, with the same contracts, a fresh clone of `f596cc4` was installed from the lockfile and passed every typecheck and the SDK, MCP, web and server tests. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
 
 ## Summary
 
@@ -10,11 +10,11 @@ Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing
 | SDK unit | `pnpm --filter @zinuk/sdk test` | **51** | passed |
 | SDK on live testnet: people bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens | `pnpm --filter @zinuk/sdk test:bids` | **12** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
-| API (signed social writes, event index, uploads and their limits, sample bidders, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **39** | passed |
-| Web app, what a launch does moment by moment | `pnpm --filter @zinuk/web test` | **66** | passed |
-| Web app in Chrome, live testnet: a launch, posting a clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **24** | passed: 12 tests, each at 1440 and 390 |
+| API (signed social writes, event index, uploads and their limits, sample bidders, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **42** | passed |
+| Web app: what a launch does moment by moment, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **71** | passed |
+| Web app in Chrome, live testnet: a launch, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **26** | passed: 13 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **321** | |
+| **Total automated** | | **331** | |
 
 ### Contract tests by crate
 
@@ -127,7 +127,7 @@ Each run starts with an empty browser and a wallet made on the page. Every hash 
 
 ### Every page test, once
 
-`pnpm --filter @zinuk/web e2e` holds 12 tests, and each ran at 1440 and at 390, one after another between 22:23 and 23:45 UTC, while small fixes went in. 19 passed at the first try. Five needed another run:
+`pnpm --filter @zinuk/web e2e` holds 13 tests. On Dec 23 there were 12, and each ran at 1440 and at 390, one after another between 22:23 and 23:45 UTC, while small fixes went in. 19 passed at the first try. Five needed another run:
 
 - One launch test lost its bid and then had too few coins to sell. It bids higher now. Its next try stopped when this Mac couldn't look up testnet's address for a moment, and the third passed.
 - The page test started while Chrome was replacing itself with a new version.
@@ -140,19 +140,21 @@ Each run starts with an empty browser and a wallet made on the page. Every hash 
 
 `apps/web/e2e/closed-tab.spec.ts` seals a bid and closes the tab. Whoever comes back while the bids open finds theirs opened by the page. Whoever comes back after everything is over reads "Never opened" and collects the deposit less 1%.
 
+`apps/web/e2e/strangers.spec.ts` (added on Dec 24) uploads a clip nobody has seen before. The browser that posted it finds it in Launches, Trade and Feed. A second browser with the link sees it on its own page, and in none of the three lists.
+
+### On the live page (2026-12-24, 00:20 to 00:29 UTC)
+
+The same tests against https://zinuk-stellar.vercel.app at `90334f6`, each with a new wallet. All three passed at the first try. The landing, the coin, its share link (opened directly and reloaded), Startups and Tips were opened at both widths too: nothing in the browser's log, no sideways scroll.
+
+| Run | Transactions |
+|---|---|
+| Launch at 1440 | [7c4e04e9…f051](https://stellar.expert/explorer/testnet/tx/7c4e04e97d3a3577bdd37e5eed47824152916bd0b21524ede0eb7ce8dcd4f051) bid → [f0088ca7…f45e](https://stellar.expert/explorer/testnet/tx/f0088ca794313749b194f5c98e8bf3984dd335b78ba5c30c566233ff6775f45e) settled at 0.0053 USDC |
+| Launch at 390 | [d1f63cfc…879f](https://stellar.expert/explorer/testnet/tx/d1f63cfc116cbd20acb2963905df4dadf240de86034253e19333a32f21c5879f) bid → [f012efa6…9d01](https://stellar.expert/explorer/testnet/tx/f012efa608937e82f2c34a5ecbe77f641ae7ceee401578affa805325ad289d01) settled at 0.0038 USDC |
+| A gift, claimed in a second browser | [4e066c86…127b](https://stellar.expert/explorer/testnet/tx/4e066c862bd9a0c136044b00614cf34ca541200867b3a518d16e9d51a489127b) sent → [e0991810…b4fd](https://stellar.expert/explorer/testnet/tx/e0991810281297fa19c86f3b2c90002addcfea106fd68c9cf498296d63c2b4fd) claimed |
+
 ### Send, claim, swap and tips
 
 `apps/web/e2e/money.spec.ts`. The claim happens in a second, empty browser at 390 × 844 with Chrome's virtual passkey, not a person's phone.
-
-1440x900, [`2026-12-23T22-23-33-504Z-web-money.json`](deployments/e2e/2026-12-23T22-23-33-504Z-web-money.json)
-
-| Step | Transaction |
-|---|---|
-| Swap XLM for 5 USDC | [a9879611…b35a](https://stellar.expert/explorer/testnet/tx/a9879611d377489ebf7235fab62424fb87f5e0c5c6300f0dd8c5fba8ba27b35a) |
-| Send 1 USDC | [cb49c238…698d](https://stellar.expert/explorer/testnet/tx/cb49c2388323c57a5f82c829adf7651d95edff7292336bb805d25cb74d86698d) |
-| XLM into 1 USDC for a gift | [82d059cb…b409](https://stellar.expert/explorer/testnet/tx/82d059cba8aa27e1d8d6d7b0aa41c23f4165cb71bc1dc5d15d2241da87e9b409) |
-| Send it | [8e9720c3…febb](https://stellar.expert/explorer/testnet/tx/8e9720c3b49b0dc38cb8b59fde4c29acab4448ed1e1eeda4b4ac099144e9febb) |
-| Claim it to a passkey account, fee paid for them | [b9f406a3…c3a8](https://stellar.expert/explorer/testnet/tx/b9f406a316d6860b90032fd24850de8cc56c948ad711c3df4bea50309617c3a8) |
 
 390x844, [`2026-12-23T22-56-53-364Z-web-money.json`](deployments/e2e/2026-12-23T22-56-53-364Z-web-money.json)
 
@@ -163,6 +165,16 @@ Each run starts with an empty browser and a wallet made on the page. Every hash 
 | XLM into 1 USDC for a gift | [e3e868f4…7f21](https://stellar.expert/explorer/testnet/tx/e3e868f4b1e205e50282bb0f4f51eadf1a02cd26b02c990752c071e05bcf7f21) |
 | Send it | [078bdb11…5543](https://stellar.expert/explorer/testnet/tx/078bdb11ec0e36f3825f089dfdc1340c606be1ee71856f8ea237e86270065543) |
 | Claim it to a passkey account, fee paid for them | [4c69de9f…3410](https://stellar.expert/explorer/testnet/tx/4c69de9fb24dae2d15ed9e9a738f4c5b6378e637febe291b1f5d93623df83410) |
+
+1440x900, [`2026-12-24T00-25-43-028Z-web-money.json`](deployments/e2e/2026-12-24T00-25-43-028Z-web-money.json)
+
+| Step | Transaction |
+|---|---|
+| Swap XLM for 5 USDC | [38768ca3…d991](https://stellar.expert/explorer/testnet/tx/38768ca35992dc40228f7dc6a0064b20aa3b2d3e92d75ef57381d858c5a5d991) |
+| Send 1 USDC | [4e066c86…127b](https://stellar.expert/explorer/testnet/tx/4e066c862bd9a0c136044b00614cf34ca541200867b3a518d16e9d51a489127b) |
+| XLM into 1 USDC for a gift | [c76a5da0…5bd6](https://stellar.expert/explorer/testnet/tx/c76a5da0730507ae66f9d18297d1df90ad3ea374004437b980de6de4a46b5bd6) |
+| Send it | [0c726769…3696](https://stellar.expert/explorer/testnet/tx/0c7267698c67dbdc68dedd2c45fa6941baed637fe9f5d50cb080730cf5503696) |
+| Claim it to a passkey account, fee paid for them | [e0991810…b4fd](https://stellar.expert/explorer/testnet/tx/e0991810281297fa19c86f3b2c90002addcfea106fd68c9cf498296d63c2b4fd) |
 
 1440x900, [`2026-12-23T22-26-18-267Z-web-tips.json`](deployments/e2e/2026-12-23T22-26-18-267Z-web-tips.json)
 
