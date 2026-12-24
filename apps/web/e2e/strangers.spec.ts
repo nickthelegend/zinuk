@@ -14,7 +14,7 @@ function newClip(): Buffer {
 
 const TITLE = "Our own test clip";
 /** The three lists, once they have loaded: how often each names the clip. */
-async function lists(page: Page, slug: string) {
+async function lists(page: Page) {
   const found: Record<string, number> = {};
   await page.goto("/app");
   await expect(page.locator(".lx-body a[href^='/app/coin/']").first()).toBeVisible();
@@ -23,7 +23,7 @@ async function lists(page: Page, slug: string) {
   await expect(page.locator(".crows .crow").first()).toBeVisible();
   const all = page.locator(".crows-all");
   if (await all.isVisible()) await all.click();
-  found.trade = await page.locator(".crows").getByText(new RegExp(slug)).count();
+  found.trade = await page.locator(".crows").getByText(TITLE).count();
   await page.goto("/app/reels");
   await expect(page.locator(".reel").first()).toBeVisible();
   found.feed = await page.locator(".reel").filter({ hasText: TITLE }).count();
@@ -49,7 +49,7 @@ test("a clip of your own shows on its page to anyone with the link and in your l
   console.log(`      ${slug} ${url}`);
 
   // The browser that posted it.
-  const mine = await lists(page, slug);
+  const mine = await lists(page);
   expect(mine.launches, "your Launches").toBeGreaterThan(0);
   expect(mine.trade, "your Trade").toBeGreaterThan(0);
   expect(mine.feed, "your Feed").toBe(1);
@@ -59,6 +59,6 @@ test("a clip of your own shows on its page to anyone with the link and in your l
   const other = await context.newPage();
   await other.goto(url);
   await expect(other.getByRole("button", { name: `About ${TITLE}` })).toBeVisible();
-  expect(await lists(other, slug)).toEqual({ launches: 0, trade: 0, feed: 0 });
+  expect(await lists(other)).toEqual({ launches: 0, trade: 0, feed: 0 });
   await context.close();
 });
