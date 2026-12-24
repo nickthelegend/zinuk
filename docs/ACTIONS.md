@@ -56,7 +56,7 @@ An address in brackets is one that keeps working after its page moves.
 | W23 | Have the bid open by itself, or open it by hand if that failed | the pond | `opening.spec` |
 | W24 | Invite the sample bidders to a coin that has none; to a launch of 1 or 2 minutes they come by themselves | the pond | `post.spec` (by themselves); the button is not covered |
 | W25 | Settle the opening | the pond | `no-inputs.test` (kit), `opening.spec` (the sample host) |
-| W26 | See who bid what, who won and what came back; replay it | the pond | `opening.spec` |
+| W26 | See who bid what, who won and what came back, and what the bot that bid first would have made elsewhere; replay it | the pond | `opening.spec` |
 | W27 | Collect coins won and USDC left over | the pond | `opening.spec` |
 | W28 | Run another opening after a practice one | the pond | `opening.spec` (the button is there) |
 | W29 | Buy with the price in its parts first; sell, over the curve or from the floor, whichever pays more | after the leap | `opening.spec` |

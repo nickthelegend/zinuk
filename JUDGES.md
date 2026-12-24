@@ -10,7 +10,7 @@ pnpm start      # prints the address; Ctrl-C stops everything
 ```
 
 The first page is already playable: press **Hold to seal** on the pond. That is a practice round and sends nothing.
-Then open the app and press **Bid in a practice launch**. Shape your bud, hold to seal, and four sample bidders join you. After a minute the buds open, one price line comes up, and everybody above it pays that price. Collect what is left of your deposit. Each step links its transaction.
+Then open the app and press **Bid in a practice launch**. Shape your bud, hold to seal, and four sample bidders join you. After a minute the buds open, one price line comes up, and everybody above it pays that price. One of our bots bids first. Next to your result stands what that would have made it from you on a launchpad where the fastest wins (calculated from the two bids), and here: 0. Collect what is left of your deposit. Each step links its transaction.
 
 ## Check it (one command)
 
@@ -21,7 +21,7 @@ bash scripts/verify.sh
 It runs, in order, and stops at the first failure:
 
 1. **122 Soroban contract tests** (`cargo test`; needs Rust and about 1.5 GB of disk. Use `SKIP_CONTRACTS=1` to skip).
-2. **51 SDK unit tests.**
+2. **56 SDK unit tests.**
 3. **7 MCP tests** through a real MCP client, reading live testnet.
 4. **72 tests of the page's rules:** what a launch shows at every moment, and whose lists show a clip.
 5. **Typechecks** for the SDK, MCP, API, web app and phone app.

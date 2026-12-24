@@ -7,14 +7,14 @@ Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing
 | Suite | Command | Tests | Result |
 |---|---|---|---|
 | Soroban contracts | `pnpm test:contracts` | **122** | passed, 0 ignored |
-| SDK unit | `pnpm --filter @zinuk/sdk test` | **51** | passed |
+| SDK unit | `pnpm --filter @zinuk/sdk test` | **56** | passed |
 | SDK on live testnet: people bidding at the same moment, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens | `pnpm --filter @zinuk/sdk test:bids` | **12** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
 | API (signed social writes, event index, uploads and their limits, sample bidders, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **43** | passed |
 | Web app: what a launch does moment by moment, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **72** | passed |
 | Web app in Chrome, live testnet: a launch, posting a clip, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **26** | passed: 13 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **333** | |
+| **Total automated** | | **338** | |
 
 ### Contract tests by crate
 
