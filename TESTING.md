@@ -172,7 +172,15 @@ With a startup that one visitor stops, and somebody else who launches a moment e
 
 The 16th test, somebody who comes too late for a sample startup, came with `a6647f8`, a change of the page alone. From a clean clone of it that test, the startup that is stopped, every page, and send with claim passed at the first try at both widths, and so did every typecheck and the SDK, MCP and web tests.
 
-On Dec 25, after the change for [a busy testnet](#when-testnet-is-busy), everything but the contract tests ran once more from a clean clone of `554bf75`: every typecheck, the SDK, MCP and web tests, the 16 on testnet, the server's 50, and all 16 in the browser at both widths. All passed at the first try. The contracts are the same as on Dec 23. What is online differs from `554bf75` only in this file and one number in the README.
+On Dec 25, after the change for [a busy testnet](#when-testnet-is-busy), everything but the contract tests ran once more from a clean clone of `554bf75`: every typecheck, the SDK, MCP and web tests, the 16 on testnet, the server's 50, and all 16 in the browser at both widths. All passed at the first try. The contracts are the same as on Dec 23. The server online differs from `554bf75` only in this file and one number in the README.
+
+The page has moved on once since, to `0d2bd77`: the pond stays in sight under a tall list, and your own row in a list keeps its rounded sides. Nothing but the page changed, so the contract tests, the 16 on testnet and the server's 50 did not run again. From a clean clone of it ran every typecheck, the SDK, MCP and web tests, and all 16 in the browser at both widths. Of those 32 runs 28 passed at the first try. Four failed, each at one width only, and passed at the second try on the same commit. Each time our test server, on the same computer as the browsers, was slow; what slowed it down we don't know:
+
+| Failed at first | What was late |
+|---|---|
+| A startup that is stopped, 1440 | Our two sample investors paid two seconds after the sale had closed. The contract refused both |
+| A closed tab, and the server that falls asleep, both 390 | The server took more than 12 seconds to confirm the bid, and the page had stopped waiting. It did hold the bid, and opened it |
+| A launch from the landing page, 390 | The launch opened after 17 seconds, so 49 were left to bid. The test wants 50 |
 
 ### What the launch tests check
 
