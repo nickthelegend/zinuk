@@ -11,10 +11,10 @@ Counts from the runs on 2026-12-23 to 25, under the name Zinuk. What is missing 
 | SDK on live testnet: people bidding at the same moment, four launching a coin at once, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens, many raises read at once | `pnpm --filter @zinuk/sdk test:bids` | **16** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
 | API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, two people asking at once, strangers' clips, hosting, what a fresh clone shows, a bell that rings while testnet is busy; live testnet) | `pnpm --filter @zinuk/api test` | **50** | passed |
-| Web app: what a launch does moment by moment, two ways to open one bid, whose lists show a clip, and what a page says while testnet is busy | `pnpm --filter @zinuk/web test` | **81** | passed |
+| Web app: what a launch does moment by moment, two ways to open one bid, whose lists show a clip, what a page says while testnet is busy, and a pond that stays in the picture at every window size | `pnpm --filter @zinuk/web test` | **84** | passed |
 | Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, somebody else who is quicker, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **32** | passed: 16 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **380** | |
+| **Total automated** | | **383** | |
 
 ### Contract tests by crate
 
