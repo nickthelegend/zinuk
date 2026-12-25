@@ -352,7 +352,7 @@ function Ending({ c, bids, bid, practice, onDone, onTrade, onReplay }: { c: Coin
         <button className={`btn ${bid && !bid.claimed ? "btn-ghost" : "btn-lime"}`} onClick={onTrade}>Trade</button>
         {practice && (!bid || bid.claimed) && <StartOpening label="Again" className="btn btn-ghost" />}
       </div>
-      <More label="Who paid what"><OpeningResult view={c} bids={bids} me={bid?.bidder} /></More>
+      <More label="Who paid what" onOpened={(list) => list.querySelector(".me")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}><OpeningResult view={c} bids={bids} me={bid?.bidder} /></More>
     </>
   );
 }

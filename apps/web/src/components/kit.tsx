@@ -6,7 +6,7 @@
  * reaction tray, a profile header and a sticky CTA dock.
  * Every number they show is passed in from chain reads; nothing here invents data.
  */
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
 import { avatarOf, curve } from "@zinuk/sdk";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -171,10 +171,11 @@ export function Slider({ value, onChange, min = 1, max, label }: { value: number
 
 /* ---------- a row that opens its detail in place ---------- */
 /** Closed by default. The detail is only on the page while it is open. */
-export function More({ label, children, start = false }: { label: string; children: ReactNode; /** Open on first view. */ start?: boolean }) {
+export function More({ label, children, start = false, onOpened }: { label: string; children: ReactNode; /** Open on first view. */ start?: boolean; /** Once it stands open, with what it holds. */ onOpened?: (inside: HTMLElement) => void }) {
   const [open, setOpen] = useState(start);
   const id = useId();
   const still = useReducedMotion();
+  const inside = useRef<HTMLDivElement>(null);
   return (
     <div className="more">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
@@ -190,8 +191,9 @@ export function More({ label, children, start = false }: { label: string; childr
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: still ? "auto" : 0, opacity: 0 }}
               transition={{ duration: still ? 0 : 0.26, ease: EASE_OUT }}
+              onAnimationComplete={() => open && inside.current && onOpened?.(inside.current)}
             >
-              <div>{children}</div>
+              <div ref={inside}>{children}</div>
             </m.div>
           )}
         </AnimatePresence>

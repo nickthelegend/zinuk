@@ -7,7 +7,7 @@
 .oresult li > span { display: grid; min-width: 0; }
 .oresult li b { font-size: 16px; }
 .oresult li span span { font-size: 14px; color: var(--muted); font-weight: 500; }
-.oresult li.me { background: var(--accent-soft); border-radius: 14px; padding: 10px 12px; margin: 0 -12px; border-top-color: transparent; }
+.oresult li.me { background: var(--accent-soft); border-radius: 14px; padding: 10px 12px; margin: 0 -12px; border-top-color: transparent; scroll-margin: 14px; }
 .oresult li.me .oresult-who b { color: var(--ink); }
 .oresult li.outbid .oresult-num:not(.back) b { color: var(--muted); }
 .oresult-num { text-align: right; }
