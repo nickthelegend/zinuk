@@ -7,7 +7,7 @@ import { Component, lazy, Suspense, useCallback, useEffect, useImperativeHandle,
 import { useReducedMotion } from "motion/react";
 import { price as fmt, pricesApart } from "../lib/format";
 import { useTheme } from "../lib/theme";
-import { cameraFor, FRONT, headOf, heightAt, PondEngine, project, type Bud, type BudView, type PondEvent, type PondView } from "./engine";
+import { cameraFor, FRONT, headOf, heightAt, inSight, PondEngine, project, type Bud, type BudView, type PondEvent, type PondView } from "./engine";
 import { drawFlat, loadArt, type Art } from "./flat";
 import { FROG, loadFirst, loadFrog, type Pictures } from "./poses";
 import { heightOf, nudge, priceAt, standClear, ticksFor, type Box } from "./rules";
@@ -36,6 +36,10 @@ export interface PondProps {
   /** Pixels covered by what floats over the pond, above and below. */
   top?: number;
   bottom?: number;
+  /** Of `top`, what no number may stand under: the bar itself. A pond with a bar sinks when its controls grow, so its flowers stay in view between the two. */
+  bar?: number;
+  /** What hangs under the bar at the left edge: how far it reaches to the right and down. */
+  corner?: readonly [number, number];
   /** What the picture says, in words. */
   label: string;
   /** Sounds for what happens in the pond. */
@@ -69,8 +73,10 @@ class Net extends Component<{ onFail: () => void; children: ReactNode }, { faile
 }
 
 const NO_DRAFT = { price: 0n, amount: 60 };
+/** The controls stand in the middle of the picture, this far to each side, and end this much below what they ask to be kept clear. */
+const DOCK = { half: 280, gap: 16 };
 
-export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, bottom = 40, label, loud = false, handle, children }: PondProps) {
+export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, bottom = 40, bar = 0, corner, label, loud = false, handle, children }: PondProps) {
   const theme = useTheme();
   const still = !!useReducedMotion();
   const box = useRef<HTMLDivElement>(null), flat = useRef<HTMLCanvasElement>(null), grip = useRef<HTMLDivElement>(null), line = useRef<HTMLDivElement>(null), low = useRef<HTMLDivElement>(null), shore = useRef<HTMLElement>(null);
@@ -84,6 +90,10 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
   const art = useRef<Art>({}), frog = useRef<Pictures>({}), aside = useRef(0);
   engine.still = still;
   dirty.current = true;
+  const below = useRef(bottom);
+  below.current = bottom;
+  const mark = useRef(corner);
+  mark.current = corner;
 
   const event = useRef(onEvent);
   event.current = onEvent;
@@ -112,6 +122,8 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     const put = (el: HTMLElement | null | undefined, x: number, y: number) => {
       if (el) el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     };
+    /** Where a number that begins at `x` may stand at the highest. */
+    const roof = (x: number) => (mark.current && x < mark.current[0] ? mark.current[1] : bar);
     // Numbers step aside while the frog passes in front of them, and where they would stand on its face. Yours stays there.
     const g = f.frog;
     const [fx, fy] = project(c, g.x, g.y + FROG * 0.42 * g.size, g.z);
@@ -127,18 +139,22 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       const hangs = !f.beat && !b.me;
       const [x, y] = hangs ? project(c, b.x, f.level, FRONT) : project(c, b.x, sleeps ? b.y : b.y + 0.1 + headOf(b.w) * (1.02 - 0.14 * b.open), 0);
       const way = hangs || sleeps ? "1" : "0", at = hangs ? y + 9 : sleeps ? y + 6 : y - 7;
-      if (b.me) yours = { el, x, y: at, way };
-      else put(el, x, at);
       if (el.dataset.hang !== way) el.dataset.hang = way;
       const room = Math.round(b.w * c.u);
       const size = b.me ? "me" : room < 40 ? "none" : room < 58 ? "num" : "all";
       if (el.dataset.size !== size) el.dataset.size = size;
+      const h = size === "all" ? 33 : 17, stands = way === "1" ? at : Math.max(at, roof(x - 24) + h);
+      if (b.me) yours = { el, x, y: at, way };
+      else put(el, x, stands);
       const hidden = reach > 0 && (flies || !b.me) && Math.abs(x - fx) < reach + 26 && Math.abs(y - 20 - fy) < reach * 0.8 + 18;
-      const show = (!f.beat || f.beat.stand > (b.me ? 0.55 : 0.93)) && !hidden ? "1" : "0";
+      // Under water a number goes when the controls would cut it off.
+      const cut = bar > 0 && way === "1" && at + (b.me ? 30 : h) > c.h - below.current + DOCK.gap && Math.abs(x - c.w / 2) < DOCK.half + 20;
+      // A number never stands in the sky without its flower.
+      const show = (!f.beat || f.beat.stand > (b.me ? 0.55 : 0.93)) && !hidden && !cut && inSight(c, b.x, b.y + headOf(b.w) * 0.5, 0) ? "1" : "0";
       if (el.dataset.show !== show) el.dataset.show = show;
       if (!b.me && f.beat && size !== "none") {
-        const w = Math.max(...[...el.children].map((c) => (c as HTMLElement).offsetWidth)), h = size === "all" ? 33 : 17;
-        others[way]!.push({ x: x - w / 2, y: way === "1" ? at : at - h, w, h });
+        const w = Math.max(...[...el.children].map((c) => (c as HTMLElement).offsetWidth));
+        others[way]!.push({ x: x - w / 2, y: way === "1" ? at : stands - h, w, h });
       }
       if (b.me && grip.current) {
         put(grip.current, x, project(c, b.x, b.y + headOf(b.w) * 0.5, 0)[1]);
@@ -150,7 +166,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
       const down = yours.way === "1", y = down ? yours.y : yours.y - h;
       const want = f.beat ? standClear({ x: yours.x - w / 2, y, w, h }, others[yours.way]!, down ? 1 : -1) - y : 0;
       aside.current = still ? want : aside.current + (want - aside.current) * Math.min(1, dt * 9);
-      put(yours.el, yours.x, yours.y + aside.current);
+      put(yours.el, yours.x, down ? yours.y + aside.current : Math.max(yours.y + aside.current, roof(yours.x - w / 2) + h));
     }
     const [, edge] = project(c, 0, f.level, FRONT);
     put(line.current, 0, edge);
@@ -159,7 +175,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     // The far bank rests where the water ends, and rises with it.
     put(shore.current, 0, project(c, 0, f.level, -17)[1] + 14);
     marks.current.forEach((el, v) => put(el, 0, project(c, 0, heightOf(v, f.scale), FRONT)[1]));
-  }, [engine]);
+  }, [engine, bar]);
 
   // the size of the picture
   useEffect(() => {
@@ -167,7 +183,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     const fit = () => {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      const size = { w: r.width, h: r.height, top, bottom }, ends = cameraFor(size);
+      const size = { w: r.width, h: r.height, top, bottom, sinks: bar > 0 }, ends = cameraFor(size);
       engine.resize(size);
       el.dataset.narrow = String(r.width < 760);
       // The moon hangs over the launch pad, so the frog leaps across it.
@@ -182,7 +198,7 @@ export function Pond({ view, draft = NO_DRAFT, onPrice, onEvent, top = 56, botto
     const io = new IntersectionObserver(([e]) => setAwake(e!.isIntersecting), { rootMargin: "80px" });
     io.observe(el);
     return () => (ro.disconnect(), io.disconnect());
-  }, [engine, top, bottom]);
+  }, [engine, top, bottom, bar]);
 
   // the drawn pond, until the 3D one has shown itself
   useEffect(() => {

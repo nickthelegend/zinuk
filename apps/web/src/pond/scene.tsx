@@ -11,7 +11,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Theme } from "../lib/theme";
-import { BACK, FOV, FRONT, headOf, TAIL, type PondEngine } from "./engine";
+import { BACK, FAR, FOV, FRONT, headOf, TAIL, WATER, type PondEngine } from "./engine";
 import { lookOf } from "./colors";
 import { dress, glass, halo, painted, points, rgb, shared, soft, surface, trail } from "./looks";
 import { loadFrog, PAD, PAD_AT, PAD_FLAT, PAD_LIT, PAD_WIDE, placeFrog, POSES, type Pictures } from "./poses";
@@ -81,13 +81,13 @@ function Driver({ engine, drive, theme, onSlow }: { engine: PondEngine; drive: (
 
 function Water() {
   const parts = useMemo(() => {
-    const top = new PlaneGeometry(64, 17.6, 130, 34);
+    const top = new PlaneGeometry(WATER.across, WATER.away, 260, 34);
     top.rotateX(-Math.PI / 2);
-    top.translate(0, 0, FRONT - 8.8);
+    top.translate(0, 0, FRONT - WATER.away / 2);
     // Deep enough for a tall panel over its foot, which draws the pond small.
-    const side = new PlaneGeometry(64, 40, 200, 1);
-    side.translate(0, -20, FRONT);
-    const light = new PlaneGeometry(64, 1.1);
+    const side = new PlaneGeometry(WATER.across, WATER.down, 400, 1);
+    side.translate(0, -WATER.down / 2, FRONT);
+    const light = new PlaneGeometry(WATER.across, 1.1);
     light.translate(0, 0.55, FRONT + 0.02);
     return { top, side, light, surface: surface(), glass: glass(), halo: halo() };
   }, []);
@@ -437,7 +437,7 @@ export default function Scene({ engine, drive, theme, awake, onReady, onLost }: 
     void r.configure({
       size, frameloop: awake && warm.current ? "always" : "never", dpr: [1, 1.75],
       gl: { antialias: true, alpha: true, powerPreference: "high-performance" },
-      camera: { fov: FOV, near: 1, far: 90 },
+      camera: { fov: FOV, near: 1, far: FAR },
     }).then(async () => {
       const pictures = await loadFrog();
       if (!on) return;

@@ -19,6 +19,7 @@ import { ShareButton } from "../components/share";
 import { StartOpening } from "../components/start";
 import { Stepper } from "../components/stepper";
 import { Art, ErrorBox, I, Icon, Sheet, Skeleton, Spinner, State, Tx } from "../components/ui";
+import { useWide } from "../components/wide";
 import { api, mediaUrl, isPhoto, type HouseRun, type Moment } from "../lib/api";
 import { bidFor, loadHouse, saveBid, useAsync, type SavedBid } from "../lib/data";
 import { priceSteps } from "../lib/history";
@@ -137,12 +138,16 @@ function Thumb({ m }: { m: Moment | null }) {
   return isPhoto(m) ? <img className="launch-thumb" src={mediaUrl(m)} alt="" /> : <video className="launch-thumb" src={mediaUrl(m)} poster={m.poster} muted playsInline preload="metadata" aria-hidden="true" />;
 }
 
+/** On a phone the mark of a practice launch hangs under the bar. A number clears it all but its rounded edge. */
+const MARK = [96, 96] as const;
+
 /* ---------- until it settles ---------- */
 function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: { c: CoinView; bids: Bid[]; now: number; run: HouseRun | null; house: string | null; practice: boolean; bar: React.ReactNode; onDone: () => void; onTrade: () => void }) {
   const w = useWallet();
   const a = useAction();
   const invite = useAction();
   const pond = useRef<PondHandle>(null);
+  const roomy = useWide(521);
   const settled = c.state.settled;
   const base = c.config.base_price, all = c.config.auction_units;
   const win = windows(c, now);
@@ -238,7 +243,7 @@ function Opening({ c, bids, now, run, house, practice, bar, onDone, onTrade }: {
   const said = settled ? (row ? (row.won ? `Settled at ${price(l.price)}. You won ${row.won} coins.` : `Settled at ${price(l.price)}. Your bid went under; your USDC comes back.`) : `Settled at ${price(l.price)}.`) : step === 1 ? `${c.state.revealed} of ${c.state.bids} opened.` : sent === "sealed" || bid ? "Your bid is sealed." : sent === "sending" ? "Sealing your bid." : "";
 
   return (
-    <Pond view={view} draft={draft} onPrice={drawing && sent === "draft" ? setTop : undefined} onEvent={onEvent} handle={pond} top={150} bottom={settled && !over ? Math.min(foot, 170) : foot} label={words} loud>
+    <Pond view={view} draft={draft} onPrice={drawing && sent === "draft" ? setTop : undefined} onEvent={onEvent} handle={pond} top={150} bar={72} corner={roomy ? undefined : MARK} bottom={settled && !over ? Math.min(foot, 170) : foot} label={words} loud>
       {bar}
       <div className="launch-clock" data-hide={settled}>
         <ol aria-label="Where this launch is">{PHASES.map((p, i) => <li key={p} className={i < step ? "past" : i === step ? "now" : ""} aria-current={i === step ? "step" : undefined}><span className="sr-only">{p}</span></li>)}</ol>

@@ -28,7 +28,7 @@ export interface PondView {
   buds: BudView[];
   ladder: Ladder;
 }
-export interface Size { w: number; h: number; /** Pixels covered by the top bar and by the controls. */ top: number; bottom: number }
+export interface Size { w: number; h: number; /** Pixels covered by the top bar and by the controls. */ top: number; bottom: number; /** Where room is missing the controls may cover water. */ sinks?: boolean }
 
 /* ---------- the camera, in one place so the tags land where the 3D does ---------- */
 export const FOV = 26;
@@ -40,11 +40,25 @@ export const FRONT = 0.6;
 export const BACK = -3.4;
 const FLOOR = -0.35;
 const SKY = 1.5;
+/** How far the camera sees, and how large the water is: across, into the distance and down. */
+export const FAR = 110;
+export const WATER = { across: 128, away: 17.6, down: 60 };
+/**
+ * The least of the picture's height that prices get, whatever the controls take: a quarter, on a window lower than 800 pixels a little less, and never
+ * under 18 pixels a unit. It keeps the camera within 81 units of the bids: flowers and frog stay at a good size, and no edge of the water comes into the
+ * picture. The room that is missing comes from the sky under the top bar, or on a pond that `sinks` from the empty water first, which the controls then
+ * cover up to `BANK` pixels under the surface.
+ */
+const least = (h: number) => Math.max(18, Math.min(0.26 * h, 0.4466 * (h - 334)) / (PLOT - FLOOR + SKY));
+const BANK = 34;
 export interface Camera { x: number; y: number; z: number; pitch: number; /** Pixels per unit at the front. */ u: number; /** Width of the row of buds. */ span: number; /** Height of the picture's top edge. */ sky: number; w: number; h: number; /** How large the frog is, and its pads: a wide pond is drawn small, and the frog must not be. */ frog: number; pad: number; /** Too narrow for pads beside the bids: while the bids are sealed the pad lies behind them. */ tight: boolean; /** Where the launch pad floats, from the middle. */ home: number; /** Where the frog jumps off, and as far on the left where it lands. */ side: number; /** What the row of flowers gives up so the frog stands clear of it. */ gutter: number }
-export function cameraFor(s: Size): Camera {
-  const u = Math.max(18, (s.h - s.top - s.bottom) / (PLOT - FLOOR + SKY));
+export function cameraFor(s: Size, /** The height of the water. */ level = 0): Camera {
+  // A very low and wide picture sees the most water at the far bank, so there its width is the limit.
+  const small = Math.max(least(s.h), s.w / Math.max(60, WATER.across - 4 - (2 * TAN * WATER.away * s.w) / s.h));
+  const room = s.h - s.top - s.bottom, u = Math.max(room / (PLOT - FLOOR + SKY), small);
+  const missing = u * (PLOT - FLOOR + SKY) - room, under = s.sinks ? clamp((level - FLOOR) * u - BANK, 0, missing) : 0;
   const dist = s.h / u / 2 / TAN;
-  const foot = 1 - (2 * (s.h - s.bottom)) / s.h;
+  const foot = 1 - (2 * (s.h - s.bottom + under)) / s.h;
   const look = FLOOR - (foot * dist * TAN) / Math.cos(PITCH);
   const span = Math.min(12.4, s.w / u - 0.7);
   const wide = s.w / u / 2 - span / 2 > 5.4;
@@ -65,6 +79,11 @@ export function project(c: Camera, x: number, y: number, z = FRONT): [number, nu
   const up = dy * Math.cos(c.pitch) - dz * Math.sin(c.pitch);
   const half = c.h / 2 / (depth * TAN);
   return [c.w / 2 + (x - c.x) * half, c.h / 2 - up * half];
+}
+/** Whether a point is in the picture: inside its edges, and not beyond what the camera sees. */
+export function inSight(c: Camera, x: number, y: number, z = FRONT): boolean {
+  const [px, py] = project(c, x, y, z), depth = (c.y - y) * Math.sin(c.pitch) + (c.z - z) * Math.cos(c.pitch);
+  return px >= 0 && px <= c.w && py >= 0 && py <= c.h && depth > 1 && depth < FAR;
 }
 /** The height at a pixel row, on the glass front. */
 export function heightAt(c: Camera, py: number): number {
@@ -184,7 +203,7 @@ export class PondEngine {
     this.size = s;
     if (same && !this.still) return;
     this.clear = { top: s.top, bottom: s.bottom };
-    this.camera = this.rest = cameraFor(s);
+    this.camera = this.rest = cameraFor(s, this.frame.level);
   }
   private glide(dt: number) {
     const { size, clear } = this;
@@ -192,7 +211,7 @@ export class PondEngine {
     const near = (now: number, to: number, by: number) => (Math.abs(to - now) < by ? to : damp(now, to, 3.4, dt));
     clear.top = near(clear.top, size.top, 0.5);
     clear.bottom = near(clear.bottom, size.bottom, 0.5);
-    const { frog, pad, home } = this.rest, c = cameraFor({ ...size, ...clear });
+    const { frog, pad, home } = this.rest, c = cameraFor({ ...size, ...clear }, this.frame.level);
     this.rest = { ...c, frog: near(frog, c.frog, 0.005), pad: near(pad, c.pad, 0.005), home: near(home, c.home, 0.01) };
   }
   /** Lets go of the bud and opens it again, after a refusal or for a new bid. */

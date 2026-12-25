@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ladder, type Bid } from "@zinuk/sdk";
-import { cameraFor, FRONT, heightAt, headOf, PondEngine, project, type BudView, type PondView, type PondEvent } from "./engine";
+import { cameraFor, FAR, FRONT, heightAt, headOf, inSight, PondEngine, project, WATER, type BudView, type Camera, type PondView, type PondEvent } from "./engine";
 import { FROG, HELMET, placeFrog, POSES } from "./poses";
 import { heightOf, HOLD_SECS, PLOT } from "./rules";
 
@@ -49,6 +49,53 @@ describe("the camera", () => {
       expect(project(c, c.span / 2, 3, FRONT)[0]).toBeLessThanOrEqual(s.w);
     });
   }
+});
+
+describe("the camera, whatever the controls take", () => {
+  // Every pond the pages have: the launch, the strip on Launches, the stage beside the trade, on phones and on very wide screens.
+  const PONDS: [number, number][] = [];
+  for (let h = 360; h <= 1600; h += 40) for (const w of [320, 390, 740, 844, 1024, 1304, 1720, 2328, 3208]) if (w / h <= 5) PONDS.push([w, h]);
+  const TOPS = [36, 74, 150], CONTROLS = [0, 0.2, 0.4, 0.62, 0.8, 1];
+  /** No edge of the water in the picture, and nothing of it beyond what the camera sees. */
+  const whole = (c: Camera, level: number) => {
+    for (const z of [FRONT, FRONT - WATER.away]) {
+      expect(project(c, -WATER.across / 2, level, z)[0]).toBeLessThan(0);
+      expect(project(c, WATER.across / 2, level, z)[0]).toBeGreaterThan(c.w);
+    }
+    expect(project(c, 0, level - WATER.down, FRONT)[1]).toBeGreaterThan(c.h);
+    expect((c.y - level) * Math.sin(c.pitch) + (c.z - FRONT + WATER.away) * Math.cos(c.pitch)).toBeLessThan(FAR);
+  };
+  it("never goes so far back that the pond gets small, ends in the picture or leaves its sight", () => {
+    expect(PONDS.length).toBeGreaterThan(200);
+    for (const [w, h] of PONDS) for (const top of TOPS) for (const part of CONTROLS) {
+      for (const sinks of [false, true]) for (const level of [0, 0.8, PLOT]) {
+        const c = cameraFor({ w, h, top, bottom: Math.round(part * h) + 28, sinks }, level);
+        expect(project(c, 0, 0)[1] - project(c, 0, PLOT)[1]).toBeGreaterThan(0.17 * h);
+        whole(c, level);
+      }
+    }
+  });
+  it("keeps every flower that has a number in the picture while a list as tall as the panel may be opens over the result", () => {
+    for (const [w, h] of [[1304, 800], [1208, 900], [1048, 720], [792, 768], [390, 844], [375, 667], [844, 560]] as const) {
+      const e = new PondEngine(view("settled"), DRAFT());
+      e.resize({ w, h, top: 150, bottom: 0.45 * h, sinks: true });
+      run(e, 0.2);
+      e.resize({ w, h, top: 150, bottom: Math.round(0.62 * h) + 28, sinks: true });
+      for (let i = 0; i < 180; i++) {
+        e.step(1 / 60);
+        whole(e.camera, e.frame.level);
+        for (const b of e.frame.buds.filter((o) => o.asleep < 0.5)) expect(inSight(e.camera, b.x, b.y + headOf(b.w), 0)).toBe(true);
+      }
+      // The panel stands on the water: the price line keeps clear of it, and the flowers keep clear of the bar above.
+      expect(project(e.camera, 0, e.frame.level)[1]).toBeLessThan(h - 0.62 * h - 28 - 25);
+      for (const b of e.frame.buds.filter((o) => o.asleep < 0.5)) expect(project(e.camera, b.x, b.y + headOf(b.w), 0)[1]).toBeGreaterThan(84);
+    }
+  });
+  it("knows when a flower isn't in the picture", () => {
+    const c = cameraFor({ w: 390, h: 844, top: 150, bottom: 280 });
+    expect(inSight(c, 0, 2, 0)).toBe(true);
+    for (const [x, y, z] of [[0, 40, 0], [40, 2, 0], [0, 2, -80]] as const) expect(inSight(c, x, y, z)).toBe(false);
+  });
 });
 
 describe("the pond while bids are sealed", () => {
