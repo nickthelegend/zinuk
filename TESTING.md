@@ -11,10 +11,10 @@ Counts from the runs on 2026-12-23 to 25, under the name Zinuk. What is missing 
 | SDK on live testnet: people bidding at the same moment, four launching a coin at once, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens, many raises read at once | `pnpm --filter @zinuk/sdk test:bids` | **16** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
 | API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, two people asking at once, strangers' clips, hosting, what a fresh clone shows, a bell that rings while testnet is busy; live testnet) | `pnpm --filter @zinuk/api test` | **50** | passed |
-| Web app: what a launch does moment by moment, two ways to open one bid, whose lists show a clip, what a page says while testnet is busy, and a pond that stays in the picture at every window size | `pnpm --filter @zinuk/web test` | **84** | passed |
-| Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, somebody else who is quicker, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **32** | passed: 16 tests, each at 1440 and 390 |
+| Web app: what a launch does moment by moment, two ways to open one bid, whose lists show a clip, what a page says while testnet is busy, when somebody who sealed a bid may close the tab, and a pond that stays in the picture at every window size | `pnpm --filter @zinuk/web test` | **92** | passed |
+| Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, somebody else who is quicker, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **38** | passed: 19 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **383** | |
+| **Total automated** | | **397** | |
 
 ### Contract tests by crate
 
@@ -174,7 +174,7 @@ The 16th test, somebody who comes too late for a sample startup, came with `a664
 
 On Dec 25, after the change for [a busy testnet](#when-testnet-is-busy), everything but the contract tests ran once more from a clean clone of `554bf75`: every typecheck, the SDK, MCP and web tests, the 16 on testnet, the server's 50, and all 16 in the browser at both widths. All passed at the first try. The contracts are the same as on Dec 23. The server online differs from `554bf75` only in this file and one number in the README.
 
-The page has moved on once since, to `0d2bd77`: the pond stays in sight under a tall list, and your own row in a list keeps its rounded sides. Nothing but the page changed, so the contract tests, the 16 on testnet and the server's 50 did not run again. From a clean clone of it ran every typecheck, the SDK, MCP and web tests, and all 16 in the browser at both widths. Of those 32 runs 28 passed at the first try. Four failed, each at one width only, and passed at the second try on the same commit. Each time our test server, on the same computer as the browsers, was slow; what slowed it down we don't know:
+The page has moved on twice since. First to `0d2bd77`: the pond stays in sight under a tall list, and your own row in a list keeps its rounded sides. Nothing but the page changed, so the contract tests, the 16 on testnet and the server's 50 did not run again. From a clean clone of it ran every typecheck, the SDK, MCP and web tests, and the 16 in the browser at both widths. Of those 32 runs 28 passed at the first try. Four failed, each at one width only, and passed at the second try on the same commit. Each time our test server, on the same computer as the browsers, was slow; what slowed it down we don't know:
 
 | Failed at first | What was late |
 |---|---|
@@ -182,15 +182,23 @@ The page has moved on once since, to `0d2bd77`: the pond stays in sight under a 
 | A closed tab, and the server that falls asleep, both 390 | The server took more than 12 seconds to confirm the bid, and the page had stopped waiting. It did hold the bid, and opened it |
 | A launch from the landing page, 390 | The launch opened after 17 seconds, so 49 were left to bid. The test wants 50 |
 
+Then to `28621a1`: the page no longer calls our server asleep when it is only slow to confirm a sealed bid. That came out of the second row above. From a clean clone ran every typecheck, the SDK, MCP and web tests, and the 13 browser tests that bid, open a page or open a startup, at both widths. The other six (posting, sending, swapping, strangers' clips) don't touch this and did not run again. Of those 26 runs 25 passed at the first try. "Loaded again before the server's answer came" failed at 1440: the test gives our server 11 seconds to take the bid, and the test server on this computer needed longer, so the test ended before it had checked anything. It passed at the second try on the same commit.
+
 ### What the launch tests check
 
 `apps/web/e2e/opening.spec.ts` repeats a launch at both widths, and also checks that every page loads with real data, no sideways scroll and no text under 13 px, that someone who asked for no motion sees the same launch drawn, and that no page calls anything missing while testnet doesn't answer.
 
-`apps/web/e2e/closed-tab.spec.ts` seals a bid and closes the tab, in three ways:
+`apps/web/e2e/closed-tab.spec.ts` seals a bid, in six ways. In the first three the tab closes, or could:
 
 - The page has said "You can close this tab." All of the browser's pages are closed, and it comes back when the launch is over. The bid was opened, and the bidder's own account had sent nothing since: [f0b5a47b…d4ca](https://stellar.expert/explorer/testnet/tx/f0b5a47b6f07b3761c67cb2517aa649a2c6801f2c4ee516b970e461938a3d4ca) sealed, tab closed → [8dacadb1…3f35](https://stellar.expert/explorer/testnet/tx/8dacadb181ef75831b7183ed82e133e4d459a9be94305c803a9f670c25a43f35) opened by an account of our server.
 - The server stops answering, and the page says to stay. It answers again, and the page says that the tab may close. Then the tab can't ask whether the server is at it already, so both open the bid at the same moment. No error shows up.
 - The server never answers and the tab closes anyway. The page had said "Our server is asleep. Stay until it opens, or lose 1%." Whoever comes back after everything is over reads "Never opened" and collects the deposit less 1%; the page names the same amount before and after.
+
+The other three are about what the page says while it waits for our server:
+
+- The server gets the bid 20 seconds late. Until it is there the page says "One moment, keep this tab open.", and nothing else, then "You can close this tab." The text the server names is the one this browser locked, and it was sent once.
+- The server has the bid, but its answer never arrives, and the page is loaded again. It asks first which text the server holds, finds its own, and sends nothing twice.
+- The server is silent to the end. The page warns, and the tab opens the bid itself: the one transaction since the sealing is the bidder's own.
 
 ### People who press at the same moment
 
