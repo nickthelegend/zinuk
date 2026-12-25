@@ -1,20 +1,20 @@
 # Testing
 
-Counts from the runs on 2026-12-23 and 24, under the name Zinuk. What is missing is in the README under [What is not live](README.md#what-is-not-live). GitHub's CI ([ci.yml](.github/workflows/ci.yml)) does not start while this repository is private. Once it is public it runs with every push, or by hand. Until then the full run on a clean checkout, on one Mac, is what counts: on Dec 23 a fresh clone of `ff3d35b` passed all 122 contract tests. On Dec 24, with the same contracts, a fresh clone of `09111f7` was installed from the lockfile and passed every typecheck and the SDK, MCP, web and server tests. Nothing here uses a mocked chain, a stub RPC or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API.
+Counts from the runs on 2026-12-23 to 25, under the name Zinuk. What is missing is in the README under [What is not live](README.md#what-is-not-live). GitHub's CI ([ci.yml](.github/workflows/ci.yml)) does not start while this repository is private. Once it is public it runs with every push, or by hand. Until then the full run on a clean checkout, on one Mac, is what counts: on Dec 23 a fresh clone of `ff3d35b` passed all 122 contract tests. On Dec 24, with the same contracts, a fresh clone of `09111f7` was installed from the lockfile and passed every typecheck and the SDK, MCP, web and server tests. Nothing here uses a mocked chain or a fake anchor: contract tests run in the Soroban test environment, and everything else talks to Stellar testnet, the public Bluesky network, SDF's test anchor and the Anthropic API. One thing can't be ordered from testnet, a server that is too busy to answer. For that a small server on this machine says what testnet said to us ([When testnet is busy](#when-testnet-is-busy)).
 
 ## Summary
 
 | Suite | Command | Tests | Result |
 |---|---|---|---|
 | Soroban contracts | `pnpm test:contracts` | **122** | passed, 0 ignored |
-| SDK unit | `pnpm --filter @zinuk/sdk test` | **63** | passed |
+| SDK unit, with a testnet that is busy | `pnpm --filter @zinuk/sdk test` | **72** | passed |
 | SDK on live testnet: people bidding at the same moment, four launching a coin at once, one account doing two things at once, Horizon timing out, a network fee that ran out, a fee just under and just over what a transaction holds, a founder who leaves a way to make more tokens, many raises read at once | `pnpm --filter @zinuk/sdk test:bids` | **16** | passed |
 | MCP (real MCP client, live testnet reads; the old tool names too) | `pnpm --filter @zinuk/mcp test` | **7** | passed |
-| API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, two people asking at once, strangers' clips, hosting, what a fresh clone shows; live testnet) | `pnpm --filter @zinuk/api test` | **49** | passed |
-| Web app: what a launch does moment by moment, two ways to open one bid, and whose lists show a clip | `pnpm --filter @zinuk/web test` | **80** | passed |
+| API (signed social writes, event index, uploads and their limits, sample bidders, bids that open by themselves, a startup that one visitor stops, two people asking at once, strangers' clips, hosting, what a fresh clone shows, a bell that rings while testnet is busy; live testnet) | `pnpm --filter @zinuk/api test` | **50** | passed |
+| Web app: what a launch does moment by moment, two ways to open one bid, whose lists show a clip, and what a page says while testnet is busy | `pnpm --filter @zinuk/web test` | **81** | passed |
 | Web app in Chrome, live testnet: a launch, a tab closed after sealing, a startup stopped, posting a clip, somebody else who is quicker, who sees a stranger's clip, send, claim, swap, tips, every page | `pnpm --filter @zinuk/web e2e` | **32** | passed: 16 tests, each at 1440 and 390 |
 | Phone app in Chrome, live testnet | `pnpm --filter @zinuk/app e2e` | **8** | passed on Dec 22, with the earlier contracts; not run again and not in the total |
-| **Total automated** | | **369** | |
+| **Total automated** | | **380** | |
 
 ### Contract tests by crate
 
@@ -106,6 +106,22 @@ What the contract can't see, the app checks on Stellar before it shows a raise. 
 
 The test environment can't delete an account, so `packages/sdk/scripts/closed-issuer.ts` did it on testnet: three investors, the lottery, then the founder closes the issuer. Issuer closed in [7b11dbfd…a458](https://stellar.expert/explorer/testnet/tx/7b11dbfded4d86913ef7a32365e8a11f9f93e8034100f183b7c1f505df9aa458). The two who had money coming got it without a token ([3075d732…adc2](https://stellar.expert/explorer/testnet/tx/3075d7327e8c5da1b846a242f96b0e6f85e404cc36b4eca772aec9fac2eaadc2), [66626035…b970](https://stellar.expert/explorer/testnet/tx/66626035182a64e23129be6960e37e213640810539359a0e3bf54a59e648b970)), and a second claim stops at `TokenNotReady`. The founder then claimed the first step, one investor's vote stopped the raise ([8c720f97…0b61](https://stellar.expert/explorer/testnet/tx/8c720f977f365491570c6ccb8cdab70c9bd83fb8df30027a58c74678d88f0b61)), and all three took their share back. Each ended with more than before, because the founder's bonus of 0.5 USDC was shared among them. Raise #5, record `deployments/e2e/2026-12-23T22-08-33-965Z-closed-issuer.json`.
 
+## When testnet is busy
+
+On Dec 24 testnet answered "preflight queue full; retry later", and a payment gave up at once with those words. Since then every question before a signature (the account, other entries, the newest ledger, what a call would do, a price on the DEX) is asked up to five more times in eight seconds. If testnet is still busy, the error reads "Testnet is busy. Try again in a moment."
+
+| What a server says | What happens |
+|---|---|
+| Code -32000 or -32004, HTTP 429, 502, 503 or 504, "queue full" or "retry later" | Asked again |
+| A refusal, also one whose number or log looks like it: `Error(Contract, #503)`, "retry later" inside a contract's log | An answer. Asked once |
+| Busy when a signed transaction is sent | The same signed bytes again, never a new transaction. Then we look for it for 90 seconds, and say "It may still land" if nobody knows |
+
+`packages/sdk/test/unit/busy.test.ts` plays these answers from a small server on this machine: busy twice and then an answer, busy for ever, slow and busy, a refusal, Horizon, and busy while sending.
+
+Our server has the same patience, and more where a launch depends on it. `apps/api/test/bell.test.ts` runs a launch on testnet, and for 21 seconds from the bell every question gets "queue full", longer than any single try lasts. Our sample bidders and a bid whose owner has closed the tab still open, and the launch is worked out. With the server's code from before, the same test fails: that launch was never worked out.
+
+Cash out had a gap of its own. When Horizon didn't say whether the payment had landed, the page paid again four seconds later. Now it follows the first payment, and pays again only when nothing was sent. No browser test covers that path.
+
 ## Starting it by hand
 
 `pnpm start` uses ports 8790 and 5190, or the next free ones, and makes a testnet account that pays fees in `.secrets/` (gitignored). `ZINUK_PHONE=1` also builds the phone app and serves it at `/mobile`. An agent starts the MCP server with `npx tsx --conditions=source packages/mcp/src/main.ts` and `ZINUK_AGENT_SECRET` set to a testnet key that holds USDC.
@@ -155,6 +171,8 @@ With a startup that one visitor stops, and somebody else who launches a moment e
 `0411bbb` differs from that only in this file and one link in the README. An earlier run of the startup, from the clean clone of `cc42ba8` at 1440, was stopped by our own limit of 176 seconds, because the server had just started and still had to make its first token.
 
 The 16th test, somebody who comes too late for a sample startup, came with `a6647f8`, a change of the page alone. From a clean clone of it that test, the startup that is stopped, every page, and send with claim passed at the first try at both widths, and so did every typecheck and the SDK, MCP and web tests.
+
+On Dec 25, after the change for [a busy testnet](#when-testnet-is-busy), everything but the contract tests ran once more from a clean clone of `554bf75`: every typecheck, the SDK, MCP and web tests, the 16 on testnet, the server's 50, and all 16 in the browser at both widths. All passed at the first try. The contracts are the same as on Dec 23. What is online differs from `554bf75` only in this file and one number in the README.
 
 ### What the launch tests check
 
