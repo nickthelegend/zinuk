@@ -99,8 +99,9 @@
 .more > button { width: 100%; min-height: 56px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; font-weight: 600; font-size: 17px; letter-spacing: -0.01em; text-align: left; }
 .more > button i { width: 32px; height: 32px; border-radius: 99px; display: grid; place-items: center; background: var(--surface-alt); flex: none; }
 .more > button:hover i { background: var(--accent); }
-.more-in { overflow: hidden; }
-.more-in > div { padding: 4px 0 18px; }
+/* Clipped while it unfolds, 12px to each side of the text: a row that is marked reaches that far. */
+.more-in { overflow: hidden; margin-inline: -12px; }
+.more-in > div { padding: 4px 12px 18px; }
 .more-card { padding: 6px 20px; }
 .ink-panel .more > button i { background: rgba(255, 255, 255, 0.1); }
 .ink-panel .more > button:hover i { background: var(--accent); color: var(--on-accent); }
