@@ -133,8 +133,8 @@ Only work from the hackathon window is meant to be scored. This repo's first com
 - **The phone app** (`apps/app`) is Juno's Expo app from the NEAR edition (juno-near `491e156`, first commit here copies it unchanged: `0261115`), plus the burns, post thread, comments and save screens from the WIF edition (juno-wif `4badda1`, commit `737cc03`) and the Ask AI sheet from the Avalanche edition (juno-avax `8a3fa36`). Its layouts are kept as they were. The work in this window is everything after those copies: the data layer rewritten for Stellar (Soroban reads, the event index, signed social writes, Horizon-confirmed approvals), sealed bids and floor redemptions in place of NEAR's flows, four new screens (raises, a raise, Bluesky tips, send money), and the name, colours, light theme and art. The app stays in this repository, but it isn't released and the page doesn't link to it. It uses the same addresses as the page; since the contracts were replaced on Dec 23 it was type-checked, not run again.
 - **Pictures:** none of the earlier editions' art, screenshots or phone pictures is used here any more. Everything drawn was made for this hackathon. Some files of our look before Dec 23 are still in the repository, unused (`docs/screens`, `fixtures/api-seed/media`).
 - **Lathra** (our other Full Orbit entry): its deployed drand quicknet beacon contract is used for lotteries; `packages/sdk/src/drand.ts` is copied from Lathra's SDK, and `chain.ts` / `money.ts` are adapted from it.
-- **Daka** (our other Full Orbit entry): the anchor code (SEP-1, SEP-10, SEP-24, SEP-45) in `packages/sdk/src/anchor.ts`.
-- **Pitayon** (our other Full Orbit entry): the WebAuthn assertion check in `contracts/account/src/webauthn.rs`.
+- **Daka** (another project of ours from the same days): the anchor code (SEP-1, SEP-10, SEP-24, SEP-45) in `packages/sdk/src/anchor.ts`.
+- **Pitayon** (another project of ours from the same days): the WebAuthn assertion check in `contracts/account/src/webauthn.rs`.
 
 Sealed bids that open by themselves are not our idea: Stelvin and SealMarket had them before. The lock is drand's own [tlock-js](https://github.com/drand/tlock-js).
 
