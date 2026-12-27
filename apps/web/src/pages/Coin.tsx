@@ -86,11 +86,12 @@ function Launch({ id }: { id: string }) {
   const house = useAsync(loadHouse, []);
   const run = useAsync(() => api.houseRun(id).catch(() => null), [id], settled ? 15_000 : 3_000);
   const [about, setAbout] = useState(false);
-  // Came while it was open: the pond stays the whole screen until you go on to trade.
+  // Came while it was open, or came back for a bid that isn't collected yet: the pond stays the whole screen until you go on to trade.
   const [watching, setWatching] = useState<boolean | null>(null);
+  const stay = !settled || bids.some((b) => b.bidder === w.address && !b.claimed);
   useEffect(() => {
-    if (c && watching === null) setWatching(!c.state.settled);
-  }, [c, watching]);
+    if (c && watching === null) setWatching(stay);
+  }, [c, stay, watching]);
 
   if (opening.loading && !c) return <main className="page wide"><Skeleton h={560} /></main>;
   if (!c) return <main className="page"><div className="card"><State media={<Art name="foggy-pond" size={132} />} title="Launch not found" body={opening.error ?? "No coin at this address on testnet."}><Link className="btn btn-lime" to="/app/trade">All coins</Link></State></div></main>;
@@ -99,7 +100,7 @@ function Launch({ id }: { id: string }) {
   const kind = coinKind(c.meta);
   const title = c.meta.title.replace(/ \(practice opening\)$/, "");
   const label = kind === "practice" ? "Practice" : kind === "test" ? "Test coin" : sampleAccount(c.state.creator) ? "Sample" : null;
-  const full = watching ?? !settled;
+  const full = watching ?? stay;
   const bar = (
     <header className="launch-bar">
       <button className="icon-btn" onClick={() => (history.length > 1 ? nav(-1) : nav("/app"))} aria-label="Back"><Icon d={I.back} /></button>
