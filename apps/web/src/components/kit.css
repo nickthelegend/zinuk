@@ -472,6 +472,4 @@
 
 /* ---------- the mark ---------- */
 .mark { display: block; background: currentColor; -webkit-mask: url(/pond/mark.svg) 50% / contain no-repeat; mask: url(/pond/mark.svg) 50% / contain no-repeat; }
-.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); }
-.brand i { display: grid; place-items: center; border-radius: 30%; background: linear-gradient(180deg, #9a6bff, #5a2bd6); color: #fff; flex: none; }
-.brand b { font-size: 28px; line-height: 1; font-weight: 600; letter-spacing: -0.015em; }
+.brand { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-size: 36px; line-height: 1; font-weight: 600; letter-spacing: -0.015em; }

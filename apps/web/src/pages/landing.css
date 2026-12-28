@@ -82,7 +82,7 @@
 .lp-foot-row nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 @media (max-width: 560px) {
-  .lp-nav .brand b { font-size: 24px; }
+  .lp-nav .brand { font-size: 32px; }
   .lp-nav .btn { padding: 0 16px; min-height: 44px; }
   .lp-nav .lp-tools { gap: 0; }
   .lp-next { width: 100%; }

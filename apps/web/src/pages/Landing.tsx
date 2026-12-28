@@ -156,7 +156,7 @@ export function Landing() {
           <Link to="/app" className="btn btn-lime btn-huge">Open the app</Link>
         </div>
         <div className="lp-foot-row">
-          <Link to="/" className="lp-logo" aria-label="Zinuk home"><Brand size={38} /></Link>
+          <Link to="/" className="lp-logo" aria-label="Zinuk home"><Brand /></Link>
           <span className="chip chip-lilac">Stellar testnet</span>
           <nav aria-label="Footer">
             <Link to="/app">Launches</Link>
