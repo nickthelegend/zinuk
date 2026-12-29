@@ -22,8 +22,13 @@ const die = (s) => {
   stop(1);
 };
 const [major] = process.versions.node.split(".").map(Number);
-if (major < 22) die(`Zinuk needs Node 22 or newer. This is ${process.version}.`);
-if (!existsSync(join(root, "node_modules"))) die("Setup required: run `pnpm install` first.");
+// Nothing runs yet, so there is nothing to stop: say what is missing and leave.
+const missing = major < 22 ? `Zinuk needs Node 22 or newer. This is ${process.version}.`
+  : !existsSync(join(root, "node_modules")) ? "Setup required: run `pnpm install` first." : "";
+if (missing) {
+  process.stderr.write(`\n${missing}\n`);
+  process.exit(1);
+}
 
 /** The first free port at or after `from`, checked the way a browser will reach it. */
 const canListen = (port, host) => new Promise((ok) => {
