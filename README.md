@@ -53,11 +53,13 @@ All by our own test wallets.
 
 Before Dec 23 a launch could take more winners than one Stellar transaction can settle: a full one could never have been paid out. The contracts were replaced that night. Now both take at most 64, measured with every place taken.
 
+**What it refuses:** we attacked it 42 times on testnet, and every try failed. [Each attack, the contract's answer, its test and its transaction](docs/ATTACKS.md), and what Zinuk does not stop.
+
 122 contract tests and 397 tests in all: [TESTING.md](TESTING.md). `bash scripts/verify.sh` runs all that need no browser and no wallet, and looks up every transaction linked in these docs on Horizon.
 
 ## What is not live
 
-- **Testnet only, and no audit.** We attacked it ourselves; what we found is in [SECURITY.md](SECURITY.md).
+- **Testnet only, and no audit.** We attacked it ourselves: [what it refuses and what it doesn't stop](docs/ATTACKS.md). What we found is in [SECURITY.md](SECURITY.md).
 - **64 places, first come, first served,** for a launch and for a raise, because one Stellar transaction has to settle or unfreeze everybody. "Highest bids win" holds among the bids that got a place. The page shows how many are taken before you sign.
 - **Bids open one by one,** not all in one moment, so the price can still rise up to your bid while others open theirs. The creator may bid too, and whoever bids with a program of their own can keep a bid closed for 1% of its deposit.
 - **Bids that open by themselves need our server and drand.** The page tells you before the end if you have to stay. [What you trust](SECURITY.md#bids-that-open-by-themselves).
@@ -109,6 +111,7 @@ Zinuk was called Juno until Dec 23; the contracts still carry that word. Address
 pnpm test                      # SDK and MCP tests (the MCP tests read testnet)
 pnpm test:contracts            # 122 Soroban contract tests
 bash scripts/verify.sh         # everything judges need, see JUDGES.md
+pnpm attacks                   # 42 attacks on our own testnet contracts, about 7 minutes: docs/ATTACKS.md
 pnpm full-house coin           # 64 wallets take every place of a launch; `raise` does the same for a raise
 ZINUK_WEB_URL=<address> pnpm --filter @zinuk/web e2e   # the page in Chrome, real testnet transactions
 ```

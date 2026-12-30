@@ -20,6 +20,8 @@ Report a problem by opening an issue on the repository. Please don't post a work
 
 ## What each contract defends against
 
+Each attack with the contract's answer, its test and a failed transaction on testnet: [docs/ATTACKS.md](docs/ATTACKS.md). `pnpm attacks` runs them again.
+
 **Coin (sealed-bid opening).**
 - A bid is `sha256(bidder XDR ‖ amount ‖ max price ‖ salt)`, so copying someone's commitment doesn't let you reveal it.
 - Escrow is posted in fixed lots, so the deposit doesn't give the bid away.

@@ -1,0 +1,558 @@
+{
+  "started": "2026-12-30T08:04:35.284Z",
+  "finished": "2026-12-30T08:10:09.671Z",
+  "contracts": {
+    "factory": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF",
+    "launchpad": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+    "gifts": "CBIS7Q4TXMSGRFYZS5TD56KOAZN3XXD7ONHPLLNUFSFB65RYQ2ZIKUH7",
+    "kol": "CAWZDAJRPE73RCEE72PGMT3FVTOVX64XYLEGDAI3PAQCYZYSGBE3P57W"
+  },
+  "ids": {
+    "tip": "20",
+    "coin": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+    "gift": "74",
+    "raise": 106,
+    "roundTrip": "0.11608 -> 0.08274",
+    "refund": "2.20",
+    "releasedToFounder": "0"
+  },
+  "attacks": [
+    {
+      "part": "tip",
+      "attack": "Take tips of an account nobody has linked",
+      "call": "claim",
+      "expected": "NotBound",
+      "answer": "NotBound",
+      "by": "CAWZDAJRPE73RCEE72PGMT3FVTOVX64XYLEGDAI3PAQCYZYSGBE3P57W",
+      "tx": "23ffcb0bf6a71d95952c3bd38c798509de29da17297e6284522156cdc33cf306",
+      "ledger": 6518847
+    },
+    {
+      "part": "gift",
+      "attack": "Copy a friend's claim and point it at oneself",
+      "call": "claim",
+      "expected": "Crypto, InvalidInput",
+      "answer": "Crypto, InvalidInput",
+      "by": "CBIS7Q4TXMSGRFYZS5TD56KOAZN3XXD7ONHPLLNUFSFB65RYQ2ZIKUH7",
+      "tx": "160bce4a5a3b15dddf66bbaa0e80e950721798a6ed12430351bea92c7d3caf7c",
+      "ledger": 6518847
+    },
+    {
+      "part": "gift",
+      "attack": "As the sender, take the money back while the link is good",
+      "call": "refund",
+      "expected": "NotExpired",
+      "answer": "NotExpired",
+      "by": "CBIS7Q4TXMSGRFYZS5TD56KOAZN3XXD7ONHPLLNUFSFB65RYQ2ZIKUH7",
+      "tx": "a66141232e2d8ab6d079b10c7415b92224ce2a50a5c6dd524704ae84c01b94e3",
+      "ledger": 6518847
+    },
+    {
+      "part": "tip",
+      "attack": "Claim an account with a post that names somebody else",
+      "call": "bind",
+      "expected": "NoClaimText",
+      "answer": "NoClaimText",
+      "by": "CAWZDAJRPE73RCEE72PGMT3FVTOVX64XYLEGDAI3PAQCYZYSGBE3P57W",
+      "tx": "e0185bd010009ba0115372a0b2185cffe6aa70e6dd927ac645489d6f7a82c654",
+      "ledger": 6518848
+    },
+    {
+      "part": "coin",
+      "attack": "Open a bid while others still bid",
+      "call": "reveal",
+      "expected": "RevealWindow",
+      "answer": "RevealWindow",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "5d185840e76708e85c19068dd7e298c776d85f5cb0a9f79ab9aef013c0c75132",
+      "ledger": 6518850
+    },
+    {
+      "part": "tip",
+      "attack": "Change the post so that it names oneself",
+      "call": "bind",
+      "expected": "BadRecord",
+      "answer": "BadRecord",
+      "by": "CAWZDAJRPE73RCEE72PGMT3FVTOVX64XYLEGDAI3PAQCYZYSGBE3P57W",
+      "tx": "a846d98ddb38fb11aad75a7cf57390b01fb5f751d4c3a6d50298fae3f119b70a",
+      "ledger": 6518850
+    },
+    {
+      "part": "coin",
+      "attack": "Launch a second coin under the same name",
+      "call": "launch",
+      "expected": "SlugTaken",
+      "answer": "SlugTaken",
+      "by": "CB6KBFDOLZVCEDBDVGBGSSFJF3S36NINDLO6LTQ3WE6OP67XTWODHVNF",
+      "tx": "f2a133530497698b7bbbdad9265a5d966c9bf4ba5487b7b425dc7890e059ee87",
+      "ledger": 6518850
+    },
+    {
+      "part": "coin",
+      "attack": "Buy before the opening is over",
+      "call": "buy",
+      "expected": "NotSettled",
+      "answer": "NotSettled",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "cb584b29adafa4253cd1b48dfc4d36e07e6dcd26edf3afb7e24da9ec734b1745",
+      "ledger": 6518850
+    },
+    {
+      "part": "gift",
+      "attack": "Claim the same link twice",
+      "call": "claim",
+      "expected": "NotOpen",
+      "answer": "NotOpen",
+      "by": "CBIS7Q4TXMSGRFYZS5TD56KOAZN3XXD7ONHPLLNUFSFB65RYQ2ZIKUH7",
+      "tx": "119bb7f0c10cb3727430e08ea8e951448724eaa0f82c44b70a6209976a741141",
+      "ledger": 6518850
+    },
+    {
+      "part": "tip",
+      "attack": "Take a tip back before its 30 days are over",
+      "call": "refund",
+      "expected": "TooEarly",
+      "answer": "TooEarly",
+      "by": "CAWZDAJRPE73RCEE72PGMT3FVTOVX64XYLEGDAI3PAQCYZYSGBE3P57W",
+      "tx": "65e4232402a510d6e7b93f14402cbdf59bead89092ae64c431aec6a8cf50eaeb",
+      "ledger": 6518851
+    },
+    {
+      "part": "coin",
+      "attack": "Bid without a deposit",
+      "call": "commit",
+      "expected": "BadEscrow",
+      "answer": "BadEscrow",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "4b702dddca91d9e5a0e2a3fd5f0a1c412a9fe9e2b05dc006359647897057fa8e",
+      "ledger": 6518852
+    },
+    {
+      "part": "raise",
+      "attack": "Open a raise with somebody else's token",
+      "call": "create",
+      "expected": "SaftTaken",
+      "answer": "SaftTaken",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "27a1ca8d3ef839b58d1e8f0617fe1312082c67ae43e38b1ea687a422ce13a292",
+      "ledger": 6518852
+    },
+    {
+      "part": "coin",
+      "attack": "Bid with money that isn't there",
+      "call": "commit",
+      "expected": "BalanceError",
+      "answer": "BalanceError",
+      "by": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "tx": "81123f1b765dae438fe094e7c10071a467042f6b5d2322f1597ed05a0a1808a3",
+      "ledger": 6518853
+    },
+    {
+      "part": "raise",
+      "attack": "As the founder, print more tokens",
+      "call": "mint",
+      "expected": "Auth, InvalidAction",
+      "answer": "Auth, InvalidAction",
+      "by": "CBJWMWCD3F6STND2UQJMHQAF4CR2UA74BXZ37EX2U7JXR2ZKQ4VCF6YK",
+      "tx": "5c20f36a5ec4cbb72a5913444eddb26b95527823315084212f51eb5b2073f0a7",
+      "ledger": 6518855
+    },
+    {
+      "part": "raise",
+      "attack": "Bid in the private round without an invitation",
+      "call": "commit_private",
+      "expected": "NotAllowlisted",
+      "answer": "NotAllowlisted",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "28b522f89af488483e8b407f9beed2d7df55e96ca2ce6ebfead204132df5f361",
+      "ledger": 6518855
+    },
+    {
+      "part": "raise",
+      "attack": "Buy before the public sale",
+      "call": "enter",
+      "expected": "Window",
+      "answer": "Window",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "361653969e06b35798fefe87600c05b88fe229bad9f805b44fce656fb517e3a1",
+      "ledger": 6518855
+    },
+    {
+      "part": "coin",
+      "attack": "Bid a second time from the same wallet",
+      "call": "commit",
+      "expected": "DuplicateBid",
+      "answer": "DuplicateBid",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "e227cc1b104f66a3f58cb4e7f85bfecd47331e21641e1f9db7f893f59100f679",
+      "ledger": 6518856
+    },
+    {
+      "part": "coin",
+      "attack": "Open somebody's bid with a guess",
+      "call": "reveal",
+      "expected": "HashMismatch",
+      "answer": "HashMismatch",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "11a1b3ecc232ae7679c16062095f3b06986f927387a122617d52a68b493a366f",
+      "ledger": 6518871
+    },
+    {
+      "part": "coin",
+      "attack": "End the opening while bids are still closed",
+      "call": "settle",
+      "expected": "SettleWindow",
+      "answer": "SettleWindow",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "a4c5e7ab3ef97cba0b1f747ea5b9c548500bfe12df50a52f8a0135960207ab50",
+      "ledger": 6518872
+    },
+    {
+      "part": "coin",
+      "attack": "Bid late, after reading an opened bid",
+      "call": "commit",
+      "expected": "CommitClosed",
+      "answer": "CommitClosed",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "3c392676ae06c7bc9c2f98254971ac6e2be7f0a6592db6a7195bbf3e915b3ebf",
+      "ledger": 6518873
+    },
+    {
+      "part": "coin",
+      "attack": "Open a copied bid with the numbers of the original",
+      "call": "reveal",
+      "expected": "HashMismatch",
+      "answer": "HashMismatch",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "ddc5ebc5d7ba5bbd01562f31ab5eb53078f10783e60e9cc1655a76e2231c4456",
+      "ledger": 6518873
+    },
+    {
+      "part": "coin",
+      "attack": "Open a bid higher than its deposit",
+      "call": "reveal",
+      "expected": "EscrowTooSmall",
+      "answer": "EscrowTooSmall",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "bccf2b9522807f1314acc85553fcaafd89a59c2897708525d92be9ea46499a78",
+      "ledger": 6518873
+    },
+    {
+      "part": "raise",
+      "attack": "Take more tickets than allowed",
+      "call": "enter",
+      "expected": "TicketLimit",
+      "answer": "TicketLimit",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "a27f8b1857c5ff31dc83332b8b2301ad95b86ad75477e06ee0f1911d0d7d6b96",
+      "ledger": 6518879
+    },
+    {
+      "part": "raise",
+      "attack": "As the founder, ask for money before the draw",
+      "call": "claim_milestone",
+      "expected": "MilestoneState",
+      "answer": "MilestoneState",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "b0a22e94d1aa7732134954930010804740cb9fc7ef6f3ac13e1da560205c2d10",
+      "ledger": 6518882
+    },
+    {
+      "part": "raise",
+      "attack": "Draw the lottery before the sale ends",
+      "call": "draw",
+      "expected": "Window",
+      "answer": "Window",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "7ecfc0345db9e491698a91af4fcee48f841f2a80bec557459a7ad638cd652cca",
+      "ledger": 6518882
+    },
+    {
+      "part": "coin",
+      "attack": "Wait for everybody's price, then open a bid",
+      "call": "reveal",
+      "expected": "RevealWindow",
+      "answer": "RevealWindow",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "75254e888949f668644b1736e48ad80fdbf90a1fc0f77e6971fd24ce28ddd37a",
+      "ledger": 6518886
+    },
+    {
+      "part": "coin",
+      "attack": "Settle again to change the result",
+      "call": "settle",
+      "expected": "AlreadySettled",
+      "answer": "AlreadySettled",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "9d6dfbf6b3248e85c1845099c8f89118161511c94e9a1f6fbf53d6784da1eb73",
+      "ledger": 6518888
+    },
+    {
+      "part": "coin",
+      "attack": "Take the founder's earnings",
+      "call": "withdraw_earnings",
+      "expected": "Auth, InvalidAction",
+      "answer": "Auth, InvalidAction",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "acaceaeccb3380cd0e77289593a7b65f1372f8867427b3fb624e3f23d1ab612c",
+      "ledger": 6518890
+    },
+    {
+      "part": "coin",
+      "attack": "Collect the same deposit twice",
+      "call": "claim",
+      "expected": "NothingToClaim",
+      "answer": "NothingToClaim",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "d31a530bd869491ec950aa15f06f2ea7719c10f28842a5f2acb71ec42321a486",
+      "ledger": 6518890
+    },
+    {
+      "part": "coin",
+      "attack": "Cash in coins at the floor without having any",
+      "call": "redeem",
+      "expected": "Balance",
+      "answer": "Balance",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "d39b421a8c067a5799e6ea23b6a8b068dc7d13a84e882ae1a66697e742e002d3",
+      "ledger": 6518891
+    },
+    {
+      "part": "coin",
+      "attack": "Move somebody else's coins",
+      "call": "transfer",
+      "expected": "Auth, InvalidAction",
+      "answer": "Auth, InvalidAction",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "f6c5f07d01cce33a4da6002fca3b15bf37b7efb7da6042e7b2e8326717328637",
+      "ledger": 6518892
+    },
+    {
+      "part": "coin",
+      "attack": "Sell the curve more than it ever sold",
+      "call": "sell",
+      "expected": "BadQuantity",
+      "answer": "BadQuantity",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "5c52e30ec3f638ffe55d1f78573ef0485fddb48cb0a8dfd369581d28015b5fa2",
+      "ledger": 6518895
+    },
+    {
+      "part": "coin",
+      "attack": "Take the founder's earnings twice",
+      "call": "withdraw_earnings",
+      "expected": "NothingToClaim",
+      "answer": "NothingToClaim",
+      "by": "CDUL72SJECWR22O5Y5V747MR45LZCSCDA2N54WBBSSXO3YKHDHTAAAYI",
+      "tx": "4cb69681b9dcf19290fec359c205a556e77f67d257307fc74b27325b2d7ddfad",
+      "ledger": 6518897
+    },
+    {
+      "part": "raise",
+      "attack": "Draw again for a better result",
+      "call": "draw",
+      "expected": "AlreadyDrawn",
+      "answer": "AlreadyDrawn",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "2d21de5960b075c7f6d17aba4f63c4ba133af2d841689a74b235fb65ae219867",
+      "ledger": 6518900
+    },
+    {
+      "part": "raise",
+      "attack": "As the founder, skip to the last step's money",
+      "call": "claim_milestone",
+      "expected": "MilestoneState",
+      "answer": "MilestoneState",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "6a13b54bf7358ba7a4390f1ec9328f9a08b882bf4a43e902c2aff48da45ddb5b",
+      "ledger": 6518902
+    },
+    {
+      "part": "raise",
+      "attack": "Report a step as done without being the founder",
+      "call": "claim_milestone",
+      "expected": "Auth, InvalidAction",
+      "answer": "Auth, InvalidAction",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "8e6534ea49b62e072462e46e6dff4b35b51c037da1d9d601108b9df0faccfcdc",
+      "ledger": 6518902
+    },
+    {
+      "part": "raise",
+      "attack": "Collect twice",
+      "call": "claim",
+      "expected": "AlreadyClaimed",
+      "answer": "AlreadyClaimed",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "ecfb725877eaebb9fd4d33d18318b5c0a2bc5a49247c94c3320473d734f6d625",
+      "ledger": 6518902
+    },
+    {
+      "part": "raise",
+      "attack": "Sell the token before the launch",
+      "call": "transfer",
+      "expected": "BalanceDeauthorizedError",
+      "answer": "BalanceDeauthorizedError",
+      "by": "CBJWMWCD3F6STND2UQJMHQAF4CR2UA74BXZ37EX2U7JXR2ZKQ4VCF6YK",
+      "tx": "c99246a29854a00092f6be4a9a98a717a03220dd54941a0bad084786cc8e475d",
+      "ledger": 6518903
+    },
+    {
+      "part": "raise",
+      "attack": "Vote without having invested",
+      "call": "veto",
+      "expected": "NoWeight",
+      "answer": "NoWeight",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "894e8a81712369ac8aa08685af6fb62c9978e5219a009540ee096f099efc0b4e",
+      "ledger": 6518906
+    },
+    {
+      "part": "raise",
+      "attack": "As the founder, take the money at once",
+      "call": "release",
+      "expected": "Window",
+      "answer": "Window",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "5b36f2cc54c59935e404d545b42c5d2c26497f438dc4d98a7fea18beac49affb",
+      "ledger": 6518906
+    },
+    {
+      "part": "raise",
+      "attack": "As the founder, take the money of a stopped raise",
+      "call": "release",
+      "expected": "Vetoed",
+      "answer": "Vetoed",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "066afb09a720f2d8279575b8c76a417972be60ab8b95adb3bdcc5fd7e162b476",
+      "ledger": 6518908
+    },
+    {
+      "part": "raise",
+      "attack": "Take the money back twice",
+      "call": "refund_vetoed",
+      "expected": "NothingToClaim",
+      "answer": "NothingToClaim",
+      "by": "CB55HOQZO3IJY42GXEBBNMDC5LIESKFAHTJ5VAZIX53MZWTVURWED2B2",
+      "tx": "d2a134e5ab3456721624ea45d1a87668bd19eb8843241079b07fd25bc02aa6f6",
+      "ledger": 6518909
+    }
+  ],
+  "beside": [
+    {
+      "part": "tip",
+      "what": "somebody tips an account that has claimed nothing",
+      "tx": "b3f328973bcae6a03462d4bae2909f0b2b2283b0d763853765cbc7f2d2bf8e89"
+    },
+    {
+      "part": "coin",
+      "what": "a founder launches a coin",
+      "tx": "64d318995c4f4538cdae99381c26816f9cd740e5d03d6b175ac3fc565d4da0eb"
+    },
+    {
+      "part": "gift",
+      "what": "somebody puts 0.5 USDC in a link",
+      "tx": "d9031a0d10561bf98a7df515cd43318e2c14818bcc421c06499026755aa9b529"
+    },
+    {
+      "part": "coin",
+      "what": "a fan seals a bid",
+      "tx": "f45d9ece01daa43c7e03775bc172fc17ad41e77b713732c42ffb798e9be9c810"
+    },
+    {
+      "part": "gift",
+      "what": "the friend claims it",
+      "tx": "92674e5157bbb2bf56b6b6bef86106e058a954fbf31c8a1b3cc96c86d78f7b19"
+    },
+    {
+      "part": "coin",
+      "what": "a copycat seals the fan's hash as its own bid",
+      "tx": "1d7d1266ce0f677a3ebeb2369b804b1d4cb69fb4ac131e9fd88afd48c6959cd6"
+    },
+    {
+      "part": "raise",
+      "what": "a founder opens a raise",
+      "tx": "f65af98b7c6b5201c3b27ae246c60b70847ec879ce5a5915ccff286762a79598"
+    },
+    {
+      "part": "coin",
+      "what": "the sniper seals a bid far above its deposit",
+      "tx": "bf4887912d024aef0bc3ce48be9a90bd2beca888bbe103aa25ac7424d54b07d0"
+    },
+    {
+      "part": "raise",
+      "what": "an invited guest seals a private bid",
+      "tx": "0026a8bb3bcf639d25f685f6677f68efc054b04b07c9d61554f152844b8ed2b8"
+    },
+    {
+      "part": "raise",
+      "what": "the guest's bid is opened",
+      "tx": "603e4c8ac487212362fc6f9a9d064a8c345a56ae5663d9e5ae80f781211a7117"
+    },
+    {
+      "part": "coin",
+      "what": "the fan's bid is opened: now everybody can read it",
+      "tx": "308fc97be32bc9b98ae13d718c428e704e2a273e39841bf5e3517755218df93c"
+    },
+    {
+      "part": "raise",
+      "what": "a buyer takes three tickets",
+      "tx": "0f4dba5ce5e576bd979559f7df5694e3c1b2ad9a25f5b4af24039e809e79ed12"
+    },
+    {
+      "part": "raise",
+      "what": "a second buyer takes two",
+      "tx": "3cacaa98e88a012993dc10f638cfcda4a56c7861802caa1c985d255b11d3a9e3"
+    },
+    {
+      "part": "coin",
+      "what": "somebody settles the opening",
+      "tx": "f8fe167dc54f4a5faf4ecf8de1033419a43e18fbc63372063435908d432c02ff"
+    },
+    {
+      "part": "coin",
+      "what": "the fan collects what is left of the deposit (price 0.0030 USDC)",
+      "tx": "0fce5c5f26ddc90840591feaf2f185ccb7a19792c90625463c5757f44d59cf77"
+    },
+    {
+      "part": "coin",
+      "what": "the sniper buys 20 coins for 0.11608 USDC",
+      "tx": "bb9c2838f784d0431754491c757231f1735a97ed491150b60a65f9877fb366a9"
+    },
+    {
+      "part": "coin",
+      "what": "and sells them right back for 0.08274 USDC",
+      "tx": "870eeaba0351ed9b8ae8c707d48fffaaa4f1fc2063fa7492e0de6184038db823"
+    },
+    {
+      "part": "coin",
+      "what": "the founder takes their earnings",
+      "tx": "e67038658e4662182fc04f4be1b3622ed67375680f9ea0a6bd9f36558dd477e9"
+    },
+    {
+      "part": "raise",
+      "what": "the lottery is drawn from the drand number named in advance",
+      "tx": "dfd0a17e827151f68a2efdb39f6dbe2bf5effc50182385f666ac769466190b9a"
+    },
+    {
+      "part": "raise",
+      "what": "the guest collects: tokens, still frozen",
+      "tx": "fcff43b2025180878fa8d0f4ef3e54751d1be5ce3dd8f7446999e0ad218f52e8"
+    },
+    {
+      "part": "raise",
+      "what": "the founder says the first step is done",
+      "tx": "116a2eef27e01f0a9e7e931aa6738ea80a999c483bcfaaf5f12a816efa9b737a"
+    },
+    {
+      "part": "raise",
+      "what": "the guest stops the raise",
+      "tx": "c8ac4cd39c8afd0cb8bee970e1b1c7dd945c2a9083228b41ca188430f28b5628"
+    },
+    {
+      "part": "raise",
+      "what": "the guest gets their share back",
+      "tx": "3ea5b0c6ed9efda3833353fde465734f6f81acbe5dccd9bf6081c267c477441d"
+    }
+  ]
+}

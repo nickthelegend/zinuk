@@ -25,11 +25,19 @@ It runs, in order, and stops at the first failure:
 3. **7 MCP tests** through a real MCP client, reading live testnet.
 4. **80 tests of the page's rules:** what a launch shows at every moment, and whose lists show a clip.
 5. **Typechecks** for the SDK, MCP, API, web app and phone app.
-6. **Every line of code linked in the README** is still that function.
-7. **Every transaction linked in README.md, TESTING.md, JUDGES.md, docs/TESTNET.md and docs/LAUNCHPAD.md,** checked on Horizon testnet. Each one must exist and be `successful`; the few that are shown because they failed must have failed.
+6. **Every line of code linked in the README and docs/ATTACKS.md** is still that function.
+7. **Every transaction linked in README.md, TESTING.md, JUDGES.md, docs/TESTNET.md, docs/LAUNCHPAD.md and docs/ATTACKS.md,** checked on Horizon testnet. Each one must exist and be `successful`; the few that are shown because they failed must have failed.
 8. **Every deployed contract answers on testnet:** the factory lists its coins, the coin whose 64 places were all taken is settled, gifts reports gift #1 claimed, the raise with all 64 places taken is launched, the Bluesky contract reports our own test identity as bound, and the beacon is listed.
 
 Nothing in it needs a key or an account.
+
+## Attack it
+
+```bash
+pnpm attacks
+```
+
+42 attacks on our contracts on testnet, from throwaway accounts, in about seven minutes: buying early, bidding late, opening somebody's bid, a founder who takes the money at once. Each is a real transaction, and it prints the contract's reason. [All of them, and what Zinuk doesn't stop](docs/ATTACKS.md).
 
 ## Try to make it forget your bid
 
@@ -59,6 +67,7 @@ Each run writes its transactions to `deployments/e2e/`.
 | File | Why |
 |---|---|
 | `contracts/coin/src/lib.rs` | sealed bids, one clearing price, the floor |
+| `packages/sdk/src/refused.ts` | how a refused call still becomes a transaction, and how its reason is read; a broken attempt never counts |
 | `contracts/raise/src/test/attacks.rs` | what a founder, a bidder or a stranger could try against a raise; 31 of them failed before the hole was closed |
 | `apps/api/test/bell.test.ts` | a sealed bid opens with its tab closed and the server killed in between, and one second before the end nobody can read it |
 | `packages/sdk/scripts/full-house.ts` | 64 bidders settled in one transaction, 64 investors launched in one, on testnet |

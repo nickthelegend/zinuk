@@ -28,11 +28,11 @@ pnpm --filter @zinuk/sdk typecheck
 (cd apps/web && npx tsc --noEmit -p .)
 (cd apps/app && npx tsc --noEmit -p .)
 
-step "Every line of code linked in the README is still that function"
-node scripts/check-lines.mjs README.md
+step "Every line of code linked in the docs is still that function"
+node scripts/check-lines.mjs README.md docs/ATTACKS.md
 
 step "Every transaction linked in the docs, checked on Horizon testnet"
-node scripts/check-txs.mjs README.md TESTING.md JUDGES.md docs/TESTNET.md docs/LAUNCHPAD.md
+node scripts/check-txs.mjs README.md TESTING.md JUDGES.md docs/TESTNET.md docs/LAUNCHPAD.md docs/ATTACKS.md
 
 step "Deployed contracts answer on testnet"
 (cd packages/sdk && npx tsx --conditions=source scripts/check-contracts.ts)
