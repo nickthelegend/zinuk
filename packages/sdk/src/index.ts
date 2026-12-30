@@ -15,6 +15,7 @@ export * from "./labels.js";
 export * from "./feed.js";
 export * from "./samples.js";
 export * from "./gifts.js";
+export * from "./holders.js";
 export * from "./kol.js";
 export * from "./raise.js";
 export * from "./raise-check.js";
