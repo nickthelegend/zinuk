@@ -548,7 +548,8 @@ function titleCase(slug: string): string {
 }
 
 /** A stored clip or photo resolves against Zinuk's API wherever the app runs: the path is its sha256. */
-function mediaFrom(url: string): string {
+function mediaFrom(address: string): string {
+  const url = address.split("#")[0]!; // what follows is the fingerprint of the coin's drop for holders
   const m = /\/media\/([0-9a-f]{64}\.[a-z0-9]+)$/.exec(url);
   if (m && API_BASE !== null) return `${API_BASE}/media/${m[1]}`;
   return url;
