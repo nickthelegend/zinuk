@@ -8,7 +8,7 @@ Seal your bid and close the tab. It opens by itself when bidding ends, and until
 
 Startups can raise money there too: the token stays frozen until the launch, the money is paid out step by step, and holders can stop it. You can also send USDC in a link, or tip somebody on Bluesky who has never heard of Zinuk.
 
-**Try it: https://zinuk-stellar.vercel.app** You need no wallet: it makes a test wallet with free test USDC.
+**Try it: https://zinuk-stellar.vercel.app** You need no wallet: it makes a test wallet with free test USDC. **[Watch the film](https://zinuk-stellar-film.vercel.app)** (5 min).
 
 Built on Stellar with Soroban contracts. **Testnet only: nothing here is real money.**
 
