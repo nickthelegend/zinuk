@@ -4,9 +4,9 @@ extern crate std;
 
 use super::*;
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
+    testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke},
     token::{StellarAssetClient, TokenClient},
-    Address, BytesN, Env, String,
+    Address, BytesN, Env, IntoVal, String,
 };
 
 const LOT: i128 = 10_000_000; // 1 USDC
@@ -292,6 +292,20 @@ fn bid_rules() {
     assert_eq!(t.coin.try_reveal(&b, &10, &(BASE - 1), &salt(&t.env, 2)), Err(Ok(err(Error::BadBid))));
 }
 
+#[test]
+fn a_bid_without_the_money_behind_it_is_refused() {
+    let t = setup();
+    let a = t.funded(10 * LOT);
+    let h = t.coin.commitment_for(&a, &10, &BASE, &salt(&t.env, 1));
+    for none in [0, -LOT] {
+        assert_eq!(t.coin.try_commit(&a, &h, &none), Err(Ok(err(Error::BadEscrow))));
+    }
+    // The deposit is taken with the bid, so a promise isn't enough.
+    assert!(t.coin.try_commit(&a, &h, &(11 * LOT)).is_err());
+    assert!(t.coin.bid_of(&a).is_none());
+    assert_eq!((t.coin.state().bids, t.usdc.balance(&a)), (0, 10 * LOT));
+}
+
 fn settled(t: &T) -> Address {
     let a = t.funded(1_000 * LOT);
     t.bid(&a, 100, 100_000, 1, LOT);
@@ -356,6 +370,39 @@ fn creator_earnings_only_to_creator() {
     assert_eq!(t.coin.withdraw_earnings(), earned);
     assert_eq!(t.usdc.balance(&t.creator), earned);
     assert_eq!(t.coin.try_withdraw_earnings(), Err(Ok(err(Error::NothingToClaim))));
+}
+
+/// A thief signs everything with their own key. It opens nobody else's pocket.
+#[test]
+fn a_strangers_signature_takes_neither_coins_nor_earnings() {
+    let t = setup();
+    let a = settled(&t);
+    let thief = Address::generate(&t.env);
+    let before = (t.coin.balance(&a), t.coin.state());
+    let signed = |fn_name: &str, args: soroban_sdk::Vec<soroban_sdk::Val>| {
+        t.env.mock_auths(&[MockAuth { address: &thief, invoke: &MockAuthInvoke { contract: &t.coin.address, fn_name, args, sub_invokes: &[] } }]);
+    };
+    signed("transfer", (&a, &thief, 60i128).into_val(&t.env));
+    assert!(t.coin.try_transfer(&a, &thief, &60).is_err());
+    signed("redeem", (&a, 60i128).into_val(&t.env));
+    assert!(t.coin.try_redeem(&a, &60).is_err());
+    signed("withdraw_earnings", ().into_val(&t.env));
+    assert!(t.coin.try_withdraw_earnings().is_err());
+    assert_eq!((t.coin.balance(&a), t.coin.state()), before);
+}
+
+#[test]
+fn nobody_cashes_in_coins_that_are_not_there() {
+    let t = setup();
+    let a = settled(&t);
+    let empty = Address::generate(&t.env);
+    assert_eq!(t.coin.try_redeem(&empty, &50), Err(Ok(err(Error::Balance))));
+    // The winner has 100 coins, but the curve has sold none yet, so it has no money to buy any back with.
+    assert_eq!(t.coin.try_sell(&a, &60, &0), Err(Ok(err(Error::BadQuantity))));
+    let buyer = t.funded(1_000 * LOT);
+    t.coin.buy(&buyer, &20, &t.coin.quote_buy(&20));
+    assert_eq!(t.coin.try_sell(&a, &21, &0), Err(Ok(err(Error::BadQuantity))));
+    assert_eq!(t.coin.try_sell(&empty, &20, &0), Err(Ok(err(Error::Balance))));
 }
 
 #[test]

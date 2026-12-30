@@ -987,3 +987,42 @@ fn handing_a_token_over_takes_the_signature_of_whoever_runs_it() {
     p.quote = own;
     assert_eq!(t.lp.try_create(&t.founder, &p, &Vec::new(&t.env)), Err(Ok(Error::BadToken)));
 }
+
+// ---------------------------------------------------------------- the founder and the money
+
+#[test]
+fn a_founder_gets_no_money_before_the_draw_and_no_step_out_of_order() {
+    let t = setup();
+    let (id, _, pubs) = oversubscribed(&t);
+    let word = text(&t, "done, trust me");
+    assert_eq!(t.lp.try_claim_milestone(&id, &0, &word), Err(Ok(Error::MilestoneState)));
+    assert_eq!(t.lp.try_release(&id, &0), Err(Ok(Error::MilestoneState)));
+    // Nobody draws while tickets are still being sold.
+    assert_eq!(t.lp.try_draw(&id), Err(Ok(Error::Window)));
+    t.at(T0 + 3_100);
+    t.publish_round();
+    t.lp.draw(&id);
+    t.lp.claim(&id, &pubs[0]);
+    assert_eq!(t.lp.try_claim_milestone(&id, &1, &word), Err(Ok(Error::MilestoneState)));
+    assert_eq!(t.lp.try_release(&id, &0), Err(Ok(Error::MilestoneState)));
+    assert_eq!(t.lp.raise(&id).unwrap().released, 0);
+}
+
+#[test]
+fn only_the_founder_reports_a_step_and_nobody_prints_tokens() {
+    let t = setup();
+    let (id, _, _) = drawn(&t);
+    let (stranger, word) = (Address::generate(&t.env), text(&t, "done"));
+    let signed = |who: &Address, contract: &Address, fn_name: &str, args: Vec<soroban_sdk::Val>| {
+        t.env.mock_auths(&[MockAuth { address: who, invoke: &MockAuthInvoke { contract, fn_name, args, sub_invokes: &[] } }]);
+    };
+    signed(&stranger, &t.lp.address, "claim_milestone", (id, 0u32, &word).into_val(&t.env));
+    assert!(t.lp.try_claim_milestone(&id, &0, &word).is_err());
+    let before = t.saft.balance(&t.founder);
+    signed(&t.founder, &t.saft.address, "mint", (&t.founder, 1_000 * SAFT_UNIT).into_val(&t.env));
+    assert!(t.saft_mint.try_mint(&t.founder, &(1_000 * SAFT_UNIT)).is_err());
+    assert_eq!(t.saft.balance(&t.founder), before);
+    // The same report with the founder's own signature counts.
+    signed(&t.founder, &t.lp.address, "claim_milestone", (id, 0u32, &word).into_val(&t.env));
+    t.lp.claim_milestone(&id, &0, &word);
+}
